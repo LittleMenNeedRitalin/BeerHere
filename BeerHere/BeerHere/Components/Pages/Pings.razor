@@ -1,0 +1,208 @@
+@page "/pings"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using System.Globalization
+@using BeerHere.Application.Pings
+@using BeerHere.Domain.Pings
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject PingService PingService
+@inject CurrentUser CurrentUser
+@inject TimeProvider Clock
+
+<PageTitle>Pingar</PageTitle>
+
+<div class="page-head">
+    <h1>Pingar 🍻</h1>
+    <p>Föreslå en bar och en tid. Dina vänner svarar med ett tryck.</p>
+</div>
+
+@if (message is not null)
+{
+    <div class="toast @(isError ? "toast--err" : "toast--ok")" role="status">@message</div>
+}
+
+<section class="card">
+    <div class="card__title">
+        <h2>Ny ping</h2>
+        <button class="secondary sm" type="button" @onclick="() => showForm = !showForm">@(showForm ? "Dölj" : "Visa")</button>
+    </div>
+
+    @if (showForm)
+    {
+        <EditForm Model="form" OnValidSubmit="CreateAsync">
+            <DataAnnotationsValidator />
+
+            <label for="venue">Var?</label>
+            <InputText id="venue" @bind-Value="form.VenueName" maxlength="100" placeholder="Namn på baren eller stället" />
+            <span class="field-hint">Tips: tryck på en bar på <a href="/">kartan</a> för att pinga därifrån direkt.</span>
+            <ValidationMessage For="() => form.VenueName" />
+
+            <label for="when">När?</label>
+            <InputDate id="when" Type="InputDateType.DateTimeLocal" @bind-Value="form.When" />
+            <ValidationMessage For="() => form.When" />
+
+            <label for="msg">Meddelande <span class="muted">(valfritt)</span></label>
+            <InputText id="msg" @bind-Value="form.Message" maxlength="280" placeholder="Är någon sugen på en öl?" />
+
+            <label for="aud">Vem ska få pingen?</label>
+            <InputSelect id="aud" @bind-Value="form.Audience">
+                <option value="@PingAudience.Friends">Mina vänner</option>
+                <option value="@PingAudience.Random" disabled>Slumpmässiga användare (kommer snart)</option>
+                <option value="@PingAudience.FriendsAndRandom" disabled>Vänner + slumpmässiga (kommer snart)</option>
+            </InputSelect>
+
+            <p style="margin-top:1rem"><button type="submit" disabled="@busy">🍺 Skicka ping</button></p>
+        </EditForm>
+    }
+</section>
+
+<h2>Kommande</h2>
+@if (feed is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (feed.Count == 0)
+{
+    <div class="empty"><span class="empty__icon">🫗</span>Inga aktiva pingar just nu. Skapa den första!</div>
+}
+else
+{
+    @foreach (var p in feed)
+    {
+        var local = AppTime.ToLocal(p.StartsAt);
+        <article class="ping @(p.IsMine ? "ping--mine" : "")">
+            <div class="datebox" aria-hidden="true">
+                <span class="datebox__month">@local.ToString("MMM", Sv)</span>
+                <span class="datebox__day">@local.Day</span>
+                <span class="datebox__time">@local.ToString("HH:mm")</span>
+            </div>
+            <div class="ping__body">
+                <h3 class="ping__venue">@p.VenueName</h3>
+                <div class="ping__meta">
+                    <Avatar Name="@p.Creator.DisplayName" Small="true" />
+                    <span>@(p.IsMine ? "Du" : p.Creator.DisplayName) · @local.ToString("dddd HH:mm", Sv)</span>
+                </div>
+                @if (p.VenueAddress is not null)
+                {
+                    <div class="muted small">📍 @p.VenueAddress</div>
+                }
+                @if (p.Message is not null)
+                {
+                    <p class="ping__msg">“@p.Message”</p>
+                }
+                <div class="ping__who">
+                    @foreach (var n in p.GoingNames)
+                    {
+                        <span class="chip chip--going">✓ @n</span>
+                    }
+                    @if (p.MaybeCount > 0)
+                    {
+                        <span class="chip">@p.MaybeCount kanske</span>
+                    }
+                    @if (p.GoingNames.Count == 0 && p.MaybeCount == 0)
+                    {
+                        <span class="muted small">Ingen har svarat än</span>
+                    }
+                </div>
+
+                @if (p.IsMine)
+                {
+                    <button class="danger sm" @onclick="() => CancelAsync(p.Id)">Avbryt ping</button>
+                }
+                else
+                {
+                    <div class="seg" role="group" aria-label="Ditt svar">
+                        <button class="@(p.MyResponse == ResponseKind.Going ? "on" : "")" @onclick="() => RespondAsync(p.Id, ResponseKind.Going)">Jag kommer</button>
+                        <button class="@(p.MyResponse == ResponseKind.Maybe ? "on" : "")" @onclick="() => RespondAsync(p.Id, ResponseKind.Maybe)">Kanske</button>
+                        <button class="@(p.MyResponse == ResponseKind.No ? "on no" : "")" @onclick="() => RespondAsync(p.Id, ResponseKind.No)">Nej</button>
+                    </div>
+                }
+            </div>
+        </article>
+    }
+}
+
+@code {
+    private static readonly CultureInfo Sv = CultureInfo.GetCultureInfo("sv-SE");
+
+    private readonly PingForm form = new();
+    private IReadOnlyList<PingView>? feed;
+    private string? message;
+    private bool isError;
+    private bool busy;
+    private bool showForm = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var now = AppTime.NowLocal(Clock);
+        form.When = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(2);
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync() =>
+        feed = await PingService.GetFeedAsync(await CurrentUser.RequireIdAsync());
+
+    private void ClearVenue()
+    {
+        form.VenueName = "";
+        form.Address = null;
+        form.Latitude = form.Longitude = null;
+        form.ExternalId = null;
+    }
+
+    private Task CreateAsync() => RunAsync(async me =>
+    {
+        await PingService.CreateAsync(me, new CreatePingCommand(
+            form.VenueName, form.Address, AppTime.FromLocal(form.When), form.Message, form.Audience,
+            form.Latitude, form.Longitude, form.ExternalId));
+        ClearVenue();
+        form.Message = null;
+    }, "Ping skickad!");
+
+    private Task RespondAsync(PingId id, ResponseKind kind) =>
+        RunAsync(me => PingService.RespondAsync(me, id, kind), "Svar sparat.");
+
+    private Task CancelAsync(PingId id) =>
+        RunAsync(me => PingService.CancelAsync(me, id), "Pingen är avbruten.");
+
+    private async Task RunAsync(Func<UserId, Task> action, string success)
+    {
+        busy = true;
+        try
+        {
+            await action(await CurrentUser.RequireIdAsync());
+            message = success;
+            isError = false;
+        }
+        catch (DomainException ex)
+        {
+            message = ex.Message;
+            isError = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+        await RefreshAsync();
+    }
+
+    private sealed class PingForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Välj eller ange ett ställe.")]
+        public string VenueName { get; set; } = "";
+
+        public string? Address { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
+        public string? ExternalId { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ange tid.")]
+        public DateTime When { get; set; }
+
+        public string? Message { get; set; }
+
+        public PingAudience Audience { get; set; } = PingAudience.Friends;
+    }
+}

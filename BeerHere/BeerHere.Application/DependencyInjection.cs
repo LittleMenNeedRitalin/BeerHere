@@ -9,6 +9,16 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<FriendshipService>();
+        services.AddScoped<Pings.PingService>();
+        services.AddScoped<Bars.BarService>();
+        services.AddScoped<Notifications.NotificationService>();
+        services.AddScoped<Safety.SafetyService>();
+        services.AddScoped<Profile.ProfileService>();
+
+        // Register every IDomainEventHandler<T> in this assembly.
+        foreach (var type in typeof(DependencyInjection).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false }))
+            foreach (var iface in type.GetInterfaces().Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(Events.IDomainEventHandler<>)))
+                services.AddScoped(iface, type);
         return services;
     }
 }

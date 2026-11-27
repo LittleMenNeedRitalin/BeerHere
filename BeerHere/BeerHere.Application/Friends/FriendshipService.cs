@@ -1,4 +1,5 @@
 using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Safety;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 
@@ -7,6 +8,7 @@ namespace BeerHere.Application.Friends;
 public sealed class FriendshipService(
     IUserRepository users,
     IFriendshipRepository friendships,
+    ISafetyRepository safety,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -14,6 +16,9 @@ public sealed class FriendshipService(
     {
         if (await users.GetAsync(addressee, ct) is null)
             throw new DomainException("Användaren finns inte.");
+
+        if (await safety.IsBlockedEitherWayAsync(requester, addressee, ct))
+            throw new DomainException("Det går inte att skicka en förfrågan till den här användaren.");
 
         if (await friendships.FindActiveBetweenAsync(requester, addressee, ct) is { } existing)
             throw new DomainException(existing.Status == FriendshipStatus.Accepted
@@ -44,10 +49,7 @@ public sealed class FriendshipService(
         var relevant = all.Where(f => f.Status != FriendshipStatus.Declined).ToList();
 
         var otherIds = relevant.Select(f => f.OtherParty(user)).Distinct().ToList();
-        var names = new Dictionary<UserId, UserSummary>();
-        foreach (var id in otherIds)
-            if (await users.GetAsync(id, ct) is { } u)
-                names[id] = new UserSummary(u.Id, u.DisplayName);
+        var names = (await users.GetManyAsync(otherIds, ct)).ToDictionary(u => u.Id, u => new UserSummary(u.Id, u.DisplayName));
 
         UserSummary Who(Friendship f) => names.GetValueOrDefault(f.OtherParty(user))
             ?? new UserSummary(f.OtherParty(user), "Okänd");
@@ -66,8 +68,9 @@ public sealed class FriendshipService(
     {
         term = term.Trim();
         if (term.Length < 2) return [];
+        var blocked = (await safety.ListBlockedEitherWayAsync(searcher, ct)).ToHashSet();
         var found = await users.SearchByNameAsync(term, 20, ct);
-        return found.Where(u => u.Id != searcher)
+        return found.Where(u => u.Id != searcher && !blocked.Contains(u.Id))
             .Select(u => new UserSummary(u.Id, u.DisplayName)).ToList();
     }
 

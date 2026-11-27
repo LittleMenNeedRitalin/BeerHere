@@ -1,0 +1,19 @@
+<span class="avatar @(Small ? "avatar--sm" : "")" style="--hue:@hue" aria-hidden="true">@initial</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public bool Small { get; set; }
+
+    private string initial => string.IsNullOrWhiteSpace(Name) ? "?" : char.ToUpperInvariant(Name.Trim()[0]).ToString();
+
+    // Stable colour per name.
+    private int hue
+    {
+        get
+        {
+            var h = 17;
+            foreach (var c in Name) h = unchecked(h * 31 + c);
+            return Math.Abs(h % 360);
+        }
+    }
+}

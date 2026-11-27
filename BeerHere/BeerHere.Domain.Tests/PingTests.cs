@@ -1,0 +1,86 @@
+using BeerHere.Domain.Pings;
+using BeerHere.Domain.SharedKernel;
+using BeerHere.Domain.Users;
+
+namespace BeerHere.Domain.Tests;
+
+public class PingTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
+    private readonly UserId _creator = UserId.New();
+    private readonly UserId _friend = UserId.New();
+
+    private Ping NewPing(DateTimeOffset? startsAt = null, PingAudience audience = PingAudience.Friends) =>
+        Ping.Create(_creator, new Venue("Pub Anchor"), startsAt ?? Now.AddHours(2), "Öl?", audience, Now);
+
+    [Fact]
+    public void Create_raises_event_and_is_active()
+    {
+        var p = NewPing();
+        Assert.True(p.IsActive(Now));
+        Assert.Single(p.DomainEvents.OfType<PingCreated>());
+    }
+
+    [Fact]
+    public void Create_in_the_past_throws() =>
+        Assert.Throws<DomainException>(() => NewPing(Now.AddMinutes(-1)));
+
+    [Fact]
+    public void Create_with_too_long_message_throws() =>
+        Assert.Throws<DomainException>(() =>
+            Ping.Create(_creator, new Venue("Bar"), Now.AddHours(1), new string('x', Ping.MessageMaxLength + 1), PingAudience.Friends, Now));
+
+    [Fact]
+    public void Venue_requires_name() =>
+        Assert.Throws<DomainException>(() => new Venue("  "));
+
+    [Fact]
+    public void Respond_adds_then_replaces_answer()
+    {
+        var p = NewPing();
+        p.Respond(_friend, ResponseKind.Maybe, Now);
+        p.Respond(_friend, ResponseKind.Going, Now.AddMinutes(1));
+        Assert.Single(p.Responses);
+        Assert.Equal(ResponseKind.Going, p.ResponseOf(_friend));
+    }
+
+    [Fact]
+    public void Creator_cannot_respond() =>
+        Assert.Throws<DomainException>(() => NewPing().Respond(_creator, ResponseKind.Going, Now));
+
+    [Fact]
+    public void Cannot_respond_after_start()
+    {
+        var p = NewPing(Now.AddHours(1));
+        Assert.Throws<DomainException>(() => p.Respond(_friend, ResponseKind.Going, Now.AddHours(1)));
+    }
+
+    [Fact]
+    public void Only_creator_can_cancel_and_only_once()
+    {
+        var p = NewPing();
+        Assert.Throws<DomainException>(() => p.Cancel(_friend, Now));
+        p.Cancel(_creator, Now);
+        Assert.False(p.IsActive(Now));
+        Assert.Throws<DomainException>(() => p.Cancel(_creator, Now));
+    }
+
+    [Fact]
+    public void Cannot_respond_to_cancelled_ping()
+    {
+        var p = NewPing();
+        p.Cancel(_creator, Now);
+        Assert.Throws<DomainException>(() => p.Respond(_friend, ResponseKind.Going, Now));
+    }
+
+    [Theory]
+    [InlineData(PingAudience.Friends, true, false)]
+    [InlineData(PingAudience.Random, false, true)]
+    [InlineData(PingAudience.FriendsAndRandom, true, true)]
+    public void Audience_flags(PingAudience audience, bool friends, bool random)
+    {
+        var p = NewPing(audience: audience);
+        Assert.Equal(friends, p.SentToFriends);
+        Assert.Equal(random, p.SentToRandom);
+    }
+}

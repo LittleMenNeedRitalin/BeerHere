@@ -1,0 +1,34 @@
+using BeerHere.Domain.Pings;
+using BeerHere.Domain.Users;
+using Microsoft.EntityFrameworkCore;
+
+namespace BeerHere.Infrastructure.Persistence.Repositories;
+
+internal sealed class PingRepository(AppDbContext db) : IPingRepository
+{
+    public Task<Ping?> GetAsync(PingId id, CancellationToken ct = default) =>
+        db.Pings.Include(p => p.Responses).FirstOrDefaultAsync(p => p.Id == id, ct);
+
+    public async Task<IReadOnlyList<Ping>> ListActiveByCreatorsAsync(
+        IReadOnlyCollection<UserId> creators, DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Pings
+            .Include(p => p.Responses)
+            .Where(p => creators.Contains(p.CreatorId) && p.Status == PingStatus.Open && p.StartsAt > now)
+            .OrderBy(p => p.StartsAt)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Ping>> ListActiveRandomAsync(DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Pings
+            .Include(p => p.Responses)
+            .Where(p => (p.Audience == PingAudience.Random || p.Audience == PingAudience.FriendsAndRandom)
+                        && p.Status == PingStatus.Open && p.StartsAt > now)
+            .OrderBy(p => p.StartsAt)
+            .ToListAsync(ct);
+
+    public Task<int> CountRandomByCreatorSinceAsync(UserId creator, DateTimeOffset since, CancellationToken ct = default) =>
+        db.Pings.CountAsync(p => p.CreatorId == creator && p.CreatedAt >= since
+                                 && (p.Audience == PingAudience.Random || p.Audience == PingAudience.FriendsAndRandom), ct);
+
+    public async Task AddAsync(Ping ping, CancellationToken ct = default) =>
+        await db.Pings.AddAsync(ping, ct);
+}

@@ -7,26 +7,31 @@
 
 <PageTitle>Logga in</PageTitle>
 
-<h1>Logga in</h1>
+<div class="auth">
+    <div class="page-head">
+        <h1>Välkommen tillbaka 👋</h1>
+        <p>Logga in för att se vad dina vänner är sugna på.</p>
+    </div>
 
-<div class="card">
-    <EditForm Model="Input" FormName="login" method="post" OnValidSubmit="LoginAsync">
-        <DataAnnotationsValidator />
-        <label for="email">E-post</label>
-        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
-        <ValidationMessage For="() => Input.Email" />
+    <div class="card">
+        <EditForm Model="Input" FormName="login" method="post" OnValidSubmit="LoginAsync">
+            <DataAnnotationsValidator />
+            <label for="email">E-post</label>
+            <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
+            <ValidationMessage For="() => Input.Email" />
 
-        <label for="password">Lösenord</label>
-        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
-        <ValidationMessage For="() => Input.Password" />
+            <label for="password">Lösenord</label>
+            <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+            <ValidationMessage For="() => Input.Password" />
 
-        @if (error is not null)
-        {
-            <p class="error">@error</p>
-        }
-        <p><button type="submit">Logga in</button></p>
-    </EditForm>
-    <p class="muted">Inget konto? <a href="/register">Registrera dig</a></p>
+            @if (error is not null)
+            {
+                <div class="toast toast--err" role="alert">@error</div>
+            }
+            <button type="submit">Logga in</button>
+        </EditForm>
+    </div>
+    <p class="auth__alt">Inget konto? <a href="/register">Registrera dig</a></p>
 </div>
 
 @code {

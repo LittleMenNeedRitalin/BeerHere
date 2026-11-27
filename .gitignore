@@ -5,3 +5,4 @@ obj/
 *.db-shm
 *.db-wal
 *.user
+App_Data/

@@ -6,77 +6,89 @@
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Domain.Users
 @using BeerHere.Services
-@using Microsoft.AspNetCore.Authorization
 @inject FriendshipService Friendships
 @inject CurrentUser CurrentUser
 
 <PageTitle>Vänner</PageTitle>
 
-<h1>Vänner</h1>
+<div class="page-head">
+    <h1>Vänner 👥</h1>
+    <p>Lägg till dem du vill dricka öl med.</p>
+</div>
 
 @if (message is not null)
 {
-    <p class="@(isError ? "error" : "success")" role="status">@message</p>
+    <div class="toast @(isError ? "toast--err" : "toast--ok")" role="status">@message</div>
+}
+
+@if (overview?.Incoming.Count > 0)
+{
+    <section class="card">
+        <div class="card__title"><h2>Förfrågningar <span class="badge">@overview.Incoming.Count</span></h2></div>
+        @foreach (var r in overview.Incoming)
+        {
+            <div class="row">
+                <Avatar Name="@r.From.DisplayName" />
+                <span class="row__main">@r.From.DisplayName</span>
+                <span class="actions">
+                    <button class="sm" @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
+                    <button class="secondary sm" @onclick="() => DeclineAsync(r.Id)">Neka</button>
+                </span>
+            </div>
+        }
+    </section>
 }
 
 <section class="card">
-    <h2>Hitta vänner</h2>
-    <input type="search" placeholder="Sök på namn…" @bind="term" @bind:event="oninput" @onkeyup="SearchAsync" />
+    <div class="card__title"><h2>Hitta vänner</h2></div>
+    <input type="search" placeholder="Sök på namn…" aria-label="Sök på namn"
+           @bind="term" @bind:event="oninput" @onkeyup="SearchAsync" />
     @foreach (var u in results)
     {
         <div class="row">
-            <span>@u.DisplayName</span>
-            <button @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
+            <Avatar Name="@u.DisplayName" />
+            <span class="row__main">@u.DisplayName</span>
+            <button class="sm" @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
         </div>
     }
     @if (term.Trim().Length >= 2 && results.Count == 0)
     {
-        <p class="muted">Inga träffar.</p>
+        <p class="muted" style="margin-top:.7rem">Inga träffar.</p>
     }
 </section>
 
 @if (overview is null)
 {
-    <p>Laddar…</p>
+    <p class="muted">Laddar…</p>
 }
 else
 {
-    @if (overview.Incoming.Count > 0)
-    {
-        <section class="card">
-            <h2>Förfrågningar</h2>
-            @foreach (var r in overview.Incoming)
-            {
-                <div class="row">
-                    <span>@r.From.DisplayName</span>
-                    <span class="actions">
-                        <button @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
-                        <button class="secondary" @onclick="() => DeclineAsync(r.Id)">Neka</button>
-                    </span>
-                </div>
-            }
-        </section>
-    }
-
     <section class="card">
-        <h2>Mina vänner (@overview.Friends.Count)</h2>
+        <div class="card__title"><h2>Mina vänner</h2><span class="chip">@overview.Friends.Count</span></div>
         @foreach (var f in overview.Friends)
         {
-            <div class="row"><span>@f.DisplayName</span></div>
+            <div class="row">
+                <Avatar Name="@f.DisplayName" />
+                <span class="row__main">@f.DisplayName</span>
+            </div>
         }
         @if (overview.Friends.Count == 0)
         {
-            <p class="muted">Inga vänner ännu. Sök upp någon ovan.</p>
+            <div class="empty"><span class="empty__icon">🍻</span>Inga vänner ännu. Sök upp någon ovan.</div>
         }
     </section>
 
     @if (overview.Outgoing.Count > 0)
     {
         <section class="card">
-            <h2>Skickade förfrågningar</h2>
+            <div class="card__title"><h2>Skickade förfrågningar</h2></div>
             @foreach (var o in overview.Outgoing)
             {
-                <div class="row"><span>@o.DisplayName</span><span class="muted">Väntar</span></div>
+                <div class="row">
+                    <Avatar Name="@o.DisplayName" />
+                    <span class="row__main">@o.DisplayName</span>
+                    <span class="chip">Väntar</span>
+                </div>
             }
         </section>
     }

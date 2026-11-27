@@ -1,4 +1,9 @@
 using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Notifications;
+using BeerHere.Domain.Pings;
+using BeerHere.Domain.Push;
+using BeerHere.Domain.Safety;
+using BeerHere.Infrastructure.Bars.Cache;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 using BeerHere.Infrastructure.Identity;
@@ -9,10 +14,17 @@ using Microsoft.EntityFrameworkCore;
 namespace BeerHere.Infrastructure.Persistence;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IUnitOfWork
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Block> Blocks => Set<Block>();
+    public DbSet<Report> Reports => Set<Report>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<User> DomainUsers => Set<User>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<Ping> Pings => Set<Ping>();
+    public DbSet<CachedBar> CachedBars => Set<CachedBar>();
+    public DbSet<CachedBarTile> CachedBarTiles => Set<CachedBarTile>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -22,6 +34,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
+        // SQLite cannot order/compare DateTimeOffset; store as UTC ticks.
+        configurationBuilder.Properties<DateTimeOffset>().HaveConversion<DateTimeOffsetToTicksConverter>();
         configurationBuilder.Properties<UserId>().HaveConversion<UserIdConverter>();
         configurationBuilder.Properties<FriendshipId>().HaveConversion<FriendshipIdConverter>();
     }

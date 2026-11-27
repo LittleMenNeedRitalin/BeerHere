@@ -1,0 +1,173 @@
+using System.Collections.Concurrent;
+using BeerHere.Application.Bars;
+using BeerHere.Domain.SharedKernel;
+using BeerHere.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace BeerHere.Infrastructure.Bars.Cache;
+
+/// <summary>
+/// Keeps places in the database, one map tile at a time. A tile is downloaded from OpenStreetMap once
+/// and then served from the database (milliseconds) until it gets old.
+/// Singleton: downloads of the same tile are shared between all users.
+/// </summary>
+public sealed class BarTileCache(
+    IServiceScopeFactory scopes,
+    TimeProvider clock,
+    IOptions<OsmOptions> options,
+    ILogger<BarTileCache> logger)
+{
+    public const double TileLatDegrees = 0.03;
+    public const double TileLonDegrees = 0.06;
+    public const int MaxTilesPerRequest = 12;
+
+    private readonly OsmOptions _o = options.Value;
+    private readonly ConcurrentDictionary<string, Task> _inFlight = new();
+    private readonly SemaphoreSlim _downloadSlots = new(2, 2); // be gentle with the public servers
+
+    public readonly record struct Tile(int LatIndex, int LonIndex)
+    {
+        public string Key => $"{LatIndex}:{LonIndex}";
+
+        public GeoBounds Bounds => new(
+            Math.Max(-90, LatIndex * TileLatDegrees), Math.Max(-180, LonIndex * TileLonDegrees),
+            Math.Min(90, (LatIndex + 1) * TileLatDegrees), Math.Min(180, (LonIndex + 1) * TileLonDegrees));
+    }
+
+    public static IReadOnlyList<Tile> TilesFor(GeoBounds b)
+    {
+        var lat0 = (int)Math.Floor(b.South / TileLatDegrees);
+        var lat1 = (int)Math.Floor(b.North / TileLatDegrees);
+        var lon0 = (int)Math.Floor(b.West / TileLonDegrees);
+        var lon1 = (int)Math.Floor(b.East / TileLonDegrees);
+
+        var count = (long)(lat1 - lat0 + 1) * (lon1 - lon0 + 1);
+        if (count > MaxTilesPerRequest) throw new DomainException("Zooma in för att se barer.");
+
+        var tiles = new List<Tile>();
+        for (var la = lat0; la <= lat1; la++)
+            for (var lo = lon0; lo <= lon1; lo++)
+                tiles.Add(new Tile(la, lo));
+        return tiles;
+    }
+
+    /// <summary>Returns the places in the area, downloading any tiles that are missing.</summary>
+    public async Task<IReadOnlyList<BarInfo>> GetAsync(GeoBounds bounds, CancellationToken ct)
+    {
+        var tiles = TilesFor(bounds);
+        var tasks = tiles.Select(t => EnsureAsync(t, ct)).ToList();
+
+        try { await Task.WhenAll(tasks); }
+        catch when (!ct.IsCancellationRequested)
+        {
+            // Some tile failed. Serve whatever we have; only fail if there is nothing at all.
+            var anyOk = tasks.Any(t => t.IsCompletedSuccessfully);
+            var anyData = await HasAnyDataAsync(tiles, ct);
+            if (!anyOk && !anyData)
+                throw tasks.Select(t => t.Exception?.GetBaseException()).OfType<BarSearchUnavailableException>().FirstOrDefault()
+                      ?? new BarSearchUnavailableException("Kartservern svarar inte just nu. Försök igen om en stund.");
+        }
+
+        return await ReadAsync(bounds, ct);
+    }
+
+    /// <summary>Makes sure the tile is downloaded and fresh. Stale tiles are served as-is while refreshing fails.</summary>
+    public Task EnsureAsync(Tile tile, CancellationToken ct)
+    {
+        var task = _inFlight.GetOrAdd(tile.Key, _ => RunDownloadAsync(tile));
+        return task.WaitAsync(ct);
+    }
+
+    private async Task RunDownloadAsync(Tile tile)
+    {
+        await Task.Yield(); // let GetOrAdd store this task before it can finish and remove itself
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var existing = await db.CachedBarTiles.AsNoTracking().FirstOrDefaultAsync(t => t.TileKey == tile.Key);
+            var now = clock.GetUtcNow();
+            if (existing is not null && now - existing.FetchedAt < _o.TileMaxAge) return;
+
+            try
+            {
+                await _downloadSlots.WaitAsync();
+                IReadOnlyList<BarInfo> bars;
+                try
+                {
+                    var remote = scope.ServiceProvider.GetRequiredService<OsmBarFinder>();
+                    bars = await remote.DownloadBoundsAsync(tile.Bounds, 2000, CancellationToken.None);
+                }
+                finally { _downloadSlots.Release(); }
+
+                await StoreAsync(db, tile, bars, now);
+                logger.LogInformation("Cached {Count} places for tile {Tile}", bars.Count, tile.Key);
+            }
+            catch (BarSearchUnavailableException) when (existing is not null)
+            {
+                logger.LogWarning("Could not refresh tile {Tile}; serving stale data", tile.Key);
+            }
+        }
+        finally
+        {
+            _inFlight.TryRemove(tile.Key, out _);
+        }
+    }
+
+    private static async Task StoreAsync(AppDbContext db, Tile tile, IReadOnlyList<BarInfo> bars, DateTimeOffset now)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.CachedBars.Where(b => b.TileKey == tile.Key).ExecuteDeleteAsync();
+
+        // A place that straddles two tiles (way centre) appears once: keep it under the tile that contains its position.
+        var inTile = bars
+            .Where(b => TileOf(b.Position) == tile)
+            .DistinctBy(b => b.ExternalId)
+            .Select(b => new CachedBar
+            {
+                ExternalId = b.ExternalId, TileKey = tile.Key, Name = b.Name, Kind = b.Kind, Address = b.Address,
+                Latitude = b.Position.Latitude, Longitude = b.Position.Longitude, BeerFocused = b.BeerFocused,
+                OpeningHours = b.OpeningHours, Website = b.Website,
+            }).ToList();
+
+        // Drop rows with the same id stored under a neighbouring tile earlier.
+        var ids = inTile.Select(b => b.ExternalId).ToList();
+        await db.CachedBars.Where(b => ids.Contains(b.ExternalId)).ExecuteDeleteAsync();
+        db.CachedBars.AddRange(inTile);
+
+        var row = await db.CachedBarTiles.FirstOrDefaultAsync(t => t.TileKey == tile.Key);
+        if (row is null) db.CachedBarTiles.Add(row = new CachedBarTile { TileKey = tile.Key });
+        row.FetchedAt = now;
+        row.BarCount = inTile.Count;
+
+        await db.SaveChangesAsync();
+        await tx.CommitAsync();
+    }
+
+    private static Tile TileOf(GeoPosition p) =>
+        new((int)Math.Floor(p.Latitude / TileLatDegrees), (int)Math.Floor(p.Longitude / TileLonDegrees));
+
+    private async Task<bool> HasAnyDataAsync(IReadOnlyList<Tile> tiles, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var keys = tiles.Select(t => t.Key).ToList();
+        return await db.CachedBarTiles.AnyAsync(t => keys.Contains(t.TileKey), ct);
+    }
+
+    private async Task<IReadOnlyList<BarInfo>> ReadAsync(GeoBounds b, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rows = await db.CachedBars.AsNoTracking()
+            .Where(x => x.Latitude >= b.South && x.Latitude <= b.North && x.Longitude >= b.West && x.Longitude <= b.East)
+            .ToListAsync(ct);
+
+        return rows.Select(x => new BarInfo(
+            x.ExternalId, x.Name, x.Kind, x.Address, new GeoPosition(x.Latitude, x.Longitude),
+            x.BeerFocused, x.OpeningHours, x.Website)).ToList();
+    }
+}

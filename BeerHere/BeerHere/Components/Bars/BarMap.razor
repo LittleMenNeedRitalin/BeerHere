@@ -1,0 +1,316 @@
+@using BeerHere.Application.Bars
+@using BeerHere.Application.Pings
+@using BeerHere.Domain.Pings
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@implements IAsyncDisposable
+@inject BarService BarService
+@inject PingService PingService
+@inject CurrentUser CurrentUser
+@inject TimeProvider Clock
+@inject IJSRuntime JS
+
+<div class="mapview">
+    <div id="@MapId" class="mapview__map"></div>
+
+    <div class="mapview__top">
+        <div class="searchbar">
+            <span aria-hidden="true">🔎</span>
+            <input type="search" placeholder="Sök område, t.ex. Vasastan" aria-label="Sök område"
+                   @bind="area" @bind:event="oninput" @onkeydown="OnSearchKey" />
+            @if (area.Length > 0)
+            {
+                <button type="button" class="sm" @onclick="SearchAreaAsync" disabled="@searching">Gå</button>
+            }
+        </div>
+        <div class="chips-row">
+            <button type="button" class="filterchip @(!beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(false)">Alla ställen</button>
+            <button type="button" class="filterchip @(beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(true)">🍺 Bara öl</button>
+        </div>
+    </div>
+
+    <button type="button" class="mapview__locate" @onclick="LocateAsync" aria-label="Visa min position" title="Min position">📍</button>
+
+    @if (status is not null && selected is null)
+    {
+        <div class="mapview__status @(error ? "mapview__status--err" : "")" role="status">
+            @status
+            @if (error)
+            {
+                <button type="button" class="sm secondary" @onclick="RetryAsync">Försök igen</button>
+            }
+        </div>
+    }
+
+    @if (toast is not null)
+    {
+        <div class="mapview__toast toast toast--ok" role="status">@toast</div>
+    }
+
+    @if (selected is { } bar)
+    {
+        <section class="sheet" aria-label="@bar.Name">
+            <button type="button" class="sheet__close" @onclick="CloseSheetAsync" aria-label="Stäng">✕</button>
+            <h2 class="sheet__title">@bar.Name @if (bar.BeerFocused) { <span class="badge">Öl</span> }</h2>
+            <div class="muted">@KindLabel(bar.Kind)@(bar.Address is null ? "" : " · " + bar.Address)</div>
+            @if (bar.OpeningHours is not null) { <div class="muted small">🕒 @bar.OpeningHours</div> }
+            @if (bar.Website is not null) { <div class="small"><a href="@bar.Website" target="_blank" rel="noopener noreferrer">Webbplats ↗</a></div> }
+
+            <EditForm Model="form" OnValidSubmit="SendPingAsync" class="sheet__form">
+                <DataAnnotationsValidator />
+                <div class="sheet__grid">
+                    <div>
+                        <label for="sheet-when">När?</label>
+                        <InputDate id="sheet-when" Type="InputDateType.DateTimeLocal" @bind-Value="form.When" />
+                        <ValidationMessage For="() => form.When" />
+                    </div>
+                    <div>
+                        <label for="sheet-msg">Meddelande</label>
+                        <InputText id="sheet-msg" @bind-Value="form.Message" maxlength="280" placeholder="Är någon sugen?" />
+                    </div>
+                </div>
+                @if (formError is not null) { <div class="toast toast--err" role="alert">@formError</div> }
+                <button type="submit" class="sheet__send" disabled="@sending">🍻 Pinga mina vänner hit</button>
+            </EditForm>
+        </section>
+    }
+</div>
+
+@code {
+    private const string MapId = "bar-map";
+    private const int DefaultZoom = 15;
+    private const double MinFetchZoom = 13;
+
+    private string area = "";
+    private bool beerOnly;
+    private bool searching;
+    private string? status = "Laddar karta…";
+    private bool error;
+    private string? toast;
+    private string? formError;
+    private bool sending;
+
+    private IReadOnlyList<BarInfo> bars = [];
+    private BarInfo? selected;
+    private readonly PingForm form = new();
+
+    private (double s, double w, double n, double e, double zoom)? lastViewport;
+    private CancellationTokenSource? loadCts;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<BarMap>? self;
+    private bool disposed;
+
+    protected override void OnInitialized()
+    {
+        self = DotNetObjectReference.Create(this);
+        ResetForm();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
+        // Starts on Södermalm, Stockholm. "📍" moves the map to the user's own position.
+        await module.InvokeVoidAsync("initView", MapId, new { lat = 59.3159, lon = 18.0779, zoom = DefaultZoom }, self);
+    }
+
+    // ---- Called from JavaScript ----
+
+    [JSInvokable]
+    public async Task OnViewportChanged(double south, double west, double north, double east, double zoom)
+    {
+        lastViewport = (south, west, north, east, zoom);
+        await LoadViewportAsync();
+    }
+
+    [JSInvokable]
+    public async Task OnBarClicked(string id)
+    {
+        if (bars.FirstOrDefault(b => b.ExternalId == id) is not { } bar) return;
+        selected = bar;
+        formError = null;
+        toast = null;
+        ResetForm();
+        await module!.InvokeVoidAsync("setSelected", MapId, id);
+        StateHasChanged();
+    }
+
+    // ---- Loading bars for the visible map area ----
+
+    private async Task LoadViewportAsync()
+    {
+        if (lastViewport is not { } v || disposed) return;
+
+        loadCts?.Cancel();
+        loadCts = new CancellationTokenSource();
+        var ct = loadCts.Token;
+
+        if (v.zoom < MinFetchZoom)
+        {
+            bars = [];
+            await PushBarsAsync();
+            status = "Zooma in för att se barer";
+            error = false;
+            StateHasChanged();
+            return;
+        }
+
+        status = "Söker barer…";
+        error = false;
+        StateHasChanged();
+        try
+        {
+            var found = await BarService.SearchInBoundsAsync(new GeoBounds(v.s, v.w, v.n, v.e), beerOnly, ct);
+            if (ct.IsCancellationRequested) return;
+            bars = found;
+            await PushBarsAsync();
+            status = found.Count == 0 ? "Inga barer här. Panorera eller zooma ut." : null;
+        }
+        catch (OperationCanceledException) { return; }
+        catch (DomainException ex) { status = ex.Message; error = false; }
+        catch (BarSearchUnavailableException ex) { status = ex.Message; error = true; }
+        StateHasChanged();
+    }
+
+    private async Task PushBarsAsync()
+    {
+        if (module is null || disposed) return;
+        // Keep the selected bar visible even if it scrolled out of the loaded set.
+        var list = bars.ToList();
+        if (selected is not null && list.All(b => b.ExternalId != selected.ExternalId)) list.Add(selected);
+        var points = list.Select(b => new { id = b.ExternalId, name = b.Name, lat = b.Position.Latitude, lon = b.Position.Longitude, beer = b.BeerFocused });
+        await module.InvokeVoidAsync("setBars", MapId, points, selected?.ExternalId);
+    }
+
+    private Task RetryAsync() => LoadViewportAsync();
+
+    private async Task SetBeerOnlyAsync(bool value)
+    {
+        if (beerOnly == value) return;
+        beerOnly = value;
+        await LoadViewportAsync();
+    }
+
+    // ---- Search & location ----
+
+    private async Task OnSearchKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SearchAreaAsync();
+    }
+
+    private async Task SearchAreaAsync()
+    {
+        if (searching || area.Trim().Length == 0) return;
+        searching = true;
+        status = "Söker område…";
+        error = false;
+        StateHasChanged();
+        try
+        {
+            var match = await BarService.FindAreaAsync(area);
+            if (match is null) status = $"Hittade inget område som heter \"{area.Trim()}\".";
+            else
+            {
+                status = null;
+                await module!.InvokeVoidAsync("flyTo", MapId, match.Center.Latitude, match.Center.Longitude, DefaultZoom);
+            }
+        }
+        catch (DomainException ex) { status = ex.Message; }
+        catch (BarSearchUnavailableException ex) { status = ex.Message; error = true; }
+        finally { searching = false; }
+    }
+
+    private async Task LocateAsync()
+    {
+        var pos = await module!.InvokeAsync<GeoPoint?>("getPosition");
+        if (pos is null)
+        {
+            status = "Kunde inte hämta din position. Tillåt platsåtkomst i webbläsaren.";
+            error = false;
+            return;
+        }
+        status = null;
+        await module.InvokeVoidAsync("showMe", MapId, pos.Lat, pos.Lon);
+        await module.InvokeVoidAsync("flyTo", MapId, pos.Lat, pos.Lon, 15);
+    }
+
+    // ---- Ping from the selected bar ----
+
+    private async Task CloseSheetAsync()
+    {
+        selected = null;
+        await module!.InvokeVoidAsync("setSelected", MapId, (string?)null);
+    }
+
+    private async Task SendPingAsync()
+    {
+        if (selected is not { } bar) return;
+        sending = true;
+        formError = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await PingService.CreateAsync(me, new CreatePingCommand(
+                bar.Name, bar.Address, AppTime.FromLocal(form.When), form.Message, PingAudience.Friends,
+                bar.Position.Latitude, bar.Position.Longitude, bar.ExternalId));
+
+            toast = $"Ping skickad: {bar.Name} 🍻";
+            await CloseSheetAsync();
+            _ = HideToastLaterAsync();
+        }
+        catch (DomainException ex) { formError = ex.Message; }
+        finally { sending = false; }
+    }
+
+    private async Task HideToastLaterAsync()
+    {
+        await Task.Delay(4000);
+        if (disposed) return;
+        toast = null;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void ResetForm()
+    {
+        var now = AppTime.NowLocal(Clock);
+        form.When = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(2);
+        form.Message = null;
+    }
+
+    private static string KindLabel(BarKind k) => k switch
+    {
+        BarKind.Pub => "Pub",
+        BarKind.Bar => "Bar",
+        BarKind.Biergarten => "Ölträdgård",
+        BarKind.Brewery => "Bryggeri",
+        BarKind.Restaurant => "Restaurang",
+        _ => "Ställe",
+    };
+
+    private sealed record GeoPoint(double Lat, double Lon);
+
+    private sealed class PingForm
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ange tid.")]
+        public DateTime When { get; set; }
+
+        public string? Message { get; set; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        disposed = true;
+        loadCts?.Cancel();
+        loadCts?.Dispose();
+        self?.Dispose();
+        if (module is not null)
+        {
+            try
+            {
+                await module.InvokeVoidAsync("disposeView", MapId);
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException) { }
+        }
+    }
+}

@@ -10,35 +10,41 @@
 
 <PageTitle>Registrera</PageTitle>
 
-<h1>Skapa konto</h1>
+<div class="auth">
+    <div class="page-head">
+        <h1>Skapa konto 🍺</h1>
+        <p>Det tar en halv minut. Du måste vara minst 18 år.</p>
+    </div>
 
-<div class="card">
-    <EditForm Model="Input" FormName="register" method="post" OnValidSubmit="RegisterAsync">
-        <DataAnnotationsValidator />
+    <div class="card">
+        <EditForm Model="Input" FormName="register" method="post" OnValidSubmit="RegisterAsync">
+            <DataAnnotationsValidator />
 
-        <label for="name">Visningsnamn</label>
-        <InputText id="name" @bind-Value="Input.DisplayName" maxlength="50" />
-        <ValidationMessage For="() => Input.DisplayName" />
+            <label for="name">Visningsnamn</label>
+            <InputText id="name" @bind-Value="Input.DisplayName" maxlength="50" autocomplete="nickname" />
+            <ValidationMessage For="() => Input.DisplayName" />
 
-        <label for="email">E-post</label>
-        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
-        <ValidationMessage For="() => Input.Email" />
+            <label for="email">E-post</label>
+            <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
+            <ValidationMessage For="() => Input.Email" />
 
-        <label for="dob">Födelsedatum</label>
-        <InputDate id="dob" @bind-Value="Input.DateOfBirth" />
-        <ValidationMessage For="() => Input.DateOfBirth" />
-        <small class="muted">Du måste vara minst 18 år.</small>
+            <label for="dob">Födelsedatum</label>
+            <InputDate id="dob" @bind-Value="Input.DateOfBirth" autocomplete="bday" />
+            <ValidationMessage For="() => Input.DateOfBirth" />
 
-        <label for="password">Lösenord (minst 8 tecken)</label>
-        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" />
-        <ValidationMessage For="() => Input.Password" />
+            <label for="password">Lösenord</label>
+            <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" />
+            <span class="field-hint">Minst 8 tecken.</span>
+            <ValidationMessage For="() => Input.Password" />
 
-        @foreach (var e in errors)
-        {
-            <p class="error">@e</p>
-        }
-        <p><button type="submit">Registrera</button></p>
-    </EditForm>
+            @foreach (var e in errors)
+            {
+                <div class="toast toast--err" role="alert">@e</div>
+            }
+            <button type="submit">Registrera</button>
+        </EditForm>
+    </div>
+    <p class="auth__alt">Har du redan ett konto? <a href="/login">Logga in</a></p>
 </div>
 
 @code {

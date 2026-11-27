@@ -1,3 +1,4 @@
+using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,9 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
     public Task<User?> GetAsync(UserId id, CancellationToken ct = default) =>
         db.DomainUsers.FirstOrDefaultAsync(u => u.Id == id, ct);
 
+    public async Task<IReadOnlyList<User>> GetManyAsync(IReadOnlyCollection<UserId> ids, CancellationToken ct = default) =>
+        ids.Count == 0 ? [] : await db.DomainUsers.Where(u => ids.Contains(u.Id)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<User>> SearchByNameAsync(string term, int take, CancellationToken ct = default)
     {
         var pattern = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
@@ -15,6 +19,24 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
             .Where(u => EF.Functions.Like(u.DisplayName, pattern, "\\"))
             .OrderBy(u => u.DisplayName)
             .Take(take)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<User>> ListOpenToRandomNearAsync(
+        GeoPosition center, double maxKm, DateTimeOffset freshSince, CancellationToken ct = default)
+    {
+        // Cheap bounding box in the database; exact distance is checked by the caller.
+        var dLat = maxKm / 111.0;
+        var dLon = maxKm / (111.0 * Math.Max(0.01, Math.Cos(center.Latitude * Math.PI / 180)));
+        double south = center.Latitude - dLat, north = center.Latitude + dLat;
+        double west = center.Longitude - dLon, east = center.Longitude + dLon;
+
+        return await db.DomainUsers.AsNoTracking()
+            .Where(u => u.OpenToRandom && !u.RandomPingsRestricted
+                        && u.PositionUpdatedAt != null && u.PositionUpdatedAt >= freshSince
+                        && u.LastKnownPosition != null
+                        && u.LastKnownPosition!.Latitude >= south && u.LastKnownPosition!.Latitude <= north
+                        && u.LastKnownPosition!.Longitude >= west && u.LastKnownPosition!.Longitude <= east)
             .ToListAsync(ct);
     }
 

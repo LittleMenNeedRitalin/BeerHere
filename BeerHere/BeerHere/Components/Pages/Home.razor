@@ -1,17 +1,38 @@
-﻿@page "/"
+@page "/"
 
-<PageTitle>BeerHere</PageTitle>
-
-<h1>Sugen på en öl? 🍺</h1>
+<PageTitle>BeerHere – Sugen på en öl?</PageTitle>
 
 <AuthorizeView>
     <Authorized>
-        <p>Hej @context.User.Identity?.Name! Hitta dina vänner och föreslå en bar.</p>
-        <a class="btn" href="/friends">Mina vänner</a>
+        <BarMap @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
     </Authorized>
     <NotAuthorized>
-        <p>Pinga dina vänner med plats, tid och bar. Ingen att dricka med? Föreslå det till andra BeerHere-användare i närheten.</p>
-        <a class="btn" href="/register">Kom igång</a>
-        <a href="/login">Jag har redan ett konto</a>
+        <section class="hero">
+            <span class="hero__glass" aria-hidden="true">🍺</span>
+            <h1>Sugen på en öl?</h1>
+            <p>Se alla barer på kartan, föreslå en plats och en tid, så pingar vi dina vänner. Ingen att dricka med? Då kan du fråga andra BeerHere-användare i närheten.</p>
+            <div class="hero__actions">
+                <a class="btn" href="/register">Kom igång</a>
+                <a class="btn btn--ghost" href="/login">Jag har redan ett konto</a>
+            </div>
+        </section>
+
+        <section class="features">
+            <div class="feature">
+                <span class="feature__icon">🗺️</span>
+                <h3>Karta över barer</h3>
+                <p>Pubar, bryggerier och ölrestauranger runt omkring dig, direkt på kartan.</p>
+            </div>
+            <div class="feature">
+                <span class="feature__icon">⏰</span>
+                <h3>Föreslå en tid</h3>
+                <p>Tryck på en bar, välj tid. Dina vänner svarar med ett tryck.</p>
+            </div>
+            <div class="feature">
+                <span class="feature__icon">🤝</span>
+                <h3>Aldrig ensam</h3>
+                <p>Ingen med dig? Öppna upp för att träffa andra ölsugna i närheten.</p>
+            </div>
+        </section>
     </NotAuthorized>
 </AuthorizeView>

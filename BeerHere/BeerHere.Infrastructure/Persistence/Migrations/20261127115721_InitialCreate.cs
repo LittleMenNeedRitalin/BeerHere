@@ -41,7 +41,7 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     PhoneNumber = table.Column<string>(type: "TEXT", nullable: true),
                     PhoneNumberConfirmed = table.Column<bool>(type: "INTEGER", nullable: false),
                     TwoFactorEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
-                    LockoutEnd = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    LockoutEnd = table.Column<long>(type: "INTEGER", nullable: true),
                     LockoutEnabled = table.Column<bool>(type: "INTEGER", nullable: false),
                     AccessFailedCount = table.Column<int>(type: "INTEGER", nullable: false)
                 },
@@ -58,7 +58,7 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     RequesterId = table.Column<Guid>(type: "TEXT", nullable: false),
                     AddresseeId = table.Column<Guid>(type: "TEXT", nullable: false),
                     Status = table.Column<string>(type: "TEXT", maxLength: 20, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: false)
+                    CreatedAt = table.Column<long>(type: "INTEGER", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -73,7 +73,7 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     DisplayName = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
                     DateOfBirth = table.Column<DateOnly>(type: "TEXT", nullable: false),
                     OpenToRandom = table.Column<bool>(type: "INTEGER", nullable: false),
-                    PositionUpdatedAt = table.Column<DateTimeOffset>(type: "TEXT", nullable: true),
+                    PositionUpdatedAt = table.Column<long>(type: "INTEGER", nullable: true),
                     LastKnownPosition_Latitude = table.Column<double>(type: "REAL", nullable: true),
                     LastKnownPosition_Longitude = table.Column<double>(type: "REAL", nullable: true)
                 },

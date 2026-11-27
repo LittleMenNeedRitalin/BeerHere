@@ -1,22 +1,27 @@
 ﻿@inherits LayoutComponentBase
 
 <header class="topbar">
-    <a href="/" class="brand">🍺 BeerHere</a>
+    <a href="/" class="brand"><span class="brand__logo">🍺</span> BeerHere</a>
+
     <AuthorizeView>
         <Authorized>
-            <nav>
-                <a href="/friends">Vänner</a>
+            <nav class="topnav" aria-label="Huvudmeny">
+                <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active">Karta</NavLink>
+                <NavLink href="/pings" ActiveClass="active">Pingar</NavLink>
+                <NavLink href="/friends" ActiveClass="active">Vänner</NavLink>
+            </nav>
+            <div class="topbar__right">
                 <form method="post" action="/logout">
                     <AntiforgeryToken />
-                    <button type="submit" class="link">Logga ut</button>
+                    <button type="submit" class="linkbtn">Logga ut</button>
                 </form>
-            </nav>
+            </div>
         </Authorized>
         <NotAuthorized>
-            <nav>
-                <a href="/login">Logga in</a>
-                <a href="/register">Registrera</a>
-            </nav>
+            <div class="topbar__right">
+                <a class="btn--ghost btn btn--sm" href="/login">Logga in</a>
+                <a class="btn btn--sm" href="/register">Registrera</a>
+            </div>
         </NotAuthorized>
     </AuthorizeView>
 </header>
@@ -24,6 +29,16 @@
 <main class="content">
     @Body
 </main>
+
+<AuthorizeView>
+    <Authorized>
+        <nav class="tabbar" aria-label="Huvudmeny">
+            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>🗺️</span><span>Karta</span></NavLink>
+            <NavLink href="/pings" ActiveClass="active"><span>🍻</span><span>Pingar</span></NavLink>
+            <NavLink href="/friends" ActiveClass="active"><span>👥</span><span>Vänner</span></NavLink>
+        </nav>
+    </Authorized>
+</AuthorizeView>
 
 <div id="blazor-error-ui" data-nosnippet>
     Något gick fel.

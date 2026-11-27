@@ -1,0 +1,136 @@
+using BeerHere.Application.Friends;
+using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Pings;
+using BeerHere.Domain.Safety;
+using BeerHere.Domain.SharedKernel;
+using BeerHere.Domain.Users;
+
+namespace BeerHere.Application.Pings;
+
+public sealed class PingService(
+    IPingRepository pings,
+    IFriendshipRepository friendships,
+    IUserRepository users,
+    ISafetyRepository safety,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock)
+{
+    /// <summary>Limit on pings to strangers per user and hour, so nobody can spam people nearby.</summary>
+    public const int MaxRandomPingsPerHour = 3;
+
+    public async Task<PingId> CreateAsync(UserId creator, CreatePingCommand command, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+
+        if (command.Audience is PingAudience.Random or PingAudience.FriendsAndRandom)
+            await EnsureMayPingStrangersAsync(creator, now, ct);
+
+        var ping = Ping.Create(
+            creator,
+            new Venue(command.VenueName, command.VenueAddress,
+                command is { VenueLatitude: { } lat, VenueLongitude: { } lon } ? new GeoPosition(lat, lon) : null,
+                command.VenueExternalId),
+            command.StartsAt,
+            command.Message,
+            command.Audience,
+            now);
+
+        await pings.AddAsync(ping, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        return ping.Id;
+    }
+
+    public async Task RespondAsync(UserId responder, PingId id, ResponseKind kind, CancellationToken ct = default)
+    {
+        var ping = await GetOrThrowAsync(id, ct);
+        await EnsureCanSeeAsync(ping, responder, ct);
+        ping.Respond(responder, kind, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task CancelAsync(UserId actor, PingId id, CancellationToken ct = default)
+    {
+        var ping = await GetOrThrowAsync(id, ct);
+        ping.Cancel(actor, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// What the user sees: their own active pings, pings from friends, and (if they opted in and shared a recent
+    /// position) pings from strangers at bars within their chosen distance. Blocked people never show up.
+    /// </summary>
+    public async Task<IReadOnlyList<PingView>> GetFeedAsync(UserId user, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var blocked = (await safety.ListBlockedEitherWayAsync(user, ct)).ToHashSet();
+        var friendIds = (await friendships.ListFriendIdsAsync(user, ct)).ToHashSet();
+
+        var creators = friendIds.Where(f => !blocked.Contains(f)).Append(user).ToList();
+        var visible = (await pings.ListActiveByCreatorsAsync(creators, now, ct))
+            .Where(p => p.CreatorId == user || p.SentToFriends)
+            .Select(p => (Ping: p, Origin: p.CreatorId == user ? PingOrigin.Mine : PingOrigin.Friend))
+            .ToList();
+
+        var viewer = await users.GetAsync(user, ct);
+        if (viewer is { OpenToRandom: true })
+        {
+            var seen = visible.Select(v => v.Ping.Id).ToHashSet();
+            var strangers = (await pings.ListActiveRandomAsync(now, ct))
+                .Where(p => !seen.Contains(p.Id)
+                            && p.CreatorId != user
+                            && !blocked.Contains(p.CreatorId)
+                            && !friendIds.Contains(p.CreatorId)
+                            && p.Venue.Position is { } venue && viewer.IsReachableForRandom(venue, now));
+            visible.AddRange(strangers.Select(p => (p, PingOrigin.Nearby)));
+        }
+
+        var ids = visible.Select(v => v.Ping.CreatorId)
+            .Concat(visible.SelectMany(v => v.Ping.Responses.Select(r => r.UserId)))
+            .Distinct().ToList();
+        var names = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id, u => u.DisplayName);
+        string Name(UserId id) => names.GetValueOrDefault(id, "Okänd");
+
+        return visible.OrderBy(v => v.Ping.StartsAt).Select(v =>
+        {
+            var p = v.Ping;
+            return new PingView(
+                p.Id, new UserSummary(p.CreatorId, Name(p.CreatorId)), v.Origin == PingOrigin.Mine, v.Origin,
+                p.Venue.Name, p.Venue.Address, p.Venue.Position?.Latitude, p.Venue.Position?.Longitude,
+                p.StartsAt, p.Message, p.Audience,
+                p.Responses.Where(r => r.Kind == ResponseKind.Going && !blocked.Contains(r.UserId)).Select(r => Name(r.UserId)).Order().ToList(),
+                p.Responses.Count(r => r.Kind == ResponseKind.Maybe && !blocked.Contains(r.UserId)),
+                p.ResponseOf(user));
+        }).ToList();
+    }
+
+    private async Task EnsureMayPingStrangersAsync(UserId creator, DateTimeOffset now, CancellationToken ct)
+    {
+        var user = await users.GetAsync(creator, ct) ?? throw new DomainException("Användaren finns inte.");
+
+        // Reciprocity: you can only ping strangers if strangers may ping you.
+        if (!user.OpenToRandom)
+            throw new DomainException("Slå på \"Öppen för slumpade pingar\" i inställningarna för att kunna pinga andra i närheten.");
+        if (user.RandomPingsRestricted)
+            throw new DomainException("Du kan inte skicka pingar till okända just nu, eftersom flera användare har rapporterat dig.");
+        if (await pings.CountRandomByCreatorSinceAsync(creator, now.AddHours(-1), ct) >= MaxRandomPingsPerHour)
+            throw new DomainException($"Du har redan skickat {MaxRandomPingsPerHour} pingar till okända den senaste timmen. Vänta en stund.");
+    }
+
+    private async Task EnsureCanSeeAsync(Ping ping, UserId user, CancellationToken ct)
+    {
+        const string denied = "Du har inte tillgång till den här pingen.";
+        if (await safety.IsBlockedEitherWayAsync(user, ping.CreatorId, ct)) throw new DomainException(denied);
+
+        if (ping.SentToFriends && (await friendships.ListFriendIdsAsync(user, ct)).Contains(ping.CreatorId)) return;
+
+        if (ping.SentToRandom && ping.Venue.Position is { } venue
+            && await users.GetAsync(user, ct) is { } viewer
+            && viewer.IsReachableForRandom(venue, clock.GetUtcNow()))
+            return;
+
+        throw new DomainException(denied);
+    }
+
+    private async Task<Ping> GetOrThrowAsync(PingId id, CancellationToken ct) =>
+        await pings.GetAsync(id, ct) ?? throw new DomainException("Pingen finns inte.");
+}

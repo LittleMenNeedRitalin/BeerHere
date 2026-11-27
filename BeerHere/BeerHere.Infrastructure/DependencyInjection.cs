@@ -1,5 +1,16 @@
 using BeerHere.Application.Abstractions;
+using BeerHere.Application.Bars;
+using BeerHere.Application.Events;
+using BeerHere.Application.Notifications;
+using BeerHere.Domain.Notifications;
+using BeerHere.Domain.Push;
+using BeerHere.Domain.Safety;
+using BeerHere.Infrastructure.Notifications;
+using BeerHere.Infrastructure.Bars;
+using BeerHere.Infrastructure.Bars.Cache;
+using Microsoft.Extensions.Options;
 using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Pings;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 using BeerHere.Infrastructure.Identity;
@@ -31,9 +42,29 @@ public static class DependencyInjection
             .AddSignInManager()
             .AddDefaultTokenProviders();
 
-        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<AppDbContext>());
+        services.Configure<OsmOptions>(configuration.GetSection(OsmOptions.SectionName));
+        services.AddMemoryCache();
+        services.AddHttpClient<OsmBarFinder>((sp, client) =>
+        {
+            client.Timeout = Timeout.InfiniteTimeSpan; // per-attempt timeouts are applied in OsmBarFinder
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(sp.GetRequiredService<IOptions<OsmOptions>>().Value.UserAgent);
+        });
+
+        services.AddSingleton<BarTileCache>();
+        services.AddScoped<IBarFinder, CachedBarFinder>();
+        services.AddHostedService<BarSeedService>();
+
+        services.Configure<WebPushOptions>(configuration.GetSection(WebPushOptions.SectionName));
+        services.AddSingleton<IPushSender, WebPushSender>();
+        services.AddSingleton<IRealtimeHub, InProcessRealtimeHub>();
+        services.AddScoped<IDomainEventDispatcher, DomainEventDispatcher>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+        services.AddScoped<ISafetyRepository, SafetyRepository>();
+        services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();
+        services.AddScoped<IPingRepository, PingRepository>();
         services.AddScoped<IAccountService, AccountService>();
         return services;
     }

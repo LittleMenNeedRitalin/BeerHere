@@ -1,0 +1,35 @@
+using BeerHere.Domain.Notifications;
+using BeerHere.Domain.Users;
+
+namespace BeerHere.Application.Notifications;
+
+public sealed record NotificationDto(
+    NotificationId Id,
+    NotificationKind Kind,
+    string Title,
+    string Body,
+    string Link,
+    DateTimeOffset CreatedAt,
+    bool IsRead);
+
+/// <summary>Delivers notifications instantly to users that are online right now (implemented in-process / SignalR).</summary>
+public interface IRealtimeHub
+{
+    void Publish(UserId user, NotificationDto notification);
+
+    /// <summary>Calls <paramref name="onNotification"/> for each notification to the user until disposed.</summary>
+    IDisposable Subscribe(UserId user, Func<NotificationDto, Task> onNotification);
+}
+
+public sealed record PushTarget(string Endpoint, string P256dh, string Auth);
+public sealed record PushPayload(string Title, string Body, string Url);
+public enum PushResult { Delivered, Gone, Failed }
+
+/// <summary>Sends web-push messages to a browser, also when the app is closed.</summary>
+public interface IPushSender
+{
+    /// <summary>The VAPID public key browsers need to subscribe. Null if push is not configured.</summary>
+    string? PublicKey { get; }
+
+    Task<PushResult> SendAsync(PushTarget target, PushPayload payload, CancellationToken ct = default);
+}

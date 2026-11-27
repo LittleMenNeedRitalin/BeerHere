@@ -20,6 +20,11 @@ public sealed record GeoPosition
         Longitude = longitude;
     }
 
+    /// <summary>Rounds to a grid (in degrees) so a stored position only reveals roughly where someone is.</summary>
+    public GeoPosition Coarsen(double gridDegrees) => new(
+        Math.Round(Latitude / gridDegrees) * gridDegrees,
+        Math.Round(Longitude / gridDegrees) * gridDegrees);
+
     /// <summary>Haversine distance in kilometres.</summary>
     public double DistanceKmTo(GeoPosition other)
     {
