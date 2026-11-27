@@ -1,10 +1,11 @@
 name: CI
 
-# Builds the solution and runs all tests. Also used by the deploy workflow, so nothing is
-# deployed unless the tests pass.
+# Builds the solution and runs all tests.
+#  - pull requests and pushes to other branches: runs here
+#  - pushes to master: run by the Deploy workflow (which calls this one), so tests are not run twice
 on:
   push:
-    branches: [master]
+    branches-ignore: [master]
   pull_request:
     branches: [master]
   workflow_call:
@@ -12,9 +13,12 @@ on:
 permissions:
   contents: read
 
+# github.workflow is the *calling* workflow's name when this file is called by Deploy, so a CI run
+# started by a push and the one called from Deploy never share a group (which made them cancel each other).
+# Only newer pull request runs cancel older ones; runs that are part of a deployment are never cancelled.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
