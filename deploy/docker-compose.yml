@@ -4,6 +4,8 @@ services:
   app:
     image: ${BEERHERE_IMAGE:-ghcr.io/littlemenneedritalin/beerhere:latest}
     restart: unless-stopped
+    # 0 = no limit. On a 1 GB server set APP_MEM_LIMIT=450m in .env: .NET then keeps its heap within the limit.
+    mem_limit: ${APP_MEM_LIMIT:-0}
     environment:
       WebPush__PublicKey: ${WEBPUSH_PUBLIC_KEY}
       WebPush__PrivateKey: ${WEBPUSH_PRIVATE_KEY}
