@@ -15,7 +15,16 @@ COPY BeerHere/BeerHere.Infrastructure/BeerHere.Infrastructure.csproj BeerHere/Be
 RUN dotnet restore BeerHere/BeerHere/BeerHere.csproj
 
 COPY BeerHere/ BeerHere/
-RUN dotnet publish BeerHere/BeerHere/BeerHere.csproj --configuration Release --no-restore --output /app
+# No --no-restore: packages are resolved again in the same step as the publish (cheap, they are cached above).
+RUN dotnet publish BeerHere/BeerHere/BeerHere.csproj --configuration Release --output /app
+
+# Without blazor.web.js no interactive page works (map, friends search, ...) but the site still starts,
+# so fail the build loudly instead of shipping a half-working image.
+RUN test -f /app/wwwroot/_framework/blazor.web.js || { \
+      echo "ERROR: blazor.web.js is missing from the publish output."; \
+      echo "--- /app/wwwroot/_framework:"; ls -la /app/wwwroot/_framework; \
+      echo "--- SDK:"; dotnet --version; dotnet --list-runtimes; \
+      exit 1; }
 
 # Empty data folder owned by the app's user (1654 is the non-root user in the .NET images).
 RUN mkdir -p /data/keys && chown -R 1654:1654 /data

@@ -39,3 +39,13 @@ jobs:
 
       - name: Test
         run: dotnet test BeerHere.slnx --configuration Release --no-build --verbosity normal
+
+      # The site starts without this script but no interactive page works (map, friends search, ...),
+      # so check that the published output contains it.
+      - name: Check the published output
+        run: |
+          dotnet --version
+          dotnet publish BeerHere/BeerHere/BeerHere.csproj --configuration Release --output ./publish-check
+          echo "--- _framework:"
+          ls publish-check/wwwroot/_framework | grep -i '^blazor' || true
+          test -f publish-check/wwwroot/_framework/blazor.web.js
