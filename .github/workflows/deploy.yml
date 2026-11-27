@@ -1,0 +1,77 @@
+name: Deploy
+
+# Runs the tests, publishes the app and deploys it to Azure App Service.
+# Nothing is deployed until the repository variable AZURE_WEBAPP_NAME is set (see DEPLOY.md).
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never run two deployments at once, and never cancel one halfway through.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: test
+    if: ${{ vars.AZURE_WEBAPP_NAME != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish
+        run: dotnet publish BeerHere/BeerHere/BeerHere.csproj --configuration Release --output ./publish
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beerhere-app
+          path: ./publish
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Add required reviewers to this environment in GitHub (Settings > Environments) for manual approval.
+    environment:
+      name: production
+      url: https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: beerhere-app
+          path: ./publish
+
+      - name: Deploy to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: ./publish
+
+      - name: Check that the new version is running
+        run: |
+          url="https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/healthz"
+          for attempt in $(seq 1 12); do
+            if curl --silent --fail --max-time 20 "$url" | grep -q '^ok$'; then
+              echo "Healthy after attempt $attempt"
+              exit 0
+            fi
+            echo "Attempt $attempt: not ready yet, waiting..."
+            sleep 15
+          done
+          echo "The app did not become healthy at $url"
+          exit 1

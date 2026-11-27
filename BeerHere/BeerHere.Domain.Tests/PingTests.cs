@@ -11,7 +11,7 @@ public class PingTests
     private readonly UserId _friend = UserId.New();
 
     private Ping NewPing(DateTimeOffset? startsAt = null, PingAudience audience = PingAudience.Friends) =>
-        Ping.Create(_creator, new Venue("Pub Anchor"), startsAt ?? Now.AddHours(2), "Öl?", audience, Now);
+        Ping.Create(_creator, new Venue("Pub Anchor", null, new GeoPosition(59.31, 18.07)), startsAt ?? Now.AddHours(2), "Öl?", audience, Now);
 
     [Fact]
     public void Create_raises_event_and_is_active()
@@ -19,6 +19,17 @@ public class PingTests
         var p = NewPing();
         Assert.True(p.IsActive(Now));
         Assert.Single(p.DomainEvents.OfType<PingCreated>());
+    }
+
+    [Fact]
+    public void Random_audience_requires_a_venue_position()
+    {
+        Assert.Throws<DomainException>(() =>
+            Ping.Create(_creator, new Venue("Pub"), Now.AddHours(1), null, PingAudience.Random, Now));
+        Assert.Throws<DomainException>(() =>
+            Ping.Create(_creator, new Venue("Pub"), Now.AddHours(1), null, PingAudience.FriendsAndRandom, Now));
+        // Friends only: a free-text venue without position is fine.
+        Assert.NotNull(Ping.Create(_creator, new Venue("Pub"), Now.AddHours(1), null, PingAudience.Friends, Now));
     }
 
     [Fact]

@@ -17,6 +17,7 @@ using BeerHere.Infrastructure.Identity;
 using BeerHere.Infrastructure.Persistence;
 using BeerHere.Infrastructure.Persistence.Repositories;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,7 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Default") ?? "Data Source=beerhere.db";
+        EnsureSqliteDirectoryExists(connectionString);
         services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
 
         services.AddIdentityCore<ApplicationUser>(o =>
@@ -67,5 +69,16 @@ public static class DependencyInjection
         services.AddScoped<IPingRepository, PingRepository>();
         services.AddScoped<IAccountService, AccountService>();
         return services;
+    }
+
+    /// <summary>SQLite creates the file but not its folder, e.g. /home/data on the hosting server.</summary>
+    private static void EnsureSqliteDirectoryExists(string connectionString)
+    {
+        var dataSource = new SqliteConnectionStringBuilder(connectionString).DataSource;
+        if (string.IsNullOrWhiteSpace(dataSource) || dataSource.StartsWith(':') || dataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        if (Path.GetDirectoryName(Path.GetFullPath(dataSource)) is { Length: > 0 } directory)
+            Directory.CreateDirectory(directory);
     }
 }

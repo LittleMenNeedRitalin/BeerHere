@@ -57,6 +57,7 @@ public sealed class BarTileCacheTests : IAsyncLifetime
 
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.None));
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(new TestHostEnvironment());
         services.AddApplication();
         services.AddInfrastructure(config);
         services.Configure<OsmOptions>(o =>

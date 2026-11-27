@@ -26,6 +26,7 @@ public sealed class PingFlowTests : IAsyncLifetime
             .Build();
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
+        services.AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(new TestHostEnvironment());
         services.AddApplication();
         services.AddInfrastructure(config);
         _root = services.BuildServiceProvider();

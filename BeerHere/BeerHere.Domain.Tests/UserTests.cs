@@ -47,7 +47,7 @@ public class UserTests
         var user = User.Register(UserId.New(), "Kalle", new DateOnly(2000, 1, 1), Today);
         var now = DateTimeOffset.UtcNow;
         user.UpdatePosition(new GeoPosition(59.33, 18.06), now);
-        Assert.Equal(59.33, user.LastKnownPosition!.Latitude);
+        Assert.InRange(user.LastKnownPosition!.Latitude, 59.33 - User.PositionGridDegrees, 59.33 + User.PositionGridDegrees);
         Assert.Equal(now, user.PositionUpdatedAt);
     }
 }

@@ -36,11 +36,17 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Apply database migrations at start-up (default on). Fine for a single instance with SQLite;
+// set Database:MigrateOnStartup=false if you run several instances or move to a server database.
+if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
 if (app.Environment.IsDevelopment())
 {
     app.UseWebAssemblyDebugging();
-    using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 else
 {
@@ -55,6 +61,9 @@ app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapStaticAssets();
+
+// For the host's health check (used by the deployment workflow to verify the new version started).
+app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
 
 app.MapPost("/logout", async ([FromServices] SignInManager<ApplicationUser> signInManager, [FromForm] string? returnUrl) =>
 {
