@@ -1,0 +1,79 @@
+@page "/register"
+@using System.ComponentModel.DataAnnotations
+@using BeerHere.Application.Abstractions
+@using BeerHere.Infrastructure.Identity
+@using Microsoft.AspNetCore.Identity
+@inject IAccountService Accounts
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Navigation
+
+<PageTitle>Registrera</PageTitle>
+
+<h1>Skapa konto</h1>
+
+<div class="card">
+    <EditForm Model="Input" FormName="register" method="post" OnValidSubmit="RegisterAsync">
+        <DataAnnotationsValidator />
+
+        <label for="name">Visningsnamn</label>
+        <InputText id="name" @bind-Value="Input.DisplayName" maxlength="50" />
+        <ValidationMessage For="() => Input.DisplayName" />
+
+        <label for="email">E-post</label>
+        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
+        <ValidationMessage For="() => Input.Email" />
+
+        <label for="dob">Födelsedatum</label>
+        <InputDate id="dob" @bind-Value="Input.DateOfBirth" />
+        <ValidationMessage For="() => Input.DateOfBirth" />
+        <small class="muted">Du måste vara minst 18 år.</small>
+
+        <label for="password">Lösenord (minst 8 tecken)</label>
+        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="new-password" />
+        <ValidationMessage For="() => Input.Password" />
+
+        @foreach (var e in errors)
+        {
+            <p class="error">@e</p>
+        }
+        <p><button type="submit">Registrera</button></p>
+    </EditForm>
+</div>
+
+@code {
+    [SupplyParameterFromForm] private RegisterModel Input { get; set; } = new();
+
+    private IReadOnlyList<string> errors = [];
+
+    private async Task RegisterAsync()
+    {
+        var result = await Accounts.RegisterAsync(new RegisterAccountCommand(
+            Input.Email, Input.Password, Input.DisplayName, DateOnly.FromDateTime(Input.DateOfBirth!.Value)));
+
+        if (!result.Succeeded)
+        {
+            errors = result.Errors;
+            return;
+        }
+
+        var user = await UserManager.FindByIdAsync(result.UserId!.Value.ToString());
+        await SignInManager.SignInAsync(user!, isPersistent: true);
+        Navigation.NavigateTo("/friends", forceLoad: true);
+    }
+
+    private sealed class RegisterModel
+    {
+        [Required(ErrorMessage = "Ange ett visningsnamn."), StringLength(50)]
+        public string DisplayName { get; set; } = "";
+
+        [Required(ErrorMessage = "Ange e-post."), EmailAddress(ErrorMessage = "Ogiltig e-post.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Ange födelsedatum.")]
+        public DateTime? DateOfBirth { get; set; }
+
+        [Required(ErrorMessage = "Ange lösenord."), MinLength(8, ErrorMessage = "Minst 8 tecken.")]
+        public string Password { get; set; } = "";
+    }
+}

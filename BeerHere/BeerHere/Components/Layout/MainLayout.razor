@@ -1,0 +1,32 @@
+﻿@inherits LayoutComponentBase
+
+<header class="topbar">
+    <a href="/" class="brand">🍺 BeerHere</a>
+    <AuthorizeView>
+        <Authorized>
+            <nav>
+                <a href="/friends">Vänner</a>
+                <form method="post" action="/logout">
+                    <AntiforgeryToken />
+                    <button type="submit" class="link">Logga ut</button>
+                </form>
+            </nav>
+        </Authorized>
+        <NotAuthorized>
+            <nav>
+                <a href="/login">Logga in</a>
+                <a href="/register">Registrera</a>
+            </nav>
+        </NotAuthorized>
+    </AuthorizeView>
+</header>
+
+<main class="content">
+    @Body
+</main>
+
+<div id="blazor-error-ui" data-nosnippet>
+    Något gick fel.
+    <a href="." class="reload">Ladda om</a>
+    <span class="dismiss">🗙</span>
+</div>

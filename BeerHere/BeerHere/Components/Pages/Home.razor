@@ -1,0 +1,17 @@
+﻿@page "/"
+
+<PageTitle>BeerHere</PageTitle>
+
+<h1>Sugen på en öl? 🍺</h1>
+
+<AuthorizeView>
+    <Authorized>
+        <p>Hej @context.User.Identity?.Name! Hitta dina vänner och föreslå en bar.</p>
+        <a class="btn" href="/friends">Mina vänner</a>
+    </Authorized>
+    <NotAuthorized>
+        <p>Pinga dina vänner med plats, tid och bar. Ingen att dricka med? Föreslå det till andra BeerHere-användare i närheten.</p>
+        <a class="btn" href="/register">Kom igång</a>
+        <a href="/login">Jag har redan ett konto</a>
+    </NotAuthorized>
+</AuthorizeView>

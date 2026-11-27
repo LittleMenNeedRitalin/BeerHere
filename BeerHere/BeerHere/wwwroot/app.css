@@ -1,0 +1,76 @@
+:root {
+    --amber: #f5a623;
+    --amber-dark: #c77d0a;
+    --bg: #fffaf0;
+    --ink: #2b2118;
+    --muted: #7a6a58;
+    --card: #ffffff;
+    --danger: #b3261e;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+}
+
+a { color: var(--amber-dark); }
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .75rem 1rem;
+    background: var(--amber);
+}
+.topbar a, .topbar .link { color: var(--ink); text-decoration: none; font-weight: 600; }
+.topbar .brand { font-size: 1.25rem; }
+.topbar nav { display: flex; gap: 1rem; align-items: center; }
+.topbar form { margin: 0; }
+
+.content { max-width: 40rem; margin: 0 auto; padding: 1rem; }
+
+.card {
+    background: var(--card);
+    border-radius: .75rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.1);
+}
+
+label { display: block; font-weight: 600; margin: .75rem 0 .25rem; }
+input[type=text], input[type=email], input[type=password], input[type=date], input[type=search] {
+    width: 100%;
+    padding: .6rem .75rem;
+    border: 1px solid #d8c9b2;
+    border-radius: .5rem;
+    font: inherit;
+}
+
+button, .btn {
+    background: var(--amber);
+    color: var(--ink);
+    border: 0;
+    border-radius: .5rem;
+    padding: .55rem 1rem;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+button.secondary { background: #eadfcb; }
+button.danger { background: var(--danger); color: #fff; }
+button.link { background: none; padding: 0; }
+button:disabled { opacity: .6; cursor: default; }
+
+.row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem 0; border-bottom: 1px solid #f0e6d4; }
+.row:last-child { border-bottom: 0; }
+.actions { display: flex; gap: .5rem; }
+
+.muted { color: var(--muted); }
+.validation-message, .error { color: var(--danger); }
+.success { color: #1b6e2e; }
+
+#blazor-error-ui { display: none; }

@@ -1,0 +1,124 @@
+@page "/friends"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using BeerHere.Application.Friends
+@using BeerHere.Domain.Friendships
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@using Microsoft.AspNetCore.Authorization
+@inject FriendshipService Friendships
+@inject CurrentUser CurrentUser
+
+<PageTitle>Vänner</PageTitle>
+
+<h1>Vänner</h1>
+
+@if (message is not null)
+{
+    <p class="@(isError ? "error" : "success")" role="status">@message</p>
+}
+
+<section class="card">
+    <h2>Hitta vänner</h2>
+    <input type="search" placeholder="Sök på namn…" @bind="term" @bind:event="oninput" @onkeyup="SearchAsync" />
+    @foreach (var u in results)
+    {
+        <div class="row">
+            <span>@u.DisplayName</span>
+            <button @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
+        </div>
+    }
+    @if (term.Trim().Length >= 2 && results.Count == 0)
+    {
+        <p class="muted">Inga träffar.</p>
+    }
+</section>
+
+@if (overview is null)
+{
+    <p>Laddar…</p>
+}
+else
+{
+    @if (overview.Incoming.Count > 0)
+    {
+        <section class="card">
+            <h2>Förfrågningar</h2>
+            @foreach (var r in overview.Incoming)
+            {
+                <div class="row">
+                    <span>@r.From.DisplayName</span>
+                    <span class="actions">
+                        <button @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
+                        <button class="secondary" @onclick="() => DeclineAsync(r.Id)">Neka</button>
+                    </span>
+                </div>
+            }
+        </section>
+    }
+
+    <section class="card">
+        <h2>Mina vänner (@overview.Friends.Count)</h2>
+        @foreach (var f in overview.Friends)
+        {
+            <div class="row"><span>@f.DisplayName</span></div>
+        }
+        @if (overview.Friends.Count == 0)
+        {
+            <p class="muted">Inga vänner ännu. Sök upp någon ovan.</p>
+        }
+    </section>
+
+    @if (overview.Outgoing.Count > 0)
+    {
+        <section class="card">
+            <h2>Skickade förfrågningar</h2>
+            @foreach (var o in overview.Outgoing)
+            {
+                <div class="row"><span>@o.DisplayName</span><span class="muted">Väntar</span></div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private FriendsOverview? overview;
+    private IReadOnlyList<UserSummary> results = [];
+    private string term = "";
+    private string? message;
+    private bool isError;
+
+    protected override Task OnInitializedAsync() => RefreshAsync();
+
+    private async Task RefreshAsync() =>
+        overview = await Friendships.GetOverviewAsync(await CurrentUser.RequireIdAsync());
+
+    private async Task SearchAsync() =>
+        results = await Friendships.SearchUsersAsync(await CurrentUser.RequireIdAsync(), term);
+
+    private Task SendRequestAsync(UserId addressee) =>
+        RunAsync(async me => await Friendships.SendRequestAsync(me, addressee), "Förfrågan skickad.");
+
+    private Task AcceptAsync(FriendshipId id) =>
+        RunAsync(async me => await Friendships.AcceptAsync(me, id), "Ni är nu vänner!");
+
+    private Task DeclineAsync(FriendshipId id) =>
+        RunAsync(async me => await Friendships.DeclineAsync(me, id), "Förfrågan nekad.");
+
+    private async Task RunAsync(Func<UserId, Task> action, string success)
+    {
+        try
+        {
+            await action(await CurrentUser.RequireIdAsync());
+            message = success;
+            isError = false;
+        }
+        catch (DomainException ex)
+        {
+            message = ex.Message;
+            isError = true;
+        }
+        await RefreshAsync();
+    }
+}

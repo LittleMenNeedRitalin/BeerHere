@@ -1,0 +1,59 @@
+using BeerHere.Domain.SharedKernel;
+using BeerHere.Domain.Users;
+
+namespace BeerHere.Domain.Friendships;
+
+public sealed class Friendship : AggregateRoot<FriendshipId>
+{
+    private Friendship() { }
+
+    private Friendship(FriendshipId id, UserId requester, UserId addressee, DateTimeOffset now) : base(id)
+    {
+        RequesterId = requester;
+        AddresseeId = addressee;
+        Status = FriendshipStatus.Pending;
+        CreatedAt = now;
+    }
+
+    public UserId RequesterId { get; private set; }
+    public UserId AddresseeId { get; private set; }
+    public FriendshipStatus Status { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    public static Friendship Request(UserId requester, UserId addressee, DateTimeOffset now)
+    {
+        if (requester == addressee)
+            throw new DomainException("Du kan inte skicka en vänförfrågan till dig själv.");
+        var f = new Friendship(FriendshipId.New(), requester, addressee, now);
+        f.Raise(new FriendRequestSent(f.Id, requester, addressee, now));
+        return f;
+    }
+
+    public bool Involves(UserId user) => RequesterId == user || AddresseeId == user;
+
+    public UserId OtherParty(UserId user) =>
+        user == RequesterId ? AddresseeId :
+        user == AddresseeId ? RequesterId :
+        throw new DomainException("Användaren ingår inte i vänskapen.");
+
+    public void Accept(UserId actor, DateTimeOffset now)
+    {
+        EnsureAddresseeCanRespond(actor);
+        Status = FriendshipStatus.Accepted;
+        Raise(new FriendRequestAccepted(Id, RequesterId, AddresseeId, now));
+    }
+
+    public void Decline(UserId actor)
+    {
+        EnsureAddresseeCanRespond(actor);
+        Status = FriendshipStatus.Declined;
+    }
+
+    private void EnsureAddresseeCanRespond(UserId actor)
+    {
+        if (actor != AddresseeId)
+            throw new DomainException("Bara mottagaren kan svara på förfrågan.");
+        if (Status != FriendshipStatus.Pending)
+            throw new DomainException("Förfrågan är redan besvarad.");
+    }
+}

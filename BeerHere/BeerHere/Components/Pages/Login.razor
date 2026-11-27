@@ -1,0 +1,64 @@
+@page "/login"
+@using System.ComponentModel.DataAnnotations
+@using BeerHere.Infrastructure.Identity
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<ApplicationUser> SignInManager
+@inject NavigationManager Navigation
+
+<PageTitle>Logga in</PageTitle>
+
+<h1>Logga in</h1>
+
+<div class="card">
+    <EditForm Model="Input" FormName="login" method="post" OnValidSubmit="LoginAsync">
+        <DataAnnotationsValidator />
+        <label for="email">E-post</label>
+        <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
+        <ValidationMessage For="() => Input.Email" />
+
+        <label for="password">Lösenord</label>
+        <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
+        <ValidationMessage For="() => Input.Password" />
+
+        @if (error is not null)
+        {
+            <p class="error">@error</p>
+        }
+        <p><button type="submit">Logga in</button></p>
+    </EditForm>
+    <p class="muted">Inget konto? <a href="/register">Registrera dig</a></p>
+</div>
+
+@code {
+    [SupplyParameterFromForm] private LoginModel Input { get; set; } = new();
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string? error;
+
+    private async Task LoginAsync()
+    {
+        var result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, isPersistent: true, lockoutOnFailure: true);
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(SafeReturnUrl(ReturnUrl), forceLoad: true);
+            return;
+        }
+        error = result.IsLockedOut
+            ? "Kontot är låst en stund efter för många försök."
+            : "Fel e-post eller lösenord.";
+    }
+
+    private static string SafeReturnUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\")
+            ? url
+            : "/";
+
+    private sealed class LoginModel
+    {
+        [Required(ErrorMessage = "Ange e-post."), EmailAddress(ErrorMessage = "Ogiltig e-post.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Ange lösenord.")]
+        public string Password { get; set; } = "";
+    }
+}
