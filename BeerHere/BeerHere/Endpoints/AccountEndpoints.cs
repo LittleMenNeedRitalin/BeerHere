@@ -1,0 +1,76 @@
+using System.Security.Claims;
+using BeerHere.Domain.Users;
+using BeerHere.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+
+namespace BeerHere.Endpoints;
+
+/// <summary>Sign-in through an external provider (Google), and delivery of profile pictures.</summary>
+public static class AccountEndpoints
+{
+    public const string GoogleScheme = "Google";
+
+    public static void MapAccountEndpoints(this WebApplication app)
+    {
+        // Starts the Google sign-in. A POST with the antiforgery token that the login page includes.
+        app.MapPost("/auth/external/google", (SignInManager<ApplicationUser> signInManager, [FromForm] string? returnUrl) =>
+        {
+            var callback = "/auth/external/callback";
+            if (SafeLocalUrl(returnUrl) is { } local) callback += "?returnUrl=" + Uri.EscapeDataString(local);
+
+            var properties = signInManager.ConfigureExternalAuthenticationProperties(GoogleScheme, callback);
+            return Results.Challenge(properties, [GoogleScheme]);
+        });
+
+        // Google sends the person back here.
+        app.MapGet("/auth/external/callback", async (
+            HttpContext http,
+            SignInManager<ApplicationUser> signInManager,
+            UserManager<ApplicationUser> userManager,
+            string? returnUrl) =>
+        {
+            var target = SafeLocalUrl(returnUrl) ?? "/";
+            var info = await signInManager.GetExternalLoginInfoAsync();
+            if (info is null) return Results.LocalRedirect("/login?error=external");
+
+            var result = await signInManager.ExternalLoginSignInAsync(
+                info.LoginProvider, info.ProviderKey, isPersistent: true, bypassTwoFactor: true);
+            if (result.Succeeded)
+            {
+                await http.SignOutAsync(IdentityConstants.ExternalScheme);
+                return Results.LocalRedirect(target);
+            }
+            if (result.IsLockedOut) return Results.LocalRedirect("/login?error=locked");
+
+            var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+            if (string.IsNullOrWhiteSpace(email)) return Results.LocalRedirect("/login?error=noemail");
+
+            // An account with this address already exists and was made with a password. That address was never
+            // verified, so it is NOT linked automatically: otherwise whoever created it first could keep access.
+            if (await userManager.FindByEmailAsync(email) is not null)
+                return Results.LocalRedirect("/login?error=email-exists");
+
+            // New person: ask for display name and date of birth (the 18+ rule) before the account is created.
+            var next = "/auth/complete" + (target == "/" ? "" : "?returnUrl=" + Uri.EscapeDataString(target));
+            return Results.LocalRedirect(next);
+        });
+
+        // Profile pictures. Only for signed-in users, and cached per version (the ?v= value changes with each new picture).
+        app.MapGet("/avatars/{id:guid}", async (Guid id, long? v, IAvatarRepository avatars, HttpContext http) =>
+        {
+            var avatar = await avatars.GetAsync(new UserId(id));
+            if (avatar is null) return Results.NotFound();
+
+            http.Response.Headers.CacheControl = v is null ? "private, max-age=300" : "private, max-age=31536000, immutable";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            return Results.File(avatar.Data, avatar.ContentType);
+        }).RequireAuthorization();
+    }
+
+    /// <summary>Only paths on this site, never another address (prevents open redirects).</summary>
+    public static string? SafeLocalUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\") ? url : null;
+}

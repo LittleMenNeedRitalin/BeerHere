@@ -17,6 +17,7 @@
     </div>
 
     <div class="card">
+        <GoogleButton ReturnUrl="@ReturnUrl" />
         <EditForm Model="Input" FormName="register" method="post" OnValidSubmit="RegisterAsync">
             <DataAnnotationsValidator />
 
@@ -44,11 +45,14 @@
             <button type="submit">Registrera</button>
         </EditForm>
     </div>
-    <p class="auth__alt">Har du redan ett konto? <a href="/login">Logga in</a></p>
+    <p class="auth__alt">Har du redan ett konto? <a href="@LoginLink">Logga in</a></p>
 </div>
 
 @code {
     [SupplyParameterFromForm] private RegisterModel Input { get; set; } = new();
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+
+    private string LoginLink => string.IsNullOrEmpty(ReturnUrl) ? "/login" : $"/login?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
 
     private IReadOnlyList<string> errors = [];
 
@@ -65,7 +69,7 @@
 
         var user = await UserManager.FindByIdAsync(result.UserId!.Value.ToString());
         await SignInManager.SignInAsync(user!, isPersistent: true);
-        Navigation.NavigateTo("/friends", forceLoad: true);
+        Navigation.NavigateTo(BeerHere.Endpoints.AccountEndpoints.SafeLocalUrl(ReturnUrl) ?? "/friends", forceLoad: true);
     }
 
     private sealed class RegisterModel

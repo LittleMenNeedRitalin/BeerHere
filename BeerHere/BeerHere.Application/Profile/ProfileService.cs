@@ -1,5 +1,8 @@
 using BeerHere.Application.Notifications;
+using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Notifications;
 using BeerHere.Domain.Push;
+using BeerHere.Domain.Safety;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 
@@ -12,11 +15,17 @@ public sealed record ProfileView(
     bool HasFreshPosition,
     DateTimeOffset? PositionUpdatedAt,
     bool RandomPingsRestricted,
-    bool PushEnabled);
+    bool PushEnabled,
+    long? AvatarVersion = null,
+    UserStatus Status = UserStatus.None);
 
 public sealed class ProfileService(
     IUserRepository users,
+    IAvatarRepository avatars,
     IPushSubscriptionRepository subscriptions,
+    IFriendshipRepository friendships,
+    ISafetyRepository safety,
+    NotificationService notifications,
     IPushSender pushSender,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
@@ -31,8 +40,65 @@ public sealed class ProfileService(
         var fresh = user.PositionUpdatedAt is { } at && now - at <= User.PositionMaxAge;
         var push = (await subscriptions.ListForUserAsync(id, ct)).Count > 0;
         return new ProfileView(user.DisplayName, user.OpenToRandom, user.RandomRadiusKm, fresh,
-            user.PositionUpdatedAt, user.RandomPingsRestricted, push);
+            user.PositionUpdatedAt, user.RandomPingsRestricted, push, user.AvatarVersion, user.ActiveStatus(now));
     }
+
+    // ---- Profile ----
+
+    public async Task RenameAsync(UserId id, string displayName, CancellationToken ct = default)
+    {
+        var user = await GetUserAsync(id, ct);
+        user.Rename(displayName);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The user's personal invite code (created the first time it is asked for).</summary>
+    public async Task<string> GetInviteCodeAsync(UserId id, CancellationToken ct = default)
+    {
+        var user = await GetUserAsync(id, ct);
+        var hadCode = user.InviteCode is not null;
+        var code = user.EnsureInviteCode();
+        if (!hadCode) await unitOfWork.SaveChangesAsync(ct);
+        return code;
+    }
+
+    /// <summary>
+    /// Sets "Sugen!" and similar. Choosing "Sugen!" also tells friends once in a while (not more often than every two hours).
+    /// </summary>
+    public async Task SetStatusAsync(UserId id, UserStatus status, CancellationToken ct = default)
+    {
+        var user = await GetUserAsync(id, ct);
+        var announce = user.SetStatus(status, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(ct);
+        if (!announce) return;
+
+        var blocked = (await safety.ListBlockedEitherWayAsync(id, ct)).ToHashSet();
+        var friends = (await friendships.ListFriendIdsAsync(id, ct)).Where(f => !blocked.Contains(f));
+        await notifications.NotifyManyAsync(friends, NotificationKind.FriendStatus,
+            $"{user.DisplayName} är sugen på en öl 🍺", "Skicka en ping eller svara på en!", "/pings", ct);
+    }
+
+    // ---- Profile picture ----
+
+    public async Task SetAvatarAsync(UserId id, byte[] image, CancellationToken ct = default)
+    {
+        var user = await GetUserAsync(id, ct);
+        var now = clock.GetUtcNow();
+        UserAvatar.Create(id, image, now); // validates before anything is stored
+        await avatars.SaveAsync(id, image, now, ct);
+        user.MarkAvatarChanged(now);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task RemoveAvatarAsync(UserId id, CancellationToken ct = default)
+    {
+        var user = await GetUserAsync(id, ct);
+        await avatars.RemoveAsync(id, ct);
+        user.ClearAvatar();
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    // ---- Random pings ----
 
     public async Task SetOpenToRandomAsync(UserId id, bool open, CancellationToken ct = default)
     {
@@ -56,6 +122,8 @@ public sealed class ProfileService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
+    // ---- Notifications ----
+
     public async Task SavePushSubscriptionAsync(UserId id, string endpoint, string p256dh, string auth, CancellationToken ct = default)
     {
         if (await subscriptions.FindByEndpointAsync(endpoint, ct) is { } existing)
@@ -73,6 +141,11 @@ public sealed class ProfileService(
             await unitOfWork.SaveChangesAsync(ct);
         }
     }
+
+    /// <summary>Sends a notification to the user themselves, so they can check that notifications reach their phone.</summary>
+    public Task SendTestNotificationAsync(UserId id, CancellationToken ct = default) =>
+        notifications.NotifyAsync(id, NotificationKind.System, "Testnotis 🔔",
+            "Det här är ett test. Ser du den här fungerar notiserna!", "/settings", ct);
 
     private async Task<User> GetUserAsync(UserId id, CancellationToken ct) =>
         await users.GetAsync(id, ct) ?? throw new DomainException("Användaren finns inte.");

@@ -16,5 +16,9 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.ComplexProperty(u => u.LastKnownPosition);
         b.Ignore(u => u.DomainEvents);
         b.HasIndex(u => u.DisplayName);
+        b.Property(u => u.InviteCode).HasMaxLength(12);
+        b.HasIndex(u => u.InviteCode).IsUnique();          // several users without a code (NULL) are fine
+        b.Property(u => u.Status).HasConversion<string>().HasMaxLength(20).HasDefaultValue(UserStatus.None);
+        b.Ignore(u => u.AvatarVersion);
     }
 }

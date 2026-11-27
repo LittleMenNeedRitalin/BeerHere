@@ -62,6 +62,29 @@
         })(start);
     };
 
+    // Opens the phone's share sheet (Messages, WhatsApp, ...). Returns "shared", "cancelled" or "copied" (fallback).
+    window.beerShare = async function (title, text, url) {
+        if (navigator.share) {
+            try { await navigator.share({ title, text, url }); return 'shared'; }
+            catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+        }
+        return window.beerCopy(url);
+    };
+
+    window.beerCopy = async function (text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return 'copied';
+        } catch {
+            return 'failed';
+        }
+    };
+
+    window.beerSelect = function (id) {
+        const el = document.getElementById(id);
+        if (el && el.select) el.select();
+    };
+
     // A short buzz on phones when something arrives (ignored where not supported).
     window.beerBuzz = function () {
         try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch { /* ignore */ }

@@ -13,7 +13,13 @@
         <p>Logga in för att se vad dina vänner är sugna på.</p>
     </div>
 
+    @if (ErrorMessage() is { } external)
+    {
+        <div class="toast toast--err" role="alert">@external</div>
+    }
+
     <div class="card">
+        <GoogleButton ReturnUrl="@ReturnUrl" />
         <EditForm Model="Input" FormName="login" method="post" OnValidSubmit="LoginAsync">
             <DataAnnotationsValidator />
             <label for="email">E-post</label>
@@ -31,12 +37,25 @@
             <button type="submit">Logga in</button>
         </EditForm>
     </div>
-    <p class="auth__alt">Inget konto? <a href="/register">Registrera dig</a></p>
+    <p class="auth__alt">Inget konto? <a href="@RegisterLink">Registrera dig</a></p>
 </div>
 
 @code {
     [SupplyParameterFromForm] private LoginModel Input { get; set; } = new();
     [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] private string? Error { get; set; }
+
+    private string RegisterLink => string.IsNullOrEmpty(ReturnUrl) ? "/register" : $"/register?returnUrl={Uri.EscapeDataString(ReturnUrl)}";
+
+    // Why a sign-in through another service did not work.
+    private string? ErrorMessage() => Error switch
+    {
+        "email-exists" => "Det finns redan ett konto med den e-postadressen. Logga in med ditt lösenord i stället.",
+        "locked" => "Kontot är låst en stund efter för många försök.",
+        "noemail" => "Vi fick ingen e-postadress från Google, så vi kunde inte logga in dig.",
+        "external" => "Inloggningen med Google avbröts. Försök igen.",
+        _ => null,
+    };
 
     private string? error;
 

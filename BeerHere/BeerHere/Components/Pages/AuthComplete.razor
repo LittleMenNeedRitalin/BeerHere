@@ -1,0 +1,100 @@
+@page "/auth/complete"
+@using System.ComponentModel.DataAnnotations
+@using System.Security.Claims
+@using BeerHere.Application.Abstractions
+@using BeerHere.Endpoints
+@using BeerHere.Infrastructure.Identity
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Identity
+@inject IAccountService Accounts
+@inject SignInManager<ApplicationUser> SignInManager
+@inject UserManager<ApplicationUser> UserManager
+@inject NavigationManager Navigation
+
+<PageTitle>Slutför konto</PageTitle>
+
+<div class="auth">
+    <div class="page-head">
+        <h1>Nästan klart 🎉</h1>
+        <p>Vi behöver två saker till innan du kommer in.</p>
+    </div>
+
+    @if (info is null)
+    {
+        <div class="card">
+            <p>Inloggningen med Google har gått ut. <a href="/login">Försök igen</a>.</p>
+        </div>
+    }
+    else
+    {
+        <div class="card">
+            <p class="muted small">Konto: <strong>@email</strong></p>
+
+            <EditForm Model="Input" FormName="complete-profile" method="post" OnValidSubmit="CreateAsync">
+                <DataAnnotationsValidator />
+
+                <label for="name">Visningsnamn</label>
+                <InputText id="name" @bind-Value="Input.DisplayName" maxlength="50" autocomplete="nickname" />
+                <ValidationMessage For="() => Input.DisplayName" />
+
+                <label for="dob">Födelsedatum</label>
+                <InputDate id="dob" @bind-Value="Input.DateOfBirth" autocomplete="bday" />
+                <ValidationMessage For="() => Input.DateOfBirth" />
+                <span class="field-hint">Du måste vara minst 18 år.</span>
+
+                @foreach (var e in errors)
+                {
+                    <div class="toast toast--err" role="alert">@e</div>
+                }
+                <button type="submit">Skapa konto</button>
+            </EditForm>
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromForm] private CompleteModel Input { get; set; } = new();
+
+    private ExternalLoginInfo? info;
+    private string email = "";
+    private IReadOnlyList<string> errors = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        info = await SignInManager.GetExternalLoginInfoAsync();
+        if (info is null) return;
+        email = info.Principal.FindFirstValue(ClaimTypes.Email) ?? "";
+        if (string.IsNullOrEmpty(Input.DisplayName))
+            Input.DisplayName = info.Principal.FindFirstValue(ClaimTypes.GivenName)
+                                ?? info.Principal.FindFirstValue(ClaimTypes.Name) ?? "";
+    }
+
+    private async Task CreateAsync()
+    {
+        if (info is null || string.IsNullOrWhiteSpace(email)) return;
+
+        var result = await Accounts.RegisterExternalAsync(new RegisterExternalCommand(
+            email, Input.DisplayName, DateOnly.FromDateTime(Input.DateOfBirth!.Value), info.LoginProvider, info.ProviderKey));
+        if (!result.Succeeded)
+        {
+            errors = result.Errors;
+            return;
+        }
+
+        var user = await UserManager.FindByIdAsync(result.UserId!.Value.ToString());
+        await SignInManager.SignInAsync(user!, isPersistent: true);
+        await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
+        Navigation.NavigateTo(AccountEndpoints.SafeLocalUrl(ReturnUrl) ?? "/friends", forceLoad: true);
+    }
+
+    private sealed class CompleteModel
+    {
+        [Required(ErrorMessage = "Ange ett visningsnamn."), StringLength(50)]
+        public string DisplayName { get; set; } = "";
+
+        [Required(ErrorMessage = "Ange födelsedatum.")]
+        public DateTime? DateOfBirth { get; set; }
+    }
+}

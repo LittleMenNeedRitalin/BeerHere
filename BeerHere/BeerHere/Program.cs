@@ -1,5 +1,6 @@
 using BeerHere.Application;
 using BeerHere.Components;
+using BeerHere.Endpoints;
 using BeerHere.Infrastructure;
 using BeerHere.Infrastructure.Identity;
 using BeerHere.Infrastructure.Persistence;
@@ -12,9 +13,21 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents()
-    .AddInteractiveWebAssemblyComponents();
+var razor = builder.Services.AddRazorComponents();
+razor.AddInteractiveServerComponents(o =>
+    {
+        // Phones lose the connection when the screen locks or the network changes. Keep each session alive
+        // for a while so the person comes back to where they were instead of a blank page.
+        o.DisconnectedCircuitRetentionPeriod = TimeSpan.FromMinutes(10);
+        o.DisconnectedCircuitMaxRetained = 200;
+    })
+    .AddHubOptions(o =>
+    {
+        o.KeepAliveInterval = TimeSpan.FromSeconds(15);
+        o.ClientTimeoutInterval = TimeSpan.FromSeconds(60);
+        o.MaximumReceiveMessageSize = 256 * 1024;   // room for a resized profile picture
+    });
+razor.AddInteractiveWebAssemblyComponents();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -28,7 +41,8 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<UnreadState>();
 builder.Services.AddSingleton<ServiceRunner>();
-builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(o =>
+var authentication = builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme);
+authentication.AddIdentityCookies(o =>
 {
     o.ApplicationCookie?.Configure(c =>
     {
@@ -40,6 +54,20 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdent
         c.ExpireTimeSpan = TimeSpan.FromDays(30);
     });
 });
+
+// "Continue with Google" is shown only when a client id and secret are configured (Authentication:Google:*).
+var google = builder.Configuration.GetSection("Authentication:Google");
+if (!string.IsNullOrWhiteSpace(google["ClientId"]) && !string.IsNullOrWhiteSpace(google["ClientSecret"]))
+{
+    authentication.AddGoogle(AccountEndpoints.GoogleScheme, o =>
+    {
+        o.ClientId = google["ClientId"]!;
+        o.ClientSecret = google["ClientSecret"]!;
+        o.SignInScheme = IdentityConstants.ExternalScheme;
+        o.Scope.Add("email");
+        o.Scope.Add("profile");
+    });
+}
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
@@ -64,6 +92,16 @@ else
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)";
+    await next();
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
@@ -78,6 +116,8 @@ app.MapPost("/logout", async ([FromServices] SignInManager<ApplicationUser> sign
     await signInManager.SignOutAsync();
     return Results.LocalRedirect("~/login");
 });
+
+app.MapAccountEndpoints();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

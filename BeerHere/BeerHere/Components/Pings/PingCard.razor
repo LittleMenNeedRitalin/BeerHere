@@ -18,7 +18,7 @@
 
     <div class="ping__body">
         <div class="ping__who-row">
-            <Avatar Name="@Ping.Creator.DisplayName" />
+            <Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" />
             <div class="ping__who-text">
                 <strong>@(Ping.IsMine ? "Du" : Ping.Creator.DisplayName)</strong>
                 <span class="muted small">pingar @local.ToString("dddd HH:mm", Sv)</span>

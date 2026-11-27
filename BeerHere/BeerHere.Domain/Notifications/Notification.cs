@@ -8,7 +8,7 @@ public readonly record struct NotificationId(Guid Value)
     public static NotificationId New() => new(Guid.NewGuid());
 }
 
-public enum NotificationKind { FriendRequest, FriendAccepted, PingFromFriend, PingNearby, PingResponse }
+public enum NotificationKind { FriendRequest, FriendAccepted, PingFromFriend, PingNearby, PingResponse, FriendStatus, System }
 
 /// <summary>An in-app notification. The same content is also pushed in real time and, if enabled, as a web push.</summary>
 public sealed class Notification : AggregateRoot<NotificationId>

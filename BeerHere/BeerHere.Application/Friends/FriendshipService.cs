@@ -49,10 +49,11 @@ public sealed class FriendshipService(
         var relevant = all.Where(f => f.Status != FriendshipStatus.Declined).ToList();
 
         var otherIds = relevant.Select(f => f.OtherParty(user)).Distinct().ToList();
-        var names = (await users.GetManyAsync(otherIds, ct)).ToDictionary(u => u.Id, u => new UserSummary(u.Id, u.DisplayName));
+        var now = clock.GetUtcNow();
+        var names = (await users.GetManyAsync(otherIds, ct)).ToDictionary(u => u.Id, u => UserSummary.From(u, now));
 
         UserSummary Who(Friendship f) => names.GetValueOrDefault(f.OtherParty(user))
-            ?? new UserSummary(f.OtherParty(user), "Okänd");
+            ?? UserSummary.Unknown(f.OtherParty(user));
 
         var friends = relevant.Where(f => f.Status == FriendshipStatus.Accepted).Select(Who)
             .OrderBy(s => s.DisplayName).ToList();
@@ -71,7 +72,43 @@ public sealed class FriendshipService(
         var blocked = (await safety.ListBlockedEitherWayAsync(searcher, ct)).ToHashSet();
         var found = await users.SearchByNameAsync(term, 20, ct);
         return found.Where(u => u.Id != searcher && !blocked.Contains(u.Id))
-            .Select(u => new UserSummary(u.Id, u.DisplayName)).ToList();
+            .Select(u => UserSummary.From(u, clock.GetUtcNow())).ToList();
+    }
+
+    /// <summary>Who is behind an invite link (for the page that asks "join Anna?"). Null if the code is unknown.</summary>
+    public async Task<UserSummary?> PreviewInviteAsync(string code, CancellationToken ct = default)
+    {
+        var inviter = await FindInviterAsync(code, ct);
+        return inviter is null ? null : UserSummary.From(inviter, clock.GetUtcNow());
+    }
+
+    /// <summary>
+    /// Becomes friends at once with the person whose personal invite link was used. Sharing the link is
+    /// the inviter's consent, so no separate request has to be accepted.
+    /// </summary>
+    public async Task<UserSummary> AcceptInviteAsync(UserId invitee, string code, CancellationToken ct = default)
+    {
+        var inviter = await FindInviterAsync(code, ct) ?? throw new DomainException("Inbjudan är ogiltig.");
+        if (inviter.Id == invitee) throw new DomainException("Det här är din egen inbjudningslänk. Dela den med en vän.");
+        if (await safety.IsBlockedEitherWayAsync(inviter.Id, invitee, ct))
+            throw new DomainException("Det går inte att ansluta via den här inbjudan.");
+
+        var now = clock.GetUtcNow();
+        var existing = await friendships.FindActiveBetweenAsync(inviter.Id, invitee, ct);
+        if (existing is null)
+            await friendships.AddAsync(Friendship.CreateAccepted(inviter.Id, invitee, now), ct);
+        else if (existing.Status == FriendshipStatus.Pending)
+            existing.AcceptViaInvite(now);
+        // already friends: nothing to do
+
+        await unitOfWork.SaveChangesAsync(ct);
+        return UserSummary.From(inviter, now);
+    }
+
+    private async Task<User?> FindInviterAsync(string code, CancellationToken ct)
+    {
+        code = (code ?? "").Trim().ToLowerInvariant();
+        return code.Length == User.InviteCodeLength ? await users.GetByInviteCodeAsync(code, ct) : null;
     }
 
     private async Task<Friendship> GetOrThrowAsync(FriendshipId id, CancellationToken ct) =>

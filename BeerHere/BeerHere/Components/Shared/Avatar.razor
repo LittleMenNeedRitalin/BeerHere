@@ -1,8 +1,21 @@
-<span class="avatar @(Small ? "avatar--sm" : "")" style="--hue:@hue" aria-hidden="true">@initial</span>
+@using BeerHere.Domain.Users
+
+@if (Id is { } id && Version is { } version)
+{
+    <img class="avatar avatar--img @(Small ? "avatar--sm" : "")" src="/avatars/@id.Value?v=@version" alt="" loading="lazy" decoding="async" />
+}
+else
+{
+    <span class="avatar @(Small ? "avatar--sm" : "")" style="--hue:@hue" aria-hidden="true">@initial</span>
+}
 
 @code {
     [Parameter, EditorRequired] public string Name { get; set; } = "";
     [Parameter] public bool Small { get; set; }
+
+    /// <summary>With a profile picture version, the picture is shown instead of the initial.</summary>
+    [Parameter] public UserId? Id { get; set; }
+    [Parameter] public long? Version { get; set; }
 
     private string initial => string.IsNullOrWhiteSpace(Name) ? "?" : char.ToUpperInvariant(Name.Trim()[0]).ToString();
 

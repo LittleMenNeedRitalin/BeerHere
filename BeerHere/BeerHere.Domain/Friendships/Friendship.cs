@@ -29,6 +29,28 @@ public sealed class Friendship : AggregateRoot<FriendshipId>
         return f;
     }
 
+    /// <summary>
+    /// A friendship that starts as accepted, because the inviter shared a personal invite link and the
+    /// other person chose to use it. Only the "accepted" event is raised (the inviter hears about it).
+    /// </summary>
+    public static Friendship CreateAccepted(UserId inviter, UserId invitee, DateTimeOffset now)
+    {
+        if (inviter == invitee)
+            throw new DomainException("Du kan inte bli vän med dig själv.");
+        var f = new Friendship(FriendshipId.New(), inviter, invitee, now) { Status = FriendshipStatus.Accepted };
+        f.Raise(new FriendRequestAccepted(f.Id, inviter, invitee, now));
+        return f;
+    }
+
+    /// <summary>A pending request between the two exists, and one of them just used the other's invite link.</summary>
+    public void AcceptViaInvite(DateTimeOffset now)
+    {
+        if (Status != FriendshipStatus.Pending)
+            throw new DomainException("Förfrågan är redan besvarad.");
+        Status = FriendshipStatus.Accepted;
+        Raise(new FriendRequestAccepted(Id, RequesterId, AddresseeId, now));
+    }
+
     public bool Involves(UserId user) => RequesterId == user || AddresseeId == user;
 
     public UserId OtherParty(UserId user) =>

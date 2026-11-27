@@ -21,8 +21,8 @@
 
     @if (name is not null)
     {
-        <a href="/settings" class="whoami" title="Inloggad som @name. Öppna inställningar">
-            <Avatar Name="@name" Small="true" />
+        <a href="/profile" class="whoami" title="Inloggad som @name. Öppna din profil">
+            <Avatar Name="@name" Small="true" Id="@meId" Version="@avatarVersion" />
             <span class="whoami__name">@name</span>
         </a>
     }
@@ -39,6 +39,8 @@
 @code {
     private int unread;
     private string? name;
+    private BeerHere.Domain.Users.UserId? meId;
+    private long? avatarVersion;
     private NotificationDto? toast;
     private IDisposable? subscription;
     private CancellationTokenSource? hideToast;
@@ -49,6 +51,8 @@
 
         var profile = await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me));
         name = profile.DisplayName;
+        meId = me;
+        avatarVersion = profile.AvatarVersion;
         unread = await Run.UseAsync<NotificationService, int>(s => s.CountUnreadAsync(me));
     }
 
@@ -60,6 +64,7 @@
 
         subscription = Hub.Subscribe(me, OnNotificationAsync);
         UnreadState.Changed += OnUnreadChanged;
+        UnreadState.ProfileChanged += OnProfileChanged;
     }
 
     private async Task OnNotificationAsync(NotificationDto n)
@@ -84,6 +89,15 @@
         catch (OperationCanceledException) { /* a newer notification replaced this one */ }
     }
 
+    private void OnProfileChanged() => _ = InvokeAsync(async () =>
+    {
+        if (await CurrentUser.GetIdAsync() is not { } me) return;
+        var profile = await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me));
+        name = profile.DisplayName;
+        avatarVersion = profile.AvatarVersion;
+        StateHasChanged();
+    });
+
     private void OnUnreadChanged() => _ = InvokeAsync(async () =>
     {
         if (await CurrentUser.GetIdAsync() is not { } me) return;
@@ -95,6 +109,7 @@
     {
         subscription?.Dispose();
         UnreadState.Changed -= OnUnreadChanged;
+        UnreadState.ProfileChanged -= OnProfileChanged;
         hideToast?.Cancel();
     }
 }

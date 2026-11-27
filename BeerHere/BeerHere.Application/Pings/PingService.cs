@@ -87,14 +87,15 @@ public sealed class PingService(
         var ids = visible.Select(v => v.Ping.CreatorId)
             .Concat(visible.SelectMany(v => v.Ping.Responses.Select(r => r.UserId)))
             .Distinct().ToList();
-        var names = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id, u => u.DisplayName);
-        string Name(UserId id) => names.GetValueOrDefault(id, "Okänd");
+        var people = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id);
+        string Name(UserId id) => people.TryGetValue(id, out var u) ? u.DisplayName : "Okänd";
+        UserSummary Summary(UserId id) => people.TryGetValue(id, out var u) ? UserSummary.From(u, now) : UserSummary.Unknown(id);
 
         return visible.OrderBy(v => v.Ping.StartsAt).Select(v =>
         {
             var p = v.Ping;
             return new PingView(
-                p.Id, new UserSummary(p.CreatorId, Name(p.CreatorId)), v.Origin == PingOrigin.Mine, v.Origin,
+                p.Id, Summary(p.CreatorId), v.Origin == PingOrigin.Mine, v.Origin,
                 p.Venue.Name, p.Venue.Address, p.Venue.Position?.Latitude, p.Venue.Position?.Longitude,
                 p.StartsAt, p.Message, p.Audience,
                 p.Responses.Where(r => r.Kind == ResponseKind.Going && !blocked.Contains(r.UserId)).Select(r => Name(r.UserId)).Order().ToList(),

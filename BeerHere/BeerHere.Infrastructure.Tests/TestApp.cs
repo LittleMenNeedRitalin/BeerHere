@@ -70,6 +70,7 @@ public sealed class TestApp : IAsyncDisposable
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.None));
         services.AddSingleton<IHostEnvironment>(new TestHostEnvironment());
+        services.AddDataProtection();   // needed by Identity's UserManager (token providers)
         services.AddApplication();
         services.AddInfrastructure(config);
         services.AddSingleton<TimeProvider>(app.Clock);   // replaces the system clock

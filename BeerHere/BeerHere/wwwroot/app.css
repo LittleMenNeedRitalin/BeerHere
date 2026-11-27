@@ -956,3 +956,62 @@ input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; }
 body:has(.mapview) { overscroll-behavior: none; }   /* panning the map must not trigger pull-to-refresh */
 
 @media (pointer: coarse) { .whoami { min-width: 44px; justify-content: center; } }
+
+/* ==========================================================================
+   Profile, invitations, Google sign-in, connection banner
+   ========================================================================== */
+
+.avatar--img { object-fit: cover; background: var(--bg-sunken); }
+
+.profile-hero { display: flex; align-items: center; gap: 1.1rem; }
+.profile-hero .avatar { width: 4.75rem; height: 4.75rem; font-size: 1.9rem; }
+.profile-hero__text h2 { margin: 0 0 .3rem; }
+.chip--status { background: color-mix(in srgb, var(--beer) 30%, var(--bg-elev)); color: #8a5a00; }
+@media (prefers-color-scheme: dark) { .chip--status { color: #ffd27a; } }
+
+.invite__link input { text-overflow: ellipsis; font-size: .95rem; }
+.invite-hero { text-align: center; }
+.invite-hero .avatar { width: 5.2rem; height: 5.2rem; font-size: 2.1rem; margin: 0 auto .7rem; display: grid; }
+.invite-hero img.avatar { display: block; }
+
+.google { margin: 0; }
+.google__btn {
+    width: 100%;
+    gap: .7rem;
+    color: #1f1f1f;                      /* Google's own button rules: white, dark text, in both themes */
+    background: #fff;
+    border: 1px solid #dadce0;
+    box-shadow: var(--shadow-sm);
+}
+.google__btn:hover { background: #f8f9fa; box-shadow: var(--shadow); filter: none; }
+
+.divider { display: flex; align-items: center; gap: .8rem; margin: 1rem 0 .2rem; color: var(--ink-soft); font-size: .85rem; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* Our own banner replaces Blazor's full-screen overlay when the connection drops. */
+#components-reconnect-modal { display: none !important; }
+#beer-reconnect {
+    position: fixed;
+    z-index: 3500;
+    left: 50%;
+    bottom: calc(var(--nav-h) + 1.4rem + var(--safe-bottom));
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    max-width: calc(100% - 1.5rem);
+    padding: .6rem 1.1rem;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: .9rem;
+    color: var(--ink);
+    background: var(--bg-elev);
+    border: 2px solid var(--accent);
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 1rem);
+    transition: opacity .2s, transform .2s;
+}
+#beer-reconnect.reconnect--on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.reconnect__dot { width: .7rem; height: .7rem; border-radius: 50%; background: var(--accent); animation: blink 1s ease-in-out infinite; }
+@media (min-width: 720px) { #beer-reconnect { bottom: 1.4rem; } }

@@ -1,0 +1,54 @@
+@using BeerHere.Application.Profile
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<section class="card invite" id="invite">
+    <div class="card__title"><h2>💌 Bjud in en vän</h2></div>
+    <p class="muted">Skicka din länk. Den som öppnar den och loggar in blir din vän direkt, utan att du behöver godkänna något.</p>
+
+    @if (link is not null)
+    {
+        <div class="invite__link">
+            <input type="text" readonly value="@link" aria-label="Din inbjudningslänk" @onfocus="SelectAllAsync" id="invite-link" />
+        </div>
+        <div class="actions" style="margin-top:.7rem">
+            <button @onclick="ShareAsync">📤 Dela</button>
+            <button class="secondary" @onclick="CopyAsync">📋 Kopiera länk</button>
+        </div>
+        @if (note is not null)
+        {
+            <p class="success" role="status" style="margin-top:.6rem">@note</p>
+        }
+    }
+</section>
+
+@code {
+    private string? link;
+    private string? note;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await CurrentUser.GetIdAsync() is not { } me) return;
+        var code = await Run.UseAsync<ProfileService, string>(s => s.GetInviteCodeAsync(me));
+        link = Navigation.ToAbsoluteUri($"/invite/{code}").ToString();
+    }
+
+    private async Task ShareAsync()
+    {
+        // The phone's own share sheet (Messages, WhatsApp, ...). Falls back to copying where it does not exist.
+        var result = await JS.InvokeAsync<string>("beerShare", "Bli min vän på BeerHere",
+            "Kom och ta en öl! Gå med via min länk:", link);
+        note = result == "copied" ? "Länken är kopierad. Klistra in den i ett meddelande." : null;
+    }
+
+    private async Task CopyAsync()
+    {
+        var result = await JS.InvokeAsync<string>("beerCopy", link);
+        note = result == "copied" ? "Länken är kopierad." : "Kunde inte kopiera. Markera länken och kopiera själv.";
+    }
+
+    private Task SelectAllAsync() => JS.InvokeVoidAsync("beerSelect", "invite-link").AsTask();
+}

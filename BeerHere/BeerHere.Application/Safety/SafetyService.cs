@@ -32,7 +32,7 @@ public sealed class SafetyService(
     {
         var blocks = await safety.ListBlocksByAsync(blocker, ct);
         var people = await users.GetManyAsync(blocks.Select(b => b.BlockedId).ToList(), ct);
-        return people.Select(u => new UserSummary(u.Id, u.DisplayName)).OrderBy(u => u.DisplayName).ToList();
+        return people.Select(u => UserSummary.From(u, clock.GetUtcNow())).OrderBy(u => u.DisplayName).ToList();
     }
 
     /// <summary>

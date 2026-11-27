@@ -12,6 +12,9 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
     public async Task<IReadOnlyList<User>> GetManyAsync(IReadOnlyCollection<UserId> ids, CancellationToken ct = default) =>
         ids.Count == 0 ? [] : await db.DomainUsers.Where(u => ids.Contains(u.Id)).ToListAsync(ct);
 
+    public Task<User?> GetByInviteCodeAsync(string code, CancellationToken ct = default) =>
+        db.DomainUsers.FirstOrDefaultAsync(u => u.InviteCode == code, ct);
+
     public async Task<IReadOnlyList<User>> SearchByNameAsync(string term, int take, CancellationToken ct = default)
     {
         var pattern = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";

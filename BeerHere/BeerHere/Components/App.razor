@@ -24,8 +24,11 @@
 
 <body>
     <Routes />
+    @* Blazor looks for this element when the connection drops; it stays hidden, see js/reconnect.js for what is shown. *@
+    <div id="components-reconnect-modal" hidden></div>
     <script src="@Assets["lib/maplibre/maplibre-gl.js"]"></script>
     <script src="@Assets["js/fun.js"]"></script>
+    <script src="@Assets["js/reconnect.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 

@@ -6,6 +6,7 @@ public interface IUserRepository
 {
     Task<User?> GetAsync(UserId id, CancellationToken ct = default);
     Task<IReadOnlyList<User>> GetManyAsync(IReadOnlyCollection<UserId> ids, CancellationToken ct = default);
+    Task<User?> GetByInviteCodeAsync(string code, CancellationToken ct = default);
     Task<IReadOnlyList<User>> SearchByNameAsync(string term, int take, CancellationToken ct = default);
 
     /// <summary>

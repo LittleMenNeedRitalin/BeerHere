@@ -1,0 +1,84 @@
+@page "/invite/{Code}"
+@rendermode InteractiveServer
+@using BeerHere.Application.Friends
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Inbjudan till BeerHere</PageTitle>
+
+<div class="auth">
+    @if (!loaded)
+    {
+        <p class="muted">Laddar…</p>
+    }
+    else if (inviter is null)
+    {
+        <div class="empty"><span class="empty__icon">🤷</span>Den här inbjudan finns inte längre.</div>
+        <p class="auth__alt"><a href="/">Till startsidan</a></p>
+    }
+    else
+    {
+        <section class="card invite-hero">
+            <Avatar Name="@inviter.DisplayName" Id="@inviter.Id" Version="@inviter.AvatarVersion" />
+            <h1>@inviter.DisplayName bjuder in dig 🍻</h1>
+            <p class="muted">Gå med i BeerHere för att pinga varandra när ni är sugna på en öl.</p>
+
+            @if (error is not null)
+            {
+                <div class="toast toast--err" role="alert">@error</div>
+            }
+
+            @if (signedIn)
+            {
+                <button class="sheet__send" @onclick="AcceptAsync" disabled="@busy">🍺 Bli vän med @inviter.DisplayName</button>
+            }
+            else
+            {
+                <a class="btn sheet__send" href="@($"/register?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">Skapa konto och gå med</a>
+                <p class="auth__alt">Har du redan ett konto? <a href="@($"/login?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">Logga in</a></p>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    [Parameter] public string Code { get; set; } = "";
+
+    private UserSummary? inviter;
+    private bool loaded;
+    private bool signedIn;
+    private bool busy;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        signedIn = await CurrentUser.GetIdAsync() is not null;
+        var code = Code;
+        inviter = await Run.UseAsync<FriendshipService, UserSummary?>(s => s.PreviewInviteAsync(code));
+        loaded = true;
+    }
+
+    private async Task AcceptAsync()
+    {
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var code = Code;
+            await Run.UseAsync<FriendshipService, UserSummary>(s => s.AcceptInviteAsync(me, code));
+            await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4 });
+            await Task.Delay(700);
+            Navigation.NavigateTo("/friends");
+        }
+        catch (DomainException ex)
+        {
+            error = ex.Message;
+        }
+        finally { busy = false; }
+    }
+}

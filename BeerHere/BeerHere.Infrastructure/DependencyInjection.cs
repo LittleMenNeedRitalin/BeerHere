@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<ISafetyRepository, SafetyRepository>();
         services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IAvatarRepository, AvatarRepository>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();
         services.AddScoped<IPingRepository, PingRepository>();
         services.AddScoped<IAccountService, AccountService>();

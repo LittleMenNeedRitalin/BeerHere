@@ -30,9 +30,14 @@ public sealed class ServiceRunner(IServiceScopeFactory scopes)
         RunAsync(sp => action(sp.GetRequiredService<TService>()));
 }
 
-/// <summary>Per browser tab: lets pages tell the notification bell that notifications were read.</summary>
+/// <summary>Per browser tab: lets one component tell the top bar that something it shows has changed.</summary>
 public sealed class UnreadState
 {
+    /// <summary>Notifications were read, so the bell's count is out of date.</summary>
     public event Action? Changed;
     public void Raise() => Changed?.Invoke();
+
+    /// <summary>The user changed their name or picture, so the top bar must show the new one.</summary>
+    public event Action? ProfileChanged;
+    public void RaiseProfileChanged() => ProfileChanged?.Invoke();
 }

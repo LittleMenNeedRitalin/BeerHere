@@ -32,7 +32,7 @@
         @foreach (var r in overview.Incoming)
         {
             <div class="row">
-                <Avatar Name="@r.From.DisplayName" />
+                <Avatar Name="@r.From.DisplayName" Id="@r.From.Id" Version="@r.From.AvatarVersion" />
                 <span class="row__main">@r.From.DisplayName <span class="muted small">vill bli din vän</span></span>
                 <span class="actions">
                     <button class="sm" @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
@@ -50,7 +50,7 @@
     @foreach (var u in results)
     {
         <div class="row">
-            <Avatar Name="@u.DisplayName" />
+            <Avatar Name="@u.DisplayName" Id="@u.Id" Version="@u.AvatarVersion" />
             <span class="row__main">@u.DisplayName</span>
             <button class="sm" @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
         </div>
@@ -77,11 +77,18 @@ else
             var online = Hub.IsOnline(f.Id);
             <div class="row">
                 <span class="avatar-wrap">
-                    <Avatar Name="@f.DisplayName" />
+                    <Avatar Name="@f.DisplayName" Id="@f.Id" Version="@f.AvatarVersion" />
                     <span class="presence @(online ? "presence--on" : "")" title="@(online ? "Online" : "Offline")"></span>
                 </span>
                 <span class="row__main">@f.DisplayName</span>
-                <span class="muted small">@(online ? "Online" : "Offline")</span>
+                @if (f.Status != UserStatus.None)
+                {
+                    <span class="chip chip--status">@StatusText.Label(f.Status)</span>
+                }
+                else
+                {
+                    <span class="muted small">@(online ? "Online" : "Offline")</span>
+                }
             </div>
         }
         @if (overview.Friends.Count == 0)
@@ -90,6 +97,8 @@ else
         }
     </section>
 
+    <InviteCard />
+
     @if (overview.Outgoing.Count > 0)
     {
         <section class="card">
@@ -97,7 +106,7 @@ else
             @foreach (var o in overview.Outgoing)
             {
                 <div class="row">
-                    <Avatar Name="@o.DisplayName" />
+                    <Avatar Name="@o.DisplayName" Id="@o.Id" Version="@o.AvatarVersion" />
                     <span class="row__main">@o.DisplayName</span>
                     <span class="chip">Väntar på svar</span>
                 </div>

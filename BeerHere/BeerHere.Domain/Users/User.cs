@@ -37,12 +37,70 @@ public sealed class User : AggregateRoot<UserId>
     public GeoPosition? LastKnownPosition { get; private set; }
     public DateTimeOffset? PositionUpdatedAt { get; private set; }
 
+    /// <summary>Short code in the user's personal invite link, e.g. /invite/k3m9x2ab. Created when first needed.</summary>
+    public string? InviteCode { get; private set; }
+
+    /// <summary>"Sugen!" and similar. Only counts while <see cref="StatusExpiresAt"/> is in the future; use <see cref="ActiveStatus"/>.</summary>
+    public UserStatus Status { get; private set; }
+    public DateTimeOffset? StatusExpiresAt { get; private set; }
+
+    /// <summary>When the profile picture last changed. Null = no picture. The image itself is stored separately.</summary>
+    public DateTimeOffset? AvatarUpdatedAt { get; private set; }
+
+    public static readonly TimeSpan StatusLifetime = TimeSpan.FromHours(6);
+    public const int InviteCodeLength = 8;
+
     public static User Register(UserId id, string displayName, DateOnly dateOfBirth, DateOnly today)
     {
         if (AgeOn(dateOfBirth, today) < MinimumAge)
             throw new DomainException($"Du måste vara minst {MinimumAge} år.");
-        return new User(id, Guard.NotBlank(displayName, "Visningsnamn", DisplayNameMaxLength), dateOfBirth);
+        var user = new User(id, Guard.NotBlank(displayName, "Visningsnamn", DisplayNameMaxLength), dateOfBirth);
+        user.InviteCode = GenerateInviteCode();
+        return user;
     }
+
+    /// <summary>Random code without easily confused characters (no 0/o, 1/l/i).</summary>
+    public static string GenerateInviteCode()
+    {
+        const string alphabet = "23456789abcdefghjkmnpqrstuvwxyz";
+        return string.Create(InviteCodeLength, 0, (span, _) =>
+        {
+            for (var i = 0; i < span.Length; i++)
+                span[i] = alphabet[System.Security.Cryptography.RandomNumberGenerator.GetInt32(alphabet.Length)];
+        });
+    }
+
+    /// <summary>Gives users created before invite links existed a code.</summary>
+    public string EnsureInviteCode()
+    {
+        InviteCode ??= GenerateInviteCode();
+        return InviteCode;
+    }
+
+    /// <summary>When the user last set "Sugen!". Used so friends are not notified over and over.</summary>
+    public DateTimeOffset? LastThirstyAt { get; private set; }
+
+    /// <summary>Minimum time between two "X is thirsty" announcements to friends.</summary>
+    public static readonly TimeSpan ThirstyAnnounceCooldown = TimeSpan.FromHours(2);
+
+    /// <summary>Sets the status. Returns true when friends should be told (thirsty, and not announced recently).</summary>
+    public bool SetStatus(UserStatus status, DateTimeOffset now)
+    {
+        Status = status;
+        StatusExpiresAt = status == UserStatus.None ? null : now + StatusLifetime;
+
+        if (status != UserStatus.Thirsty) return false;
+        var announce = LastThirstyAt is null || now - LastThirstyAt >= ThirstyAnnounceCooldown;
+        if (announce) LastThirstyAt = now;
+        return announce;
+    }
+
+    public UserStatus ActiveStatus(DateTimeOffset now) =>
+        Status != UserStatus.None && StatusExpiresAt is { } until && until > now ? Status : UserStatus.None;
+
+    public void MarkAvatarChanged(DateTimeOffset now) => AvatarUpdatedAt = now;
+    public void ClearAvatar() => AvatarUpdatedAt = null;
+    public long? AvatarVersion => AvatarUpdatedAt?.UtcTicks;
 
     public void Rename(string displayName) =>
         DisplayName = Guard.NotBlank(displayName, "Visningsnamn", DisplayNameMaxLength);

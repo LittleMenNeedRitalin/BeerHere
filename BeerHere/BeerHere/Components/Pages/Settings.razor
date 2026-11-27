@@ -16,7 +16,7 @@
 
 <div class="page-head">
     <h1>Inställningar ⚙️</h1>
-    <p>@(profile?.DisplayName is { } n ? $"Inloggad som {n}." : "")</p>
+    <p>@(profile?.DisplayName is { } n ? $"Inloggad som {n}. " : "")<a href="/profile">Redigera profil →</a></p>
 </div>
 
 @if (message is not null)
@@ -49,7 +49,10 @@ else
         else if (push is { Subscribed: true } && profile.PushEnabled)
         {
             <p class="success">✓ Notiser är på för den här enheten.</p>
-            <button class="secondary" @onclick="DisablePushAsync" disabled="@busy">Stäng av</button>
+            <div class="actions">
+                <button @onclick="SendTestAsync" disabled="@busy">🔔 Skicka testnotis</button>
+                <button class="secondary" @onclick="DisablePushAsync" disabled="@busy">Stäng av</button>
+            </div>
         }
         else
         {
@@ -170,6 +173,10 @@ else
             push = await pushModule.InvokeAsync<PushState>("getState");
         }, "Notiser är avstängda på den här enheten.");
     }
+
+    private Task SendTestAsync() =>
+        DoAsync(me => Run.UseAsync<ProfileService>(s => s.SendTestNotificationAsync(me)),
+            "Testnotis skickad. Den borde dyka upp på den här enheten inom några sekunder.");
 
     // ---- Random pings ----
 
