@@ -1,0 +1,35 @@
+# Runs BeerHere behind Caddy, which gets and renews a free HTTPS certificate by itself.
+# Copy this folder to the server, create a `.env` from `.env.example`, then:  docker compose up -d
+services:
+  app:
+    image: ${BEERHERE_IMAGE:-ghcr.io/littlemenneedritalin/beerhere:latest}
+    restart: unless-stopped
+    environment:
+      WebPush__PublicKey: ${WEBPUSH_PUBLIC_KEY}
+      WebPush__PrivateKey: ${WEBPUSH_PRIVATE_KEY}
+      WebPush__Subject: ${WEBPUSH_SUBJECT}
+      Osm__UserAgent: ${OSM_USER_AGENT:-BeerHere/1.0}
+    volumes:
+      - beerhere-data:/data          # database + login-cookie keys
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data             # certificates
+      - caddy-config:/config
+
+volumes:
+  beerhere-data:
+  caddy-data:
+  caddy-config:

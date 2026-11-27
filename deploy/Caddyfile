@@ -1,0 +1,5 @@
+# Caddy proxies WebSockets (which Blazor Server needs) without extra settings.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}

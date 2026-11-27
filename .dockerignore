@@ -1,0 +1,13 @@
+**/bin/
+**/obj/
+**/.vs/
+.git/
+.github/
+*.db
+*.db-shm
+*.db-wal
+**/App_Data/
+**/*.user
+Dockerfile
+.dockerignore
+deploy/
