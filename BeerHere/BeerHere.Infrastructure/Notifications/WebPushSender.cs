@@ -15,9 +15,16 @@ public sealed class WebPushOptions
     /// <summary>Contact for push services, as "mailto:..." or an https URL. Set this to a real address in production.</summary>
     public string Subject { get; set; } = "mailto:admin@example.com";
 
-    /// <summary>VAPID keys. In Development they are generated into App_Data/vapid.json when missing; elsewhere they must be configured.</summary>
+    /// <summary>VAPID keys. Leave empty to have them created and stored in <see cref="KeyStorePath"/>.</summary>
     public string? PublicKey { get; set; }
     public string? PrivateKey { get; set; }
+
+    /// <summary>
+    /// Folder where generated VAPID keys are kept (file vapid.json), so they survive restarts.
+    /// Defaults to App_Data in Development; the Docker image sets /data (the persistent volume).
+    /// If neither keys nor a folder are configured, web push is disabled.
+    /// </summary>
+    public string? KeyStorePath { get; set; }
 }
 
 internal sealed class WebPushSender : IPushSender
@@ -35,9 +42,13 @@ internal sealed class WebPushSender : IPushSender
 
         if (string.IsNullOrWhiteSpace(pub) || string.IsNullOrWhiteSpace(priv))
         {
-            (pub, priv) = env.IsDevelopment() ? LoadOrCreateDevKeys(env.ContentRootPath) : (null, null);
+            var folder = !string.IsNullOrWhiteSpace(o.KeyStorePath)
+                ? o.KeyStorePath
+                : env.IsDevelopment() ? Path.Combine(env.ContentRootPath, "App_Data") : null;
+
+            (pub, priv) = folder is null ? (null, null) : LoadOrCreateKeys(folder, logger);
             if (pub is null)
-                logger.LogWarning("WebPush:PublicKey/PrivateKey are not configured; web push is disabled.");
+                logger.LogWarning("No VAPID keys and no WebPush:KeyStorePath; web push is disabled.");
         }
 
         if (pub is not null && priv is not null)
@@ -67,19 +78,28 @@ internal sealed class WebPushSender : IPushSender
         }
     }
 
-    private static (string? Public, string? Private) LoadOrCreateDevKeys(string contentRoot)
+    private static (string? Public, string? Private) LoadOrCreateKeys(string folder, ILogger logger)
     {
-        var path = Path.Combine(contentRoot, "App_Data", "vapid.json");
-        if (File.Exists(path))
+        try
         {
-            var saved = JsonSerializer.Deserialize<Keys>(File.ReadAllText(path));
-            if (saved is { Public: not null, Private: not null }) return (saved.Public, saved.Private);
-        }
+            var path = Path.Combine(folder, "vapid.json");
+            if (File.Exists(path))
+            {
+                var saved = JsonSerializer.Deserialize<Keys>(File.ReadAllText(path));
+                if (saved is { Public: not null, Private: not null }) return (saved.Public, saved.Private);
+            }
 
-        var keys = VapidHelper.GenerateVapidKeys();
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(new Keys(keys.PublicKey, keys.PrivateKey)));
-        return (keys.PublicKey, keys.PrivateKey);
+            var keys = VapidHelper.GenerateVapidKeys();
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(path, JsonSerializer.Serialize(new Keys(keys.PublicKey, keys.PrivateKey)));
+            logger.LogInformation("Created new VAPID keys in {Path}", path);
+            return (keys.PublicKey, keys.PrivateKey);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            logger.LogError(ex, "Could not read or write VAPID keys in {Folder}; web push is disabled", folder);
+            return (null, null);
+        }
     }
 
     private sealed record Keys(string? Public, string? Private);

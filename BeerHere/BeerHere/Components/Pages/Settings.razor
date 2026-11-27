@@ -1,0 +1,238 @@
+@page "/settings"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@using BeerHere.Application.Friends
+@using BeerHere.Application.Profile
+@using BeerHere.Application.Safety
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IJSRuntime JS
+
+<PageTitle>Inställningar</PageTitle>
+
+<div class="page-head">
+    <h1>Inställningar ⚙️</h1>
+    <p>@(profile?.DisplayName is { } n ? $"Inloggad som {n}." : "")</p>
+</div>
+
+@if (message is not null)
+{
+    <div class="toast @(isError ? "toast--err" : "toast--ok")" role="status">@message</div>
+}
+
+@if (profile is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else
+{
+    <section class="card">
+        <div class="card__title"><h2>🔔 Notiser på den här enheten</h2></div>
+        <p class="muted">Få en notis när någon pingar dig, även när appen är stängd.</p>
+
+        @if (pushKey is null)
+        {
+            <p class="muted">Notiser är inte påslagna på servern än.</p>
+        }
+        else if (push is { Supported: false })
+        {
+            <p class="muted">Din webbläsare stöder inte notiser. På iPhone måste appen först läggas till på hemskärmen (Dela → Lägg till på hemskärmen).</p>
+        }
+        else if (push is { Permission: "denied" })
+        {
+            <p class="error">Notiser är blockerade i webbläsaren. Tillåt dem i webbplatsinställningarna och försök igen.</p>
+        }
+        else if (push is { Subscribed: true } && profile.PushEnabled)
+        {
+            <p class="success">✓ Notiser är på för den här enheten.</p>
+            <button class="secondary" @onclick="DisablePushAsync" disabled="@busy">Stäng av</button>
+        }
+        else
+        {
+            <button @onclick="EnablePushAsync" disabled="@busy">Slå på notiser</button>
+        }
+    </section>
+
+    <section class="card">
+        <div class="card__title"><h2>🤝 Pinga och bli pingad av okända</h2></div>
+        <p class="muted">
+            Är du öppen för det kan du skicka pingar till andra BeerHere-användare nära baren, och få pingar från dem.
+            Du syns aldrig med exakt position, bara med ungefärligt avstånd.
+        </p>
+
+        @if (profile.RandomPingsRestricted)
+        {
+            <p class="error">Flera användare har rapporterat dig, så du kan inte skicka pingar till okända just nu.</p>
+        }
+
+        <label class="switch">
+            <input type="checkbox" checked="@profile.OpenToRandom" @onchange="ToggleRandomAsync" disabled="@busy" />
+            <span>Öppen för slumpade pingar</span>
+        </label>
+
+        @if (profile.OpenToRandom)
+        {
+            <label for="radius">Max avstånd från baren: <strong>@profile.RandomRadiusKm km</strong></label>
+            <input id="radius" type="range" min="@User.MinRandomRadiusKm" max="@User.MaxRandomRadiusKm" value="@profile.RandomRadiusKm"
+                   @onchange="SetRadiusAsync" disabled="@busy" />
+
+            <p class="muted small" style="margin-top:.8rem">
+                @if (profile.HasFreshPosition)
+                {
+                    <text>📍 Din position är uppdaterad (@PositionAge()). Den sparas bara ungefärligt, med cirka 500 meters noggrannhet.</text>
+                }
+                else
+                {
+                    <text>📍 Du behöver dela din position för att få pingar. Den gäller i 12 timmar.</text>
+                }
+            </p>
+            <button class="@(profile.HasFreshPosition ? "secondary" : "")" @onclick="UpdatePositionAsync" disabled="@busy">
+                @(profile.HasFreshPosition ? "Uppdatera min position" : "Dela min position")
+            </button>
+        }
+    </section>
+
+    <section class="card">
+        <div class="card__title"><h2>🚫 Blockerade</h2></div>
+        @if (blocked.Count == 0)
+        {
+            <p class="muted">Du har inte blockerat någon.</p>
+        }
+        @foreach (var b in blocked)
+        {
+            <div class="row">
+                <Avatar Name="@b.DisplayName" />
+                <span class="row__main">@b.DisplayName</span>
+                <button class="secondary sm" @onclick="() => UnblockAsync(b.Id)" disabled="@busy">Avblockera</button>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private ProfileView? profile;
+    private IReadOnlyList<UserSummary> blocked = [];
+    private string? pushKey;
+    private PushState? push;
+    private string? message;
+    private bool isError;
+    private bool busy;
+    private IJSObjectReference? pushModule;
+    private IJSObjectReference? mapModule;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        pushModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/push.js");
+        push = await pushModule.InvokeAsync<PushState>("getState");
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        profile = await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me));
+        pushKey = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
+        blocked = await Run.UseAsync<SafetyService, IReadOnlyList<UserSummary>>(s => s.ListBlockedAsync(me));
+    }
+
+    // ---- Notifications (web push) ----
+
+    private async Task EnablePushAsync()
+    {
+        if (pushModule is null || pushKey is null) return;
+        await DoAsync(async me =>
+        {
+            var result = await pushModule.InvokeAsync<PushResultDto>("subscribe", pushKey);
+            if (!result.Ok)
+                throw new DomainException(result.Reason == "denied"
+                    ? "Du tillät inte notiser i webbläsaren."
+                    : "Kunde inte slå på notiser på den här enheten.");
+
+            await Run.UseAsync<ProfileService>(s => s.SavePushSubscriptionAsync(me, result.Endpoint!, result.P256dh!, result.Auth!));
+            push = await pushModule.InvokeAsync<PushState>("getState");
+        }, "Notiser är nu på.");
+    }
+
+    private async Task DisablePushAsync()
+    {
+        if (pushModule is null) return;
+        await DoAsync(async me =>
+        {
+            if (await pushModule.InvokeAsync<string?>("unsubscribe") is { } endpoint)
+                await Run.UseAsync<ProfileService>(s => s.RemovePushSubscriptionAsync(me, endpoint));
+            push = await pushModule.InvokeAsync<PushState>("getState");
+        }, "Notiser är avstängda på den här enheten.");
+    }
+
+    // ---- Random pings ----
+
+    private Task ToggleRandomAsync(ChangeEventArgs e) =>
+        DoAsync(me => Run.UseAsync<ProfileService>(s => s.SetOpenToRandomAsync(me, e.Value is true)), "Sparat.");
+
+    private Task SetRadiusAsync(ChangeEventArgs e) =>
+        DoAsync(me => Run.UseAsync<ProfileService>(s => s.SetRandomRadiusAsync(me, int.Parse(e.Value?.ToString() ?? "5"))), "Sparat.");
+
+    private async Task UpdatePositionAsync()
+    {
+        mapModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
+        await DoAsync(async me =>
+        {
+            var pos = await mapModule.InvokeAsync<GeoPoint?>("getPosition");
+            if (pos is null)
+                throw new DomainException("Kunde inte hämta din position. Tillåt platsåtkomst i webbläsaren.");
+            await Run.UseAsync<ProfileService>(s => s.UpdatePositionAsync(me, pos.Lat, pos.Lon));
+        }, "Din position är uppdaterad.");
+    }
+
+    private Task UnblockAsync(UserId user) =>
+        DoAsync(me => Run.UseAsync<SafetyService>(s => s.UnblockAsync(me, user)), "Avblockerad.");
+
+    // ---- Helpers ----
+
+    private async Task DoAsync(Func<UserId, Task> action, string success)
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            await action(await CurrentUser.RequireIdAsync());
+            message = success;
+            isError = false;
+        }
+        catch (DomainException ex)
+        {
+            message = ex.Message;
+            isError = true;
+        }
+        finally { busy = false; }
+        await LoadAsync();
+    }
+
+    private string PositionAge()
+    {
+        if (profile?.PositionUpdatedAt is not { } at) return "";
+        var d = DateTimeOffset.UtcNow - at;
+        return d.TotalMinutes < 1 ? "nyss" : d.TotalHours < 1 ? $"för {(int)d.TotalMinutes} min sedan" : $"för {(int)d.TotalHours} tim sedan";
+    }
+
+    private sealed record PushState(bool Supported, string Permission, bool Subscribed, string? Endpoint);
+    private sealed record PushResultDto(bool Ok, string? Reason, string? Endpoint, string? P256dh, string? Auth);
+    private sealed record GeoPoint(double Lat, double Lon);
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (pushModule is not null) await pushModule.DisposeAsync();
+            if (mapModule is not null) await mapModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

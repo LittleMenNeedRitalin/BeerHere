@@ -55,13 +55,17 @@ public sealed class CommunityFlowTests : IAsyncLifetime
 
         var received = new List<NotificationDto>();
         var hub = _app.RunAsync(sp => Task.FromResult(sp.GetRequiredService<IRealtimeHub>())).Result;
+        Assert.False(hub.IsOnline(bosse));
         var subscription = hub.Subscribe(bosse, n => { lock (received) received.Add(n); return Task.CompletedTask; });
+        Assert.True(hub.IsOnline(bosse));
+        Assert.False(hub.IsOnline(anna));
 
         await _app.RunAsync(sp => sp.GetRequiredService<FriendshipService>().SendRequestAsync(anna, bosse));
         await Task.Delay(100);
         Assert.Single(received);
 
         subscription.Dispose();
+        Assert.False(hub.IsOnline(bosse)); // offline again once the last connection is gone
         await _app.RunAsync(sp => sp.GetRequiredService<NotificationService>()
             .NotifyAsync(bosse, NotificationKind.PingFromFriend, "x", "y", "/pings"));
         await Task.Delay(100);

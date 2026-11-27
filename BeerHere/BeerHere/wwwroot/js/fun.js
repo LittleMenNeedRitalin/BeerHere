@@ -1,0 +1,69 @@
+// Small celebrations. Loaded as a normal script so Blazor can call the functions on `window`.
+(function () {
+    const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const COLORS = ['#7c4dff', '#ff4d8d', '#ffb020', '#1fd6a0', '#2f9bff', '#ffffff'];
+    const EMOJI = ['🍺', '🍻', '✨', '🎉'];
+
+    // Confetti and beer glasses falling from a point (default: upper middle of the screen).
+    window.beerConfetti = function (opts) {
+        if (reduceMotion()) return;
+        const { x = 0.5, y = 0.35, count = 90 } = opts || {};
+
+        const canvas = document.createElement('canvas');
+        canvas.setAttribute('aria-hidden', 'true');
+        canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3000';
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = window.innerWidth * dpr;
+        canvas.height = window.innerHeight * dpr;
+        document.body.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+
+        const originX = window.innerWidth * x;
+        const originY = window.innerHeight * y;
+        const parts = Array.from({ length: count }, (_, i) => {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 4 + Math.random() * 9;
+            return {
+                x: originX, y: originY,
+                vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 5,
+                size: 5 + Math.random() * 6,
+                rot: Math.random() * Math.PI * 2, vr: (Math.random() - 0.5) * 0.4,
+                color: COLORS[i % COLORS.length],
+                emoji: i % 9 === 0 ? EMOJI[(i / 9) % EMOJI.length | 0] : null,
+            };
+        });
+
+        const start = performance.now();
+        const duration = 2200;
+        (function frame(now) {
+            const t = now - start;
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            for (const p of parts) {
+                p.vy += 0.28;           // gravity
+                p.vx *= 0.99;
+                p.x += p.vx; p.y += p.vy; p.rot += p.vr;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, 1 - t / duration);
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                if (p.emoji) {
+                    ctx.font = `${p.size * 3}px sans-serif`;
+                    ctx.fillText(p.emoji, 0, 0);
+                } else {
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                }
+                ctx.restore();
+            }
+            if (t < duration) requestAnimationFrame(frame);
+            else canvas.remove();
+        })(start);
+    };
+
+    // A short buzz on phones when something arrives (ignored where not supported).
+    window.beerBuzz = function () {
+        try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch { /* ignore */ }
+    };
+})();

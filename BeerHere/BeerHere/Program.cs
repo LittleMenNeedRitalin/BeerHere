@@ -26,6 +26,8 @@ if (builder.Configuration["DataProtection:KeysPath"] is { Length: > 0 } keysPath
 
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<CurrentUser>();
+builder.Services.AddScoped<UnreadState>();
+builder.Services.AddSingleton<ServiceRunner>();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies(o =>
 {
     o.ApplicationCookie?.Configure(c =>

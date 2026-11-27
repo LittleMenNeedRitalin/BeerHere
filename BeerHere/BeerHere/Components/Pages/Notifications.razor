@@ -1,0 +1,76 @@
+@page "/notifications"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Notifications
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject UnreadState UnreadState
+@inject TimeProvider Clock
+
+<PageTitle>Notiser</PageTitle>
+
+<div class="page-head">
+    <h1>Notiser 🔔</h1>
+    <p>Vänförfrågningar, pingar och svar.</p>
+</div>
+
+@if (items is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (items.Count == 0)
+{
+    <div class="empty"><span class="empty__icon">🔕</span>Inga notiser än. Skicka en ping så kommer det igång!</div>
+}
+else
+{
+    <section class="card">
+        @foreach (var n in items)
+        {
+            <a class="notice @(wasUnread.Contains(n.Id) ? "notice--new" : "")" href="@n.Link">
+                <span class="notice__icon" aria-hidden="true">@Icon(n.Kind)</span>
+                <span class="notice__text">
+                    <strong>@n.Title</strong>
+                    @if (!string.IsNullOrEmpty(n.Body)) { <span class="muted">@n.Body</span> }
+                </span>
+                <span class="muted small notice__time">@Ago(n.CreatedAt)</span>
+            </a>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<NotificationDto>? items;
+    private readonly HashSet<NotificationId> wasUnread = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        items = await Run.UseAsync<NotificationService, IReadOnlyList<NotificationDto>>(s => s.GetInboxAsync(me, 50));
+        foreach (var n in items.Where(n => !n.IsRead)) wasUnread.Add(n.Id); // keep them highlighted on this visit
+
+        await Run.UseAsync<NotificationService>(s => s.MarkAllReadAsync(me));
+        UnreadState.Raise(); // the bell in the top bar drops to zero
+    }
+
+    private static string Icon(NotificationKind kind) => kind switch
+    {
+        NotificationKind.FriendRequest => "👋",
+        NotificationKind.FriendAccepted => "🤝",
+        NotificationKind.PingFromFriend => "🍺",
+        NotificationKind.PingNearby => "📍",
+        NotificationKind.PingResponse => "✅",
+        _ => "🔔",
+    };
+
+    private string Ago(DateTimeOffset at)
+    {
+        var d = Clock.GetUtcNow() - at;
+        return d.TotalMinutes < 1 ? "nyss"
+            : d.TotalMinutes < 60 ? $"{(int)d.TotalMinutes} min sedan"
+            : d.TotalHours < 24 ? $"{(int)d.TotalHours} tim sedan"
+            : $"{(int)d.TotalDays} d sedan";
+    }
+}

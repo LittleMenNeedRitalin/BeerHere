@@ -1,11 +1,15 @@
 @using BeerHere.Application.Bars
 @using BeerHere.Application.Pings
+@using BeerHere.Application.Friends
+@using BeerHere.Application.Notifications
+@using BeerHere.Application.Profile
 @using BeerHere.Domain.Pings
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Services
 @implements IAsyncDisposable
 @inject BarService BarService
-@inject PingService PingService
+@inject ServiceRunner Run
+@inject IRealtimeHub Hub
 @inject CurrentUser CurrentUser
 @inject TimeProvider Clock
 @inject IJSRuntime JS
@@ -26,12 +30,20 @@
         <div class="chips-row">
             <button type="button" class="filterchip @(!beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(false)">Alla ställen</button>
             <button type="button" class="filterchip @(beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(true)">🍺 Bara öl</button>
+            @if (onlineFriends > 0)
+            {
+                <a class="filterchip filterchip--live" href="/friends"><span class="dot"></span> @onlineFriends @(onlineFriends == 1 ? "vän" : "vänner") online</a>
+            }
+            @if (pings.Count > 0)
+            {
+                <a class="filterchip filterchip--ping" href="/pings">🍻 @pings.Count @(pings.Count == 1 ? "aktiv ping" : "aktiva pingar")</a>
+            }
         </div>
     </div>
 
     <button type="button" class="mapview__locate" @onclick="LocateAsync" aria-label="Visa min position" title="Min position">📍</button>
 
-    @if (status is not null && selected is null)
+    @if (status is not null && selected is null && selectedPing is null)
     {
         <div class="mapview__status @(error ? "mapview__status--err" : "")" role="status">
             @status
@@ -45,6 +57,16 @@
     @if (toast is not null)
     {
         <div class="mapview__toast toast toast--ok" role="status">@toast</div>
+    }
+
+    @if (selectedPing is { } ping)
+    {
+        <section class="sheet" aria-label="Ping på @ping.VenueName">
+            <button type="button" class="sheet__close" @onclick="CloseSheetAsync" aria-label="Stäng">✕</button>
+            <PingCard Ping="ping" Compact="true"
+                      OnRespond="(ResponseKind k) => RespondToSelectedAsync(k)"
+                      OnCancel="CancelSelectedAsync" />
+        </section>
     }
 
     @if (selected is { } bar)
@@ -69,8 +91,19 @@
                         <InputText id="sheet-msg" @bind-Value="form.Message" maxlength="280" placeholder="Är någon sugen?" />
                     </div>
                 </div>
+                <label for="sheet-aud">Vem ska få pingen?</label>
+                <InputSelect id="sheet-aud" @bind-Value="form.Audience">
+                    <option value="@PingAudience.Friends">Mina vänner</option>
+                    <option value="@PingAudience.Random">Andra i närheten</option>
+                    <option value="@PingAudience.FriendsAndRandom">Vänner + andra i närheten</option>
+                </InputSelect>
+                @if (form.Audience != PingAudience.Friends && !openToRandom)
+                {
+                    <p class="field-hint">Slå på <a href="/settings">Öppen för slumpade pingar</a> i inställningarna först. Du kan bara pinga okända om de också kan pinga dig.</p>
+                }
+
                 @if (formError is not null) { <div class="toast toast--err" role="alert">@formError</div> }
-                <button type="submit" class="sheet__send" disabled="@sending">🍻 Pinga mina vänner hit</button>
+                <button type="submit" class="sheet__send" disabled="@sending">🍻 @SendLabel</button>
             </EditForm>
         </section>
     }
@@ -89,6 +122,12 @@
     private string? toast;
     private string? formError;
     private bool sending;
+
+    private IReadOnlyList<PingView> pings = [];
+    private PingView? selectedPing;
+    private int onlineFriends;
+    private IDisposable? subscription;
+    private Timer? socialTimer;
 
     private IReadOnlyList<BarInfo> bars = [];
     private BarInfo? selected;
@@ -112,6 +151,87 @@
         module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
         // Starts on Södermalm, Stockholm. "📍" moves the map to the user's own position.
         await module.InvokeVoidAsync("initView", MapId, new { lat = 59.3159, lon = 18.0779, zoom = DefaultZoom }, self);
+
+        // Active pings and online friends: load now, update live, and re-check presence every 30 seconds.
+        await RefreshSocialAsync();
+        if (await CurrentUser.GetIdAsync() is { } me)
+        {
+            subscription = Hub.Subscribe(me, _ => InvokeAsync(RefreshSocialAsync));
+            socialTimer = new Timer(_ => InvokeAsync(RefreshSocialAsync), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+        }
+    }
+
+    // ---- Active pings and who is online ----
+
+    private async Task RefreshSocialAsync()
+    {
+        if (disposed || await CurrentUser.GetIdAsync() is not { } me) return;
+        try
+        {
+            pings = await Run.UseAsync<PingService, IReadOnlyList<PingView>>(s => s.GetFeedAsync(me));
+            var overview = await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me));
+            onlineFriends = overview.Friends.Count(f => Hub.IsOnline(f.Id));
+            if (selectedPing is { } open) selectedPing = pings.FirstOrDefault(p => p.Id == open.Id);
+            await PushPingsAsync();
+        }
+        catch (DomainException) { /* keep what is shown */ }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task PushPingsAsync()
+    {
+        if (module is null || disposed) return;
+        var points = pings
+            .Where(p => p.VenueLatitude.HasValue && p.VenueLongitude.HasValue)
+            .Select(p => new
+            {
+                id = p.Id.Value.ToString(),
+                lat = p.VenueLatitude!.Value,
+                lon = p.VenueLongitude!.Value,
+                name = p.Creator.DisplayName,
+                venue = p.VenueName,
+                mine = p.IsMine,
+            });
+        await module.InvokeVoidAsync("setPings", MapId, points, selectedPing?.Id.Value.ToString());
+    }
+
+    [JSInvokable]
+    public async Task OnPingClicked(string id)
+    {
+        if (pings.FirstOrDefault(p => p.Id.Value.ToString() == id) is not { } clicked) return;
+        selectedPing = clicked;
+        selected = null;
+        await module!.InvokeVoidAsync("setSelected", MapId, (string?)null);
+        await PushPingsAsync();
+        if (clicked.VenueLatitude is { } la && clicked.VenueLongitude is { } lo)
+            await module.InvokeVoidAsync("focusOn", MapId, la, lo);
+        StateHasChanged();
+    }
+
+    private async Task RespondToSelectedAsync(ResponseKind kind)
+    {
+        if (selectedPing is not { } open) return;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<PingService>(s => s.RespondAsync(me, open.Id, kind));
+            if (kind == ResponseKind.Going) await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.6 });
+        }
+        catch (DomainException ex) { toast = ex.Message; }
+        await RefreshSocialAsync();
+    }
+
+    private async Task CancelSelectedAsync()
+    {
+        if (selectedPing is not { } open) return;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<PingService>(s => s.CancelAsync(me, open.Id));
+        }
+        catch (DomainException ex) { toast = ex.Message; }
+        await CloseSheetAsync();
+        await RefreshSocialAsync();
     }
 
     // ---- Called from JavaScript ----
@@ -128,11 +248,22 @@
     {
         if (bars.FirstOrDefault(b => b.ExternalId == id) is not { } bar) return;
         selected = bar;
+        selectedPing = null;
         formError = null;
         toast = null;
         ResetForm();
+        await PushPingsAsync();
         await module!.InvokeVoidAsync("setSelected", MapId, id);
         StateHasChanged();
+
+        // Whether the user may ping strangers decides what the audience hint says.
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            openToRandom = (await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me))).OpenToRandom;
+            StateHasChanged();
+        }
+        catch (DomainException) { /* keep the previous value */ }
     }
 
     // ---- Loading bars for the visible map area ----
@@ -239,7 +370,9 @@
     private async Task CloseSheetAsync()
     {
         selected = null;
+        selectedPing = null;
         await module!.InvokeVoidAsync("setSelected", MapId, (string?)null);
+        await PushPingsAsync();
     }
 
     private async Task SendPingAsync()
@@ -250,13 +383,16 @@
         try
         {
             var me = await CurrentUser.RequireIdAsync();
-            await PingService.CreateAsync(me, new CreatePingCommand(
-                bar.Name, bar.Address, AppTime.FromLocal(form.When), form.Message, PingAudience.Friends,
-                bar.Position.Latitude, bar.Position.Longitude, bar.ExternalId));
+            var command = new CreatePingCommand(
+                bar.Name, bar.Address, AppTime.FromLocal(form.When), form.Message, form.Audience,
+                bar.Position.Latitude, bar.Position.Longitude, bar.ExternalId);
+            await Run.UseAsync<PingService, PingId>(s => s.CreateAsync(me, command));
 
             toast = $"Ping skickad: {bar.Name} 🍻";
+            await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.55 });
             await CloseSheetAsync();
             _ = HideToastLaterAsync();
+            _ = RefreshSocialAsync();
         }
         catch (DomainException ex) { formError = ex.Message; }
         finally { sending = false; }
@@ -275,6 +411,7 @@
         var now = AppTime.NowLocal(Clock);
         form.When = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(2);
         form.Message = null;
+        form.Audience = PingAudience.Friends;
     }
 
     private static string KindLabel(BarKind k) => k switch
@@ -289,12 +426,23 @@
 
     private sealed record GeoPoint(double Lat, double Lon);
 
+    private bool openToRandom;
+
+    private string SendLabel => form.Audience switch
+    {
+        PingAudience.Friends => "Pinga mina vänner hit",
+        PingAudience.Random => "Pinga andra i närheten hit",
+        _ => "Pinga vänner och andra i närheten hit",
+    };
+
     private sealed class PingForm
     {
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ange tid.")]
         public DateTime When { get; set; }
 
         public string? Message { get; set; }
+
+        public PingAudience Audience { get; set; } = PingAudience.Friends;
     }
 
     public async ValueTask DisposeAsync()
@@ -302,6 +450,8 @@
         disposed = true;
         loadCts?.Cancel();
         loadCts?.Dispose();
+        subscription?.Dispose();
+        socialTimer?.Dispose();
         self?.Dispose();
         if (module is not null)
         {

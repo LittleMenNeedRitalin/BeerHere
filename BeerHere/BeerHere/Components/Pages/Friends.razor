@@ -1,19 +1,23 @@
 @page "/friends"
 @attribute [Authorize]
 @rendermode InteractiveServer
+@implements IDisposable
 @using BeerHere.Application.Friends
+@using BeerHere.Application.Notifications
 @using BeerHere.Domain.Friendships
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Domain.Users
 @using BeerHere.Services
-@inject FriendshipService Friendships
+@inject ServiceRunner Run
 @inject CurrentUser CurrentUser
+@inject IRealtimeHub Hub
+@inject IJSRuntime JS
 
 <PageTitle>Vänner</PageTitle>
 
 <div class="page-head">
     <h1>Vänner 👥</h1>
-    <p>Lägg till dem du vill dricka öl med.</p>
+    <p>Lägg till dem du vill dricka öl med. Gröna prickar visar vilka som är online just nu.</p>
 </div>
 
 @if (message is not null)
@@ -23,13 +27,13 @@
 
 @if (overview?.Incoming.Count > 0)
 {
-    <section class="card">
+    <section class="card card--alert">
         <div class="card__title"><h2>Förfrågningar <span class="badge">@overview.Incoming.Count</span></h2></div>
         @foreach (var r in overview.Incoming)
         {
             <div class="row">
                 <Avatar Name="@r.From.DisplayName" />
-                <span class="row__main">@r.From.DisplayName</span>
+                <span class="row__main">@r.From.DisplayName <span class="muted small">vill bli din vän</span></span>
                 <span class="actions">
                     <button class="sm" @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
                     <button class="secondary sm" @onclick="() => DeclineAsync(r.Id)">Neka</button>
@@ -64,12 +68,20 @@
 else
 {
     <section class="card">
-        <div class="card__title"><h2>Mina vänner</h2><span class="chip">@overview.Friends.Count</span></div>
-        @foreach (var f in overview.Friends)
+        <div class="card__title">
+            <h2>Mina vänner</h2>
+            <span class="chip">@overview.Friends.Count (@overview.Friends.Count(f => Hub.IsOnline(f.Id)) online)</span>
+        </div>
+        @foreach (var f in overview.Friends.OrderByDescending(f => Hub.IsOnline(f.Id)).ThenBy(f => f.DisplayName))
         {
+            var online = Hub.IsOnline(f.Id);
             <div class="row">
-                <Avatar Name="@f.DisplayName" />
+                <span class="avatar-wrap">
+                    <Avatar Name="@f.DisplayName" />
+                    <span class="presence @(online ? "presence--on" : "")" title="@(online ? "Online" : "Offline")"></span>
+                </span>
                 <span class="row__main">@f.DisplayName</span>
+                <span class="muted small">@(online ? "Online" : "Offline")</span>
             </div>
         }
         @if (overview.Friends.Count == 0)
@@ -87,7 +99,7 @@ else
                 <div class="row">
                     <Avatar Name="@o.DisplayName" />
                     <span class="row__main">@o.DisplayName</span>
-                    <span class="chip">Väntar</span>
+                    <span class="chip">Väntar på svar</span>
                 </div>
             }
         </section>
@@ -100,31 +112,57 @@ else
     private string term = "";
     private string? message;
     private bool isError;
+    private IDisposable? subscription;
+    private Timer? presenceTimer;
 
     protected override Task OnInitializedAsync() => RefreshAsync();
 
-    private async Task RefreshAsync() =>
-        overview = await Friendships.GetOverviewAsync(await CurrentUser.RequireIdAsync());
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Start listening once the live connection exists (not during server pre-rendering).
+        if (!firstRender || await CurrentUser.GetIdAsync() is not { } me) return;
 
-    private async Task SearchAsync() =>
-        results = await Friendships.SearchUsersAsync(await CurrentUser.RequireIdAsync(), term);
+        // New friend requests and acceptances show up at once.
+        subscription = Hub.Subscribe(me, _ => InvokeAsync(async () =>
+        {
+            await RefreshAsync();
+            StateHasChanged();
+        }));
+
+        // Friends going online/offline: look again every 20 seconds.
+        presenceTimer = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(20));
+    }
+
+    private async Task RefreshAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        overview = await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me));
+    }
+
+    private async Task SearchAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        results = await Run.UseAsync<FriendshipService, IReadOnlyList<UserSummary>>(s => s.SearchUsersAsync(me, term));
+    }
 
     private Task SendRequestAsync(UserId addressee) =>
-        RunAsync(async me => await Friendships.SendRequestAsync(me, addressee), "Förfrågan skickad.");
+        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.SendRequestAsync(me, addressee)),
+            "Förfrågan skickad. Personen får en notis direkt.");
 
     private Task AcceptAsync(FriendshipId id) =>
-        RunAsync(async me => await Friendships.AcceptAsync(me, id), "Ni är nu vänner!");
+        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.AcceptAsync(me, id)), "Ni är nu vänner! 🍻", celebrate: true);
 
     private Task DeclineAsync(FriendshipId id) =>
-        RunAsync(async me => await Friendships.DeclineAsync(me, id), "Förfrågan nekad.");
+        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.DeclineAsync(me, id)), "Förfrågan nekad.");
 
-    private async Task RunAsync(Func<UserId, Task> action, string success)
+    private async Task RunAsync(Func<UserId, Task> action, string success, bool celebrate = false)
     {
         try
         {
             await action(await CurrentUser.RequireIdAsync());
             message = success;
             isError = false;
+            if (celebrate) await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4 });
         }
         catch (DomainException ex)
         {
@@ -132,5 +170,13 @@ else
             isError = true;
         }
         await RefreshAsync();
+        results = [];
+        term = "";
+    }
+
+    public void Dispose()
+    {
+        subscription?.Dispose();
+        presenceTimer?.Dispose();
     }
 }

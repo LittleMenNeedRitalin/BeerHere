@@ -99,7 +99,10 @@ public sealed class PingService(
                 p.StartsAt, p.Message, p.Audience,
                 p.Responses.Where(r => r.Kind == ResponseKind.Going && !blocked.Contains(r.UserId)).Select(r => Name(r.UserId)).Order().ToList(),
                 p.Responses.Count(r => r.Kind == ResponseKind.Maybe && !blocked.Contains(r.UserId)),
-                p.ResponseOf(user));
+                p.ResponseOf(user),
+                v.Origin == PingOrigin.Nearby && viewer?.LastKnownPosition is { } here && p.Venue.Position is { } there
+                    ? Math.Round(here.DistanceKmTo(there), 1)
+                    : null);
         }).ToList();
     }
 

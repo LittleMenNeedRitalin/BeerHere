@@ -17,6 +17,9 @@ public interface IRealtimeHub
 {
     void Publish(UserId user, NotificationDto notification);
 
+    /// <summary>True while the user has the app open somewhere (a live connection exists).</summary>
+    bool IsOnline(UserId user);
+
     /// <summary>Calls <paramref name="onNotification"/> for each notification to the user until disposed.</summary>
     IDisposable Subscribe(UserId user, Func<NotificationDto, Task> onNotification);
 }

@@ -1,0 +1,100 @@
+@implements IDisposable
+@using BeerHere.Application.Notifications
+@using BeerHere.Application.Profile
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject IRealtimeHub Hub
+@inject CurrentUser CurrentUser
+@inject UnreadState UnreadState
+@inject IJSRuntime JS
+
+@* Shown in the top bar for signed-in users: who you are, and a live notification bell. *@
+
+<div class="topuser">
+    <a href="/notifications" class="bell" aria-label="@(unread > 0 ? $"{unread} olästa notiser" : "Notiser")" title="Notiser">
+        <span aria-hidden="true">🔔</span>
+        @if (unread > 0)
+        {
+            <span class="bell__badge">@(unread > 9 ? "9+" : unread.ToString())</span>
+        }
+    </a>
+
+    @if (name is not null)
+    {
+        <a href="/settings" class="whoami" title="Inloggad som @name. Öppna inställningar">
+            <Avatar Name="@name" Small="true" />
+            <span class="whoami__name">@name</span>
+        </a>
+    }
+</div>
+
+@if (toast is { } t)
+{
+    <a class="push-toast" href="@t.Link" role="status" @onclick="() => toast = null">
+        <strong>@t.Title</strong>
+        @if (!string.IsNullOrEmpty(t.Body)) { <span>@t.Body</span> }
+    </a>
+}
+
+@code {
+    private int unread;
+    private string? name;
+    private NotificationDto? toast;
+    private IDisposable? subscription;
+    private CancellationTokenSource? hideToast;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await CurrentUser.GetIdAsync() is not { } me) return;
+
+        var profile = await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me));
+        name = profile.DisplayName;
+        unread = await Run.UseAsync<NotificationService, int>(s => s.CountUnreadAsync(me));
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Only after the live connection exists (not while the page is pre-rendered on the server).
+        if (!firstRender) return;
+        if (await CurrentUser.GetIdAsync() is not { } me) return;
+
+        subscription = Hub.Subscribe(me, OnNotificationAsync);
+        UnreadState.Changed += OnUnreadChanged;
+    }
+
+    private async Task OnNotificationAsync(NotificationDto n)
+    {
+        await InvokeAsync(async () =>
+        {
+            unread++;
+            toast = n;
+            StateHasChanged();
+            try { await JS.InvokeVoidAsync("beerBuzz"); }   // a short buzz on phones
+            catch (JSDisconnectedException) { }
+        });
+
+        hideToast?.Cancel();
+        hideToast = new CancellationTokenSource();
+        var token = hideToast.Token;
+        try
+        {
+            await Task.Delay(7000, token);
+            await InvokeAsync(() => { toast = null; StateHasChanged(); });
+        }
+        catch (OperationCanceledException) { /* a newer notification replaced this one */ }
+    }
+
+    private void OnUnreadChanged() => _ = InvokeAsync(async () =>
+    {
+        if (await CurrentUser.GetIdAsync() is not { } me) return;
+        unread = await Run.UseAsync<NotificationService, int>(s => s.CountUnreadAsync(me));
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        subscription?.Dispose();
+        UnreadState.Changed -= OnUnreadChanged;
+        hideToast?.Cancel();
+    }
+}

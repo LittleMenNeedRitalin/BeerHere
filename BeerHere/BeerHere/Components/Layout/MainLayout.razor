@@ -9,8 +9,10 @@
                 <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active">Karta</NavLink>
                 <NavLink href="/pings" ActiveClass="active">Pingar</NavLink>
                 <NavLink href="/friends" ActiveClass="active">Vänner</NavLink>
+                <NavLink href="/settings" ActiveClass="active">Inställningar</NavLink>
             </nav>
             <div class="topbar__right">
+                <TopbarUser @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
                 <form method="post" action="/logout">
                     <AntiforgeryToken />
                     <button type="submit" class="linkbtn">Logga ut</button>
@@ -36,6 +38,7 @@
             <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>🗺️</span><span>Karta</span></NavLink>
             <NavLink href="/pings" ActiveClass="active"><span>🍻</span><span>Pingar</span></NavLink>
             <NavLink href="/friends" ActiveClass="active"><span>👥</span><span>Vänner</span></NavLink>
+            <NavLink href="/settings" ActiveClass="active"><span>⚙️</span><span>Inställningar</span></NavLink>
         </nav>
     </Authorized>
 </AuthorizeView>

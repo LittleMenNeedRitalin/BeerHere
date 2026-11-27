@@ -23,6 +23,12 @@ internal sealed class InProcessRealtimeHub(ILogger<InProcessRealtimeHub> logger)
             _ = DeliverAsync(s, notification);
     }
 
+    public bool IsOnline(UserId user)
+    {
+        lock (_gate)
+            return _subscribers.ContainsKey(user);
+    }
+
     public IDisposable Subscribe(UserId user, Func<NotificationDto, Task> onNotification)
     {
         var subscription = new Subscription(this, user, onNotification);

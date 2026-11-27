@@ -1,0 +1,125 @@
+@using System.Globalization
+@using BeerHere.Application.Pings
+@using BeerHere.Domain.Pings
+@using BeerHere.Services
+@inject TimeProvider Clock
+
+@{
+    var local = AppTime.ToLocal(Ping.StartsAt);
+    var (countdown, soon) = Countdown();
+}
+
+<article class="ping @(Ping.IsMine ? "ping--mine" : "") @(Compact ? "ping--sheet" : "")">
+    <div class="datebox" aria-hidden="true">
+        <span class="datebox__month">@local.ToString("MMM", Sv)</span>
+        <span class="datebox__day">@local.Day</span>
+        <span class="datebox__time">@local.ToString("HH:mm")</span>
+    </div>
+
+    <div class="ping__body">
+        <div class="ping__who-row">
+            <Avatar Name="@Ping.Creator.DisplayName" />
+            <div class="ping__who-text">
+                <strong>@(Ping.IsMine ? "Du" : Ping.Creator.DisplayName)</strong>
+                <span class="muted small">pingar @local.ToString("dddd HH:mm", Sv)</span>
+            </div>
+            @if (soon)
+            {
+                <span class="chip chip--soon"><span class="dot"></span>@countdown</span>
+            }
+            else
+            {
+                <span class="muted small">@countdown</span>
+            }
+            @switch (Ping.Origin)
+            {
+                case PingOrigin.Friend:
+                    <span class="chip">Vän</span>
+                    break;
+                case PingOrigin.Nearby:
+                    <span class="chip chip--nearby" title="Skickad till användare i närheten">📍 Nära dig@(Ping.DistanceKm is { } km ? $" · {km.ToString("0.#", Sv)} km" : "")</span>
+                    break;
+            }
+        </div>
+
+        <h3 class="ping__venue">@Ping.VenueName</h3>
+        @if (Ping.VenueAddress is not null)
+        {
+            <div class="muted small">📍 @Ping.VenueAddress</div>
+        }
+        @if (Ping.Message is not null)
+        {
+            <p class="ping__msg">“@Ping.Message”</p>
+        }
+
+        <div class="ping__who">
+            @foreach (var n in Ping.GoingNames)
+            {
+                <span class="chip chip--going">✓ @n</span>
+            }
+            @if (Ping.MaybeCount > 0)
+            {
+                <span class="chip">@Ping.MaybeCount kanske</span>
+            }
+            @if (Ping.GoingNames.Count == 0 && Ping.MaybeCount == 0)
+            {
+                <span class="muted small">Ingen har svarat än</span>
+            }
+        </div>
+
+        @if (Ping.IsMine)
+        {
+            <button class="danger sm" @onclick="() => OnCancel.InvokeAsync()">Avbryt ping</button>
+        }
+        else
+        {
+            <div class="ping__actions">
+                <div class="seg" role="group" aria-label="Ditt svar">
+                    <button class="@(Ping.MyResponse == ResponseKind.Going ? "on" : "")" @onclick="() => OnRespond.InvokeAsync(ResponseKind.Going)">Jag kommer</button>
+                    <button class="@(Ping.MyResponse == ResponseKind.Maybe ? "on" : "")" @onclick="() => OnRespond.InvokeAsync(ResponseKind.Maybe)">Kanske</button>
+                    <button class="@(Ping.MyResponse == ResponseKind.No ? "on no" : "")" @onclick="() => OnRespond.InvokeAsync(ResponseKind.No)">Nej</button>
+                </div>
+
+                @if (!Compact)
+                {
+                    <button class="linkbtn sm" aria-label="Fler val" aria-expanded="@menuOpen" @onclick="() => menuOpen = !menuOpen">⋯</button>
+                }
+            </div>
+
+            @if (menuOpen && !Compact)
+            {
+                <div class="menu">
+                    <button class="secondary sm" @onclick="Block">🚫 Blockera @Ping.Creator.DisplayName</button>
+                    <button class="secondary sm" @onclick="Report">⚠️ Rapportera</button>
+                </div>
+            }
+        }
+    </div>
+</article>
+
+@code {
+    private static readonly CultureInfo Sv = CultureInfo.GetCultureInfo("sv-SE");
+    private bool menuOpen;
+
+    [Parameter, EditorRequired] public PingView Ping { get; set; } = default!;
+    [Parameter] public EventCallback<ResponseKind> OnRespond { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+    [Parameter] public EventCallback<PingView> OnBlock { get; set; }
+    [Parameter] public EventCallback<PingView> OnReport { get; set; }
+
+    /// <summary>Used inside the map's bottom sheet: no card frame and no block/report menu.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    /// <summary>"om 25 min" and whether the ping starts within the hour (then it is shown as a live chip).</summary>
+    private (string Text, bool Soon) Countdown()
+    {
+        var d = Ping.StartsAt - Clock.GetUtcNow();
+        if (d.TotalMinutes <= 1) return ("nu!", true);
+        if (d.TotalMinutes < 60) return ($"om {(int)d.TotalMinutes} min", true);
+        if (d.TotalHours < 24) return ($"om {(int)d.TotalHours} tim {d.Minutes} min", false);
+        return ($"om {(int)d.TotalDays} d", false);
+    }
+
+    private async Task Block() { menuOpen = false; await OnBlock.InvokeAsync(Ping); }
+    private async Task Report() { menuOpen = false; await OnReport.InvokeAsync(Ping); }
+}

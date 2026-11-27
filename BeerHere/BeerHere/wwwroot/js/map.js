@@ -86,7 +86,7 @@ export function initView(elementId, opts, dotnetRef) {
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 
-    const view = { map, markers: new Map(), selectedId: null, timer: null, me: null, dotnetRef };
+    const view = { map, markers: new Map(), pingMarkers: new Map(), selectedPingId: null, selectedId: null, timer: null, me: null, dotnetRef };
     views.set(elementId, view);
 
     const notify = () => {
@@ -117,6 +117,53 @@ export function setBars(elementId, bars, selectedId) {
         view.markers.set(bar.id, { marker, el: pin, bar });
     }
     applyLabels(view);
+}
+
+function createPingPin(ping, onClick) {
+    const pin = el('button', null, 'pingpin' + (ping.mine ? ' pingpin--mine' : ''));
+    pin.type = 'button';
+    pin.title = ping.mine ? 'Din ping: ' + ping.venue : ping.name + ' pingar: ' + ping.venue;
+    const body = el('span', null, 'pingpin__body');
+    body.append(document.createTextNode((ping.name || '?').trim().charAt(0).toUpperCase()), el('span', '🍻', 'pingpin__beer'));
+    pin.append(body);
+    pin.addEventListener('click', e => { e.stopPropagation(); onClick(ping.id); });
+    return pin;
+}
+
+// pings: [{id, lat, lon, name, venue, mine}]. Active pings are shown on the map as pulsing bubbles.
+export function setPings(elementId, pings, selectedId) {
+    const view = views.get(elementId);
+    if (!view) return;
+    view.selectedPingId = selectedId;
+
+    const wanted = new Set(pings.map(p => p.id));
+    for (const [id, entry] of view.pingMarkers) {
+        if (!wanted.has(id)) { entry.marker.remove(); view.pingMarkers.delete(id); }
+    }
+    for (const ping of pings) {
+        let entry = view.pingMarkers.get(ping.id);
+        if (!entry) {
+            const pin = createPingPin(ping, id => view.dotnetRef.invokeMethodAsync('OnPingClicked', id));
+            const marker = new maplibregl.Marker({ element: pin, anchor: 'center' })
+                .setLngLat([ping.lon, ping.lat])
+                .addTo(view.map);
+            entry = { marker, el: pin };
+            view.pingMarkers.set(ping.id, entry);
+        }
+        entry.el.classList.toggle('pingpin--selected', ping.id === selectedId);
+        entry.marker.getElement().style.zIndex = ping.id === selectedId ? 2000 : 900;
+    }
+}
+
+export function focusOn(elementId, lat, lon) {
+    const view = views.get(elementId);
+    if (!view) return;
+    const phone = window.innerWidth < 720;
+    view.map.easeTo({
+        center: [lon, lat],
+        offset: phone ? [0, -Math.round(view.map.getContainer().clientHeight * 0.2)] : [-Math.round(window.innerWidth * 0.12), 0],
+        duration: 450,
+    });
 }
 
 export function setSelected(elementId, selectedId) {

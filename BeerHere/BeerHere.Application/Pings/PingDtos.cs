@@ -30,4 +30,6 @@ public sealed record PingView(
     PingAudience Audience,
     IReadOnlyList<string> GoingNames,
     int MaybeCount,
-    ResponseKind? MyResponse);
+    ResponseKind? MyResponse,
+    /// <summary>For pings from strangers: roughly how far the bar is from the viewer's last shared position.</summary>
+    double? DistanceKm = null);
