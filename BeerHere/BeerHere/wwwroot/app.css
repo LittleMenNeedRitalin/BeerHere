@@ -954,3 +954,5 @@ input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; }
 }
 
 body:has(.mapview) { overscroll-behavior: none; }   /* panning the map must not trigger pull-to-refresh */
+
+@media (pointer: coarse) { .whoami { min-width: 44px; justify-content: center; } }

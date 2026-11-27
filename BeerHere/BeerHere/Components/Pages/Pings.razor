@@ -52,7 +52,7 @@
 <section class="card">
     <div class="card__title">
         <h2>Ny ping</h2>
-        <button class="secondary sm" type="button" @onclick="() => showForm = !showForm">@(showForm ? "Dölj" : "Visa")</button>
+        <button class="secondary sm" type="button" @onclick="() => showForm = !showForm">@(showForm ? "Dölj" : "+ Ny ping")</button>
     </div>
 
     @if (showForm)
@@ -120,7 +120,7 @@ else
     private string? message;
     private bool isError;
     private bool busy;
-    private bool showForm = true;
+    private bool showForm = true;   // collapsed once there are pings to show, so they come first on a phone
     private IDisposable? subscription;
     private Timer? tick;
 
@@ -165,6 +165,7 @@ else
         var now = AppTime.NowLocal(Clock);
         form.When = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(2);
         await RefreshAsync();
+        showForm = feed is not { Count: > 0 };
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
