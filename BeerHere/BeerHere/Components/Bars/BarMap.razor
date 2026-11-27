@@ -26,6 +26,7 @@
             {
                 <button type="button" class="sm" @onclick="SearchAreaAsync" disabled="@searching">Gå</button>
             }
+            <button type="button" class="searchbar__locate" @onclick="LocateAsync" aria-label="Visa min position" title="Min position">📍</button>
         </div>
         <div class="chips-row">
             <button type="button" class="filterchip @(!beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(false)">Alla ställen</button>
@@ -40,8 +41,6 @@
             }
         </div>
     </div>
-
-    <button type="button" class="mapview__locate" @onclick="LocateAsync" aria-label="Visa min position" title="Min position">📍</button>
 
     @if (status is not null && selected is null && selectedPing is null)
     {

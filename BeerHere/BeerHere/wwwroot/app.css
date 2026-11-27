@@ -40,7 +40,9 @@
 
     --font: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --nav-h: 4.1rem;
-    --topbar-h: 3.75rem;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --topbar-h: calc(3.75rem + var(--safe-top));
 }
 
 @media (prefers-color-scheme: dark) {
@@ -72,7 +74,11 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html {
+    -webkit-text-size-adjust: 100%;
+    touch-action: manipulation;                    /* no 300 ms tap delay, no accidental double-tap zoom */
+    -webkit-tap-highlight-color: transparent;
+}
 
 body {
     margin: 0;
@@ -87,6 +93,7 @@ body {
         var(--bg);
     background-attachment: fixed;
     min-height: 100vh;
+    min-height: 100dvh;                            /* the visible height, also while the browser toolbar moves */
     -webkit-font-smoothing: antialiased;
 }
 
@@ -98,7 +105,8 @@ p { margin: 0 0 .8rem; }
 
 a { color: var(--brand-600); text-underline-offset: 2px; }
 :focus-visible { outline: none; box-shadow: var(--ring); border-radius: var(--radius-sm); }
-h1:focus { outline: none; }
+/* The router focuses the page heading after navigation for screen readers; no visible ring needed there. */
+h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 
 @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -127,7 +135,7 @@ h1:focus { outline: none; }
     align-items: center;
     justify-content: space-between;
     gap: .5rem;
-    padding: 0 1rem;
+    padding: var(--safe-top) max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
     background: color-mix(in srgb, var(--bg) 78%, transparent);
     backdrop-filter: blur(14px) saturate(1.4);
     border-bottom: 1px solid var(--line);
@@ -174,13 +182,13 @@ h1:focus { outline: none; }
 .content {
     max-width: 44rem;
     margin: 0 auto;
-    padding: 1.25rem 1rem calc(var(--nav-h) + 2rem);
+    padding: 1.25rem max(1rem, env(safe-area-inset-right)) calc(var(--nav-h) + 2rem + var(--safe-bottom)) max(1rem, env(safe-area-inset-left));
 }
 
 /* Bottom tab bar (mobile) */
 .tabbar {
     position: fixed;
-    inset: auto .6rem calc(.6rem + env(safe-area-inset-bottom)) .6rem;
+    inset: auto max(.6rem, env(safe-area-inset-right)) calc(.6rem + var(--safe-bottom)) max(.6rem, env(safe-area-inset-left));
     z-index: 50;
     height: var(--nav-h);
     display: flex;
@@ -382,6 +390,9 @@ input[type=search], input:not([type]), select, textarea {
     border-radius: var(--radius-sm);
     transition: border-color .15s, box-shadow .15s;
 }
+input[type=text], input[type=email], input[type=password], input[type=search], input:not([type]), select, textarea { -webkit-appearance: none; appearance: none; }
+input[type=date], input[type=datetime-local] { min-height: 3.1rem; min-width: 0; max-width: 100%; }
+input[type=search]::-webkit-search-cancel-button { display: none; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand-500); box-shadow: var(--ring); }
 input::placeholder { color: color-mix(in srgb, var(--ink-soft) 65%, transparent); }
 input[type=checkbox] { width: 1.2rem; height: 1.2rem; accent-color: var(--brand-500); }
@@ -560,7 +571,7 @@ body:has(.mapview) { overflow: hidden; }
     isolation: isolate;
     background: var(--bg-sunken);
 }
-@media (max-width: 719.98px) { .mapview { inset: var(--topbar-h) 0 calc(var(--nav-h) + 1.2rem) 0; } }
+@media (max-width: 719.98px) { .mapview { inset: var(--topbar-h) 0 calc(var(--nav-h) + 1.2rem + var(--safe-bottom)) 0; } }
 @media (min-width: 720px) { .mapview { inset: var(--topbar-h) 0 0 0; } }
 
 .mapview__map { position: absolute; inset: 0; z-index: 0; }
@@ -594,6 +605,13 @@ body:has(.mapview) { overflow: hidden; }
 
 .chips-row { display: flex; flex-wrap: wrap; gap: .45rem; }
 .filterchip {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    border-radius: 999px;
+    font-weight: 800;
+    line-height: 1.2;
+    cursor: pointer;
     padding: .4rem .95rem;
     font-size: .85rem;
     color: var(--ink);
@@ -608,20 +626,16 @@ body:has(.mapview) { overflow: hidden; }
 .filterchip--live .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--mint); animation: ring-pulse-mint 1.8s ease-out infinite; }
 .filterchip--ping { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); animation: rise-in .3s ease both; }
 
-.mapview__locate {
-    position: absolute;
-    z-index: 1100;
-    right: .75rem;
-    bottom: 6.6rem;
-    width: 3rem;
-    height: 3rem;
+.searchbar__locate {
+    flex: none;
+    width: 2.6rem;
+    height: 2.6rem;
     padding: 0;
     border-radius: 50%;
-    font-size: 1.3rem;
+    font-size: 1.15rem;
     color: var(--ink);
-    background: var(--bg-elev);
-    border: 2px solid var(--line);
-    box-shadow: var(--shadow-lg);
+    background: var(--bg-sunken);
+    box-shadow: none;
 }
 
 .mapview__status {
@@ -723,7 +737,6 @@ body:has(.mapview) { overflow: hidden; }
 
 .maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left { z-index: 30; }
 .maplibregl-ctrl-attrib { font-size: .7rem; }
-.maplibregl-ctrl-bottom-right { margin-bottom: 5.8rem; }
 @media (min-width: 720px) { .maplibregl-ctrl-bottom-right { margin-bottom: 0; margin-right: 25rem; } }
 
 /* Bottom sheet for the selected bar or ping */
@@ -746,9 +759,8 @@ body:has(.mapview) { overflow: hidden; }
 @media (min-width: 720px) {
     .sheet { left: auto; right: 1rem; bottom: 1rem; width: 25rem; border-radius: var(--radius-lg); }
     .sheet::before { display: none; }
-    .mapview__locate { bottom: 1rem; right: 27rem; }
 }
-.sheet__close { position: absolute; top: .8rem; right: .8rem; width: 2.1rem; height: 2.1rem; padding: 0; color: var(--ink); background: var(--bg-sunken); box-shadow: none; }
+.sheet__close { z-index: 5; position: absolute; top: .8rem; right: .8rem; width: 2.1rem; height: 2.1rem; padding: 0; color: var(--ink); background: var(--bg-sunken); box-shadow: none; }
 .sheet__title { margin: 0 2.6rem .15rem 0; }
 .sheet__form { margin-top: .6rem; }
 .sheet__grid > * { min-width: 0; }
@@ -876,3 +888,69 @@ input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; }
 #blazor-error-ui { display: none; }
 
 .text-danger { color: var(--danger); }
+
+/* ==========================================================================
+   Phones and tablets
+   ========================================================================== */
+
+/* Chips scroll sideways in one row instead of wrapping over the map. */
+@media (max-width: 719.98px) {
+    .chips-row {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        margin-inline: -.75rem;
+        padding: .15rem .75rem .35rem;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        mask-image: linear-gradient(90deg, transparent 0, #000 .75rem, #000 calc(100% - 1.25rem), transparent 100%);
+    }
+    .chips-row::-webkit-scrollbar { display: none; }
+    .filterchip { flex: none; white-space: nowrap; }
+    .mapview__top { right: .75rem; max-width: none; }
+    h1 { font-size: 1.75rem; }
+    .hero { padding: 1.9rem 1.2rem 1.7rem; }
+    .hero h1 { font-size: 2.05rem; }
+}
+
+/* Fingers need bigger targets than mouse pointers (aim for 44 px). */
+@media (pointer: coarse) {
+    button, .btn, .quickchip, .filterchip, .tabbar a, .topnav a { min-height: 44px; }
+    .quickchip { min-height: 40px; }
+    button.sm, .btn--sm { min-height: 44px; padding-inline: 1.05rem; }
+    .brand, .whoami { min-height: 44px; }
+    .bell { width: 2.75rem; height: 2.75rem; }
+    .sheet__close { width: 2.75rem; height: 2.75rem; }
+    .seg button { min-height: 44px; padding-inline: 1rem; }
+    .searchbar__locate { width: 2.75rem; height: 2.75rem; }
+    input, select { min-height: 3rem; }
+    .row { padding-block: .85rem; }
+    .actions { gap: .6rem; }
+    .quick { gap: .5rem; }
+
+    /* Inline links are easy to miss with a finger: grow the hit area without moving the text. */
+    .auth__alt a, .field-hint a { display: inline-block; padding: .6rem .4rem; margin: -.6rem -.4rem; }
+
+    /* Pinch to zoom instead of +/- buttons. */
+    .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group { display: none; }
+}
+
+/* Hover effects would stick after a tap on touch screens. */
+@media (hover: none) {
+    .ping:hover, .feature:hover, .bell:hover, .brand:hover .brand__logo { transform: none; }
+    .ping:hover { box-shadow: var(--shadow-sm); }
+    .feature:hover { box-shadow: var(--shadow-sm); }
+    .btn:hover, button:hover { transform: none; filter: none; box-shadow: 0 6px 16px rgba(124, 77, 255, .38); }
+    button.secondary:hover, .quickchip:hover, .seg button:hover, button.linkbtn:hover, .sheet__close:hover, .filterchip:hover,
+    .btn--ghost:hover { box-shadow: none; }
+    .filterchip:hover { box-shadow: var(--shadow-sm); }
+    button.danger:hover { box-shadow: 0 6px 16px rgba(229, 54, 90, .35); }
+}
+
+/* Landscape phones: the bottom bar and sheets take too much height. */
+@media (max-height: 480px) and (orientation: landscape) {
+    :root { --nav-h: 3.4rem; }
+    .sheet { max-height: 88%; }
+    .hero { padding-block: 1.2rem; }
+}
+
+body:has(.mapview) { overscroll-behavior: none; }   /* panning the map must not trigger pull-to-refresh */
