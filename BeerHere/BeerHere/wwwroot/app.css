@@ -874,3 +874,5 @@ input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; }
 
 /* Blazor error UI */
 #blazor-error-ui { display: none; }
+
+.text-danger { color: var(--danger); }
