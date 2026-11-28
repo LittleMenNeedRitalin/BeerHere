@@ -41,6 +41,9 @@
                 <a class="btn sheet__send" href="@($"/register?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">Skapa konto och gå med</a>
                 <p class="auth__alt">Har du redan ett konto? <a href="@($"/login?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">Logga in</a></p>
             }
+
+            @* Whoever opens an invitation is about to start using the app: offer the home-screen install right away. *@
+            <InstallNudge AutoOffer="true" />
         </section>
     }
 </div>

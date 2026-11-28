@@ -22,37 +22,14 @@
         {
             <p class="success" role="status" style="margin-top:.6rem">@note</p>
         }
-        @if (installState is "prompt" or "ios")
-        {
-            <div class="install-nudge" role="region" aria-label="Installera BeerHere">
-                <span class="install-nudge__icon" aria-hidden="true">📲</span>
-                <div class="install-nudge__body">
-                    <strong>Lägg till BeerHere som app</strong>
-                    <p>Då öppnas det direkt från hemskärmen, och du får en notis när dina vänner svarar.</p>
-                    @if (installState == "ios")
-                    {
-                        <ol class="install-nudge__steps">
-                            <li>Tryck på <b>Dela</b>-knappen <span aria-hidden="true">⎙</span> i Safari.</li>
-                            <li>Välj <b>Lägg till på hemskärmen</b>.</li>
-                        </ol>
-                    }
-                    <div class="actions">
-                        @if (installState == "prompt")
-                        {
-                            <button type="button" @onclick="InstallAsync">Installera appen</button>
-                        }
-                        <button type="button" class="secondary" @onclick="SnoozeAsync">Inte nu</button>
-                    </div>
-                </div>
-            </div>
-        }
+        <InstallNudge @ref="install" />
     }
 </section>
 
 @code {
     private string? link;
     private string? note;
-    private string installState = "unsupported";
+    private InstallNudge? install;
 
     protected override async Task OnInitializedAsync()
     {
@@ -77,26 +54,8 @@
         if (result == "copied") await OfferInstallAsync();
     }
 
-    // Someone who just invited a friend is the best person to ask: offer to put the app on the home screen, once in a while.
-    private async Task OfferInstallAsync()
-    {
-        try { installState = await JS.InvokeAsync<string>("beerInstall.state"); }
-        catch (JSException) { installState = "unsupported"; }   // script blocked or too old: just skip the offer
-    }
-
-    private async Task InstallAsync()
-    {
-        var outcome = await JS.InvokeAsync<string>("beerInstall.prompt");
-        if (outcome == "unavailable") { await OfferInstallAsync(); return; }
-        if (outcome == "dismissed") await JS.InvokeVoidAsync("beerInstall.snooze");
-        installState = outcome == "accepted" ? "installed" : "snoozed";
-    }
-
-    private async Task SnoozeAsync()
-    {
-        await JS.InvokeVoidAsync("beerInstall.snooze");
-        installState = "snoozed";
-    }
+    // Someone who just invited a friend is the best person to ask: offer to put the app on the home screen.
+    private Task OfferInstallAsync() => install is null ? Task.CompletedTask : install.OfferAsync();
 
     private Task SelectAllAsync() => JS.InvokeVoidAsync("beerSelect", "invite-link").AsTask();
 }

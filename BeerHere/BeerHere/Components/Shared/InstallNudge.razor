@@ -1,0 +1,71 @@
+@inject IJSRuntime JS
+
+@* "Add BeerHere to your home screen". Shows only where it can work: a browser that can install the app (one tap), or
+   Safari on iPhone/iPad (two manual steps). Hidden once installed, and for 14 days after "Inte nu". See js/install.js. *@
+@if (state is "prompt" or "ios")
+{
+    <div class="install-nudge" role="region" aria-label="Installera BeerHere">
+        <span class="install-nudge__icon" aria-hidden="true">📲</span>
+        <div class="install-nudge__body">
+            <strong>Lägg till BeerHere som app</strong>
+            <p>Då öppnas det direkt från hemskärmen, och du får en notis när dina vänner svarar.</p>
+            @if (state == "ios")
+            {
+                <ol class="install-nudge__steps">
+                    <li>Tryck på <b>Dela</b>-knappen <span aria-hidden="true">⎙</span> i Safari.</li>
+                    <li>Välj <b>Lägg till på hemskärmen</b>.</li>
+                </ol>
+            }
+            <div class="actions">
+                @if (state == "prompt")
+                {
+                    <button type="button" @onclick="InstallAsync">Installera appen</button>
+                }
+                <button type="button" class="secondary" @onclick="SnoozeAsync">Inte nu</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Check as soon as the component has appeared (the invite page). Otherwise call <see cref="OfferAsync"/>.</summary>
+    [Parameter] public bool AutoOffer { get; set; }
+
+    private string state = "unsupported";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Chrome sends its install event a moment after the page loads, so look again shortly after the first check.
+        if (firstRender && AutoOffer)
+        {
+            await OfferAsync();
+            if (state == "unsupported")
+            {
+                await Task.Delay(1500);
+                await OfferAsync();
+            }
+        }
+    }
+
+    public async Task OfferAsync()
+    {
+        var before = state;
+        try { state = await JS.InvokeAsync<string>("beerInstall.state"); }
+        catch (JSException) { state = "unsupported"; }      // script blocked or too old: just skip the offer
+        if (state != before) await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task InstallAsync()
+    {
+        var outcome = await JS.InvokeAsync<string>("beerInstall.prompt");
+        if (outcome == "unavailable") { await OfferAsync(); return; }
+        if (outcome == "dismissed") await JS.InvokeVoidAsync("beerInstall.snooze");
+        state = outcome == "accepted" ? "installed" : "snoozed";
+    }
+
+    private async Task SnoozeAsync()
+    {
+        await JS.InvokeVoidAsync("beerInstall.snooze");
+        state = "snoozed";
+    }
+}

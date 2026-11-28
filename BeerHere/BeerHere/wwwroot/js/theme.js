@@ -5,7 +5,7 @@
 // touches <html>, the saved choice is put back. The sun/moon icon is switched by CSS from the theme-light class.
 (() => {
     const key = "beerhere-theme";
-    const COLORS = { dark: "#090a0a", light: "#f4f1e9" };
+    const COLORS = { dark: "#0b100e", light: "#f3f5ef" };
 
     const readCookie = () => { const m = document.cookie.match(/(?:^|;\s*)beerhere-theme=(light|dark)/); return m ? m[1] : null; };
     const readStored = () => { try { return localStorage.getItem(key); } catch { return null; } };

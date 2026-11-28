@@ -1,30 +1,31 @@
 @inherits LayoutComponentBase
 
 <header class="topbar">
-    <a href="/" class="brand" aria-label="BeerHere startsida"><span class="brand__logo">B</span><span>Beer<span class="brand__accent">Here</span></span></a>
+    <a href="/" class="brand"><span class="brand__logo">🍺</span> BeerHere</a>
 
     <AuthorizeView>
         <Authorized>
             <nav class="topnav" aria-label="Huvudmeny">
-                <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span class="nav-icon">⌖</span> Utforska</NavLink>
-                <NavLink href="/friends" ActiveClass="active"><span class="nav-icon">♧</span> Vänner</NavLink>
-                <NavLink href="/pings" ActiveClass="active"><span class="nav-icon">➤</span> Pingar</NavLink>
-                <NavLink href="/notifications" ActiveClass="active"><span class="nav-icon">◉</span> Aktivitet</NavLink>
+                <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active">Karta</NavLink>
+                <NavLink href="/pings" ActiveClass="active">Pingar</NavLink>
+                <NavLink href="/friends" ActiveClass="active">Vänner</NavLink>
+                <NavLink href="/notifications" ActiveClass="active">Notiser</NavLink>
+                <NavLink href="/profile" ActiveClass="active">Profil</NavLink>
             </nav>
             <div class="topbar__right">
-                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun">☼</span><span class="theme-toggle__moon">☾</span></button>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
                 <TopbarUser @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
                 <a class="topbar-settings" href="/settings" aria-label="Inställningar" title="Inställningar">⚙</a>
                 <form method="post" action="/logout">
                     <AntiforgeryToken />
-                    <button type="submit" class="linkbtn">Logga ut</button>
+                    <button type="submit" class="linkbtn" aria-label="Logga ut" title="Logga ut"><span class="linkbtn__text">Logga ut</span><span class="linkbtn__icon" aria-hidden="true">⏻</span></button>
                 </form>
             </div>
         </Authorized>
         <NotAuthorized>
             <div class="topbar__right">
-                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun">☼</span><span class="theme-toggle__moon">☾</span></button>
-                <a class="btn btn--ghost btn--sm" href="/login">Logga in</a>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
+                <a class="btn--ghost btn btn--sm" href="/login">Logga in</a>
                 <a class="btn btn--sm" href="/register">Registrera</a>
             </div>
         </NotAuthorized>
@@ -38,11 +39,11 @@
 <AuthorizeView>
     <Authorized>
         <nav class="tabbar" aria-label="Huvudmeny">
-            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>⌖</span><span>Utforska</span></NavLink>
-            <NavLink href="/friends" ActiveClass="active"><span>♧</span><span>Vänner</span></NavLink>
-            <NavLink href="/pings" ActiveClass="active"><span>➤</span><span>Pingar</span></NavLink>
-            <NavLink href="/notifications" ActiveClass="active"><span>◉</span><span>Aktivitet</span></NavLink>
-            <NavLink href="/profile" ActiveClass="active"><span>◎</span><span>Profil</span></NavLink>
+            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>🗺️</span><span>Karta</span></NavLink>
+            <NavLink href="/pings" ActiveClass="active"><span>🍻</span><span>Pingar</span></NavLink>
+            <NavLink href="/friends" ActiveClass="active"><span>👥</span><span>Vänner</span></NavLink>
+            <NavLink href="/notifications" ActiveClass="active"><span>🔔</span><span>Notiser</span></NavLink>
+            <NavLink href="/profile" ActiveClass="active"><span>◉</span><span>Profil</span></NavLink>
         </nav>
     </Authorized>
 </AuthorizeView>
@@ -50,5 +51,5 @@
 <div id="blazor-error-ui" data-nosnippet>
     Något gick fel.
     <a href="." class="reload">Ladda om</a>
-    <span class="dismiss">×</span>
+    <span class="dismiss">🗙</span>
 </div>
