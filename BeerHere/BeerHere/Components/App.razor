@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="sv">
+<html lang="sv" data-theme="@Theme">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="#111312" />
+    <meta name="theme-color" content="@(Theme == "light" ? "#f5f3ed" : "#111312")" />
     <meta name="color-scheme" content="light dark" />
     <base href="/" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🍺%3C/text%3E%3C/svg%3E" />
@@ -16,7 +16,8 @@
     <meta name="apple-mobile-web-app-title" content="BeerHere" />
     <ResourcePreloader />
     <script>
-        try { document.documentElement.dataset.theme = localStorage.getItem("beerhere-theme") === "light" ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; }
+        // Before the page paints: use the saved choice (cookie first, then local storage; dark if none).
+        try { var m = document.cookie.match(/(?:^|;s*)beerhere-theme=(light|dark)/); document.documentElement.dataset.theme = (m ? m[1] : localStorage.getItem("beerhere-theme")) === "light" ? "light" : "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }
     </script>
     <link rel="stylesheet" href="@Assets["lib/maplibre/maplibre-gl.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
@@ -36,3 +37,10 @@
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // The saved colour theme (set by the theme button, see js/fun.js). Dark when there is none.
+    private string Theme => HttpContext?.Request.Cookies["beerhere-theme"] == "light" ? "light" : "dark";
+}
