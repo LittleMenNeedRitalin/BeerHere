@@ -97,7 +97,8 @@ public sealed class PingRespondedHandler(IPingRepository pings, IUserRepository 
         if (ping is null || responder is null) return;
 
         var verb = e.Kind == ResponseKind.Going ? "kommer" : "kanske kommer";
+        var body = string.IsNullOrWhiteSpace(e.Comment) ? ping.Venue.Name : $"{ping.Venue.Name} · “{e.Comment}”";
         await notifications.NotifyAsync(ping.CreatorId, NotificationKind.PingResponse,
-            $"{responder.DisplayName} {verb}", ping.Venue.Name, "/pings", ct);
+            $"{responder.DisplayName} {verb}", body, "/pings", ct);
     }
 }

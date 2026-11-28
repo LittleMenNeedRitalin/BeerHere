@@ -45,6 +45,7 @@ internal sealed class PingResponseConfiguration : IEntityTypeConfiguration<PingR
         b.HasKey(r => r.Id);
         b.Property(r => r.Id).ValueGeneratedNever();
         b.Property(r => r.Kind).HasConversion<string>().HasMaxLength(10);
+        b.Property(r => r.Comment).HasMaxLength(PingResponse.CommentMaxLength);
         b.HasIndex("PingId", nameof(PingResponse.UserId)).IsUnique();
     }
 }

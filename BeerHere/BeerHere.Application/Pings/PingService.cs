@@ -43,11 +43,11 @@ public sealed class PingService(
         return ping.Id;
     }
 
-    public async Task RespondAsync(UserId responder, PingId id, ResponseKind kind, CancellationToken ct = default)
+    public async Task RespondAsync(UserId responder, PingId id, ResponseKind kind, string? comment = null, CancellationToken ct = default)
     {
         var ping = await GetOrThrowAsync(id, ct);
         await EnsureCanSeeAsync(ping, responder, ct);
-        ping.Respond(responder, kind, clock.GetUtcNow());
+        ping.Respond(responder, kind, clock.GetUtcNow(), comment);
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -108,7 +108,13 @@ public sealed class PingService(
                 v.Origin == PingOrigin.Nearby && viewer?.LastKnownPosition is { } here && p.Venue.Position is { } there
                     ? Math.Round(here.DistanceKmTo(there), 1)
                     : null,
-                v.Origin == PingOrigin.Mine ? p.Recipients.Select(r => Name(r.UserId)).Order().ToList() : []);
+                v.Origin == PingOrigin.Mine ? p.Recipients.Select(r => Name(r.UserId)).Order().ToList() : [],
+                p.CommentOf(user),
+                p.Responses
+                    .Where(r => !blocked.Contains(r.UserId) && (r.Kind != ResponseKind.No || v.Origin == PingOrigin.Mine || r.UserId == user))
+                    .OrderBy(r => r.Kind).ThenBy(r => r.RespondedAt)
+                    .Select(r => new PingReply(r.UserId == user ? "Du" : Name(r.UserId), r.Kind, r.Comment))
+                    .ToList());
         }).ToList();
     }
 

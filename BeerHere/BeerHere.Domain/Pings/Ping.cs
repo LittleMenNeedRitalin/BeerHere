@@ -79,19 +79,26 @@ public sealed class Ping : AggregateRoot<PingId>
     public ResponseKind? ResponseOf(UserId user) =>
         _responses.FirstOrDefault(r => r.UserId == user)?.Kind;
 
+    public string? CommentOf(UserId user) =>
+        _responses.FirstOrDefault(r => r.UserId == user)?.Comment;
+
     /// <summary>Records or replaces the user's answer. Whether the user may see the ping is decided by the caller.</summary>
-    public void Respond(UserId responder, ResponseKind kind, DateTimeOffset now)
+    public void Respond(UserId responder, ResponseKind kind, DateTimeOffset now, string? comment = null)
     {
         if (responder == CreatorId)
             throw new DomainException("Du kan inte svara på din egen ping.");
         if (!IsActive(now))
             throw new DomainException("Pingen är inte längre aktiv.");
 
-        var existing = _responses.FirstOrDefault(r => r.UserId == responder);
-        if (existing is null) _responses.Add(new PingResponse(responder, kind, now));
-        else existing.Change(kind, now);
+        comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
+        if (comment is { Length: > PingResponse.CommentMaxLength })
+            throw new DomainException($"Svaret får vara högst {PingResponse.CommentMaxLength} tecken.");
 
-        Raise(new PingResponded(Id, responder, kind, now));
+        var existing = _responses.FirstOrDefault(r => r.UserId == responder);
+        if (existing is null) _responses.Add(new PingResponse(responder, kind, now, comment));
+        else existing.Change(kind, now, comment);
+
+        Raise(new PingResponded(Id, responder, kind, now, comment));
     }
 
     public void Cancel(UserId actor, DateTimeOffset now)

@@ -63,7 +63,7 @@
         <section class="sheet" aria-label="Ping på @ping.VenueName">
             <button type="button" class="sheet__close" @onclick="CloseSheetAsync" aria-label="Stäng">✕</button>
             <PingCard Ping="ping" Compact="true"
-                      OnRespond="(ResponseKind k) => RespondToSelectedAsync(k)"
+                      OnRespond="(PingAnswer a) => RespondToSelectedAsync(a)"
                       OnCancel="CancelSelectedAsync" />
         </section>
     }
@@ -215,14 +215,14 @@
         StateHasChanged();
     }
 
-    private async Task RespondToSelectedAsync(ResponseKind kind)
+    private async Task RespondToSelectedAsync(PingAnswer answer)
     {
         if (selectedPing is not { } open) return;
         try
         {
             var me = await CurrentUser.RequireIdAsync();
-            await Run.UseAsync<PingService>(s => s.RespondAsync(me, open.Id, kind));
-            if (kind == ResponseKind.Going) await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.6 });
+            await Run.UseAsync<PingService>(s => s.RespondAsync(me, open.Id, answer.Kind, answer.Comment));
+            if (answer.Kind == ResponseKind.Going && open.MyResponse != ResponseKind.Going) await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.6 });
         }
         catch (DomainException ex) { toast = ex.Message; }
         await RefreshSocialAsync();

@@ -117,7 +117,7 @@ else
         @foreach (var p in pings)
         {
             <PingCard @key="p.Id" Ping="p"
-                      OnRespond="(ResponseKind k) => RespondAsync(p.Id, k)"
+                      OnRespond="(PingAnswer a) => RespondAsync(p.Id, a)"
                       OnCancel="() => CancelAsync(p.Id)"
                       OnBlock="BlockAsync"
                       OnReport="StartReport" />
@@ -236,9 +236,9 @@ else
         ? (pickedFriends.Count == 1 ? "Pinga 1 vän" : $"Pinga {pickedFriends.Count} vänner")
         : "Pinga mina vänner";
 
-    private Task RespondAsync(PingId id, ResponseKind kind) =>
-        RunAsync(me => Run.UseAsync<PingService>(s => s.RespondAsync(me, id, kind)), "Svar sparat.",
-            celebrate: kind == ResponseKind.Going);
+    private Task RespondAsync(PingId id, PingAnswer answer) =>
+        RunAsync(me => Run.UseAsync<PingService>(s => s.RespondAsync(me, id, answer.Kind, answer.Comment)), "Svar sparat.",
+            celebrate: answer.Kind == ResponseKind.Going);
 
     private Task CancelAsync(PingId id) =>
         RunAsync(me => Run.UseAsync<PingService>(s => s.CancelAsync(me, id)), "Pingen är avbruten.");

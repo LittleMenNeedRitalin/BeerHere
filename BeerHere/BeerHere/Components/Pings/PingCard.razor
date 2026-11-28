@@ -56,20 +56,26 @@
             <p class="ping__msg">“@Ping.Message”</p>
         }
 
-        <div class="ping__who">
-            @foreach (var n in Ping.GoingNames)
+        @if (Ping.Replies is { } replies)
+        {
+            <div class="ping__who">
+                @foreach (var r in replies.Where(x => string.IsNullOrEmpty(x.Comment)))
+                {
+                    <span class="chip @ChipClass(r.Kind)">@Glyph(r.Kind) @r.Name</span>
+                }
+                @if (replies.Count == 0)
+                {
+                    <span class="muted small">Ingen har svarat än</span>
+                }
+            </div>
+            @foreach (var r in replies.Where(x => !string.IsNullOrEmpty(x.Comment)))
             {
-                <span class="chip chip--going">✓ @n</span>
+                <p class="reply reply--@r.Kind.ToString().ToLowerInvariant()">
+                    <span class="reply__head"><span class="reply__glyph" aria-hidden="true">@Glyph(r.Kind)</span> <strong>@r.Name</strong> <span class="muted">@Verb(r.Kind)</span></span>
+                    <span class="reply__text">“@r.Comment”</span>
+                </p>
             }
-            @if (Ping.MaybeCount > 0)
-            {
-                <span class="chip">@Ping.MaybeCount kanske</span>
-            }
-            @if (Ping.GoingNames.Count == 0 && Ping.MaybeCount == 0)
-            {
-                <span class="muted small">Ingen har svarat än</span>
-            }
-        </div>
+        }
 
         @if (Ping.IsMine)
         {
@@ -79,14 +85,23 @@
         {
             <div class="ping__actions">
                 <div class="seg" role="group" aria-label="Ditt svar">
-                    <button class="@(Ping.MyResponse == ResponseKind.Going ? "on" : "")" @onclick="() => OnRespond.InvokeAsync(ResponseKind.Going)">Jag kommer</button>
-                    <button class="@(Ping.MyResponse == ResponseKind.Maybe ? "on" : "")" @onclick="() => OnRespond.InvokeAsync(ResponseKind.Maybe)">Kanske</button>
-                    <button class="@(Ping.MyResponse == ResponseKind.No ? "on no" : "")" @onclick="() => OnRespond.InvokeAsync(ResponseKind.No)">Nej</button>
+                    <button class="@(Ping.MyResponse == ResponseKind.Going ? "on" : "")" @onclick="() => Answer(ResponseKind.Going)">Jag kommer</button>
+                    <button class="@(Ping.MyResponse == ResponseKind.Maybe ? "on" : "")" @onclick="() => Answer(ResponseKind.Maybe)">Kanske</button>
+                    <button class="@(Ping.MyResponse == ResponseKind.No ? "on no" : "")" @onclick="() => Answer(ResponseKind.No)">Nej</button>
                 </div>
 
                 @if (!Compact)
                 {
                     <button class="linkbtn sm" aria-label="Fler val" aria-expanded="@menuOpen" @onclick="() => menuOpen = !menuOpen">⋯</button>
+                }
+            </div>
+
+            <div class="ping__reply">
+                <input type="text" maxlength="@PingResponse.CommentMaxLength" @bind="draft" @bind:event="oninput"
+                       @onkeydown="OnKey" placeholder="Eget svar, t.ex. “Kommer 20 min sent”" aria-label="Eget svar (valfritt)" />
+                @if (Ping.MyResponse is not null && DraftChanged)
+                {
+                    <button type="button" class="sm" @onclick="SaveDraft">Spara</button>
                 }
             </div>
 
@@ -104,9 +119,12 @@
 @code {
     private static readonly CultureInfo Sv = CultureInfo.GetCultureInfo("sv-SE");
     private bool menuOpen;
+    private string? draft;
+    private PingId? draftFor;
+    private string? draftBase;
 
     [Parameter, EditorRequired] public PingView Ping { get; set; } = default!;
-    [Parameter] public EventCallback<ResponseKind> OnRespond { get; set; }
+    [Parameter] public EventCallback<PingAnswer> OnRespond { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
     [Parameter] public EventCallback<PingView> OnBlock { get; set; }
     [Parameter] public EventCallback<PingView> OnReport { get; set; }
@@ -123,6 +141,29 @@
         if (d.TotalHours < 24) return ($"om {(int)d.TotalHours} tim {d.Minutes} min", false);
         return ($"om {(int)d.TotalDays} d", false);
     }
+
+    // The answer text starts as what you already wrote; a new ping (or a reply saved elsewhere) resets it, typing is left alone.
+    protected override void OnParametersSet()
+    {
+        if (draftFor != Ping.Id || (!DraftChanged && draftBase != Ping.MyComment))
+        {
+            draft = Ping.MyComment;
+            draftBase = Ping.MyComment;
+            draftFor = Ping.Id;
+        }
+    }
+
+    private bool DraftChanged => (string.IsNullOrWhiteSpace(draft) ? null : draft.Trim()) != draftBase;
+
+    private Task Answer(ResponseKind kind) => OnRespond.InvokeAsync(new PingAnswer(kind, draft));
+
+    private Task SaveDraft() => Ping.MyResponse is { } kind ? Answer(kind) : Task.CompletedTask;
+
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Enter" && Ping.MyResponse is not null && DraftChanged ? SaveDraft() : Task.CompletedTask;
+
+    private static string Glyph(ResponseKind k) => k switch { ResponseKind.Going => "✓", ResponseKind.Maybe => "?", _ => "✕" };
+    private static string Verb(ResponseKind k) => k switch { ResponseKind.Going => "kommer", ResponseKind.Maybe => "kanske", _ => "kan inte" };
+    private static string ChipClass(ResponseKind k) => k switch { ResponseKind.Going => "chip--going", ResponseKind.Maybe => "chip--maybe", _ => "chip--no" };
 
     private async Task Block() { menuOpen = false; await OnBlock.InvokeAsync(Ping); }
     private async Task Report() { menuOpen = false; await OnReport.InvokeAsync(Ping); }

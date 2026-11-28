@@ -1412,3 +1412,42 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
     .sheet .field-hint { font-size: .8rem; }
     .friend-picker__list { max-height: 9.5rem; }
 }
+
+/* ---- Long names and texts stay inside the ping ---- */
+.ping__who-row { flex-wrap: wrap; row-gap: .35rem; }
+.ping__who-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ping__who-text .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ping .chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ping__venue, .ping__msg, .reply__text, .ping .small { overflow-wrap: anywhere; }
+.ping__who { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; margin: .5rem 0; }
+.chip--maybe { background: color-mix(in srgb, var(--beer) 18%, var(--bg-elev)); color: var(--beer); }
+.chip--no { background: var(--bg-sunken); color: var(--ink-soft); }
+
+/* Answers written in the person's own words. */
+.reply { display: grid; gap: .1rem; margin: .4rem 0; padding: .5rem .75rem; border-left: 3px solid var(--line); border-radius: .2rem .8rem .8rem .2rem; background: var(--bg-sunken); font-size: .92rem; }
+.reply--going { border-left-color: var(--success); }
+.reply--maybe { border-left-color: var(--beer); }
+.reply--no { border-left-color: var(--ink-soft); }
+.reply__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem; min-width: 0; }
+.reply__head strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply__text { font-style: italic; }
+
+/* Your own answer text under Jag kommer / Kanske / Nej. */
+.ping__reply { display: flex; gap: .45rem; align-items: center; margin-top: .55rem; min-width: 0; }
+.ping__reply input { flex: 1; min-width: 0; }
+.ping__reply button { flex: none; }
+
+/* Mobile: a slimmer tab bar that leaves more room for the page. */
+@media (max-width: 719.98px) {
+    :root { --nav-h: 3.2rem; }
+    .tabbar { inset: auto max(.5rem, env(safe-area-inset-right)) calc(.35rem + var(--safe-bottom)) max(.5rem, env(safe-area-inset-left)); padding: .2rem; border-radius: 1.1rem; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+    .tabbar a { gap: 0; font-size: .64rem; border-radius: .9rem; }
+    .tabbar a span:first-child { font-size: 1.15rem; }
+    .content { padding-bottom: calc(var(--nav-h) + 1rem + var(--safe-bottom)); }
+    .mapview { bottom: calc(var(--nav-h) + .9rem + var(--safe-bottom)); }
+    .ping__reply input { min-height: 2.5rem; padding: .45rem .75rem; font-size: .95rem; }
+}
+
+/* A long name may use two lines before it is cut off, and the countdown moves down instead of squeezing it. */
+.ping__who-text { flex: 1 1 9rem; }
+.ping__who-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }

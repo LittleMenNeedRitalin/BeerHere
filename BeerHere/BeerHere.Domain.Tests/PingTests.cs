@@ -131,4 +131,25 @@ public class PingTests
         var tooMany = Enumerable.Range(0, Ping.MaxRecipients + 1).Select(_ => UserId.New()).ToList();
         Assert.Throws<DomainException>(() => PingTo(tooMany));
     }
+
+    [Fact]
+    public void An_answer_can_carry_a_trimmed_comment_that_is_replaced_by_the_next_answer()
+    {
+        var p = NewPing();
+        p.Respond(_friend, ResponseKind.Maybe, Now, "  Kommer 20 min sent  ");
+        Assert.Equal("Kommer 20 min sent", p.CommentOf(_friend));
+        Assert.Equal("Kommer 20 min sent", p.DomainEvents.OfType<PingResponded>().Single().Comment);
+
+        p.Respond(_friend, ResponseKind.Going, Now.AddMinutes(1), "   ");
+        Assert.Null(p.CommentOf(_friend));
+        Assert.Equal(ResponseKind.Going, p.ResponseOf(_friend));
+    }
+
+    [Fact]
+    public void An_answer_comment_has_a_length_limit()
+    {
+        var p = NewPing();
+        p.Respond(_friend, ResponseKind.Going, Now, new string('x', PingResponse.CommentMaxLength));
+        Assert.Throws<DomainException>(() => p.Respond(_friend, ResponseKind.Going, Now, new string('x', PingResponse.CommentMaxLength + 1)));
+    }
 }

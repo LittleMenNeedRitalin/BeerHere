@@ -36,4 +36,13 @@ public sealed record PingView(
     /// <summary>For pings from strangers: roughly how far the bar is from the viewer's last shared position.</summary>
     double? DistanceKm = null,
     /// <summary>For your own pings sent to chosen friends: their names. Empty when it went to all friends.</summary>
-    IReadOnlyList<string>? RecipientNames = null);
+    IReadOnlyList<string>? RecipientNames = null,
+    /// <summary>The viewer's own answer text, if any.</summary>
+    string? MyComment = null,
+    /// <summary>Everyone's answers. "No" answers are only shown to the creator and to the person who gave them.</summary>
+    IReadOnlyList<PingReply>? Replies = null);
+
+public sealed record PingReply(string Name, ResponseKind Kind, string? Comment);
+
+/// <summary>What the answer buttons send: Going / Maybe / No, with an optional text of your own.</summary>
+public sealed record PingAnswer(ResponseKind Kind, string? Comment);

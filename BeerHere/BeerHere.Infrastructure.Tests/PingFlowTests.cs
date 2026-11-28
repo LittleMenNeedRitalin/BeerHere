@@ -134,6 +134,32 @@ public sealed class PingFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Answers_with_comments_are_shown_and_a_no_stays_private_to_the_creator()
+    {
+        var anna = await AddUserAsync("Anna");
+        var bosse = await AddUserAsync("Bosse");
+        var cia = await AddUserAsync("Cia");
+        await BefriendAsync(anna, bosse);
+        await BefriendAsync(anna, cia);
+        var pingId = await InScope(sp => sp.GetRequiredService<PingService>().CreateAsync(anna,
+            new CreatePingCommand("Pub Anchor", null, DateTimeOffset.UtcNow.AddHours(3), null, PingAudience.Friends)));
+
+        await InScope(async sp => { await sp.GetRequiredService<PingService>().RespondAsync(bosse, pingId, ResponseKind.Going, "Kommer 20 min sent"); return 0; });
+        await InScope(async sp => { await sp.GetRequiredService<PingService>().RespondAsync(cia, pingId, ResponseKind.No, "Jobbar tyvärr"); return 0; });
+
+        var annas = Assert.Single(await InScope(sp => sp.GetRequiredService<PingService>().GetFeedAsync(anna)));
+        Assert.Contains(annas.Replies!, r => r.Name == "Bosse" && r.Comment == "Kommer 20 min sent");
+        Assert.Contains(annas.Replies!, r => r.Name == "Cia" && r.Kind == ResponseKind.No && r.Comment == "Jobbar tyvärr");
+
+        var bosses = Assert.Single(await InScope(sp => sp.GetRequiredService<PingService>().GetFeedAsync(bosse)));
+        Assert.Equal("Kommer 20 min sent", bosses.MyComment);
+        Assert.DoesNotContain(bosses.Replies!, r => r.Kind == ResponseKind.No);
+
+        var cias = Assert.Single(await InScope(sp => sp.GetRequiredService<PingService>().GetFeedAsync(cia)));
+        Assert.Contains(cias.Replies!, r => r.Name == "Du" && r.Kind == ResponseKind.No);
+    }
+
+    [Fact]
     public async Task Non_friends_cannot_see_or_respond()
     {
         var anna = await AddUserAsync("Anna");
