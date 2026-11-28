@@ -1299,3 +1299,47 @@ html.theme-light .pin__label { color: #20231c; background: rgba(255,253,248,.96)
 @media (pointer: coarse) {
     .page-head a { display: inline-block; padding: .6rem .3rem; margin: -.6rem -.3rem; }
 }
+
+/* ========================================================================
+   Mobile polish for the After Dark design
+   ======================================================================== */
+@media (max-width: 719.98px) {
+    /* The map is placed with top/bottom insets (fixed). The design's own height and min-height made it taller than the
+       screen on short phones, so it slid under the tab bar. */
+    .mapview { height: auto; min-height: 0; }
+
+    /* Zoom buttons and the attribution sit above the floating tab bar, not behind it. */
+    .mapview .maplibregl-ctrl-bottom-right,
+    .mapview .maplibregl-ctrl-bottom-left { bottom: .4rem; }
+
+    /* Settings used to be reachable only from the profile page. Keep the gear in the top bar on phones as well. */
+    .topbar-settings { display: inline-grid; }
+    .topbar__right { gap: .45rem; }
+    .brand { min-width: 0; }
+
+    /* Forms and pages: nothing wider than the screen, readable text sizes. */
+    .content { overflow-x: clip; }
+    .card, .night-hero, .feature { max-width: 100%; }
+    .field-hint, .muted { font-size: .88rem; }
+    .night-hero h1 { overflow-wrap: anywhere; }
+}
+
+/* Very narrow phones: drop the word mark, keep the logo, so the buttons in the top bar fit. */
+@media (max-width: 359.98px) {
+    .brand > span:not(.brand__logo) { display: none; }
+}
+
+/* Links inside running text and small text links get a bigger tap area without changing the layout. */
+@media (pointer: coarse) {
+    .content p a, .content .muted a, .field-hint a { padding: .5rem .15rem; margin: -.5rem -.15rem; display: inline-block; }
+    .content a.card__link, .profile-links a, .settings-links a { display: flex; align-items: center; min-height: 48px; }
+}
+
+/* "Add to home screen" offer, shown under the invite buttons after someone has shared their link. */
+.install-nudge { display: flex; gap: .85rem; align-items: flex-start; margin-top: 1rem; padding: 1rem; border: 1px solid color-mix(in srgb, var(--brand-500) 45%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--brand-500) 9%, var(--bg-elev)); }
+.install-nudge__icon { font-size: 1.7rem; line-height: 1; }
+.install-nudge__body { min-width: 0; }
+.install-nudge__body strong { display: block; margin-bottom: .2rem; }
+.install-nudge__body p { margin: 0 0 .6rem; color: var(--ink-soft); font-size: .92rem; }
+.install-nudge__steps { margin: 0 0 .7rem; padding-left: 1.2rem; color: var(--ink); font-size: .92rem; line-height: 1.55; }
+.install-nudge .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
