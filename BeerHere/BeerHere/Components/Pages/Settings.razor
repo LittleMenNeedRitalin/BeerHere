@@ -15,7 +15,7 @@
 <PageTitle>Inställningar</PageTitle>
 
 <div class="page-head">
-    <h1>Inställningar ⚙️</h1>
+    <h1>Inställningar</h1>
     <p>@(profile?.DisplayName is { } n ? $"Inloggad som {n}. " : "")<a href="/profile">Redigera profil →</a></p>
 </div>
 
@@ -31,7 +31,7 @@
 else
 {
     <section class="card">
-        <div class="card__title"><h2>🔔 Notiser på den här enheten</h2></div>
+        <div class="card__title"><h2>Notiser på den här enheten</h2></div>
         <p class="muted">Få en notis när någon pingar dig, även när appen är stängd.</p>
 
         @if (pushKey is null)
@@ -61,7 +61,7 @@ else
     </section>
 
     <section class="card">
-        <div class="card__title"><h2>🤝 Pinga och bli pingad av okända</h2></div>
+        <div class="card__title"><h2>Pinga och bli pingad av okända</h2></div>
         <p class="muted">
             Är du öppen för det kan du skicka pingar till andra BeerHere-användare nära baren, och få pingar från dem.
             Du syns aldrig med exakt position, bara med ungefärligt avstånd.
@@ -100,7 +100,7 @@ else
     </section>
 
     <section class="card">
-        <div class="card__title"><h2>🚫 Blockerade</h2></div>
+        <div class="card__title"><h2>Blockerade</h2></div>
         @if (blocked.Count == 0)
         {
             <p class="muted">Du har inte blockerat någon.</p>

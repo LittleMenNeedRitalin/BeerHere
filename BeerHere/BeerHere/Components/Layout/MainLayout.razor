@@ -1,7 +1,7 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
 <header class="topbar">
-    <a href="/" class="brand"><span class="brand__logo">🍺</span> BeerHere</a>
+    <a href="/" class="brand"><span class="brand__logo" aria-hidden="true">B</span> BeerHere</a>
 
     <AuthorizeView>
         <Authorized>
@@ -12,6 +12,7 @@
                 <NavLink href="/settings" ActiveClass="active">Inställningar</NavLink>
             </nav>
             <div class="topbar__right">
+                <button type="button" class="theme-toggle" onclick="beerTheme.toggle()" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__icon" aria-hidden="true">◐</span><span class="theme-toggle__label">Tema</span></button>
                 <TopbarUser @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
                 <form method="post" action="/logout">
                     <AntiforgeryToken />
@@ -21,6 +22,7 @@
         </Authorized>
         <NotAuthorized>
             <div class="topbar__right">
+                <button type="button" class="theme-toggle" onclick="beerTheme.toggle()" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__icon" aria-hidden="true">◐</span><span class="theme-toggle__label">Tema</span></button>
                 <a class="btn--ghost btn btn--sm" href="/login">Logga in</a>
                 <a class="btn btn--sm" href="/register">Registrera</a>
             </div>
@@ -35,10 +37,10 @@
 <AuthorizeView>
     <Authorized>
         <nav class="tabbar" aria-label="Huvudmeny">
-            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>🗺️</span><span>Karta</span></NavLink>
-            <NavLink href="/pings" ActiveClass="active"><span>🍻</span><span>Pingar</span></NavLink>
-            <NavLink href="/friends" ActiveClass="active"><span>👥</span><span>Vänner</span></NavLink>
-            <NavLink href="/settings" ActiveClass="active"><span>⚙️</span><span>Inställningar</span></NavLink>
+            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span aria-hidden="true">⌖</span><span>Karta</span></NavLink>
+            <NavLink href="/pings" ActiveClass="active"><span aria-hidden="true">↗</span><span>Pingar</span></NavLink>
+            <NavLink href="/friends" ActiveClass="active"><span aria-hidden="true">♧</span><span>Vänner</span></NavLink>
+            <NavLink href="/settings" ActiveClass="active"><span aria-hidden="true">⚙</span><span>Inställningar</span></NavLink>
         </nav>
     </Authorized>
 </AuthorizeView>

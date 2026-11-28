@@ -1,5 +1,27 @@
 // Small celebrations. Loaded as a normal script so Blazor can call the functions on `window`.
 (function () {
+    const themeKey = 'beerhere-theme';
+    const applyTheme = (theme) => {
+        const selected = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = selected;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', selected === 'light' ? '#f5f3ed' : '#111312');
+        return selected;
+    };
+    const savedTheme = (() => { try { return localStorage.getItem(themeKey); } catch { return null; } })();
+    applyTheme(savedTheme || 'dark');
+    window.beerTheme = {
+        toggle() {
+            const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+            applyTheme(next);
+            try { localStorage.setItem(themeKey, next); } catch { }
+        },
+        set(theme) {
+            const next = applyTheme(theme);
+            try { localStorage.setItem(themeKey, next); } catch { }
+        }
+    };
+
     const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const COLORS = ['#7c4dff', '#ff4d8d', '#ffb020', '#1fd6a0', '#2f9bff', '#ffffff'];

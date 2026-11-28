@@ -1,5 +1,6 @@
 @using Microsoft.AspNetCore.Authentication
 @inject IAuthenticationSchemeProvider Schemes
+@inject IHostEnvironment Environment
 
 @* "Continue with Google". Only shown when the server has Google credentials configured. A plain form, so it works without the live connection. *@
 
@@ -19,6 +20,14 @@
         </button>
     </form>
     <div class="divider"><span>eller</span></div>
+}
+else if (Environment.IsDevelopment())
+{
+    @* Only while developing: explains why the Google button is missing. Never shown to real users. *@
+    <p class="field-hint google__hint">
+        Google-inloggning är av. Den visas när <code>Authentication:Google:ClientId</code> och
+        <code>Authentication:Google:ClientSecret</code> är satta (se DEPLOY.md).
+    </p>
 }
 
 @code {
