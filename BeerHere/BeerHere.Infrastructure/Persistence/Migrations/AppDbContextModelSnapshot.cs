@@ -151,6 +151,25 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("Pings", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Pings.PingRecipient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PingId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PingRecipients", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Pings.PingResponse", b =>
                 {
                     b.Property<Guid>("Id")
@@ -613,6 +632,14 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Pings.PingRecipient", b =>
+                {
+                    b.HasOne("BeerHere.Domain.Pings.Ping", null)
+                        .WithMany("Recipients")
+                        .HasForeignKey("PingId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Pings.PingResponse", b =>
                 {
                     b.HasOne("BeerHere.Domain.Pings.Ping", null)
@@ -674,6 +701,8 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BeerHere.Domain.Pings.Ping", b =>
                 {
+                    b.Navigation("Recipients");
+
                     b.Navigation("Responses");
                 });
 #pragma warning restore 612, 618

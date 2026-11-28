@@ -91,11 +91,16 @@
                     </div>
                 </div>
                 <label for="sheet-aud">Vem ska få pingen?</label>
-                <InputSelect id="sheet-aud" @bind-Value="form.Audience">
-                    <option value="@PingAudience.Friends">Mina vänner</option>
-                    <option value="@PingAudience.Random">Andra i närheten</option>
-                    <option value="@PingAudience.FriendsAndRandom">Vänner + andra i närheten</option>
+                <InputSelect id="sheet-aud" @bind-Value="form.Who">
+                    <option value="friends">Alla mina vänner</option>
+                    <option value="picked">Utvalda vänner…</option>
+                    <option value="random">Andra i närheten</option>
+                    <option value="both">Vänner + andra i närheten</option>
                 </InputSelect>
+                @if (form.Who == "picked")
+                {
+                    <FriendPicker Friends="friends" Selected="pickedFriends" IsOnline="id => Hub.IsOnline(id)" />
+                }
                 @if (form.Audience != PingAudience.Friends && !openToRandom)
                 {
                     <p class="field-hint">Slå på <a href="/settings">Öppen för slumpade pingar</a> i inställningarna först. Du kan bara pinga okända om de också kan pinga dig.</p>
@@ -125,6 +130,8 @@
     private IReadOnlyList<PingView> pings = [];
     private PingView? selectedPing;
     private int onlineFriends;
+    private IReadOnlyList<UserSummary> friends = [];
+    private readonly HashSet<Guid> pickedFriends = [];
     private IDisposable? subscription;
     private Timer? socialTimer;
 
@@ -170,6 +177,7 @@
             pings = await Run.UseAsync<PingService, IReadOnlyList<PingView>>(s => s.GetFeedAsync(me));
             var overview = await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me));
             onlineFriends = overview.Friends.Count(f => Hub.IsOnline(f.Id));
+            friends = overview.Friends;
             if (selectedPing is { } open) selectedPing = pings.FirstOrDefault(p => p.Id == open.Id);
             await PushPingsAsync();
         }
@@ -381,10 +389,14 @@
         formError = null;
         try
         {
+            if (form.Who == "picked" && pickedFriends.Count == 0)
+                throw new DomainException("Kryssa i minst en vän, eller välj Alla mina vänner.");
+
             var me = await CurrentUser.RequireIdAsync();
             var command = new CreatePingCommand(
                 bar.Name, bar.Address, AppTime.FromLocal(form.When), form.Message, form.Audience,
-                bar.Position.Latitude, bar.Position.Longitude, bar.ExternalId);
+                bar.Position.Latitude, bar.Position.Longitude, bar.ExternalId,
+                form.Who == "picked" ? pickedFriends.ToList() : null);
             await Run.UseAsync<PingService, PingId>(s => s.CreateAsync(me, command));
 
             toast = $"Ping skickad: {bar.Name} 🍻";
@@ -410,7 +422,8 @@
         var now = AppTime.NowLocal(Clock);
         form.When = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(2);
         form.Message = null;
-        form.Audience = PingAudience.Friends;
+        form.Who = "friends";
+        pickedFriends.Clear();
     }
 
     private static string KindLabel(BarKind k) => k switch
@@ -427,7 +440,9 @@
 
     private bool openToRandom;
 
-    private string SendLabel => form.Audience switch
+    private string SendLabel => form.Who == "picked"
+        ? (pickedFriends.Count == 1 ? "Pinga 1 vän hit" : $"Pinga {pickedFriends.Count} vänner hit")
+        : form.Audience switch
     {
         PingAudience.Friends => "Pinga mina vänner hit",
         PingAudience.Random => "Pinga andra i närheten hit",
@@ -441,7 +456,15 @@
 
         public string? Message { get; set; }
 
-        public PingAudience Audience { get; set; } = PingAudience.Friends;
+        /// <summary>friends | picked | random | both. Picked friends are still a friends-only ping.</summary>
+        public string Who { get; set; } = "friends";
+
+        public PingAudience Audience => Who switch
+        {
+            "random" => PingAudience.Random,
+            "both" => PingAudience.FriendsAndRandom,
+            _ => PingAudience.Friends,
+        };
     }
 
     public async ValueTask DisposeAsync()

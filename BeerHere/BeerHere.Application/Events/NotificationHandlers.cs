@@ -64,7 +64,7 @@ public sealed class PingCreatedHandler(
 
         if (ping.SentToFriends)
         {
-            await notifications.NotifyManyAsync(friendIds.Where(f => !blocked.Contains(f)),
+            await notifications.NotifyManyAsync(friendIds.Where(f => !blocked.Contains(f) && ping.IsSentToFriend(f)),
                 NotificationKind.PingFromFriend, $"{creator.DisplayName} vill ta en öl 🍺", body, "/pings", ct);
         }
 

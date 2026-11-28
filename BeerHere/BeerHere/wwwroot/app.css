@@ -922,7 +922,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); padding: 0; }
     .sheet__close { width: 2.75rem; height: 2.75rem; }
     .seg button { min-height: 44px; padding-inline: 1rem; }
     .searchbar__locate { width: 2.75rem; height: 2.75rem; }
-    input, select { min-height: 3rem; }
+    input:not([type=checkbox]):not([type=radio]), select { min-height: 3rem; }
     .row { padding-block: .85rem; }
     .actions { gap: .6rem; }
     .quick { gap: .5rem; }
@@ -1304,7 +1304,7 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
     .sheet__close, .searchbar__locate { width: 2.75rem; height: 2.75rem; }
     .brand, .whoami { min-height: 44px; }
     .whoami { min-width: 44px; justify-content: center; }
-    input, select { min-height: 3rem; }
+    input:not([type=checkbox]):not([type=radio]), select { min-height: 3rem; }
 }
 
 /* Narrow phones: keep the top bar buttons on one line (the theme toggle takes room too). */
@@ -1334,9 +1334,9 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
    Mobile polish for the After Dark design
    ======================================================================== */
 @media (max-width: 719.98px) {
-    /* The map is placed with top/bottom insets (fixed). The design's own height and min-height made it taller than the
-       screen on short phones, so it slid under the tab bar. */
-    .mapview { height: auto; min-height: 0; }
+    /* The map is placed with top/bottom insets (fixed). The design's own width (100% + 2rem), negative margins, height and min-height
+       made it wider and taller than the screen: the bottom sheet, search bar and filter chips ran off the right edge. */
+    .mapview { width: auto; margin: 0; height: auto; min-height: 0; border-radius: 0; border-inline: 0; }
 
     /* Zoom buttons and the attribution sit above the floating tab bar, not behind it. */
     .mapview .maplibregl-ctrl-bottom-right,
@@ -1386,4 +1386,29 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
     .linkbtn { display: inline-grid; place-items: center; width: 2.55rem; height: 2.55rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--bg-elev); color: var(--ink-soft); }
     .linkbtn__text { display: none; }
     .linkbtn__icon { display: inline; font-size: 1.05rem; }
+}
+
+/* Pick specific friends for a ping. */
+.friend-picker { margin: .7rem 0 .2rem; padding: .35rem .5rem .5rem; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--bg-sunken) 55%, transparent); min-width: 0; }
+.friend-picker__legend { display: flex; align-items: center; justify-content: space-between; gap: .6rem; width: 100%; padding: 0 .35rem; font-size: .88rem; font-weight: 700; float: none; }
+.friend-picker__count { margin-left: .35rem; color: var(--ink-soft); font-weight: 500; }
+.friend-picker__all { min-height: 0; padding: .3rem .7rem; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--brand-600); font-size: .8rem; font-weight: 700; box-shadow: none; }
+.friend-picker__list { list-style: none; margin: .3rem 0 0; padding: 0; max-height: 13rem; overflow-y: auto; overscroll-behavior: contain; }
+.friend-picker__row { display: flex; align-items: center; gap: .7rem; margin: 0; padding: .45rem .35rem; border-radius: .7rem; font-weight: 600; cursor: pointer; }
+.friend-picker__row:hover { background: color-mix(in srgb, var(--brand-500) 8%, transparent); }
+.friend-picker__row input[type=checkbox] { flex: none; width: 1.3rem; height: 1.3rem; min-height: 0; margin: 0; }
+.friend-picker__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friend-picker__online { display: inline-flex; align-items: center; gap: .3rem; color: var(--success); font-size: .76rem; font-weight: 600; }
+
+/* The panel that opens when you tap a bar: compact fields, so the whole form fits above the tab bar. */
+@media (max-width: 719.98px) {
+    .sheet { padding: 1rem 1rem 1.1rem; }
+    .sheet__grid { display: grid; grid-template-columns: 1fr; gap: .55rem; }
+    .sheet label { margin: .65rem 0 .25rem; font-size: .84rem; }
+    .sheet__grid label { margin-top: .35rem; }
+    .sheet input:not([type=checkbox]):not([type=radio]), .sheet select { min-height: 2.75rem; padding: .55rem .8rem; font-size: 1rem; border-radius: .8rem; }
+    .sheet input[type=datetime-local] { min-height: 2.75rem; }
+    .sheet__send { min-height: 2.9rem; margin-top: .8rem; padding: .6rem 1rem; font-size: 1rem; }
+    .sheet .field-hint { font-size: .8rem; }
+    .friend-picker__list { max-height: 9.5rem; }
 }

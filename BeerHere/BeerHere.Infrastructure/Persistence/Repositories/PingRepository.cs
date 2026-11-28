@@ -7,12 +7,14 @@ namespace BeerHere.Infrastructure.Persistence.Repositories;
 internal sealed class PingRepository(AppDbContext db) : IPingRepository
 {
     public Task<Ping?> GetAsync(PingId id, CancellationToken ct = default) =>
-        db.Pings.Include(p => p.Responses).FirstOrDefaultAsync(p => p.Id == id, ct);
+        db.Pings.Include(p => p.Responses)
+            .Include(p => p.Recipients).FirstOrDefaultAsync(p => p.Id == id, ct);
 
     public async Task<IReadOnlyList<Ping>> ListActiveByCreatorsAsync(
         IReadOnlyCollection<UserId> creators, DateTimeOffset now, CancellationToken ct = default) =>
         await db.Pings
             .Include(p => p.Responses)
+            .Include(p => p.Recipients)
             .Where(p => creators.Contains(p.CreatorId) && p.Status == PingStatus.Open && p.StartsAt > now)
             .OrderBy(p => p.StartsAt)
             .ToListAsync(ct);
@@ -20,6 +22,7 @@ internal sealed class PingRepository(AppDbContext db) : IPingRepository
     public async Task<IReadOnlyList<Ping>> ListActiveRandomAsync(DateTimeOffset now, CancellationToken ct = default) =>
         await db.Pings
             .Include(p => p.Responses)
+            .Include(p => p.Recipients)
             .Where(p => (p.Audience == PingAudience.Random || p.Audience == PingAudience.FriendsAndRandom)
                         && p.Status == PingStatus.Open && p.StartsAt > now)
             .OrderBy(p => p.StartsAt)

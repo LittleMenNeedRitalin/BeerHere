@@ -31,6 +31,10 @@
             {
                 <span class="muted small">@countdown</span>
             }
+            @if (Ping.IsMine && Ping.RecipientNames is { Count: > 0 } to)
+            {
+                <span class="chip" title="@string.Join(',' + " ", to)">Till @(to.Count == 1 ? to[0] : $"{to.Count} vänner")</span>
+            }
             @switch (Ping.Origin)
             {
                 case PingOrigin.Friend:

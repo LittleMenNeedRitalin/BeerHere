@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @rendermode InteractiveServer
 @implements IDisposable
+@using BeerHere.Application.Friends
 @using BeerHere.Application.Notifications
 @using BeerHere.Application.Pings
 @using BeerHere.Application.Safety
@@ -85,7 +86,17 @@
                 }
             </div>
 
-            <p style="margin-top:1rem"><button type="submit" disabled="@busy">🍺 Pinga mina vänner</button></p>
+            <label for="who">Vem ska få pingen?</label>
+            <select id="who" @bind="who">
+                <option value="all">Alla mina vänner</option>
+                <option value="picked">Utvalda vänner…</option>
+            </select>
+            @if (who == "picked")
+            {
+                <FriendPicker Friends="friends" Selected="pickedFriends" IsOnline="id => Hub.IsOnline(id)" SelectionChanged="StateHasChangedAsync" />
+            }
+
+            <p style="margin-top:1rem"><button type="submit" disabled="@busy">🍺 @SendLabel</button></p>
         </EditForm>
     }
 </section>
@@ -200,15 +211,30 @@ else
     {
         var me = await CurrentUser.RequireIdAsync();
         feed = await Run.UseAsync<PingService, IReadOnlyList<PingView>>(s => s.GetFeedAsync(me));
+        friends = (await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me))).Friends;
+        pickedFriends.IntersectWith(friends.Select(f => f.Id.Value));   // a friend who was removed meanwhile is unticked
     }
 
     private Task CreateAsync() => RunAsync(async me =>
     {
+        var picked = who == "picked" ? pickedFriends.ToList() : null;
+        if (picked is { Count: 0 })
+            throw new DomainException("Kryssa i minst en vän, eller välj Alla mina vänner.");
+
         await Run.UseAsync<PingService, PingId>(s => s.CreateAsync(me, new CreatePingCommand(
-            form.VenueName, null, AppTime.FromLocal(form.When), form.Message, PingAudience.Friends)));
+            form.VenueName, null, AppTime.FromLocal(form.When), form.Message, PingAudience.Friends,
+            RecipientIds: picked)));
         form.VenueName = "";
         form.Message = null;
-    }, "Ping skickad till dina vänner!", celebrate: true);
+        who = "all";
+        pickedFriends.Clear();
+    }, who == "picked" ? "Ping skickad till dina utvalda vänner!" : "Ping skickad till dina vänner!", celebrate: true);
+
+    private Task StateHasChangedAsync() => InvokeAsync(StateHasChanged);
+
+    private string SendLabel => who == "picked"
+        ? (pickedFriends.Count == 1 ? "Pinga 1 vän" : $"Pinga {pickedFriends.Count} vänner")
+        : "Pinga mina vänner";
 
     private Task RespondAsync(PingId id, ResponseKind kind) =>
         RunAsync(me => Run.UseAsync<PingService>(s => s.RespondAsync(me, id, kind)), "Svar sparat.",
@@ -266,6 +292,10 @@ else
         subscription?.Dispose();
         tick?.Dispose();
     }
+
+    private string who = "all";
+    private IReadOnlyList<UserSummary> friends = [];
+    private readonly HashSet<Guid> pickedFriends = [];
 
     private sealed class PingForm
     {

@@ -11,7 +11,9 @@ public sealed record CreatePingCommand(
     PingAudience Audience,
     double? VenueLatitude = null,
     double? VenueLongitude = null,
-    string? VenueExternalId = null);
+    string? VenueExternalId = null,
+    /// <summary>Pick specific friends. Empty or null sends to all friends (when the audience includes friends).</summary>
+    IReadOnlyList<Guid>? RecipientIds = null);
 
 /// <summary>Why the viewer sees a ping.</summary>
 public enum PingOrigin { Mine, Friend, Nearby }
@@ -32,4 +34,6 @@ public sealed record PingView(
     int MaybeCount,
     ResponseKind? MyResponse,
     /// <summary>For pings from strangers: roughly how far the bar is from the viewer's last shared position.</summary>
-    double? DistanceKm = null);
+    double? DistanceKm = null,
+    /// <summary>For your own pings sent to chosen friends: their names. Empty when it went to all friends.</summary>
+    IReadOnlyList<string>? RecipientNames = null);

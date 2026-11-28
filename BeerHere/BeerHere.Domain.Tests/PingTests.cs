@@ -94,4 +94,41 @@ public class PingTests
         Assert.Equal(friends, p.SentToFriends);
         Assert.Equal(random, p.SentToRandom);
     }
+
+    private Ping PingTo(IReadOnlyCollection<UserId>? recipients, PingAudience audience = PingAudience.Friends) =>
+        Ping.Create(_creator, new Venue("Pub Anchor", null, new GeoPosition(59.31, 18.07)), Now.AddHours(2), null, audience, Now, recipients);
+
+    [Fact]
+    public void Without_chosen_friends_the_ping_goes_to_every_friend()
+    {
+        var p = PingTo(null);
+        Assert.Empty(p.Recipients);
+        Assert.True(p.IsSentToFriend(_friend));
+        Assert.True(p.IsSentToFriend(UserId.New()));
+    }
+
+    [Fact]
+    public void With_chosen_friends_only_those_are_recipients()
+    {
+        var other = UserId.New();
+        var p = PingTo([_friend]);
+        Assert.True(p.IsSentToFriend(_friend));
+        Assert.False(p.IsSentToFriend(other));
+    }
+
+    [Fact]
+    public void Chosen_friends_are_counted_once()
+    {
+        Assert.Single(PingTo([_friend, _friend]).Recipients);
+    }
+
+    [Fact]
+    public void Chosen_friends_cannot_include_yourself_or_mix_with_strangers_or_exceed_the_limit()
+    {
+        Assert.Throws<DomainException>(() => PingTo([_creator]));
+        Assert.Throws<DomainException>(() => PingTo([_friend], PingAudience.FriendsAndRandom));
+        Assert.Throws<DomainException>(() => PingTo([_friend], PingAudience.Random));
+        var tooMany = Enumerable.Range(0, Ping.MaxRecipients + 1).Select(_ => UserId.New()).ToList();
+        Assert.Throws<DomainException>(() => PingTo(tooMany));
+    }
 }

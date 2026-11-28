@@ -25,6 +25,8 @@ public sealed class PingService(
         if (command.Audience is PingAudience.Random or PingAudience.FriendsAndRandom)
             await EnsureMayPingStrangersAsync(creator, now, ct);
 
+        var recipients = await ResolveRecipientsAsync(creator, command.RecipientIds, ct);
+
         var ping = Ping.Create(
             creator,
             new Venue(command.VenueName, command.VenueAddress,
@@ -33,7 +35,8 @@ public sealed class PingService(
             command.StartsAt,
             command.Message,
             command.Audience,
-            now);
+            now,
+            recipients);
 
         await pings.AddAsync(ping, ct);
         await unitOfWork.SaveChangesAsync(ct);
@@ -67,7 +70,7 @@ public sealed class PingService(
 
         var creators = friendIds.Where(f => !blocked.Contains(f)).Append(user).ToList();
         var visible = (await pings.ListActiveByCreatorsAsync(creators, now, ct))
-            .Where(p => p.CreatorId == user || p.SentToFriends)
+            .Where(p => p.CreatorId == user || p.IsSentToFriend(user))
             .Select(p => (Ping: p, Origin: p.CreatorId == user ? PingOrigin.Mine : PingOrigin.Friend))
             .ToList();
 
@@ -86,6 +89,7 @@ public sealed class PingService(
 
         var ids = visible.Select(v => v.Ping.CreatorId)
             .Concat(visible.SelectMany(v => v.Ping.Responses.Select(r => r.UserId)))
+            .Concat(visible.Where(v => v.Origin == PingOrigin.Mine).SelectMany(v => v.Ping.Recipients.Select(r => r.UserId)))
             .Distinct().ToList();
         var people = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id);
         string Name(UserId id) => people.TryGetValue(id, out var u) ? u.DisplayName : "Okänd";
@@ -103,8 +107,21 @@ public sealed class PingService(
                 p.ResponseOf(user),
                 v.Origin == PingOrigin.Nearby && viewer?.LastKnownPosition is { } here && p.Venue.Position is { } there
                     ? Math.Round(here.DistanceKmTo(there), 1)
-                    : null);
+                    : null,
+                v.Origin == PingOrigin.Mine ? p.Recipients.Select(r => Name(r.UserId)).Order().ToList() : []);
         }).ToList();
+    }
+
+    /// <summary>Only your own, unblocked friends can be picked. Anything else is refused rather than silently dropped.</summary>
+    private async Task<IReadOnlyCollection<UserId>> ResolveRecipientsAsync(UserId creator, IReadOnlyList<Guid>? ids, CancellationToken ct)
+    {
+        if (ids is not { Count: > 0 }) return [];
+        var wanted = ids.Select(i => new UserId(i)).Distinct().ToList();
+        var friendIds = (await friendships.ListFriendIdsAsync(creator, ct)).ToHashSet();
+        var blocked = (await safety.ListBlockedEitherWayAsync(creator, ct)).ToHashSet();
+        if (wanted.Any(w => !friendIds.Contains(w) || blocked.Contains(w)))
+            throw new DomainException("Du kan bara välja dina egna vänner.");
+        return wanted;
     }
 
     private async Task EnsureMayPingStrangersAsync(UserId creator, DateTimeOffset now, CancellationToken ct)
@@ -125,7 +142,7 @@ public sealed class PingService(
         const string denied = "Du har inte tillgång till den här pingen.";
         if (await safety.IsBlockedEitherWayAsync(user, ping.CreatorId, ct)) throw new DomainException(denied);
 
-        if (ping.SentToFriends && (await friendships.ListFriendIdsAsync(user, ct)).Contains(ping.CreatorId)) return;
+        if (ping.IsSentToFriend(user) && (await friendships.ListFriendIdsAsync(user, ct)).Contains(ping.CreatorId)) return;
 
         if (ping.SentToRandom && ping.Venue.Position is { } venue
             && await users.GetAsync(user, ct) is { } viewer

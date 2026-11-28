@@ -6,8 +6,10 @@ namespace BeerHere.Domain.Pings;
 public sealed class Ping : AggregateRoot<PingId>
 {
     public const int MessageMaxLength = 280;
+    public const int MaxRecipients = 50;
 
     private readonly List<PingResponse> _responses = [];
+    private readonly List<PingRecipient> _recipients = [];
 
     private Ping() { }
 
@@ -32,8 +34,11 @@ public sealed class Ping : AggregateRoot<PingId>
     public DateTimeOffset CreatedAt { get; private set; }
     public IReadOnlyCollection<PingResponse> Responses => _responses.AsReadOnly();
 
+    /// <summary>The friends picked for this ping. Empty means all of the creator's friends.</summary>
+    public IReadOnlyCollection<PingRecipient> Recipients => _recipients.AsReadOnly();
+
     public static Ping Create(UserId creator, Venue venue, DateTimeOffset startsAt, string? message,
-        PingAudience audience, DateTimeOffset now)
+        PingAudience audience, DateTimeOffset now, IReadOnlyCollection<UserId>? recipients = null)
     {
         if (startsAt <= now)
             throw new DomainException("Tiden måste ligga i framtiden.");
@@ -45,12 +50,28 @@ public sealed class Ping : AggregateRoot<PingId>
         if (audience is PingAudience.Random or PingAudience.FriendsAndRandom && venue.Position is null)
             throw new DomainException("Välj en bar på kartan för att pinga andra i närheten.");
 
+        var picked = (recipients ?? []).Distinct().ToList();
+        if (picked.Count > 0)
+        {
+            if (audience != PingAudience.Friends)
+                throw new DomainException("Utvalda vänner kan inte kombineras med andra i närheten.");
+            if (picked.Contains(creator))
+                throw new DomainException("Du kan inte välja dig själv.");
+            if (picked.Count > MaxRecipients)
+                throw new DomainException($"Du kan välja högst {MaxRecipients} vänner.");
+        }
+
         var ping = new Ping(PingId.New(), creator, venue, startsAt, message, audience, now);
+        ping._recipients.AddRange(picked.Select(u => new PingRecipient(u)));
         ping.Raise(new PingCreated(ping.Id, creator, audience, now));
         return ping;
     }
 
     public bool SentToFriends => Audience is PingAudience.Friends or PingAudience.FriendsAndRandom;
+    /// <summary>Was the ping sent to this particular friend? Whether they really are friends is checked by the caller.</summary>
+    public bool IsSentToFriend(UserId friend) =>
+        SentToFriends && (_recipients.Count == 0 || _recipients.Any(r => r.UserId == friend));
+
     public bool SentToRandom => Audience is PingAudience.Random or PingAudience.FriendsAndRandom;
 
     public bool IsActive(DateTimeOffset now) => Status == PingStatus.Open && StartsAt > now;

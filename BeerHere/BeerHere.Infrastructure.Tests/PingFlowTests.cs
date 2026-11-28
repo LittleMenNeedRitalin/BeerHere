@@ -94,6 +94,46 @@ public sealed class PingFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Ping_to_chosen_friends_is_seen_and_answered_only_by_them()
+    {
+        var anna = await AddUserAsync("Anna");
+        var bosse = await AddUserAsync("Bosse");
+        var cia = await AddUserAsync("Cia");
+        await BefriendAsync(anna, bosse);
+        await BefriendAsync(anna, cia);
+
+        var pingId = await InScope(sp => sp.GetRequiredService<PingService>().CreateAsync(anna,
+            new CreatePingCommand("Pub Anchor", null, DateTimeOffset.UtcNow.AddHours(3), null, PingAudience.Friends,
+                RecipientIds: [bosse.Value])));
+
+        Assert.Single(await InScope(sp => sp.GetRequiredService<PingService>().GetFeedAsync(bosse)));
+        Assert.Empty(await InScope(sp => sp.GetRequiredService<PingService>().GetFeedAsync(cia)));
+        await Assert.ThrowsAsync<DomainException>(() => InScope(async sp =>
+        {
+            await sp.GetRequiredService<PingService>().RespondAsync(cia, pingId, ResponseKind.Going);
+            return 0;
+        }));
+
+        var mine = Assert.Single(await InScope(sp => sp.GetRequiredService<PingService>().GetFeedAsync(anna)));
+        Assert.Equal(["Bosse"], mine.RecipientNames);
+        await InScope(async sp => { await sp.GetRequiredService<PingService>().RespondAsync(bosse, pingId, ResponseKind.Going); return 0; });
+    }
+
+    [Fact]
+    public async Task Only_your_own_friends_can_be_chosen()
+    {
+        var anna = await AddUserAsync("Anna");
+        var bosse = await AddUserAsync("Bosse");
+        var stranger = await AddUserAsync("Stranger");
+        await BefriendAsync(anna, bosse);
+
+        await Assert.ThrowsAsync<DomainException>(() => InScope(sp => sp.GetRequiredService<PingService>().CreateAsync(anna,
+            new CreatePingCommand("Pub Anchor", null, DateTimeOffset.UtcNow.AddHours(3), null, PingAudience.Friends,
+                RecipientIds: [bosse.Value, stranger.Value]))));
+        Assert.Empty(await InScope(sp => sp.GetRequiredService<PingService>().GetFeedAsync(anna)));
+    }
+
+    [Fact]
     public async Task Non_friends_cannot_see_or_respond()
     {
         var anna = await AddUserAsync("Anna");
