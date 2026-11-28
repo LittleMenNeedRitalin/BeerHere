@@ -7,7 +7,7 @@
     const key = "beerhere-theme";
     const COLORS = { dark: "#090a0a", light: "#f4f1e9" };
 
-    const readCookie = () => { const m = document.cookie.match(/(?:^|;s*)beerhere-theme=(light|dark)/); return m ? m[1] : null; };
+    const readCookie = () => { const m = document.cookie.match(/(?:^|;\s*)beerhere-theme=(light|dark)/); return m ? m[1] : null; };
     const readStored = () => { try { return localStorage.getItem(key); } catch { return null; } };
     const preferred = () => ((readCookie() || readStored()) === "light" ? "light" : "dark");
 
@@ -26,7 +26,7 @@
             button.setAttribute("aria-label", label);
             button.setAttribute("title", label);
         }
-        const meta = document.querySelector(meta[name=theme-color]);
+        const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute("content", COLORS[theme]);
     };
 

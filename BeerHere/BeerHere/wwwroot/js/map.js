@@ -1,7 +1,8 @@
 // Map helpers for BarMap, built on MapLibre GL (vector tiles: sharp on every screen).
 // MapLibre itself (global `maplibregl`) is loaded from /lib/maplibre.
 
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';   // free, no API key
+// Free, no API key. The map follows the colour theme: dark tiles in the dark theme, the lighter ones otherwise.
+const styleFor = () => `https://tiles.openfreemap.org/styles/${document.documentElement.dataset.theme === 'light' ? 'liberty' : 'dark'}`;
 const views = new Map();
 
 // Zoom levels (MapLibre zoom: one step lower than Leaflet's for the same view)
@@ -79,7 +80,7 @@ export function initView(elementId, opts, dotnetRef) {
 
     const map = new maplibregl.Map({
         container,
-        style: STYLE_URL,
+        style: styleFor(),
         center: [opts.lon, opts.lat],
         zoom: opts.zoom,
         attributionControl: { compact: true },
@@ -96,6 +97,14 @@ export function initView(elementId, opts, dotnetRef) {
     map.on('moveend', () => { clearTimeout(view.timer); view.timer = setTimeout(notify, 350); applyLabels(view); });
     map.on('zoom', () => applyLabels(view));
     map.once('load', notify);
+
+    // Switching theme swaps the map style. The markers are ordinary page elements, so they stay.
+    let current = styleFor();
+    view.themeWatcher = new MutationObserver(() => {
+        const next = styleFor();
+        if (next !== current) { current = next; map.setStyle(next); }
+    });
+    view.themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 }
 
 // bars: [{id,name,lat,lon,beer}]. Only changes what differs, so markers do not flicker while panning.
@@ -199,6 +208,7 @@ export function disposeView(elementId) {
     const view = views.get(elementId);
     if (view) {
         clearTimeout(view.timer);
+        if (view.themeWatcher) view.themeWatcher.disconnect();
         view.map.remove();
         views.delete(elementId);
     }
