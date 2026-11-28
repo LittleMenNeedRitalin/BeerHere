@@ -68,7 +68,9 @@ them nothing is wrong, the button is just hidden (while developing, the login pa
      `launchSettings.json`)
 4. Copy the **Client ID** and **Client secret**.
 
-**On the server:** put them in `~/beerhere/.env` and restart:
+**On the server:** put them in `~/beerhere/.env` and restart. Paste each value exactly as Google shows it, with no
+quotes and no spaces. The secret already begins with `GOCSPX-`; typing that again gives "client secret is invalid".
+Also check that `WEBPUSH_SUBJECT` starts with `mailto:` (for example `mailto:you@example.com`).
 ```
 GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=GOCSPX-...
@@ -89,7 +91,9 @@ linked automatically to an existing password account with the same e-mail addres
 
 ## Things to know
 - **Data:** the database and the login keys are in the Docker volume `beerhere-data` (`/data` in the container).
-  Back it up, for example: `docker run --rm -v beerhere-data:/data -v "$PWD":/backup alpine tar czf /backup/data.tgz /data`.
+  Docker Compose puts the project name in front, so the real name is usually `beerhere_beerhere-data`; check with
+  `docker volume ls`. Back it up, for example (run in `~/beerhere`):
+  `docker run --rm -v beerhere_beerhere-data:/data -v "$PWD":/backup alpine tar czf /backup/data.tgz /data`.
 - **One instance only.** SQLite does not support running several copies. Moving to PostgreSQL is the next step if
   you need that (then set `Database:MigrateOnStartup=false` and run migrations separately).
 - **Maps:** the map data cache is filled from public OpenStreetMap servers. For real traffic you need your own
