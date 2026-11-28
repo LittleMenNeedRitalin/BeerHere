@@ -1299,3 +1299,19 @@ html[data-theme="dark"] .mapview__map .maplibregl-canvas {
     .topbar__right .btn--sm { padding-inline: .8rem; }
     .topbar { gap: .35rem; }
 }
+
+/* Very narrow phones (360 px): the top bar must fit without sideways scrolling. */
+@media (max-width: 380px) {
+    .topbar { padding-inline: .55rem; gap: .25rem; }
+    .brand { font-size: 1rem; gap: .4rem; }
+    .topbar__right { gap: .1rem; }
+    .topbar .linkbtn { padding-inline: .45rem; }
+    .theme-toggle { min-width: 40px; width: 40px; padding: .3rem; }
+}
+
+/* 16 px in fields: smaller text makes iPhones zoom in when the field is tapped. */
+.invite__link input { font-size: 1rem; }
+
+@media (pointer: coarse) {
+    .page-head a { display: inline-block; padding: .6rem .3rem; margin: -.6rem -.3rem; }
+}
