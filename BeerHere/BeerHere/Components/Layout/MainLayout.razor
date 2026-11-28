@@ -1,19 +1,20 @@
 @inherits LayoutComponentBase
 
 <header class="topbar">
-    <a href="/" class="brand"><span class="brand__logo">🍺</span> BeerHere</a>
+    <a href="/" class="brand" aria-label="BeerHere startsida"><span class="brand__logo">B</span><span>Beer<span class="brand__accent">Here</span></span></a>
 
     <AuthorizeView>
         <Authorized>
             <nav class="topnav" aria-label="Huvudmeny">
-                <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active">Karta</NavLink>
-                <NavLink href="/pings" ActiveClass="active">Pingar</NavLink>
-                <NavLink href="/friends" ActiveClass="active">Vänner</NavLink>
-                <NavLink href="/settings" ActiveClass="active">Inställningar</NavLink>
+                <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span class="nav-icon">⌖</span> Utforska</NavLink>
+                <NavLink href="/friends" ActiveClass="active"><span class="nav-icon">♧</span> Vänner</NavLink>
+                <NavLink href="/pings" ActiveClass="active"><span class="nav-icon">➤</span> Pingar</NavLink>
+                <NavLink href="/notifications" ActiveClass="active"><span class="nav-icon">◉</span> Aktivitet</NavLink>
             </nav>
             <div class="topbar__right">
-                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="@ThemeLabel" title="@ThemeLabel"><span id="theme-toggle-icon" aria-hidden="true">@ThemeIcon</span></button>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun">☼</span><span class="theme-toggle__moon">☾</span></button>
                 <TopbarUser @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+                <a class="topbar-settings" href="/settings" aria-label="Inställningar" title="Inställningar">⚙</a>
                 <form method="post" action="/logout">
                     <AntiforgeryToken />
                     <button type="submit" class="linkbtn">Logga ut</button>
@@ -22,8 +23,8 @@
         </Authorized>
         <NotAuthorized>
             <div class="topbar__right">
-                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="@ThemeLabel" title="@ThemeLabel"><span id="theme-toggle-icon" aria-hidden="true">@ThemeIcon</span></button>
-                <a class="btn--ghost btn btn--sm" href="/login">Logga in</a>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun">☼</span><span class="theme-toggle__moon">☾</span></button>
+                <a class="btn btn--ghost btn--sm" href="/login">Logga in</a>
                 <a class="btn btn--sm" href="/register">Registrera</a>
             </div>
         </NotAuthorized>
@@ -37,10 +38,11 @@
 <AuthorizeView>
     <Authorized>
         <nav class="tabbar" aria-label="Huvudmeny">
-            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>🗺️</span><span>Karta</span></NavLink>
-            <NavLink href="/pings" ActiveClass="active"><span>🍻</span><span>Pingar</span></NavLink>
-            <NavLink href="/friends" ActiveClass="active"><span>👥</span><span>Vänner</span></NavLink>
-            <NavLink href="/settings" ActiveClass="active"><span>⚙️</span><span>Inställningar</span></NavLink>
+            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>⌖</span><span>Utforska</span></NavLink>
+            <NavLink href="/friends" ActiveClass="active"><span>♧</span><span>Vänner</span></NavLink>
+            <NavLink href="/pings" ActiveClass="active"><span>➤</span><span>Pingar</span></NavLink>
+            <NavLink href="/notifications" ActiveClass="active"><span>◉</span><span>Aktivitet</span></NavLink>
+            <NavLink href="/profile" ActiveClass="active"><span>◎</span><span>Profil</span></NavLink>
         </nav>
     </Authorized>
 </AuthorizeView>
@@ -48,14 +50,5 @@
 <div id="blazor-error-ui" data-nosnippet>
     Något gick fel.
     <a href="." class="reload">Ladda om</a>
-    <span class="dismiss">🗙</span>
+    <span class="dismiss">×</span>
 </div>
-
-@code {
-    [CascadingParameter] private HttpContext? HttpContext { get; set; }
-
-    // The server renders the button to match the saved theme, so it is right after every page change too.
-    private bool IsLight => HttpContext?.Request.Cookies["beerhere-theme"] == "light";
-    private string ThemeIcon => IsLight ? "☾" : "☼";
-    private string ThemeLabel => IsLight ? "Byt till mörkt tema" : "Byt till ljust tema";
-}

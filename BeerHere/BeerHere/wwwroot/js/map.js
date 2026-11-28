@@ -1,7 +1,7 @@
 // Map helpers for BarMap, built on MapLibre GL (vector tiles: sharp on every screen).
 // MapLibre itself (global `maplibregl`) is loaded from /lib/maplibre.
 
-const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';   // free, no API key
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/dark';   // free, no API key
 const views = new Map();
 
 // Zoom levels (MapLibre zoom: one step lower than Leaflet's for the same view)

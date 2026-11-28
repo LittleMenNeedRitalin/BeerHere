@@ -1,48 +1,34 @@
 @page "/"
 
-<PageTitle>BeerHere – Sugen på en öl?</PageTitle>
+<PageTitle>BeerHere – Gör kvällen minnesvärd</PageTitle>
 
 <AuthorizeView>
     <Authorized>
         <BarMap @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
     </Authorized>
     <NotAuthorized>
-        <section class="hero">
-            <div class="bubbles" aria-hidden="true">
-                <span class="bubble" style="--x:8%;--s:.8rem;--d:6s;--delay:0s"></span>
-                <span class="bubble" style="--x:22%;--s:1.4rem;--d:8s;--delay:1.2s"></span>
-                <span class="bubble" style="--x:38%;--s:.7rem;--d:5.5s;--delay:2.4s"></span>
-                <span class="bubble" style="--x:55%;--s:1.1rem;--d:7s;--delay:.6s"></span>
-                <span class="bubble" style="--x:70%;--s:1.7rem;--d:9s;--delay:3s"></span>
-                <span class="bubble" style="--x:84%;--s:.9rem;--d:6.5s;--delay:1.8s"></span>
-                <span class="bubble" style="--x:93%;--s:1.2rem;--d:7.5s;--delay:4s"></span>
+        <section class="night-hero">
+            <div class="night-hero__image" aria-hidden="true"></div>
+            <div class="night-hero__content">
+                <span class="eyebrow"><span class="eyebrow__dot"></span> DIN KVÄLL. DINA MÄNNISKOR.</span>
+                <h1>Gör kvällen <span>minnesvärd.</span></h1>
+                <p>Hitta vänner, upptäck barer och skapa oförglömliga kvällar tillsammans. Nästa bra kväll börjar här.</p>
+                <div class="hero__actions">
+                    <a class="btn" href="/register">Börja utforska <span aria-hidden="true">↗</span></a>
+                    <a class="btn btn--ghost" href="/login">Jag har redan ett konto</a>
+                </div>
+                <div class="night-hero__proof"><span class="proof-avatars"><i>J</i><i>M</i><i>A</i><i>+</i></span><span>Hitta ditt folk. Hitta ditt ställe.</span></div>
             </div>
-            <span class="hero__glass" aria-hidden="true">🍺</span>
-            <div class="hero__eyebrow"><span></span> YOUR NIGHT. YOUR PEOPLE.</div>
-            <h1>Gör kvällen<br />minnesvärd.</h1>
-            <p>Hitta stället. Samla gänget. Se vilka som är ute ikväll. BeerHere gör det enkelt att gå från sugen till på väg.</p>
-            <div class="hero__actions">
-                <a class="btn" href="/register">Kom igång</a>
-                <a class="btn btn--ghost" href="/login">Jag har redan ett konto</a>
+            <div class="night-hero__side">
+                <span class="side-kicker">THE NIGHT IS YOURS</span>
+                <div class="side-line"></div>
+                <span class="side-caption">UPPTÄCK · MÖT · SKAPA MINNEN</span>
             </div>
         </section>
-
-        <section class="features">
-            <div class="feature">
-                <span class="feature__icon">🗺️</span>
-                <h3>Hitta kvällens ställe</h3>
-                <p>Pubar, bryggerier och ölrestauranger runt omkring dig, direkt på kartan.</p>
-            </div>
-            <div class="feature">
-                <span class="feature__icon">⏰</span>
-                <h3>Skicka en ping</h3>
-                <p>Tryck på en bar, välj tid. Dina vänner svarar med ett tryck.</p>
-            </div>
-            <div class="feature">
-                <span class="feature__icon">🤝</span>
-                <h3>Träffa fler</h3>
-                <p>Ingen med dig? Öppna upp för att träffa andra ölsugna i närheten.</p>
-            </div>
+        <section class="feature-grid">
+            <article class="feature feature--map"><span class="feature__number">01 / UPPTÄCK</span><span class="feature__icon">⌖</span><h2>Staden är din.</h2><p>Hitta barer, pubar och nya favoritställen runt hörnet.</p></article>
+            <article class="feature feature--friends"><span class="feature__number">02 / SAMLA</span><span class="feature__icon">♧</span><h2>Hitta ditt folk.</h2><p>Se vilka vänner som är ute och vilka som är sugna på att ses.</p></article>
+            <article class="feature feature--ping"><span class="feature__number">03 / KÖR</span><span class="feature__icon">➤</span><h2>Skicka en ping.</h2><p>Föreslå en plats och tid. Resten löser sig över första rundan.</p></article>
         </section>
     </NotAuthorized>
 </AuthorizeView>
