@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="theme-color" content="@(Theme == "light" ? "#f5f3ed" : "#111312")" />
+    <meta name="theme-color" content="@(Theme == "light" ? "#f4f2ec" : "#101210")" />
     <meta name="color-scheme" content="light dark" />
     <base href="/" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🍺%3C/text%3E%3C/svg%3E" />
@@ -31,6 +31,7 @@
     @* Blazor looks for this element when the connection drops; it stays hidden, see js/reconnect.js for what is shown. *@
     <div id="components-reconnect-modal" hidden></div>
     <script src="@Assets["lib/maplibre/maplibre-gl.js"]"></script>
+    <script src="@Assets["js/theme.js"]"></script>
     <script src="@Assets["js/fun.js"]"></script>
     <script src="@Assets["js/reconnect.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>

@@ -15,7 +15,7 @@
 <PageTitle>Min profil</PageTitle>
 
 <div class="page-head">
-    <h1>Min profil</h1>
+    <h1>Min profil 🙋</h1>
     <p>Så ser dina vänner dig.</p>
 </div>
 
@@ -44,7 +44,7 @@ else
     </section>
 
     <section class="card">
-        <div class="card__title"><h2>Profilbild</h2></div>
+        <div class="card__title"><h2>📸 Profilbild</h2></div>
         <p class="muted">Välj en bild, så beskärs den till en fyrkant i din webbläsare innan den skickas. Visas bara för inloggade användare.</p>
         <div class="actions">
             <label class="btn" for="avatar-file" aria-disabled="@busy">Välj bild</label>
@@ -57,7 +57,7 @@ else
     </section>
 
     <section class="card">
-        <div class="card__title"><h2>Namn</h2></div>
+        <div class="card__title"><h2>✏️ Namn</h2></div>
         <EditForm Model="nameForm" OnValidSubmit="RenameAsync">
             <DataAnnotationsValidator />
             <label for="display-name">Visningsnamn</label>
@@ -68,7 +68,7 @@ else
     </section>
 
     <section class="card">
-        <div class="card__title"><h2>Hur känns det?</h2></div>
+        <div class="card__title"><h2>🍺 Hur känns det?</h2></div>
         <p class="muted">Din status syns för dina vänner i sex timmar. Väljer du "Sugen!" får de en notis (högst var andra timme).</p>
         <div class="quick">
             @foreach (var s in new[] { UserStatus.Thirsty, UserStatus.Maybe, UserStatus.NotTonight })

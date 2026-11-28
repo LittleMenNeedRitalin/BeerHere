@@ -1,44 +1,5 @@
 // Small celebrations. Loaded as a normal script so Blazor can call the functions on `window`.
 (function () {
-    const themeKey = 'beerhere-theme';
-    const readCookie = () => { const m = document.cookie.match(/(?:^|;s*)beerhere-theme=(light|dark)/); return m ? m[1] : null; };
-    const readStored = () => { try { return localStorage.getItem(themeKey); } catch { return null; } };
-    const preferred = () => ((readCookie() || readStored()) === 'light' ? 'light' : 'dark');
-
-    const saveTheme = (theme) => {
-        try { localStorage.setItem(themeKey, theme); } catch { }
-        // Also a cookie, so the server can put the right theme in the HTML it sends. Then the first paint is right
-        // (no dark flash) and moving between pages keeps the choice.
-        document.cookie = themeKey + '=' + theme + '; path=/; max-age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
-    };
-
-    const applyTheme = (theme) => {
-        const selected = theme === 'light' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = selected;
-        const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', selected === 'light' ? '#f5f3ed' : '#111312');
-        return selected;
-    };
-
-    applyTheme(preferred());
-    window.beerTheme = {
-        toggle() {
-            const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-            applyTheme(next);
-            saveTheme(next);
-        },
-        set(theme) {
-            saveTheme(applyTheme(theme));
-        }
-    };
-
-    // Blazor swaps parts of the page when you move between pages. If that ever removes or changes the theme on
-    // <html>, put the saved choice back. Also when the browser restores a page from its back/forward cache.
-    new MutationObserver(() => {
-        if (document.documentElement.dataset.theme !== preferred()) applyTheme(preferred());
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    window.addEventListener('pageshow', () => applyTheme(preferred()));
-
     const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const COLORS = ['#7c4dff', '#ff4d8d', '#ffb020', '#1fd6a0', '#2f9bff', '#ffffff'];
