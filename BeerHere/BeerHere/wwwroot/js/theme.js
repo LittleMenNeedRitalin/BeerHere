@@ -5,7 +5,7 @@
 // ever touches the theme on <html>, the saved choice is put back.
 (() => {
     const key = 'beerhere-theme';
-    const COLORS = { dark: '#101210', light: '#f4f2ec' };
+    const COLORS = { dark: '#0b0d0d', light: '#f4f2ec' };
 
     const readCookie = () => { const m = document.cookie.match(/(?:^|;\s*)beerhere-theme=(light|dark)/); return m ? m[1] : null; };
     const readStored = () => { try { return localStorage.getItem(key); } catch { return null; } };

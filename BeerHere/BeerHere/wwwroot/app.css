@@ -1289,6 +1289,276 @@ input[type=checkbox] { accent-color: var(--brand-500); }
     .btn:hover, button:hover { transform: none; }
 }
 
+
+/* ==========================================================================
+   BeerHere After Dark – high-energy nightlife direction
+   ========================================================================== */
+:root {
+    color-scheme: dark;
+    --brand-50: #242a1c;
+    --brand-100: #303a22;
+    --brand-300: #a9d65b;
+    --brand-500: #c3f05a;
+    --brand-600: #d3ff70;
+    --brand-700: #e4ffad;
+    --accent: #c3f05a;
+    --beer: #f2b84b;
+    --mint: #61d6a5;
+    --sky: #82b8e8;
+    --bg: #0b0d0d;
+    --bg-elev: #141918;
+    --bg-sunken: #1c2421;
+    --ink: #f5f4ed;
+    --ink-soft: #a3ada6;
+    --line: #29332e;
+    --danger: #f07872;
+    --success: #75d6a8;
+    --grad: linear-gradient(135deg, #d5ff70 0%, #a9dc43 100%);
+    --grad-warm: linear-gradient(135deg, #f4c35d 0%, #e18b3f 100%);
+    --radius-sm: .7rem;
+    --radius: 1rem;
+    --radius-lg: 1.4rem;
+    --shadow-sm: 0 3px 12px rgba(0,0,0,.24);
+    --shadow: 0 12px 32px rgba(0,0,0,.34);
+    --shadow-lg: 0 22px 60px rgba(0,0,0,.48);
+    --ring: 0 0 0 3px rgba(195,240,90,.32);
+    --font: Inter, "Segoe UI Variable", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+    --brand-50: #f0f5e7;
+    --brand-100: #e3edcf;
+    --brand-300: #8eae43;
+    --brand-500: #789b2f;
+    --brand-600: #668526;
+    --brand-700: #4e681d;
+    --accent: #789b2f;
+    --beer: #d49b37;
+    --mint: #3b9b75;
+    --sky: #4f83b2;
+    --bg: #f2f3ed;
+    --bg-elev: #ffffff;
+    --bg-sunken: #e8ebe2;
+    --ink: #1c241f;
+    --ink-soft: #69756d;
+    --line: #d8ded4;
+    --danger: #b94f4a;
+    --success: #287c5b;
+    --grad: linear-gradient(135deg, #a4ca4d 0%, #789b2f 100%);
+    --grad-warm: linear-gradient(135deg, #e6b24e 0%, #d17d36 100%);
+    --shadow-sm: 0 3px 12px rgba(29,43,32,.06);
+    --shadow: 0 12px 32px rgba(29,43,32,.1);
+    --shadow-lg: 0 22px 60px rgba(29,43,32,.16);
+    --ring: 0 0 0 3px rgba(120,155,47,.2);
+}
+
+body {
+    background:
+        radial-gradient(52rem 32rem at 88% -18%, rgba(116,153,49,.11), transparent 68%),
+        radial-gradient(42rem 28rem at -18% 82%, rgba(224,145,61,.07), transparent 70%),
+        var(--bg);
+    background-attachment: fixed;
+}
+:root[data-theme="light"] body {
+    background:
+        radial-gradient(50rem 30rem at 92% -20%, rgba(141,177,70,.10), transparent 68%),
+        var(--bg);
+}
+
+.topbar {
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--line) 78%, transparent);
+    backdrop-filter: blur(22px) saturate(1.35);
+}
+.brand { font-size: 1.12rem; letter-spacing: -.055em; }
+.brand__logo {
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: .72rem;
+    color: #14190e;
+    background: var(--brand-500);
+    box-shadow: 0 0 24px rgba(195,240,90,.17);
+}
+.topnav a.active {
+    color: var(--brand-700);
+    background: color-mix(in srgb, var(--brand-500) 12%, var(--bg-elev));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-500) 28%, transparent);
+}
+.theme-toggle { border-radius: .8rem; }
+.content { max-width: 58rem; }
+
+.page-head h1 { letter-spacing: -.06em; font-weight: 820; }
+.page-head p { max-width: 42rem; line-height: 1.65; }
+.card, .feature {
+    border-radius: 1.05rem;
+    background: color-mix(in srgb, var(--bg-elev) 94%, var(--brand-500) 6%);
+    border-color: color-mix(in srgb, var(--line) 84%, var(--brand-500) 16%);
+}
+.card { padding: clamp(1rem, 2.5vw, 1.4rem); }
+.card__title h2 { letter-spacing: -.04em; }
+
+.hero {
+    min-height: 25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    border-radius: 1.6rem;
+    padding: clamp(2rem, 6vw, 4.5rem);
+    border: 1px solid rgba(195,240,90,.22);
+    background:
+        radial-gradient(34rem 22rem at 86% 20%, rgba(195,240,90,.2), transparent 70%),
+        radial-gradient(28rem 24rem at 100% 100%, rgba(231,151,64,.18), transparent 72%),
+        linear-gradient(135deg, #171e19 0%, #0c1110 58%, #1a1b13 100%);
+    box-shadow: 0 26px 70px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.04);
+    position: relative;
+}
+:root[data-theme="light"] .hero {
+    background:
+        radial-gradient(34rem 22rem at 86% 20%, rgba(195,240,90,.22), transparent 70%),
+        linear-gradient(135deg, #252e25 0%, #121a16 65%, #30301e 100%);
+}
+.hero::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--brand-500), var(--beer), transparent);
+    opacity: .8;
+}
+.hero h1 { max-width: 12ch; font-size: clamp(2.8rem, 7vw, 5.2rem); line-height: .98; letter-spacing: -.075em; }
+.hero p { max-width: 34rem; font-size: clamp(1rem, 1.5vw, 1.12rem); line-height: 1.75; }
+.hero .btn { border-radius: .8rem; padding: .85rem 1.3rem; }
+.hero .btn:not(.btn--ghost) { color: #13190d; background: var(--brand-500); box-shadow: 0 8px 26px rgba(195,240,90,.2); }
+.hero .btn--ghost { border-color: rgba(245,244,237,.28); }
+.features { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; }
+.feature { position: relative; overflow: hidden; padding: 1.35rem; }
+.feature::after { content: ""; position: absolute; inset: auto 1.35rem 0; height: 2px; background: linear-gradient(90deg, var(--brand-500), transparent); opacity: .55; }
+.feature__icon { color: var(--brand-700); background: color-mix(in srgb, var(--brand-500) 13%, var(--bg-elev)); }
+
+.btn, button {
+    border-radius: .78rem;
+    font-weight: 720;
+    letter-spacing: -.015em;
+}
+.btn:not(.btn--ghost), button:not(.secondary):not(.danger):not(.linkbtn):not(.theme-toggle):not(.filterchip):not(.searchbar__locate):not(.sheet__close) {
+    color: #151b0d;
+}
+.btn:hover, button:hover { box-shadow: 0 8px 24px rgba(195,240,90,.13); }
+button.secondary, .btn--secondary, .btn--ghost { border-radius: .78rem; }
+.quickchip { border-radius: 999px; }
+input[type=text], input[type=email], input[type=password], input[type=date], input[type=datetime-local], input[type=search], input:not([type]), select, textarea {
+    border-radius: .78rem;
+    background: color-mix(in srgb, var(--bg) 88%, var(--bg-elev));
+}
+
+.badge { border-radius: 999px; text-transform: uppercase; letter-spacing: .07em; font-size: .66rem; }
+.chip { border-radius: 999px; font-size: .76rem; letter-spacing: .01em; }
+.chip--status { color: var(--brand-700); background: color-mix(in srgb, var(--brand-500) 14%, var(--bg-elev)); }
+.presence--on { box-shadow: 0 0 0 4px color-mix(in srgb, var(--mint) 16%, transparent), 0 0 12px color-mix(in srgb, var(--mint) 45%, transparent); }
+.avatar { border: 1px solid color-mix(in srgb, var(--brand-500) 38%, transparent); }
+.row { padding-block: .85rem; }
+
+.ping {
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--bg-elev) 96%, var(--brand-500) 4%);
+}
+.ping::before { width: 3px; border-radius: 3px; }
+.ping__msg { border-radius: .8rem; }
+.seg { border-radius: .8rem; padding: .22rem; }
+.seg button.on { box-shadow: 0 3px 12px rgba(195,240,90,.16); }
+
+/* Map is the social hub: floating glass controls, vivid venue pins and a strong invite sheet. */
+.mapview { background: #111714; }
+.mapview__top { max-width: 35rem; gap: .7rem; }
+.searchbar {
+    border: 1px solid rgba(195,240,90,.24);
+    border-radius: 1rem;
+    background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
+    backdrop-filter: blur(22px) saturate(1.4);
+    box-shadow: 0 14px 42px rgba(0,0,0,.35);
+    outline: none;
+}
+.searchbar:focus-within { outline: 2px solid rgba(195,240,90,.45); }
+.searchbar input { color: var(--ink); }
+.searchbar__locate { color: #151b0d; background: var(--brand-500); border-radius: .75rem; }
+.filterchip {
+    padding: .48rem .85rem;
+    border-radius: 999px;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+    border: 1px solid rgba(255,255,255,.12);
+    backdrop-filter: blur(16px);
+    box-shadow: 0 8px 24px rgba(0,0,0,.22);
+    font-weight: 680;
+}
+.filterchip.on { color: #151b0d; background: var(--brand-500); border-color: var(--brand-500); }
+.filterchip--live { border-color: rgba(97,214,165,.55); }
+.filterchip--ping { border-color: rgba(242,184,75,.55); }
+.pin__icon {
+    width: 38px;
+    height: 38px;
+    color: #14190e;
+    background: var(--brand-500);
+    border: 2px solid rgba(255,255,255,.92);
+    box-shadow: 0 5px 18px rgba(0,0,0,.48), 0 0 0 4px rgba(195,240,90,.14);
+}
+.pin--beer .pin__icon { color: #211707; background: var(--beer); border-color: #fff3d4; }
+.pin--selected .pin__icon { box-shadow: 0 0 0 7px rgba(195,240,90,.2), 0 8px 24px rgba(0,0,0,.5); }
+.pin__label {
+    color: #f5f4ed;
+    background: rgba(15,20,17,.94);
+    border: 1px solid rgba(195,240,90,.28);
+    border-radius: .55rem;
+    box-shadow: 0 5px 18px rgba(0,0,0,.4);
+}
+.pingpin__body {
+    color: #14190e;
+    background: var(--grad-warm);
+    border: 3px solid #fff;
+    box-shadow: 0 0 0 5px rgba(242,184,75,.16), 0 8px 24px rgba(0,0,0,.48);
+}
+.pingpin--mine .pingpin__body { color: #14190e; background: var(--brand-500); }
+.me-dot { background: var(--sky); box-shadow: 0 0 0 7px rgba(130,184,232,.2), 0 0 20px rgba(130,184,232,.6); }
+.mapview__status { border-radius: 999px; font-weight: 650; }
+.sheet {
+    border: 1px solid color-mix(in srgb, var(--brand-500) 22%, var(--line));
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -18px 56px rgba(0,0,0,.48);
+}
+.sheet__send { border-radius: .85rem; }
+@media (min-width: 720px) {
+    .sheet { border-radius: 1.25rem; }
+}
+
+.tabbar {
+    border-radius: 1.15rem;
+    border-color: rgba(195,240,90,.18);
+    background: color-mix(in srgb, var(--bg-elev) 88%, transparent);
+    backdrop-filter: blur(24px) saturate(1.4);
+}
+.tabbar a.active { color: #151b0d; background: var(--brand-500); box-shadow: 0 5px 18px rgba(195,240,90,.16); }
+
+@media (max-width: 719.98px) {
+    .hero { min-height: 23rem; padding: 2rem 1.35rem; }
+    .hero h1 { font-size: clamp(2.8rem, 13vw, 4rem); }
+    .hero__actions { width: 100%; }
+    .hero__actions .btn { flex: 1 1 100%; }
+    .mapview__top { top: .7rem; left: .7rem; right: .7rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .feature, .card, .ping { transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+    .feature:hover { border-color: color-mix(in srgb, var(--brand-500) 42%, var(--line)); }
+}
+
+.hero__eyebrow { display: inline-flex; align-items: center; gap: .55rem; margin-bottom: 1.1rem; color: var(--brand-500); font-size: .72rem; font-weight: 800; letter-spacing: .18em; }
+.hero__eyebrow span { width: .45rem; height: .45rem; border-radius: 50%; background: var(--brand-500); box-shadow: 0 0 14px rgba(195,240,90,.75); }
+
 /* ========================================================================
    Kept on top of the design: dark map, touch-target sizes, narrow-phone fixes.
    They come last on purpose so they win over the design's own button sizes.
