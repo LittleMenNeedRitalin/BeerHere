@@ -11,6 +11,9 @@ services:
       WebPush__PrivateKey: ${WEBPUSH_PRIVATE_KEY}
       WebPush__Subject: ${WEBPUSH_SUBJECT}
       Osm__UserAgent: ${OSM_USER_AGENT:-BeerHere/1.0}
+      # "Continue with Google" appears on the login page only when both of these are set.
+      Authentication__Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
     volumes:
       - beerhere-data:/data          # database + login-cookie keys
     expose:

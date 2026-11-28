@@ -52,6 +52,41 @@ the GitHub repo under *Settings > Secrets and variables > Actions*:
 Variables go under the **Variables** tab, not Secrets. After that, every push to `master` that passes the tests
 deploys itself. Optional: *Settings > Environments > production > Required reviewers* to approve each deployment.
 
+## Google sign-in ("Fortsätt med Google")
+The button on the login and sign-up pages is only shown when the app has a Google client id and secret. Without
+them nothing is wrong, the button is just hidden (while developing, the login page says so).
+
+1. Open <https://console.cloud.google.com/> and create (or pick) a project.
+2. **Google Auth Platform > Branding** (earlier called "OAuth consent screen"): app name `BeerHere`, your support
+   e-mail, user type **External**. The default scopes (`openid`, `email`, `profile`) are all that is needed.
+   While the app is in *Testing* only the test users you add can sign in. Choose *Publish app* to let everyone in
+   (these basic scopes need no Google review).
+3. **Clients > Create client > Web application.** Under **Authorized redirect URIs** add every address the app is
+   reached on, each ending in `/signin-google`:
+   - `https://beerhere.duckdns.org/signin-google` (production, use your own domain)
+   - `https://localhost:7252/signin-google` and `http://localhost:5108/signin-google` (Visual Studio, the ports in
+     `launchSettings.json`)
+4. Copy the **Client ID** and **Client secret**.
+
+**On the server:** put them in `~/beerhere/.env` and restart:
+```
+GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=GOCSPX-...
+```
+```bash
+cd ~/beerhere && docker compose up -d
+```
+
+**On your own computer** (keeps the secret out of the repository), from the repository folder:
+```powershell
+dotnet user-secrets set "Authentication:Google:ClientId" "<client id>" --project BeerHere\BeerHere\BeerHere.csproj
+dotnet user-secrets set "Authentication:Google:ClientSecret" "<client secret>" --project BeerHere\BeerHere\BeerHere.csproj
+```
+Restart the app. Never commit the secret or paste it into the chat.
+
+New Google users are asked for a display name and date of birth first (the 18+ rule). A Google account is never
+linked automatically to an existing password account with the same e-mail address.
+
 ## Things to know
 - **Data:** the database and the login keys are in the Docker volume `beerhere-data` (`/data` in the container).
   Back it up, for example: `docker run --rm -v beerhere-data:/data -v "$PWD":/backup alpine tar czf /backup/data.tgz /data`.
