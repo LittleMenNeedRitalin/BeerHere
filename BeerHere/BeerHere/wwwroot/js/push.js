@@ -21,6 +21,7 @@ export async function getState() {
 // Asks for permission, registers the service worker and subscribes. Returns { ok, reason?, endpoint?, p256dh?, auth? }.
 export async function subscribe(publicKey) {
     if (!isSupported()) return { ok: false, reason: 'unsupported' };
+    localStorage.removeItem(OPT_OUT_KEY);
 
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') return { ok: false, reason: 'denied' };
@@ -48,8 +49,36 @@ export async function subscribe(publicKey) {
     }
 }
 
+const OPT_OUT_KEY = 'beerhere.push.optout';
+
+// Notifications are on by default: once signed in, subscribe automatically (unless the user turned them off
+// on this device). Browsers only allow the permission prompt after a user gesture, so when permission has not
+// been decided yet we ask on the first tap/click. Calls dotnetRef.OnPushSubscribed(endpoint, p256dh, auth).
+export async function autoSubscribe(publicKey, dotnetRef) {
+    if (!isSupported() || !publicKey) return;
+    if (localStorage.getItem(OPT_OUT_KEY) === '1') return;
+    if (Notification.permission === 'denied') return;
+
+    const run = async () => {
+        const result = await subscribe(publicKey);
+        if (result.ok) await dotnetRef.invokeMethodAsync('OnPushSubscribed', result.endpoint, result.p256dh, result.auth);
+    };
+
+    if (Notification.permission === 'granted') {
+        await run();
+        return;
+    }
+
+    const once = () => {
+        document.removeEventListener('pointerdown', once, true);
+        run().catch(() => { /* ignore; the user can still enable it in settings */ });
+    };
+    document.addEventListener('pointerdown', once, true);
+}
+
 // Returns the endpoint that was removed (so the server can forget it), or null.
 export async function unsubscribe() {
+    localStorage.setItem(OPT_OUT_KEY, '1'); // respect an explicit "turn off" on this device
     const reg = await navigator.serviceWorker.getRegistration('/');
     const sub = reg ? await reg.pushManager.getSubscription() : null;
     if (!sub) return null;

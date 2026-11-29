@@ -44,6 +44,8 @@
     private NotificationDto? toast;
     private IDisposable? subscription;
     private CancellationTokenSource? hideToast;
+    private DotNetObjectReference<TopbarUser>? selfRef;
+    private IJSObjectReference? pushModule;
 
     protected override async Task OnInitializedAsync()
     {
@@ -65,6 +67,31 @@
         subscription = Hub.Subscribe(me, OnNotificationAsync);
         UnreadState.Changed += OnUnreadChanged;
         UnreadState.ProfileChanged += OnProfileChanged;
+
+        await EnablePushByDefaultAsync(me);
+    }
+
+    // Push is on by default: subscribe this device automatically (see push.js autoSubscribe).
+    private async Task EnablePushByDefaultAsync(BeerHere.Domain.Users.UserId me)
+    {
+        try
+        {
+            selfRef = DotNetObjectReference.Create(this);
+            pushModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/push.js");
+
+            var key = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
+            if (key is null) return;
+            await pushModule.InvokeVoidAsync("autoSubscribe", key, selfRef);
+        }
+        catch (JSException) { /* push is optional */ }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public async Task OnPushSubscribed(string endpoint, string p256dh, string auth)
+    {
+        if (await CurrentUser.GetIdAsync() is not { } me) return;
+        await Run.UseAsync<ProfileService>(s => s.SavePushSubscriptionAsync(me, endpoint, p256dh, auth));
     }
 
     private async Task OnNotificationAsync(NotificationDto n)
@@ -111,5 +138,6 @@
         UnreadState.Changed -= OnUnreadChanged;
         UnreadState.ProfileChanged -= OnProfileChanged;
         hideToast?.Cancel();
+        selfRef?.Dispose();
     }
 }
