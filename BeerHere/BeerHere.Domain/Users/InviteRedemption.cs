@@ -32,5 +32,6 @@ public interface IInviteRedemptionRepository
 {
     Task<bool> ExistsForInviteeAsync(UserId invitee, CancellationToken ct = default);
     Task<int> CountForInviterAsync(UserId inviter, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<UserId, int>> CountsForInvitersAsync(IReadOnlyCollection<UserId> inviters, CancellationToken ct = default);
     Task AddAsync(InviteRedemption redemption, CancellationToken ct = default);
 }

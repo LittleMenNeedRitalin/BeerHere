@@ -1,9 +1,9 @@
 @page "/friends"
 @attribute [Authorize]
-@rendermode InteractiveServer
 @implements IDisposable
 @using BeerHere.Application.Friends
 @using BeerHere.Application.Notifications
+@using BeerHere.Application.Stamps
 @using BeerHere.Domain.Friendships
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Domain.Users
@@ -77,10 +77,10 @@ else
             var online = Hub.IsOnline(f.Id);
             <div class="row">
                 <span class="avatar-wrap">
-                    <Avatar Name="@f.DisplayName" Id="@f.Id" Version="@f.AvatarVersion" />
+                    <a href="/u/@f.Id.Value" tabindex="-1" aria-hidden="true"><Avatar Name="@f.DisplayName" Id="@f.Id" Version="@f.AvatarVersion" /></a>
                     <span class="presence @(online ? "presence--on" : "")" title="@(online ? "Online" : "Offline")"></span>
                 </span>
-                <a class="row__main" href="/u/@f.Id.Value">@f.DisplayName</a>
+                <span class="row__main"><a href="/u/@f.Id.Value">@f.DisplayName</a>@if (summaries.TryGetValue(f.Id, out var sum)) { <span class="muted small friend-badges" title="Nivå @sum.Level.Number: @sum.Level.Name">Nivå @sum.Level.Number @string.Concat(sum.BadgeEmojis)</span> }</span>
                 @if (f.Status != UserStatus.None)
                 {
                     <span class="chip chip--status">@StatusText.Label(f.Status)</span>
@@ -117,6 +117,7 @@ else
 
 @code {
     private FriendsOverview? overview;
+    private IReadOnlyDictionary<UserId, CollectorSummary> summaries = new Dictionary<UserId, CollectorSummary>();
     private IReadOnlyList<UserSummary> results = [];
     private string term = "";
     private string? message;
@@ -146,6 +147,8 @@ else
     {
         var me = await CurrentUser.RequireIdAsync();
         overview = await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me));
+        var friendIds = overview.Friends.Select(f => f.Id).ToList();
+        summaries = await Run.UseAsync<StampService, IReadOnlyDictionary<UserId, CollectorSummary>>(s => s.GetSummariesAsync(me, friendIds));
     }
 
     private async Task SearchAsync()

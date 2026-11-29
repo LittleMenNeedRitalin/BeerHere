@@ -23,11 +23,11 @@
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["BeerHere.styles.css"]" />
     <ImportMap />
-    <HeadOutlet />
+    <HeadOutlet @rendermode="PageRenderMode" />
 </head>
 
 <body>
-    <Routes />
+    <Routes @rendermode="PageRenderMode" />
     @* Blazor looks for this element when the connection drops; it stays hidden, see js/reconnect.js for what is shown. *@
     <div id="components-reconnect-modal" hidden></div>
     <script src="@Assets["lib/maplibre/maplibre-gl.js"]"></script>
@@ -45,4 +45,8 @@
 
     // The saved colour theme (set by the theme button, see js/fun.js). Dark when there is none.
     private string Theme => HttpContext?.Request.Cookies["beerhere-theme"] == "light" ? "light" : "dark";
+
+    // Every page runs inside one live connection, so moving between tabs does not fetch or redraw the whole page.
+    // Sign-in, registration and the error page are ordinary server-rendered pages (they set cookies); see [ExcludeFromInteractiveRouting].
+    private IComponentRenderMode? PageRenderMode => HttpContext!.AcceptsInteractiveRouting() ? InteractiveServer : null;
 }

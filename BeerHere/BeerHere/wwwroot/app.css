@@ -1488,3 +1488,17 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
 @media (max-width: 719.98px) {
     html, body { max-width: 100%; overflow-x: clip; }
 }
+
+/* Mobile: the page is always at least as tall as the screen. While one tab's content is swapped for the next
+   (or shows "Laddar…" for a moment) the document must not shrink: a shrinking page makes the browser move its
+   toolbar, and the fixed tab bar jumps up and down with it. */
+@media (max-width: 719.98px) {
+    .content { min-height: calc(100dvh - var(--topbar-h)); overflow-anchor: none; }
+    .tabbar { will-change: transform; }
+}
+
+/* Pages are rendered once on the server and then again when the live connection takes over, which replaces the
+   elements. An entrance animation would play twice and look like the page flickers up and down on every tab change,
+   so cards and list rows simply appear. */
+.card:not(.card--alert), .row, .ping, .notice { animation: none; }
+.friend-badges { display: block; font-weight: 500; }

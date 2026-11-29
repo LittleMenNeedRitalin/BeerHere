@@ -42,7 +42,8 @@ public sealed record PingView(
     /// <summary>Everyone's answers. "No" answers are only shown to the creator and to the person who gave them.</summary>
     IReadOnlyList<PingReply>? Replies = null);
 
-public sealed record PingReply(string Name, ResponseKind Kind, string? Comment);
+/// <summary>ProfileId is set when the answerer is one of the viewer's friends, so their profile can be opened.</summary>
+public sealed record PingReply(string Name, ResponseKind Kind, string? Comment, Guid? ProfileId = null);
 
 /// <summary>What the answer buttons send: Going / Maybe / No, with an optional text of your own.</summary>
 public sealed record PingAnswer(ResponseKind Kind, string? Comment);

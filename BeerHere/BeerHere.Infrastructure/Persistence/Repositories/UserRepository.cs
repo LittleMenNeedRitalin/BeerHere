@@ -60,6 +60,12 @@ internal sealed class InviteRedemptionRepository(AppDbContext db) : IInviteRedem
     public Task<int> CountForInviterAsync(UserId inviter, CancellationToken ct = default) =>
         db.InviteRedemptions.CountAsync(r => r.InviterId == inviter, ct);
 
+    public async Task<IReadOnlyDictionary<UserId, int>> CountsForInvitersAsync(IReadOnlyCollection<UserId> inviters, CancellationToken ct = default) =>
+        inviters.Count == 0 ? new Dictionary<UserId, int>() :
+        (await db.InviteRedemptions.Where(r => inviters.Contains(r.InviterId))
+            .GroupBy(r => r.InviterId).Select(g => new { Id = g.Key, Count = g.Count() }).ToListAsync(ct))
+        .ToDictionary(x => x.Id, x => x.Count);
+
     public async Task AddAsync(InviteRedemption redemption, CancellationToken ct = default) =>
         await db.InviteRedemptions.AddAsync(redemption, ct);
 }
@@ -68,6 +74,9 @@ internal sealed class BarStampRepository(AppDbContext db) : IBarStampRepository
 {
     public async Task<IReadOnlyList<BarStamp>> ListForUserAsync(UserId user, CancellationToken ct = default) =>
         await db.BarStamps.AsNoTracking().Where(s => s.UserId == user).OrderBy(s => s.StampedAt).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<BarStamp>> ListForUsersAsync(IReadOnlyCollection<UserId> users, CancellationToken ct = default) =>
+        users.Count == 0 ? [] : await db.BarStamps.AsNoTracking().Where(s => users.Contains(s.UserId)).ToListAsync(ct);
 
     public Task<bool> ExistsAsync(UserId user, string barId, DateOnly day, CancellationToken ct = default) =>
         db.BarStamps.AnyAsync(s => s.UserId == user && s.BarId == barId && s.Day == day, ct);

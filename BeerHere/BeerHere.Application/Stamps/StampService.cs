@@ -29,6 +29,9 @@ public sealed record CollectorProfile(
     IReadOnlyList<CollectionBar> Collection,
     IReadOnlyList<CollectionBar> OtherStamps);
 
+/// <summary>Level and earned badge emojis, shown next to a person in lists.</summary>
+public sealed record CollectorSummary(Level Level, IReadOnlyList<string> BadgeEmojis);
+
 public sealed class StampService(
     IUserRepository users,
     IPingRepository pings,
@@ -134,6 +137,23 @@ public sealed class StampService(
         return new CollectorProfile(UserSummary.From(user, clock.GetUtcNow()), viewer == target && user.IsSuperAdmin,
             BadgeCatalog.LevelFor(stats.Points), BadgeCatalog.NextLevel(stats.Points), stats.Points,
             BadgeCatalog.Evaluate(stats), CollectionName, collection, others);
+    }
+
+    /// <summary>A short badge summary per friend (level and earned badges), for lists. Strangers get none.</summary>
+    public async Task<IReadOnlyDictionary<UserId, CollectorSummary>> GetSummariesAsync(
+        UserId viewer, IReadOnlyCollection<UserId> people, CancellationToken ct = default)
+    {
+        var friendIds = (await friendships.ListFriendIdsAsync(viewer, ct)).ToHashSet();
+        var ids = people.Where(p => p == viewer || friendIds.Contains(p)).Distinct().ToList();
+        var allStamps = (await stamps.ListForUsersAsync(ids, ct)).ToLookup(s => s.UserId);
+        var invited = await redemptions.CountsForInvitersAsync(ids, ct);
+
+        return ids.ToDictionary(id => id, id =>
+        {
+            var stats = BadgeCatalog.StatsFrom(allStamps[id], invited.GetValueOrDefault(id));
+            return new CollectorSummary(BadgeCatalog.LevelFor(stats.Points),
+                BadgeCatalog.Evaluate(stats).Where(b => b.Earned).Select(b => b.Emoji).ToList());
+        });
     }
 
     private async Task<IReadOnlyList<BarInfo>> SafeAreaBarsAsync(CancellationToken ct)

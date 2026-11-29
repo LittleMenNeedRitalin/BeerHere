@@ -18,9 +18,9 @@
 
     <div class="ping__body">
         <div class="ping__who-row">
-            <Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" />
+            @if (CreatorHref is { } avatarHref) { <a class="ping__who-link" href="@avatarHref" aria-label="Öppna profil"><Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" /></a> } else { <Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" /> }
             <div class="ping__who-text">
-                <strong>@(Ping.IsMine ? "Du" : Ping.Creator.DisplayName)</strong>
+                @if (CreatorHref is { } href) { <a href="@href"><strong>@(Ping.IsMine ? "Du" : Ping.Creator.DisplayName)</strong></a> } else { <strong>@Ping.Creator.DisplayName</strong> }
                 <span class="muted small">pingar @local.ToString("dddd HH:mm", Sv)</span>
             </div>
             @if (soon)
@@ -61,7 +61,7 @@
             <div class="ping__who">
                 @foreach (var r in replies.Where(x => string.IsNullOrEmpty(x.Comment)))
                 {
-                    <span class="chip @ChipClass(r.Kind)">@Glyph(r.Kind) @r.Name</span>
+                    <span class="chip @ChipClass(r.Kind)">@Glyph(r.Kind) @if (r.ProfileId is { } pid) { <a href="/u/@pid">@r.Name</a> } else { @r.Name }</span>
                 }
                 @if (replies.Count == 0)
                 {
@@ -71,7 +71,7 @@
             @foreach (var r in replies.Where(x => !string.IsNullOrEmpty(x.Comment)))
             {
                 <p class="reply reply--@r.Kind.ToString().ToLowerInvariant()">
-                    <span class="reply__head"><span class="reply__glyph" aria-hidden="true">@Glyph(r.Kind)</span> <strong>@r.Name</strong> <span class="muted">@Verb(r.Kind)</span></span>
+                    <span class="reply__head"><span class="reply__glyph" aria-hidden="true">@Glyph(r.Kind)</span> @if (r.ProfileId is { } pid) { <a href="/u/@pid"><strong>@r.Name</strong></a> } else { <strong>@r.Name</strong> } <span class="muted">@Verb(r.Kind)</span></span>
                     <span class="reply__text">“@r.Comment”</span>
                 </p>
             }
@@ -117,6 +117,9 @@
 </article>
 
 @code {
+    /// <summary>Where the creator's profile is: your own, or a friend's. Strangers have none (profiles are for friends).</summary>
+    private string? CreatorHref => Ping.IsMine ? "/profile" : Ping.Origin == PingOrigin.Friend ? $"/u/{Ping.Creator.Id.Value}" : null;
+
     private static readonly CultureInfo Sv = CultureInfo.GetCultureInfo("sv-SE");
     private bool menuOpen;
     private string? draft;

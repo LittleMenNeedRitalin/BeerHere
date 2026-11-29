@@ -113,7 +113,8 @@ public sealed class PingService(
                 p.Responses
                     .Where(r => !blocked.Contains(r.UserId) && (r.Kind != ResponseKind.No || v.Origin == PingOrigin.Mine || r.UserId == user))
                     .OrderBy(r => r.Kind).ThenBy(r => r.RespondedAt)
-                    .Select(r => new PingReply(r.UserId == user ? "Du" : Name(r.UserId), r.Kind, r.Comment))
+                    .Select(r => new PingReply(r.UserId == user ? "Du" : Name(r.UserId), r.Kind, r.Comment,
+                        friendIds.Contains(r.UserId) ? r.UserId.Value : null))
                     .ToList());
         }).ToList();
     }

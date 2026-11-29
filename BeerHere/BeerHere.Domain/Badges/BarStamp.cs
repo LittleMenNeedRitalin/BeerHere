@@ -38,6 +38,7 @@ public sealed class BarStamp : AggregateRoot<Guid>
 public interface IBarStampRepository
 {
     Task<IReadOnlyList<BarStamp>> ListForUserAsync(UserId user, CancellationToken ct = default);
+    Task<IReadOnlyList<BarStamp>> ListForUsersAsync(IReadOnlyCollection<UserId> users, CancellationToken ct = default);
     Task<bool> ExistsAsync(UserId user, string barId, DateOnly day, CancellationToken ct = default);
     Task AddAsync(BarStamp stamp, CancellationToken ct = default);
 }
