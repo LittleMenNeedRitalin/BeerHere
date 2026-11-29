@@ -19,7 +19,8 @@ public sealed record ProfileView(
     long? AvatarVersion = null,
     UserStatus Status = UserStatus.None,
     bool IsSuperAdmin = false,
-    int InvitedCount = 0)
+    int InvitedCount = 0,
+    string FreeBeerGiver = "BeerHere")
 {
     /// <summary>Invited friends so far towards the next free beer (0 to InvitesPerFreeBeer - 1).</summary>
     public int InviteProgress => InvitedCount % InviteRedemption.InvitesPerFreeBeer;
@@ -48,9 +49,10 @@ public sealed class ProfileService(
         var fresh = user.PositionUpdatedAt is { } at && now - at <= User.PositionMaxAge;
         var push = (await subscriptions.ListForUserAsync(id, ct)).Count > 0;
         var invited = await redemptions.CountForInviterAsync(id, ct);
+        var giver = (await users.ListSuperAdminsAsync(ct)).FirstOrDefault(a => a.Id != id)?.DisplayName ?? (user.IsSuperAdmin ? user.DisplayName : "BeerHere");
         return new ProfileView(user.DisplayName, user.OpenToRandom, user.RandomRadiusKm, fresh,
             user.PositionUpdatedAt, user.RandomPingsRestricted, push, user.AvatarVersion, user.ActiveStatus(now),
-            user.IsSuperAdmin, invited);
+            user.IsSuperAdmin, invited, giver);
     }
 
     // ---- Profile ----

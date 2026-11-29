@@ -1,3 +1,4 @@
+using BeerHere.Domain.Badges;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -60,4 +61,16 @@ internal sealed class InviteRedemptionRepository(AppDbContext db) : IInviteRedem
 
     public async Task AddAsync(InviteRedemption redemption, CancellationToken ct = default) =>
         await db.InviteRedemptions.AddAsync(redemption, ct);
+}
+
+internal sealed class BarStampRepository(AppDbContext db) : IBarStampRepository
+{
+    public async Task<IReadOnlyList<BarStamp>> ListForUserAsync(UserId user, CancellationToken ct = default) =>
+        await db.BarStamps.AsNoTracking().Where(s => s.UserId == user).OrderBy(s => s.StampedAt).ToListAsync(ct);
+
+    public Task<bool> ExistsAsync(UserId user, string barId, DateOnly day, CancellationToken ct = default) =>
+        db.BarStamps.AnyAsync(s => s.UserId == user && s.BarId == barId && s.Day == day, ct);
+
+    public async Task AddAsync(BarStamp stamp, CancellationToken ct = default) =>
+        await db.BarStamps.AddAsync(stamp, ct);
 }

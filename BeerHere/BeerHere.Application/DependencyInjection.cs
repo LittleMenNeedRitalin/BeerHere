@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<Notifications.NotificationService>();
         services.AddScoped<Safety.SafetyService>();
         services.AddScoped<Profile.ProfileService>();
+        services.AddScoped<Stamps.StampService>();
 
         // Register every IDomainEventHandler<T> in this assembly.
         foreach (var type in typeof(DependencyInjection).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false }))

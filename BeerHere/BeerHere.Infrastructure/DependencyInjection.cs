@@ -9,6 +9,8 @@ using BeerHere.Infrastructure.Notifications;
 using BeerHere.Infrastructure.Bars;
 using BeerHere.Infrastructure.Bars.Cache;
 using Microsoft.Extensions.Options;
+using BeerHere.Domain.Badges;
+using BeerHere.Infrastructure.Badges;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Pings;
 using BeerHere.Domain.SharedKernel;
@@ -67,6 +69,8 @@ public static class DependencyInjection
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IInviteRedemptionRepository, InviteRedemptionRepository>();
         services.AddScoped<IAvatarRepository, AvatarRepository>();
+        services.AddScoped<IBarStampRepository, BarStampRepository>();
+        services.AddHostedService<StampAwardService>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();
         services.AddScoped<IPingRepository, PingRepository>();
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));

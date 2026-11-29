@@ -1440,3 +1440,17 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
 /* A long name may use two lines before it is cut off, and the countdown moves down instead of squeezing it. */
 .ping__who-text { flex: 1 1 9rem; }
 .ping__who-text strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+
+/* ---- Badges, levels and bar stamps ---- */
+.levelbar { height: .7rem; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; margin: .5rem 0; }
+.levelbar > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-500); transition: width .4s ease; }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem; }
+.badge-tile { display: flex; flex-direction: column; align-items: center; gap: .15rem; text-align: center; padding: .8rem .5rem; border: 1px solid rgba(255,255,255,.1); border-radius: 1rem; opacity: .45; filter: grayscale(1); }
+.badge-tile--on { opacity: 1; filter: none; border-color: rgba(195,240,90,.45); }
+.badge-tile__icon { font-size: 1.8rem; }
+.stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem; margin-top: .6rem; }
+.stamp { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; text-align: center; padding: .7rem .4rem; border: 1px dashed rgba(255,255,255,.18); border-radius: .9rem; opacity: .4; filter: grayscale(1); }
+.stamp--on { opacity: 1; filter: none; border-style: solid; border-color: rgba(195,240,90,.5); }
+.stamp__icon { font-size: 1.5rem; }
+.stamp__name { font-size: .78rem; line-height: 1.2; overflow-wrap: anywhere; }
+.stamp__count { position: absolute; top: .3rem; right: .4rem; font-size: .7rem; font-weight: 800; color: var(--brand-500); }

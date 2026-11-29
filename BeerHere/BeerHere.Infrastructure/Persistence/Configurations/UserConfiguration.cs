@@ -1,3 +1,4 @@
+using BeerHere.Domain.Badges;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -34,5 +35,19 @@ internal sealed class InviteRedemptionConfiguration : IEntityTypeConfiguration<I
         b.Ignore(r => r.DomainEvents);
         b.HasIndex(r => r.InviteeId).IsUnique();   // a person can only be credited to one inviter
         b.HasIndex(r => r.InviterId);
+    }
+}
+
+internal sealed class BarStampConfiguration : IEntityTypeConfiguration<BarStamp>
+{
+    public void Configure(EntityTypeBuilder<BarStamp> b)
+    {
+        b.ToTable("BarStamps");
+        b.HasKey(s => s.Id);
+        b.Property(s => s.Id).ValueGeneratedNever();
+        b.Property(s => s.BarId).HasMaxLength(BarStamp.BarIdMaxLength).IsRequired();
+        b.Property(s => s.BarName).HasMaxLength(BarStamp.BarNameMaxLength).IsRequired();
+        b.Ignore(s => s.DomainEvents);
+        b.HasIndex(s => new { s.UserId, s.BarId, s.Day }).IsUnique();   // one stamp per user, bar and day
     }
 }

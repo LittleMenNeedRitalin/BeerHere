@@ -15,5 +15,8 @@ public interface IPingRepository
     /// <summary>How many pings to strangers the user created since the given time (for rate limiting).</summary>
     Task<int> CountRandomByCreatorSinceAsync(UserId creator, DateTimeOffset since, CancellationToken ct = default);
 
+    /// <summary>Open pings at a known bar (with an external id) whose start time lies in the given period.</summary>
+    Task<IReadOnlyList<Ping>> ListStartedAtBarsBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
+
     Task AddAsync(Ping ping, CancellationToken ct = default);
 }

@@ -1,0 +1,123 @@
+@using BeerHere.Application.Bars
+@using BeerHere.Application.Stamps
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+@* Level, badges and the bar collection of one person. Works for your own profile and for a friend's. *@
+
+@if (error is not null)
+{
+    <p class="muted">@error</p>
+}
+else if (data is not null)
+{
+    <section class="card">
+        <div class="card__title">
+            <h2>🏅 Nivå @data.Level.Number: @data.Level.Name</h2>
+            <span class="chip">@data.Points p</span>
+        </div>
+        @if (data.NextLevel is { } next)
+        {
+            var span = Math.Max(1, next.MinPoints - data.Level.MinPoints);
+            var pct = Math.Clamp((data.Points - data.Level.MinPoints) * 100 / span, 0, 100);
+            <div class="levelbar" role="progressbar" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"><span style="width:@(pct)%"></span></div>
+            <p class="muted small">@(next.MinPoints - data.Points) poäng till @next.Name</p>
+        }
+        else
+        {
+            <p class="muted small">Högsta nivån. Grattis! 🎉</p>
+        }
+    </section>
+
+    <section class="card">
+        <div class="card__title"><h2>🎖️ Märken</h2></div>
+        <div class="badges">
+            @foreach (var b in data.Badges)
+            {
+                <div class="badge-tile @(b.Earned ? "badge-tile--on" : "")" title="@b.Description">
+                    <span class="badge-tile__icon">@b.Emoji</span>
+                    <strong>@b.Name</strong>
+                    @if (!b.Earned) { <span class="muted small">@b.Progress / @b.Target</span> }
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card__title">
+            <h2>🍻 @data.CollectionName-samlingen</h2>
+            <span class="chip">@data.Collection.Count(c => c.Collected) / @data.Collection.Count</span>
+        </div>
+        <p class="muted small">En stämpel får du när en ping till baren har startat och ni var minst två som sa att ni kommer. Högst en per bar och dag.</p>
+        @if (data.Collection.Count == 0)
+        {
+            <p class="muted">Barerna laddas. Kom tillbaka om en stund.</p>
+        }
+        <div class="stamps">
+            @foreach (var bar in data.Collection)
+            {
+                <div class="stamp @(bar.Collected ? "stamp--on" : "")" title="@bar.Name">
+                    <span class="stamp__icon">@Icon(bar.Kind)</span>
+                    <span class="stamp__name">@bar.Name</span>
+                    @if (bar.Visits > 1) { <span class="stamp__count">×@bar.Visits</span> }
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (data.OtherStamps.Count > 0)
+    {
+        <section class="card">
+            <div class="card__title"><h2>📍 Stämplar på andra ställen</h2></div>
+            <div class="stamps">
+                @foreach (var bar in data.OtherStamps)
+                {
+                    <div class="stamp stamp--on" title="@bar.Name">
+                        <span class="stamp__icon">🍺</span>
+                        <span class="stamp__name">@bar.Name</span>
+                        @if (bar.Visits > 1) { <span class="stamp__count">×@bar.Visits</span> }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public UserId Target { get; set; }
+
+    /// <summary>Raised once the profile has loaded, so the page can show the name and picture.</summary>
+    [Parameter] public EventCallback<CollectorProfile> Loaded { get; set; }
+
+    private CollectorProfile? data;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var target = Target;
+            data = await Run.UseAsync<StampService, CollectorProfile>(s => s.GetProfileAsync(me, target));
+            error = null;
+            await Loaded.InvokeAsync(data);
+        }
+        catch (DomainException ex)
+        {
+            data = null;
+            error = ex.Message;
+        }
+    }
+
+    private static string Icon(BarKind kind) => kind switch
+    {
+        BarKind.Restaurant => "🍽️",
+        BarKind.Brewery => "🏭",
+        BarKind.Biergarten => "🌳",
+        BarKind.Pub => "🍺",
+        _ => "🍸",
+    };
+}

@@ -32,6 +32,12 @@ internal sealed class PingRepository(AppDbContext db) : IPingRepository
         db.Pings.CountAsync(p => p.CreatorId == creator && p.CreatedAt >= since
                                  && (p.Audience == PingAudience.Random || p.Audience == PingAudience.FriendsAndRandom), ct);
 
+    public async Task<IReadOnlyList<Ping>> ListStartedAtBarsBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+        await db.Pings
+            .Include(p => p.Responses)
+            .Where(p => p.Status == PingStatus.Open && p.StartsAt >= from && p.StartsAt <= to && p.Venue.ExternalId != null)
+            .ToListAsync(ct);
+
     public async Task AddAsync(Ping ping, CancellationToken ct = default) =>
         await db.Pings.AddAsync(ping, ct);
 }

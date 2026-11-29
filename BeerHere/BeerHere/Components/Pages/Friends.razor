@@ -80,7 +80,7 @@ else
                     <Avatar Name="@f.DisplayName" Id="@f.Id" Version="@f.AvatarVersion" />
                     <span class="presence @(online ? "presence--on" : "")" title="@(online ? "Online" : "Offline")"></span>
                 </span>
-                <span class="row__main">@f.DisplayName</span>
+                <a class="row__main" href="/u/@f.Id.Value">@f.DisplayName</a>
                 @if (f.Status != UserStatus.None)
                 {
                     <span class="chip chip--status">@StatusText.Label(f.Status)</span>

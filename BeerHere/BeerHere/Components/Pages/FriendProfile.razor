@@ -1,0 +1,43 @@
+@page "/u/{UserGuid:guid}"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@using BeerHere.Application.Stamps
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+
+<PageTitle>@(profile?.User.DisplayName ?? "Profil")</PageTitle>
+
+<p><a href="/friends">← Vänner</a></p>
+
+@if (profile is not null)
+{
+    <section class="card profile-hero">
+        <div class="profile-hero__avatar">
+            <Avatar Name="@profile.User.DisplayName" Id="@profile.User.Id" Version="@profile.User.AvatarVersion" />
+        </div>
+        <div class="profile-hero__text">
+            <h2>@profile.User.DisplayName</h2>
+            @if (profile.IsSuperAdmin)
+            {
+                <span class="chip chip--status" title="Appens ägare">👑 Superadmin</span>
+            }
+            @if (profile.User.Status != UserStatus.None)
+            {
+                <span class="chip chip--status">@StatusText.Label(profile.User.Status)</span>
+            }
+        </div>
+    </section>
+}
+
+<BadgeShelf Target="new UserId(UserGuid)" Loaded="OnLoaded" />
+
+@code {
+    [Parameter] public Guid UserGuid { get; set; }
+    private CollectorProfile? profile;
+
+    private Task OnLoaded(CollectorProfile p)
+    {
+        profile = p;
+        return Task.CompletedTask;
+    }
+}
