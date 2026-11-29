@@ -1,5 +1,7 @@
+@using BeerHere.Services
+@inject TimeProvider Clock
 <!DOCTYPE html>
-<html lang="sv" data-theme="@Theme" data-palette="@Palette" class="@(Theme == "light" ? "theme-light" : null)">
+<html lang="sv" data-theme="@Theme" data-palette="@Palette" data-season="@(ChristmasOn ? "christmas" : null)" class="@(Theme == "light" ? "theme-light" : null)">
 
 <head>
     <meta charset="utf-8" />
@@ -49,6 +51,19 @@
     // The saved colour palette (set on the settings page, see js/theme.js). Green when there is none.
     private static readonly string[] Palettes = ["lime", "amber", "violet", "sky", "rose", "mint"];
     private string Palette => HttpContext?.Request.Cookies["beerhere-palette"] is { } p && Palettes.Contains(p) ? p : "lime";
+
+    // Christmas look from 1 to 24 December (Swedish time), unless the person turned it off (or on, to see it any time). See js/theme.js.
+    private bool ChristmasOn
+    {
+        get
+        {
+            var pref = HttpContext?.Request.Cookies["beerhere-season"];
+            if (pref == "on") return true;
+            if (pref == "off") return false;
+            var today = AppTime.NowLocal(Clock);
+            return today.Month == 12 && today.Day <= 24;
+        }
+    }
 
     // Every page runs inside one live connection, so moving between tabs does not fetch or redraw the whole page.
     // Sign-in, registration and the error page are ordinary server-rendered pages (they set cookies); see [ExcludeFromInteractiveRouting].

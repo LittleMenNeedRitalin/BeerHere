@@ -1587,3 +1587,46 @@ input[type=date]::-webkit-datetime-edit, input[type=datetime-local]::-webkit-dat
 @media (max-width: 719.98px) {
     input[type=date], input[type=datetime-local] { padding: .7rem .85rem; font-size: 16px; }   /* 16 px: iOS does not zoom the page on focus */
 }
+
+/* ==========================================================================
+   Christmas (1-24 December, or when switched on in settings): red and green, string lights, a Santa hat, snow.
+   The map has its own Christmas skin, see js/map.js. This comes after the palettes, so it wins over them.
+   ========================================================================== */
+:root[data-season="christmas"] {
+    --brand-50: #2d1618; --brand-100: #45201f; --brand-300: #e0454f; --brand-500: #ff5d66; --brand-600: #ff8087; --brand-700: #ffa8ad;
+    --brand-rgb: 255 93 102; --on-brand: #ffffff; --accent: #46d17c; --beer: #ffc94d; --mint: #46d17c;
+    --grad: linear-gradient(135deg, #ff6b6b 0%, #d62839 100%);
+}
+:root[data-season="christmas"][data-theme="light"] {
+    --brand-50: #fff0f0; --brand-100: #ffdada; --brand-300: #d94a52; --brand-500: #c8232c; --brand-600: #a51a23; --brand-700: #7d1219;
+    --brand-rgb: 200 35 44; --accent: #1f8a4c; --beer: #c8841a; --mint: #1f8a4c;
+    --grad: linear-gradient(135deg, #e8434b, #c8232c);
+}
+/* string lights along the top bar */
+:root[data-season="christmas"] .topbar {
+    border-bottom: 4px solid transparent;
+    border-image: repeating-linear-gradient(90deg, #ff4d57 0 .55rem, transparent .55rem .9rem, #46d17c .9rem 1.45rem, transparent 1.45rem 1.8rem, #ffc94d 1.8rem 2.35rem, transparent 2.35rem 2.7rem) 1;
+}
+/* a Santa hat on the logo */
+.brand__logo { position: relative; }
+.brand__hat { display: none; }
+:root[data-season="christmas"] .brand__hat {
+    display: block; position: absolute; top: -.62rem; left: -.28rem; width: 1.7rem; height: 1.05rem; pointer-events: none; transform: rotate(-16deg);
+    background: linear-gradient(to top, #fff 0 24%, #d62839 24% 100%);
+    clip-path: polygon(4% 100%, 96% 100%, 80% 12%, 26% 0);
+}
+:root[data-season="christmas"] .brand__hat::after {
+    content: ""; position: absolute; top: .02rem; right: .08rem; width: .42rem; height: .42rem; border-radius: 50%; background: #fff;
+}
+.brand__logo { overflow: visible; }
+/* the snow layer made by js/theme.js */
+#snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 45; }
+
+/* Settings: season and map skin buttons (the active choice is marked from <html data-season-pref / data-skin-pref>) */
+.choices { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 .9rem; }
+.choice { padding: .5rem .95rem; border: 2px solid var(--line); border-radius: 999px; background: var(--bg-elev); color: var(--ink);
+    font: inherit; font-weight: 700; cursor: pointer; min-height: 44px; }
+:root[data-season-pref="auto"] .choice[data-season-opt="auto"], :root[data-season-pref="on"] .choice[data-season-opt="on"], :root[data-season-pref="off"] .choice[data-season-opt="off"],
+:root[data-skin-pref="auto"] .choice[data-skin-opt="auto"], :root[data-skin-pref="jul"] .choice[data-skin-opt="jul"], :root[data-skin-pref="liberty"] .choice[data-skin-opt="liberty"],
+:root[data-skin-pref="bright"] .choice[data-skin-opt="bright"], :root[data-skin-pref="positron"] .choice[data-skin-opt="positron"],
+:root[data-skin-pref="dark"] .choice[data-skin-opt="dark"], :root[data-skin-pref="fiord"] .choice[data-skin-opt="fiord"] { border-color: var(--brand-500); box-shadow: var(--ring); }

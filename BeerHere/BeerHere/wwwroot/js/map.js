@@ -1,8 +1,64 @@
 // Map helpers for BarMap, built on MapLibre GL (vector tiles: sharp on every screen).
 // MapLibre itself (global `maplibregl`) is loaded from /lib/maplibre.
 
-// Free, no API key. The map follows the colour theme: dark tiles in the dark theme, the lighter ones otherwise.
-const styleFor = () => `https://tiles.openfreemap.org/styles/${document.documentElement.dataset.theme === 'light' ? 'liberty' : 'dark'}`;
+// Free, no API key. Map "skins" are OpenFreeMap styles (liberty, bright, positron, dark, fiord) plus our own Christmas
+// skin ("jul"). theme.js decides which one is wanted and writes it to <html data-mapskin>: by default dark tiles in the
+// dark theme, lighter ones otherwise, and the Christmas skin from 1 to 24 December.
+const root = document.documentElement;
+const isLight = () => root.dataset.theme === 'light';
+const skinName = () => root.dataset.mapskin || (isLight() ? 'liberty' : 'dark');
+const OFM = 'https://tiles.openfreemap.org/styles/';
+
+// What decides which style is loaded: the Christmas skin has a light (snowy day) and a dark (snowy night) version.
+const styleKey = () => { const s = skinName(); return s === 'jul' ? (isLight() ? 'jul-light' : 'jul-dark') : s; };
+const styleUrl = key => OFM + ({ 'jul-light': 'positron', 'jul-dark': 'dark' }[key] || key);
+const isChristmas = () => root.dataset.season === 'christmas';
+const EMPTY_STYLE = { version: 8, sources: {}, layers: [] };
+
+// Recolours a base style: snow-white land, icy water, frosted pines, and cosy dark blue at night.
+const SNOW = {
+    light: { bg: '#f2f7fc', water: '#c4def0', snow: '#fbfdff', pine: '#d6e8de', town: '#eaf1f8', building: '#dfe6ef', buildingLine: '#c9d4e2',
+        road: '#ffffff', casing: '#bccbdd', path: '#cbd8e8', rail: '#b9c6d8', line: '#c1cee0', text: '#33465f', halo: '#ffffff', waterText: '#4f86ad' },
+    dark: { bg: '#0e1a2b', water: '#12304d', snow: '#1c2c40', pine: '#143a33', town: '#122036', building: '#1d2e47', buildingLine: '#2a4062',
+        road: '#34507a', casing: '#0b1524', path: '#2b4263', rail: '#2b4263', line: '#2d4566', text: '#dce8f7', halo: '#0e1a2b', waterText: '#7fb2dd' },
+};
+
+function christmasStyle(style, light) {
+    const c = SNOW[light ? 'light' : 'dark'];
+    for (const layer of style.layers) {
+        const id = layer.id, paint = (layer.paint = layer.paint || {});
+        if (layer.type === 'background') paint['background-color'] = c.bg;
+        else if (layer.type === 'fill') {
+            let color = null;
+            if (/^water/.test(id)) color = c.water;
+            else if (/wood|forest/.test(id)) color = c.pine;
+            else if (/park|grass|ice|glacier/.test(id)) color = c.snow;
+            else if (/landuse|residential/.test(id)) color = c.town;
+            else if (/building/.test(id)) { color = c.building; paint['fill-outline-color'] = c.buildingLine; }
+            else if (/aeroway|pier/.test(id)) color = c.town;
+            if (color) { paint['fill-color'] = color; delete paint['fill-pattern']; paint['fill-opacity'] = 1; }
+        } else if (layer.type === 'line') {
+            if (/waterway/.test(id)) paint['line-color'] = c.water;
+            else if (/railway/.test(id)) paint['line-color'] = c.rail;
+            else if (/boundary/.test(id)) paint['line-color'] = c.line;
+            else if (/casing/.test(id)) paint['line-color'] = c.casing;
+            else if (/path/.test(id)) paint['line-color'] = c.path;
+            else if (/highway|road|motorway|tunnel|bridge|aeroway/.test(id)) paint['line-color'] = c.road;
+        } else if (layer.type === 'symbol') {
+            paint['text-color'] = /water/.test(id) ? c.waterText : c.text;
+            paint['text-halo-color'] = c.halo;
+        }
+    }
+    return style;
+}
+
+// Loads the wanted skin into the map.
+function applySkin(map) {
+    const key = styleKey();
+    if (key.startsWith('jul')) map.setStyle(styleUrl(key), { transformStyle: (_prev, next) => christmasStyle(next, key === 'jul-light') });
+    else map.setStyle(styleUrl(key));
+}
+
 const views = new Map();
 
 // Zoom levels (MapLibre zoom: one step lower than Leaflet's for the same view)
@@ -20,7 +76,8 @@ function createPin(bar, onClick) {
     const pin = el('button', null, 'pin' + (bar.beer ? ' pin--beer' : ''));
     pin.type = 'button';
     pin.title = bar.name;
-    pin.append(el('span', '🍺', 'pin__icon'), el('span', bar.name, 'pin__label'));
+    const icon = bar.beer || !isChristmas() ? '🍺' : '🎄';
+    pin.append(el('span', icon, 'pin__icon'), el('span', bar.name, 'pin__label'));
     pin.addEventListener('click', e => { e.stopPropagation(); onClick(bar.id); });
     return pin;
 }
@@ -80,12 +137,13 @@ export function initView(elementId, opts, dotnetRef) {
 
     const map = new maplibregl.Map({
         container,
-        style: styleFor(),
+        style: EMPTY_STYLE,
         center: [opts.lon, opts.lat],
         zoom: opts.zoom,
         attributionControl: { compact: true },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    applySkin(map);
 
     const view = { map, markers: new Map(), pingMarkers: new Map(), selectedPingId: null, selectedId: null, timer: null, me: null, dotnetRef };
     views.set(elementId, view);
@@ -98,13 +156,13 @@ export function initView(elementId, opts, dotnetRef) {
     map.on('zoom', () => applyLabels(view));
     map.once('load', notify);
 
-    // Switching theme swaps the map style. The markers are ordinary page elements, so they stay.
-    let current = styleFor();
+    // Switching theme or skin swaps the map style. The markers are ordinary page elements, so they stay.
+    let current = styleKey();
     view.themeWatcher = new MutationObserver(() => {
-        const next = styleFor();
-        if (next !== current) { current = next; map.setStyle(next); }
+        const next = styleKey();
+        if (next !== current) { current = next; applySkin(map); }
     });
-    view.themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    view.themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mapskin'] });
 }
 
 // bars: [{id,name,lat,lon,beer}]. Only changes what differs, so markers do not flicker while panning.

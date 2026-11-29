@@ -99,7 +99,7 @@
                 </InputSelect>
                 @if (form.Who == "picked")
                 {
-                    <FriendPicker Friends="friends" Selected="pickedFriends" IsOnline="id => Hub.IsOnline(id)" />
+                    <FriendPicker Friends="friends" Selected="pickedFriends" IsOnline="id => Hub.IsOnline(id)" SelectionChanged="StateHasChangedAsync" />
                 }
                 @if (form.Audience != PingAudience.Friends && !openToRandom)
                 {
@@ -439,6 +439,9 @@
     private sealed record GeoPoint(double Lat, double Lon);
 
     private bool openToRandom;
+
+    // The picker changes the ticked set in place; the button text ("Pinga 2 vänner hit") must follow it.
+    private Task StateHasChangedAsync() => InvokeAsync(StateHasChanged);
 
     private string SendLabel => form.Who == "picked"
         ? (pickedFriends.Count == 1 ? "Pinga 1 vän hit" : $"Pinga {pickedFriends.Count} vänner hit")
