@@ -74,7 +74,7 @@ public class StampFlowTests : IAsyncLifetime
     [Fact]
     public void Level_and_badges_follow_the_stamps()
     {
-        var stats = new CollectorStats(Stamps: 6, DistinctBars: 5, MostVisitsOneBar: 2, InvitedFriends: 0, IsSuperAdmin: false);
+        var stats = new CollectorStats(Stamps: 6, DistinctBars: 5, MostVisitsOneBar: 2, InvitedFriends: 0);
 
         Assert.Equal(85, stats.Points);                       // 60 + 25
         Assert.Equal("Törstig", BadgeCatalog.LevelFor(stats.Points).Name);

@@ -17,10 +17,6 @@
         </div>
         <div class="profile-hero__text">
             <h2>@profile.User.DisplayName</h2>
-            @if (profile.IsSuperAdmin)
-            {
-                <span class="chip chip--status" title="Appens ägare">👑 Superadmin</span>
-            }
             @if (profile.User.Status != UserStatus.None)
             {
                 <span class="chip chip--status">@StatusText.Label(profile.User.Status)</span>

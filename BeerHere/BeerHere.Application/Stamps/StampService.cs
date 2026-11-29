@@ -19,6 +19,7 @@ public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int 
 /// <summary>A collector's page: who, level, badges and the bars they have stamped.</summary>
 public sealed record CollectorProfile(
     UserSummary User,
+    /// <summary>True only when the viewer is the super admin themselves; nobody else gets to see who it is.</summary>
     bool IsSuperAdmin,
     Level Level,
     Level? NextLevel,
@@ -73,15 +74,15 @@ public sealed class StampService(
         var account = await users.GetAsync(user, ct);
         if (account is null) return;
 
-        var before = await StatsAsync(user, account.IsSuperAdmin, ct);
+        var before = await StatsAsync(user, ct);
         await stamps.AddAsync(BarStamp.Create(user, barId, barName, day, now), ct);
         await unitOfWork.SaveChangesAsync(ct);
-        var after = await StatsAsync(user, account.IsSuperAdmin, ct);
+        var after = await StatsAsync(user, ct);
 
-        await AnnounceAsync(user, barName, before, after, ct);
+        await AnnounceAsync(user, barName, day, before, after, ct);
     }
 
-    private async Task AnnounceAsync(UserId user, string barName, CollectorStats before, CollectorStats after, CancellationToken ct)
+    private async Task AnnounceAsync(UserId user, string barName, DateOnly day, CollectorStats before, CollectorStats after, CancellationToken ct)
     {
         var earned = BadgeCatalog.Evaluate(after).Where(b => b.Earned).Select(b => b.Key)
             .Except(BadgeCatalog.Evaluate(before).Where(b => b.Earned).Select(b => b.Key)).ToHashSet();
@@ -91,17 +92,17 @@ public sealed class StampService(
 
         if (levelUp is not null)
             await notifications.NotifyAsync(user, NotificationKind.System, $"Ny nivå: {levelUp.Name} 🎉",
-                "Du har klättrat en nivå på BeerHere!", "/profile", ct);
+                $"Du har klättrat en nivå på BeerHere! Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
         foreach (var badge in newBadges)
             await notifications.NotifyAsync(user, NotificationKind.System, $"Nytt märke: {badge.Emoji} {badge.Name}",
-                badge.Description, "/profile", ct);
+                $"{badge.Description} Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
         if (levelUp is null && newBadges.Count == 0)
             await notifications.NotifyAsync(user, NotificationKind.System, $"Ny stämpel: {barName} 🍺",
-                "Den ligger nu i din samling.", "/profile", ct);
+                $"Den ligger nu i din samling ({day:yyyy-MM-dd}).", "/profile", ct);
     }
 
-    private async Task<CollectorStats> StatsAsync(UserId user, bool isSuperAdmin, CancellationToken ct) =>
-        BadgeCatalog.StatsFrom(await stamps.ListForUserAsync(user, ct), await redemptions.CountForInviterAsync(user, ct), isSuperAdmin);
+    private async Task<CollectorStats> StatsAsync(UserId user, CancellationToken ct) =>
+        BadgeCatalog.StatsFrom(await stamps.ListForUserAsync(user, ct), await redemptions.CountForInviterAsync(user, ct));
 
     /// <summary>
     /// A collector's profile. Visible to the person themselves and to their friends, not to anyone else.
@@ -117,7 +118,7 @@ public sealed class StampService(
 
         var user = await users.GetAsync(target, ct) ?? throw new DomainException("Användaren finns inte.");
         var mine = await stamps.ListForUserAsync(target, ct);
-        var stats = BadgeCatalog.StatsFrom(mine, await redemptions.CountForInviterAsync(target, ct), user.IsSuperAdmin);
+        var stats = BadgeCatalog.StatsFrom(mine, await redemptions.CountForInviterAsync(target, ct));
 
         var visits = mine.GroupBy(s => s.BarId).ToDictionary(g => g.Key, g => (Name: g.First().BarName, Count: g.Count()));
         var area = await SafeAreaBarsAsync(ct);
@@ -130,7 +131,7 @@ public sealed class StampService(
             .Select(kv => new CollectionBar(kv.Key, kv.Value.Name, BarKind.Bar, kv.Value.Count))
             .OrderByDescending(b => b.Visits).ThenBy(b => b.Name).ToList();
 
-        return new CollectorProfile(UserSummary.From(user, clock.GetUtcNow()), user.IsSuperAdmin,
+        return new CollectorProfile(UserSummary.From(user, clock.GetUtcNow()), viewer == target && user.IsSuperAdmin,
             BadgeCatalog.LevelFor(stats.Points), BadgeCatalog.NextLevel(stats.Points), stats.Points,
             BadgeCatalog.Evaluate(stats), CollectionName, collection, others);
     }
