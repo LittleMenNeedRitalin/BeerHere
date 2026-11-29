@@ -30,6 +30,19 @@
 else
 {
     <section class="card">
+        <div class="card__title"><h2>🎨 Utseende</h2></div>
+        <p class="muted">Välj en färg för appen. Den funkar både i mörkt och ljust läge (växla med ☼/☾ uppe i menyn) och sparas på den här enheten.</p>
+        <div class="palettes" role="group" aria-label="Färgtema">
+            <button type="button" class="palette" data-palette="lime" style="--swatch:#c3f05a"><span class="palette__dot"></span>Humle</button>
+            <button type="button" class="palette" data-palette="amber" style="--swatch:#ffbf47"><span class="palette__dot"></span>Bärnsten</button>
+            <button type="button" class="palette" data-palette="violet" style="--swatch:#b49cff"><span class="palette__dot"></span>Violett</button>
+            <button type="button" class="palette" data-palette="sky" style="--swatch:#62c6f5"><span class="palette__dot"></span>Hav</button>
+            <button type="button" class="palette" data-palette="rose" style="--swatch:#ff80a9"><span class="palette__dot"></span>Rosé</button>
+            <button type="button" class="palette" data-palette="mint" style="--swatch:#4fe3ae"><span class="palette__dot"></span>Mynta</button>
+        </div>
+    </section>
+
+    <section class="card">
         <div class="card__title"><h2>🔔 Notiser på den här enheten</h2></div>
         <p class="muted">Du får en pushnotis när någon pingar dig, oavsett om appen är öppen, i bakgrunden eller stängd. Notiser är på som standard; webbläsaren frågar om tillstånd första gången du trycker någonstans i appen.</p>
 
@@ -48,6 +61,11 @@ else
         else if (push is { Subscribed: true } && profile.PushEnabled)
         {
             <p class="success">✓ Notiser är på för den här enheten.</p>
+            @if (deviceCount > 1)
+            {
+                <p class="muted">Du har <strong>@deviceCount enheter</strong> registrerade för notiser, så varje notis kommer på alla. Har du fått samma notis två gånger på en och samma telefon är det troligen en gammal registrering.</p>
+                <button class="secondary" @onclick="RemoveOtherDevicesAsync" disabled="@busy">Ta bort de andra enheterna</button>
+            }
             <div class="actions">
                 <button @onclick="SendTestAsync" disabled="@busy">🔔 Skicka testnotis</button>
                 <button class="secondary" @onclick="DisablePushAsync" disabled="@busy">Stäng av</button>
@@ -120,6 +138,7 @@ else
     private IReadOnlyList<UserSummary> blocked = [];
     private string? pushKey;
     private PushState? push;
+    private int deviceCount;
     private string? message;
     private bool isError;
     private bool busy;
@@ -141,6 +160,7 @@ else
         var me = await CurrentUser.RequireIdAsync();
         profile = await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me));
         pushKey = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
+        deviceCount = await Run.UseAsync<ProfileService, int>(s => s.CountPushDevicesAsync(me));
         blocked = await Run.UseAsync<SafetyService, IReadOnlyList<UserSummary>>(s => s.ListBlockedAsync(me));
     }
 
@@ -172,6 +192,11 @@ else
             push = await pushModule.InvokeAsync<PushState>("getState");
         }, "Notiser är avstängda på den här enheten.");
     }
+
+    private Task RemoveOtherDevicesAsync() =>
+        push?.Endpoint is { } keep
+            ? DoAsync(me => Run.UseAsync<ProfileService>(s => s.RemoveOtherPushDevicesAsync(me, keep)), "De andra enheterna är borttagna.")
+            : Task.CompletedTask;
 
     private Task SendTestAsync() =>
         DoAsync(me => Run.UseAsync<ProfileService>(s => s.SendTestNotificationAsync(me)),

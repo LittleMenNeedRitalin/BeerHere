@@ -154,6 +154,18 @@ public sealed class ProfileService(
         }
     }
 
+    /// <summary>How many devices/browsers are registered for push. More than one means a notification arrives on each.</summary>
+    public async Task<int> CountPushDevicesAsync(UserId id, CancellationToken ct = default) =>
+        (await subscriptions.ListForUserAsync(id, ct)).Count;
+
+    /// <summary>Forgets every registered device except the one in use, e.g. old browsers that now give duplicate notifications.</summary>
+    public async Task RemoveOtherPushDevicesAsync(UserId id, string keepEndpoint, CancellationToken ct = default)
+    {
+        foreach (var sub in (await subscriptions.ListForUserAsync(id, ct)).Where(s => s.Endpoint != keepEndpoint))
+            subscriptions.Remove(sub);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
     /// <summary>Sends a notification to the user themselves, so they can check that notifications reach their phone.</summary>
     public Task SendTestNotificationAsync(UserId id, CancellationToken ct = default) =>
         notifications.NotifyAsync(id, NotificationKind.System, "Testnotis 🔔",

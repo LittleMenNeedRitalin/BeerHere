@@ -1026,6 +1026,8 @@ html[data-theme="dark"] .chip--status { color: #ffd27a; }
     --brand-100: #303d25;
     --brand-300: #a7cf4d;
     --brand-500: #c3f05a;
+    --brand-rgb: 195 240 90;
+    --on-brand: #17200f;
     --brand-600: #b2df49;
     --brand-700: #d3f78a;
     --accent: #f2b84b;
@@ -1048,7 +1050,7 @@ html[data-theme="dark"] .chip--status { color: #ffd27a; }
     --shadow-sm: 0 8px 24px rgba(0,0,0,.18);
     --shadow: 0 16px 42px rgba(0,0,0,.28);
     --shadow-lg: 0 24px 70px rgba(0,0,0,.42);
-    --ring: 0 0 0 3px rgba(195,240,90,.28);
+    --ring: 0 0 0 3px rgb(var(--brand-rgb) / .28);
     --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -1058,6 +1060,8 @@ html[data-theme="dark"] .chip--status { color: #ffd27a; }
     --brand-100: #e4edcf;
     --brand-300: #8eb13c;
     --brand-500: #739c2d;
+    --brand-rgb: 115 156 45;
+    --on-brand: #17200f;
     --brand-600: #638926;
     --brand-700: #49691d;
     --accent: #c18b32;
@@ -1077,13 +1081,13 @@ html[data-theme="dark"] .chip--status { color: #ffd27a; }
     --shadow-sm: 0 6px 20px rgba(30,48,31,.06);
     --shadow: 0 14px 36px rgba(30,48,31,.1);
     --shadow-lg: 0 20px 55px rgba(30,48,31,.15);
-    --ring: 0 0 0 3px rgba(115,156,45,.22);
+    --ring: 0 0 0 3px rgb(var(--brand-rgb) / .22);
 }
 
 html, body { background: var(--bg); }
 body {
     background:
-        radial-gradient(48rem 30rem at 88% -12%, rgba(195,240,90,.075), transparent 68%),
+        radial-gradient(48rem 30rem at 88% -12%, rgb(var(--brand-rgb) / .075), transparent 68%),
         radial-gradient(40rem 28rem at -12% 35%, rgba(242,184,75,.045), transparent 68%),
         var(--bg);
     color: var(--ink);
@@ -1098,8 +1102,8 @@ a { color: var(--brand-600); }
 .brand__logo {
     border-radius: .75rem;
     background: var(--grad);
-    color: #17200f;
-    box-shadow: 0 0 24px rgba(195,240,90,.18);
+    color: var(--on-brand);
+    box-shadow: 0 0 24px rgb(var(--brand-rgb) / .18);
 }
 .topnav { gap: .35rem; }
 .topnav a, .topnav .linkbtn {
@@ -1158,7 +1162,7 @@ a { color: var(--brand-600); }
     justify-content: center;
     align-items: flex-start;
     padding: clamp(2rem, 6vw, 5rem);
-    border: 1px solid rgba(195,240,90,.2);
+    border: 1px solid rgb(var(--brand-rgb) / .2);
     border-radius: 2rem;
     background:
         linear-gradient(90deg, rgba(7,12,9,.96) 0%, rgba(7,12,9,.82) 48%, rgba(7,12,9,.28) 100%),
@@ -1185,7 +1189,7 @@ a { color: var(--brand-600); }
 .feature__icon { background: color-mix(in srgb, var(--brand-500) 13%, var(--bg-sunken)); border-radius: .9rem; }
 .feature:nth-child(2) .feature__icon, .feature:nth-child(3) .feature__icon { background: color-mix(in srgb, var(--accent) 13%, var(--bg-sunken)); }
 .btn, button {
-    color: #17200f;
+    color: var(--on-brand);
     background: var(--grad);
     border: 1px solid transparent;
     border-radius: .8rem;
@@ -1199,7 +1203,7 @@ button.danger { color: #fff; background: #b84d49; box-shadow: none; }
 button.linkbtn, .linkbtn { color: var(--ink-soft); }
 .quickchip, .chip, .badge { border-radius: 999px; }
 .quickchip { color: var(--ink); background: var(--bg-sunken); border: 1px solid var(--line); }
-.quickchip.on { color: #17200f; background: var(--grad); }
+.quickchip.on { color: var(--on-brand); background: var(--grad); }
 input[type=text], input[type=email], input[type=password], input[type=date], input[type=datetime-local], input[type=search], input:not([type]), select, textarea {
     color: var(--ink); background: var(--bg-sunken); border: 1px solid var(--line); border-radius: .8rem;
 }
@@ -1240,7 +1244,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand-500); }
     box-shadow: 0 6px 22px rgba(0,0,0,.2);
     backdrop-filter: blur(12px);
 }
-.filterchip.on { color: #17200f; background: var(--brand-500); }
+.filterchip.on { color: var(--on-brand); background: var(--brand-500); }
 .mapview__status, .mapview__toast { border: 1px solid var(--line); background: var(--bg-elev); color: var(--ink); border-radius: .8rem; }
 .sheet {
     color: var(--ink);
@@ -1252,7 +1256,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand-500); }
 }
 .sheet::before { background: color-mix(in srgb, var(--ink-soft) 45%, transparent); }
 .sheet__close { color: var(--ink); background: var(--bg-sunken); }
-.sheet__send { color: #17200f; background: var(--grad); }
+.sheet__send { color: var(--on-brand); background: var(--grad); }
 .auth { max-width: 29rem; }
 .auth .card { border-radius: 1.4rem; padding: clamp(1.3rem, 4vw, 2rem); }
 .invite-hero { padding: 2rem; }
@@ -1446,11 +1450,11 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
 .levelbar > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-500); transition: width .4s ease; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem; }
 .badge-tile { display: flex; flex-direction: column; align-items: center; gap: .15rem; text-align: center; padding: .8rem .5rem; border: 1px solid rgba(255,255,255,.1); border-radius: 1rem; opacity: .45; filter: grayscale(1); }
-.badge-tile--on { opacity: 1; filter: none; border-color: rgba(195,240,90,.45); }
+.badge-tile--on { opacity: 1; filter: none; border-color: rgb(var(--brand-rgb) / .45); }
 .badge-tile__icon { font-size: 1.8rem; }
 .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem; margin-top: .6rem; }
 .stamp { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; text-align: center; padding: .7rem .4rem; border: 1px dashed rgba(255,255,255,.18); border-radius: .9rem; opacity: .4; filter: grayscale(1); }
-.stamp--on { opacity: 1; filter: none; border-style: solid; border-color: rgba(195,240,90,.5); }
+.stamp--on { opacity: 1; filter: none; border-style: solid; border-color: rgb(var(--brand-rgb) / .5); }
 .stamp__icon { font-size: 1.5rem; }
 .stamp__name { font-size: .78rem; line-height: 1.2; overflow-wrap: anywhere; }
 .stamp__count { position: absolute; top: .3rem; right: .4rem; font-size: .7rem; font-weight: 800; color: var(--brand-500); }
@@ -1502,3 +1506,84 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
    so cards and list rows simply appear. */
 .card:not(.card--alert), .row, .ping, .notice { animation: none; }
 .friend-badges { display: block; font-weight: 500; }
+
+/* ==========================================================================
+   Colour themes ("palettes"). They change the brand colour and accent and work in both dark and light mode.
+   The default (no attribute, or "lime") is the original green. html[data-palette] is set from a cookie, see js/theme.js.
+   ========================================================================== */
+:root[data-palette="amber"] {
+    --brand-50: #2a2216; --brand-100: #3d3020; --brand-300: #d9a03a; --brand-500: #ffbf47; --brand-600: #ffcb6b; --brand-700: #ffdb9a;
+    --brand-rgb: 255 191 71; --on-brand: #2a1c05; --accent: #ff8a5c; --beer: #ffbf47;
+    --grad: linear-gradient(135deg, #ffcf6a 0%, #f5a32e 100%);
+}
+:root[data-palette="amber"][data-theme="light"] {
+    --brand-50: #fdf3e0; --brand-100: #f9e5bd; --brand-300: #d99a2b; --brand-500: #c8841a; --brand-600: #a86d12; --brand-700: #7f510c;
+    --brand-rgb: 200 132 26; --accent: #c25a2c; --beer: #c8841a;
+    --grad: linear-gradient(135deg, #f2bb55, #e29a2d);
+}
+:root[data-palette="violet"] {
+    --brand-50: #231d3d; --brand-100: #342b5c; --brand-300: #9d84f0; --brand-500: #b49cff; --brand-600: #c5b3ff; --brand-700: #d9ccff;
+    --brand-rgb: 180 156 255; --on-brand: #170f33; --accent: #ff7aa8;
+    --grad: linear-gradient(135deg, #c0acff 0%, #8f73f5 100%);
+}
+:root[data-palette="violet"][data-theme="light"] {
+    --brand-50: #f1edff; --brand-100: #e2d9ff; --brand-300: #8f73f5; --brand-500: #7050e0; --brand-600: #5b3dc4; --brand-700: #432d96;
+    --brand-rgb: 112 80 224; --accent: #d6457c;
+    --grad: linear-gradient(135deg, #b9a3ff, #8f73f5);
+}
+:root[data-palette="sky"] {
+    --brand-50: #14262f; --brand-100: #1d3846; --brand-300: #4aa8d4; --brand-500: #62c6f5; --brand-600: #86d4f8; --brand-700: #b0e4fb;
+    --brand-rgb: 98 198 245; --on-brand: #08202c; --accent: #ffb35c;
+    --grad: linear-gradient(135deg, #7ad3fa 0%, #4aa8e0 100%);
+}
+:root[data-palette="sky"][data-theme="light"] {
+    --brand-50: #e8f5fc; --brand-100: #cfeaf8; --brand-300: #3a9bd0; --brand-500: #1f86bf; --brand-600: #166a99; --brand-700: #104f74;
+    --brand-rgb: 31 134 191; --accent: #c9772a;
+    --grad: linear-gradient(135deg, #7ccbf0, #4aa8e0);
+}
+:root[data-palette="rose"] {
+    --brand-50: #2d1a22; --brand-100: #442633; --brand-300: #e0668f; --brand-500: #ff80a9; --brand-600: #ff9bbc; --brand-700: #ffbfd4;
+    --brand-rgb: 255 128 169; --on-brand: #330b1a; --accent: #ffc15c;
+    --grad: linear-gradient(135deg, #ff9bbc 0%, #f0608f 100%);
+}
+:root[data-palette="rose"][data-theme="light"] {
+    --brand-50: #ffeef3; --brand-100: #ffd9e5; --brand-300: #e0507f; --brand-500: #cf3a6b; --brand-600: #ac2955; --brand-700: #801d40;
+    --brand-rgb: 207 58 107; --accent: #bd7a1f;
+    --grad: linear-gradient(135deg, #ff9fbd, #f06090);
+}
+:root[data-palette="mint"] {
+    --brand-50: #12281f; --brand-100: #1b3d2f; --brand-300: #36c28f; --brand-500: #4fe3ae; --brand-600: #7aedc4; --brand-700: #a8f4d8;
+    --brand-rgb: 79 227 174; --on-brand: #06261a; --accent: #f2b84b;
+    --grad: linear-gradient(135deg, #66ecbb 0%, #33c690 100%);
+}
+:root[data-palette="mint"][data-theme="light"] {
+    --brand-50: #e6f7ef; --brand-100: #c9eddd; --brand-300: #2aa97a; --brand-500: #1d9468; --brand-600: #167653; --brand-700: #0f573d;
+    --brand-rgb: 29 148 104; --accent: #b8841f;
+    --grad: linear-gradient(135deg, #6fe0b4, #3ec796);
+}
+/* the ring follows the brand colour, whichever palette is active */
+:root[data-palette] { --ring: 0 0 0 3px rgb(var(--brand-rgb) / .3); }
+
+/* Palette picker (settings page) */
+.palettes { display: flex; flex-wrap: wrap; gap: .6rem; margin: .6rem 0 .2rem; }
+.palette { display: inline-flex; align-items: center; gap: .5rem; padding: .5rem .85rem .5rem .55rem; border: 2px solid var(--line);
+    border-radius: 999px; background: var(--bg-elev); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; min-height: 44px; }
+.palette__dot { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 2px rgb(255 255 255 / .35); }
+:root:not([data-palette]) .palette[data-palette="lime"],
+:root[data-palette="lime"] .palette[data-palette="lime"],
+:root[data-palette="amber"] .palette[data-palette="amber"],
+:root[data-palette="violet"] .palette[data-palette="violet"],
+:root[data-palette="sky"] .palette[data-palette="sky"],
+:root[data-palette="rose"] .palette[data-palette="rose"],
+:root[data-palette="mint"] .palette[data-palette="mint"] { border-color: var(--brand-500); box-shadow: var(--ring); }
+
+/* Date and time field ("När?"): never wider than its card, also in Safari on iPhone where the native control is large. */
+input[type=date], input[type=datetime-local] {
+    display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+    -webkit-appearance: none; appearance: none; text-align: left; line-height: 1.3; font-size: 1rem;
+}
+input[type=date]::-webkit-date-and-time-value, input[type=datetime-local]::-webkit-date-and-time-value { text-align: left; min-height: 1.3em; margin: 0; }
+input[type=date]::-webkit-datetime-edit, input[type=datetime-local]::-webkit-datetime-edit { padding: 0; max-width: 100%; }
+@media (max-width: 719.98px) {
+    input[type=date], input[type=datetime-local] { padding: .7rem .85rem; font-size: 16px; }   /* 16 px: iOS does not zoom the page on focus */
+}
