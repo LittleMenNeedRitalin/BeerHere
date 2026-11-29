@@ -12,6 +12,7 @@ internal sealed class InProcessRealtimeHub(ILogger<InProcessRealtimeHub> logger)
 {
     private readonly object _gate = new();
     private readonly Dictionary<UserId, List<Subscription>> _subscribers = [];
+    private readonly Dictionary<UserId, HashSet<object>> _viewers = [];
 
     public void Publish(UserId user, NotificationDto notification)
     {
@@ -27,6 +28,29 @@ internal sealed class InProcessRealtimeHub(ILogger<InProcessRealtimeHub> logger)
     {
         lock (_gate)
             return _subscribers.ContainsKey(user);
+    }
+
+    public void SetVisible(UserId user, object viewer, bool visible)
+    {
+        lock (_gate)
+        {
+            if (visible)
+            {
+                if (!_viewers.TryGetValue(user, out var set)) _viewers[user] = set = new HashSet<object>(ReferenceEqualityComparer.Instance);
+                set.Add(viewer);
+            }
+            else if (_viewers.TryGetValue(user, out var set))
+            {
+                set.Remove(viewer);
+                if (set.Count == 0) _viewers.Remove(user);
+            }
+        }
+    }
+
+    public bool IsViewing(UserId user)
+    {
+        lock (_gate)
+            return _viewers.ContainsKey(user);
     }
 
     public IDisposable Subscribe(UserId user, Func<NotificationDto, Task> onNotification)

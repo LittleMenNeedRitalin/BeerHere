@@ -20,6 +20,15 @@ public interface IRealtimeHub
     /// <summary>True while the user has the app open somewhere (a live connection exists).</summary>
     bool IsOnline(UserId user);
 
+    /// <summary>
+    /// Records whether one open app instance (<paramref name="viewer"/>, e.g. a circuit) is in the foreground.
+    /// A tab in the background or a locked phone is online but not being looked at.
+    /// </summary>
+    void SetVisible(UserId user, object viewer, bool visible);
+
+    /// <summary>True if at least one of the user's open tabs is in the foreground right now.</summary>
+    bool IsViewing(UserId user);
+
     /// <summary>Calls <paramref name="onNotification"/> for each notification to the user until disposed.</summary>
     IDisposable Subscribe(UserId user, Func<NotificationDto, Task> onNotification);
 }

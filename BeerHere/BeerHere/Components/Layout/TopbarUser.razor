@@ -78,6 +78,7 @@
         {
             selfRef = DotNetObjectReference.Create(this);
             pushModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/push.js");
+            await pushModule.InvokeVoidAsync("trackVisibility", selfRef);
 
             var key = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
             if (key is null) return;
@@ -85,6 +86,12 @@
         }
         catch (JSException) { /* push is optional */ }
         catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable]
+    public void OnVisibilityChanged(bool visible)
+    {
+        if (meId is { } me) Hub.SetVisible(me, this, visible);
     }
 
     [JSInvokable]
@@ -139,5 +146,17 @@
         UnreadState.ProfileChanged -= OnProfileChanged;
         hideToast?.Cancel();
         selfRef?.Dispose();
+        if (meId is { } me) Hub.SetVisible(me, this, false);
+        if (pushModule is not null) _ = StopTrackingAsync(pushModule);
+    }
+
+    private static async Task StopTrackingAsync(IJSObjectReference module)
+    {
+        try
+        {
+            await module.InvokeVoidAsync("stopTrackingVisibility");
+            await module.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or ObjectDisposedException) { }
     }
 }

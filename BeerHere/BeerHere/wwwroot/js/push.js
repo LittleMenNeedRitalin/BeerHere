@@ -49,6 +49,22 @@ export async function subscribe(publicKey) {
     }
 }
 
+// Reports whether this tab is in the foreground, so the server sends push when it is hidden
+// (background tab, locked phone). Calls dotnetRef.OnVisibilityChanged(visible).
+let stopVisibility = null;
+export function trackVisibility(dotnetRef) {
+    stopTrackingVisibility();
+    const report = () => dotnetRef.invokeMethodAsync('OnVisibilityChanged', document.visibilityState === 'visible').catch(() => { });
+    document.addEventListener('visibilitychange', report);
+    report();
+    stopVisibility = () => document.removeEventListener('visibilitychange', report);
+}
+
+export function stopTrackingVisibility() {
+    if (stopVisibility) stopVisibility();
+    stopVisibility = null;
+}
+
 const OPT_OUT_KEY = 'beerhere.push.optout';
 
 // Notifications are on by default: once signed in, subscribe automatically (unless the user turned them off

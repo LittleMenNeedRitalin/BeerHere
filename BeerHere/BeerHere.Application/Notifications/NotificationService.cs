@@ -23,8 +23,8 @@ public sealed class NotificationService(
         NotifyManyAsync([recipient], kind, title, body, link, ct, pushWhenOnline: true);
 
     /// <summary>
-    /// Stores one notification per recipient, then delivers them in real time to users that are online
-    /// (bell and toast) and as web push to users that are not, unless <paramref name="pushWhenOnline"/> is set.
+    /// Stores one notification per recipient, then delivers them in real time to open tabs (bell and toast)
+    /// and as web push unless the user has the app in the foreground, unless <paramref name="pushWhenOnline"/> is set.
     /// </summary>
     public async Task NotifyManyAsync(IEnumerable<UserId> recipients, NotificationKind kind, string title, string body, string link, CancellationToken ct = default, bool pushWhenOnline = false)
     {
@@ -41,9 +41,9 @@ public sealed class NotificationService(
 
         foreach (var n in created)
         {
-            var wasOnline = hub.IsOnline(n.RecipientId);
+            var isViewing = hub.IsViewing(n.RecipientId);
             hub.Publish(n.RecipientId, ToDto(n));
-            if (!wasOnline || pushWhenOnline)
+            if (!isViewing || pushWhenOnline)
                 await SendPushAsync(n, ct);
         }
     }
