@@ -90,3 +90,9 @@
         try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch { /* ignore */ }
     };
 })();
+
+// Scrolls a chat thread to its newest message.
+window.beerScrollEnd = function (id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollTop = el.scrollHeight;
+};

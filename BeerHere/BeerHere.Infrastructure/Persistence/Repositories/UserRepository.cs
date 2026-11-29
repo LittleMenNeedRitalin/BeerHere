@@ -1,4 +1,5 @@
 using BeerHere.Domain.Badges;
+using BeerHere.Domain.Chat;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -73,4 +74,38 @@ internal sealed class BarStampRepository(AppDbContext db) : IBarStampRepository
 
     public async Task AddAsync(BarStamp stamp, CancellationToken ct = default) =>
         await db.BarStamps.AddAsync(stamp, ct);
+}
+
+internal sealed class ChatRepository(AppDbContext db) : IChatRepository
+{
+    public async Task<IReadOnlyList<ChatMessage>> ListConversationAsync(UserId a, UserId b, int take, CancellationToken ct = default)
+    {
+        var latest = await db.ChatMessages
+            .Where(m => (m.SenderId == a && m.RecipientId == b) || (m.SenderId == b && m.RecipientId == a))
+            .OrderByDescending(m => m.SentAt).Take(take).ToListAsync(ct);
+        latest.Reverse();
+        return latest;
+    }
+
+    public async Task<IReadOnlyList<ChatMessage>> ListRecentAsync(UserId user, int take, CancellationToken ct = default) =>
+        await db.ChatMessages.AsNoTracking()
+            .Where(m => m.SenderId == user || m.RecipientId == user)
+            .OrderByDescending(m => m.SentAt).Take(take).ToListAsync(ct);
+
+    public async Task<IReadOnlyDictionary<UserId, int>> UnreadBySenderAsync(UserId user, CancellationToken ct = default) =>
+        (await db.ChatMessages.Where(m => m.RecipientId == user && m.ReadAt == null)
+            .GroupBy(m => m.SenderId).Select(g => new { Sender = g.Key, Count = g.Count() }).ToListAsync(ct))
+        .ToDictionary(x => x.Sender, x => x.Count);
+
+    public Task<int> CountSentSinceAsync(UserId sender, DateTimeOffset since, CancellationToken ct = default) =>
+        db.ChatMessages.CountAsync(m => m.SenderId == sender && m.SentAt >= since, ct);
+
+    public async Task MarkReadAsync(UserId reader, UserId partner, DateTimeOffset now, CancellationToken ct = default)
+    {
+        var unread = await db.ChatMessages.Where(m => m.RecipientId == reader && m.SenderId == partner && m.ReadAt == null).ToListAsync(ct);
+        foreach (var m in unread) m.MarkRead(now);
+    }
+
+    public async Task AddAsync(ChatMessage message, CancellationToken ct = default) =>
+        await db.ChatMessages.AddAsync(message, ct);
 }

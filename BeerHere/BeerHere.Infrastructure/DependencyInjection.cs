@@ -10,6 +10,7 @@ using BeerHere.Infrastructure.Bars;
 using BeerHere.Infrastructure.Bars.Cache;
 using Microsoft.Extensions.Options;
 using BeerHere.Domain.Badges;
+using BeerHere.Domain.Chat;
 using BeerHere.Infrastructure.Badges;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Pings;
@@ -70,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IInviteRedemptionRepository, InviteRedemptionRepository>();
         services.AddScoped<IAvatarRepository, AvatarRepository>();
         services.AddScoped<IBarStampRepository, BarStampRepository>();
+        services.AddScoped<IChatRepository, ChatRepository>();
         services.AddHostedService<StampAwardService>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();
         services.AddScoped<IPingRepository, PingRepository>();

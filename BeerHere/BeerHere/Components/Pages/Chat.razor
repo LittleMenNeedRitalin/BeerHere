@@ -1,0 +1,69 @@
+@page "/chat"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@implements IDisposable
+@using BeerHere.Application.Chat
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Notifications
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IRealtimeHub Hub
+
+<PageTitle>Chatt</PageTitle>
+
+<div class="page-head">
+    <h1>Chatt 💬</h1>
+    <p>Skriv till dina vänner.</p>
+</div>
+
+@if (items is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (items.Count == 0)
+{
+    <div class="empty"><span class="empty__icon">🍻</span>Du har inga vänner att chatta med än. <a href="/friends">Hitta vänner</a></div>
+}
+else
+{
+    <section class="card">
+        @foreach (var c in items)
+        {
+            <a class="notice @(c.Unread > 0 ? "notice--new" : "")" href="/chat/@c.Friend.Id.Value">
+                <span class="notice__icon"><Avatar Name="@c.Friend.DisplayName" Small="true" Id="@c.Friend.Id" Version="@c.Friend.AvatarVersion" /></span>
+                <span class="notice__text">
+                    <strong>@c.Friend.DisplayName</strong>
+                    <span class="muted">@(c.LastText is null ? "Säg hej! 👋" : (c.LastWasMine ? "Du: " : "") + c.LastText)</span>
+                </span>
+                @if (c.Unread > 0)
+                {
+                    <span class="bell__badge">@(c.Unread > 9 ? "9+" : c.Unread.ToString())</span>
+                }
+            </a>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<ConversationSummary>? items;
+    private IDisposable? subscription;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || await CurrentUser.GetIdAsync() is not { } me) return;
+        subscription = Hub.Subscribe(me, n => n.Kind == NotificationKind.Chat
+            ? InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); })
+            : Task.CompletedTask);
+    }
+
+    private async Task LoadAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        items = await Run.UseAsync<ChatService, IReadOnlyList<ConversationSummary>>(s => s.ListConversationsAsync(me));
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}

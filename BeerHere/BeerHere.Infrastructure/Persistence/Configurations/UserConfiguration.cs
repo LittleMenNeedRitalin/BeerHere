@@ -1,4 +1,5 @@
 using BeerHere.Domain.Badges;
+using BeerHere.Domain.Chat;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -49,5 +50,20 @@ internal sealed class BarStampConfiguration : IEntityTypeConfiguration<BarStamp>
         b.Property(s => s.BarName).HasMaxLength(BarStamp.BarNameMaxLength).IsRequired();
         b.Ignore(s => s.DomainEvents);
         b.HasIndex(s => new { s.UserId, s.BarId, s.Day }).IsUnique();   // one stamp per user, bar and day
+    }
+}
+
+internal sealed class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
+{
+    public void Configure(EntityTypeBuilder<ChatMessage> b)
+    {
+        b.ToTable("ChatMessages");
+        b.HasKey(m => m.Id);
+        b.Property(m => m.Id).ValueGeneratedNever();
+        b.Property(m => m.Text).HasMaxLength(ChatMessage.TextMaxLength).IsRequired();
+        b.Ignore(m => m.IsRead);
+        b.Ignore(m => m.DomainEvents);
+        b.HasIndex(m => new { m.SenderId, m.RecipientId, m.SentAt });
+        b.HasIndex(m => new { m.RecipientId, m.ReadAt });
     }
 }

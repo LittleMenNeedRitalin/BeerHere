@@ -21,6 +21,11 @@ internal sealed class NotificationRepository(AppDbContext db) : INotificationRep
     public Task<int> CountUnreadAsync(UserId user, CancellationToken ct = default) =>
         db.Notifications.CountAsync(n => n.RecipientId == user && n.ReadAt == null, ct);
 
+    public async Task MarkReadForLinkAsync(UserId user, string link, DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Notifications
+            .Where(n => n.RecipientId == user && n.Link == link && n.ReadAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAt, now), ct);
+
     public async Task MarkAllReadAsync(UserId user, DateTimeOffset now, CancellationToken ct = default) =>
         await db.Notifications
             .Where(n => n.RecipientId == user && n.ReadAt == null)

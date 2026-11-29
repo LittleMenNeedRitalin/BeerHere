@@ -45,6 +45,9 @@ public sealed class NotificationService(
     public Task<int> CountUnreadAsync(UserId user, CancellationToken ct = default) =>
         notifications.CountUnreadAsync(user, ct);
 
+    public Task MarkReadForLinkAsync(UserId user, string link, CancellationToken ct = default) =>
+        notifications.MarkReadForLinkAsync(user, link, clock.GetUtcNow(), ct);
+
     public Task MarkAllReadAsync(UserId user, CancellationToken ct = default) =>
         notifications.MarkAllReadAsync(user, clock.GetUtcNow(), ct);
 

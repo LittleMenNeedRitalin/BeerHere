@@ -1,4 +1,5 @@
 using BeerHere.Domain.Badges;
+using BeerHere.Domain.Chat;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Notifications;
 using BeerHere.Domain.Pings;
@@ -24,6 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<User> DomainUsers => Set<User>();
     public DbSet<BarStamp> BarStamps => Set<BarStamp>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<InviteRedemption> InviteRedemptions => Set<InviteRedemption>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Ping> Pings => Set<Ping>();
