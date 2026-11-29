@@ -34,6 +34,10 @@ public sealed class User : AggregateRoot<UserId>
     /// <summary>Set automatically when several people report the user. Blocks sending pings to strangers.</summary>
     public bool RandomPingsRestricted { get; private set; }
 
+    /// <summary>The app owner. Shown on the profile, and hands out the free beers for inviting friends.</summary>
+    public bool IsSuperAdmin { get; private set; }
+    public void MakeSuperAdmin() => IsSuperAdmin = true;
+
     public GeoPosition? LastKnownPosition { get; private set; }
     public DateTimeOffset? PositionUpdatedAt { get; private set; }
 

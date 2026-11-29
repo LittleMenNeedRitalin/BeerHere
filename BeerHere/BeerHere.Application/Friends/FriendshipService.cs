@@ -1,4 +1,6 @@
+using BeerHere.Application.Notifications;
 using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Notifications;
 using BeerHere.Domain.Safety;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
@@ -9,6 +11,8 @@ public sealed class FriendshipService(
     IUserRepository users,
     IFriendshipRepository friendships,
     ISafetyRepository safety,
+    IInviteRedemptionRepository redemptions,
+    NotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -101,8 +105,33 @@ public sealed class FriendshipService(
             existing.AcceptViaInvite(now);
         // already friends: nothing to do
 
+        // Each invited person counts once, for whoever invited them first.
+        var credited = !await redemptions.ExistsForInviteeAsync(invitee, ct);
+        if (credited)
+            await redemptions.AddAsync(InviteRedemption.Create(inviter.Id, invitee, now), ct);
+
         await unitOfWork.SaveChangesAsync(ct);
+
+        if (credited) await RewardInviterAsync(inviter, invitee, ct);
         return UserSummary.From(inviter, now);
+    }
+
+    /// <summary>Every <see cref="InviteRedemption.InvitesPerFreeBeer"/>th invited friend earns a free beer from a super admin.</summary>
+    private async Task RewardInviterAsync(User inviter, UserId invitee, CancellationToken ct)
+    {
+        var count = await redemptions.CountForInviterAsync(inviter.Id, ct);
+        if (count == 0 || count % InviteRedemption.InvitesPerFreeBeer != 0) return;
+
+        var admins = (await users.ListSuperAdminsAsync(ct)).Where(a => a.Id != inviter.Id).ToList();
+        var giver = admins.FirstOrDefault()?.DisplayName ?? "BeerHere";
+        await notifications.NotifyAsync(inviter.Id, NotificationKind.System, "Du har förtjänat en gratis öl 🍺",
+            $"Du har bjudit in {InviteRedemption.InvitesPerFreeBeer} vänner. Visa den här notisen för {giver} så bjuder hen på en öl!",
+            "/profile", ct);
+
+        var invitedName = (await users.GetAsync(invitee, ct))?.DisplayName ?? "en vän";
+        await notifications.NotifyManyAsync(admins.Select(a => a.Id), NotificationKind.System,
+            $"{inviter.DisplayName} har förtjänat en gratis öl 🍺",
+            $"{inviter.DisplayName} har bjudit in {count} vänner (senast {invitedName}). Bjud på en öl!", "/friends", ct);
     }
 
     private async Task<User?> FindInviterAsync(string code, CancellationToken ct)

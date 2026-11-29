@@ -57,7 +57,14 @@ export function trackVisibility(dotnetRef) {
     const report = () => dotnetRef.invokeMethodAsync('OnVisibilityChanged', document.visibilityState === 'visible').catch(() => { });
     document.addEventListener('visibilitychange', report);
     report();
+    reportNow = report;
     stopVisibility = () => document.removeEventListener('visibilitychange', report);
+}
+
+// Reports the current visibility again, e.g. after the connection to the server came back.
+let reportNow = null;
+export function reportVisibility() {
+    if (reportNow) reportNow();
 }
 
 export function stopTrackingVisibility() {

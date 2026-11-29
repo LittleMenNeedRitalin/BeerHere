@@ -15,5 +15,7 @@ public interface IUserRepository
     /// </summary>
     Task<IReadOnlyList<User>> ListOpenToRandomNearAsync(GeoPosition center, double maxKm, DateTimeOffset freshSince, CancellationToken ct = default);
 
+    Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default);
+
     Task AddAsync(User user, CancellationToken ct = default);
 }

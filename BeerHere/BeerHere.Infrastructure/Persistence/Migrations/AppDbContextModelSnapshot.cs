@@ -291,6 +291,30 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("Reports", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Users.InviteRedemption", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("InviteeId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("InviterId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InviteeId")
+                        .IsUnique();
+
+                    b.HasIndex("InviterId");
+
+                    b.ToTable("InviteRedemptions", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Users.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -310,6 +334,11 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<string>("InviteCode")
                         .HasMaxLength(12)
                         .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsSuperAdmin")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<long?>("LastThirstyAt")
                         .HasColumnType("INTEGER");

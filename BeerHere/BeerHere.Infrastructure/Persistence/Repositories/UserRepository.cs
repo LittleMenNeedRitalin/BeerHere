@@ -43,6 +43,21 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default) =>
+        await db.DomainUsers.Where(u => u.IsSuperAdmin).ToListAsync(ct);
+
     public async Task AddAsync(User user, CancellationToken ct = default) =>
         await db.DomainUsers.AddAsync(user, ct);
+}
+
+internal sealed class InviteRedemptionRepository(AppDbContext db) : IInviteRedemptionRepository
+{
+    public Task<bool> ExistsForInviteeAsync(UserId invitee, CancellationToken ct = default) =>
+        db.InviteRedemptions.AnyAsync(r => r.InviteeId == invitee, ct);
+
+    public Task<int> CountForInviterAsync(UserId inviter, CancellationToken ct = default) =>
+        db.InviteRedemptions.CountAsync(r => r.InviterId == inviter, ct);
+
+    public async Task AddAsync(InviteRedemption redemption, CancellationToken ct = default) =>
+        await db.InviteRedemptions.AddAsync(redemption, ct);
 }

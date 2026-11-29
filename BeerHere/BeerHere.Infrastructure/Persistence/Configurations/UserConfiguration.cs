@@ -20,5 +20,19 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.HasIndex(u => u.InviteCode).IsUnique();          // several users without a code (NULL) are fine
         b.Property(u => u.Status).HasConversion<string>().HasMaxLength(20).HasDefaultValue(UserStatus.None);
         b.Ignore(u => u.AvatarVersion);
+        b.Property(u => u.IsSuperAdmin).HasDefaultValue(false);
+    }
+}
+
+internal sealed class InviteRedemptionConfiguration : IEntityTypeConfiguration<InviteRedemption>
+{
+    public void Configure(EntityTypeBuilder<InviteRedemption> b)
+    {
+        b.ToTable("InviteRedemptions");
+        b.HasKey(r => r.Id);
+        b.Property(r => r.Id).ValueGeneratedNever();
+        b.Ignore(r => r.DomainEvents);
+        b.HasIndex(r => r.InviteeId).IsUnique();   // a person can only be credited to one inviter
+        b.HasIndex(r => r.InviterId);
     }
 }

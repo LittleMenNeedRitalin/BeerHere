@@ -7,6 +7,7 @@
 @inject CurrentUser CurrentUser
 @inject UnreadState UnreadState
 @inject IJSRuntime JS
+@inject PresenceState Presence
 
 @* Shown in the top bar for signed-in users: who you are, and a live notification bell. *@
 
@@ -78,6 +79,7 @@
         {
             selfRef = DotNetObjectReference.Create(this);
             pushModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/push.js");
+            Presence.Reconnected += OnReconnected;
             await pushModule.InvokeVoidAsync("trackVisibility", selfRef);
 
             var key = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
@@ -91,8 +93,20 @@
     [JSInvokable]
     public void OnVisibilityChanged(bool visible)
     {
-        if (meId is { } me) Hub.SetVisible(me, this, visible);
+        if (meId is { } me)
+        {
+            Presence.User = me;
+            Presence.Viewer = this;
+            Hub.SetVisible(me, this, visible);
+        }
     }
+
+    // After a reconnect the tab tells the server again whether it is in the foreground.
+    private void OnReconnected() => _ = InvokeAsync(async () =>
+    {
+        try { if (pushModule is not null) await pushModule.InvokeVoidAsync("reportVisibility"); }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException) { }
+    });
 
     [JSInvokable]
     public async Task OnPushSubscribed(string endpoint, string p256dh, string auth)
@@ -146,6 +160,7 @@
         UnreadState.ProfileChanged -= OnProfileChanged;
         hideToast?.Cancel();
         selfRef?.Dispose();
+        Presence.Reconnected -= OnReconnected;
         if (meId is { } me) Hub.SetVisible(me, this, false);
         if (pushModule is not null) _ = StopTrackingAsync(pushModule);
     }

@@ -36,6 +36,10 @@ else
         </div>
         <div class="profile-hero__text">
             <h2>@profile.DisplayName</h2>
+            @if (profile.IsSuperAdmin)
+            {
+                <span class="chip chip--status" title="Appens ägare">👑 Superadmin</span>
+            }
             @if (profile.Status != UserStatus.None)
             {
                 <span class="chip chip--status">@StatusLabel(profile.Status)</span>
@@ -80,6 +84,18 @@ else
                 <button type="button" class="quickchip" disabled="@busy" @onclick="() => SetStatusAsync(UserStatus.None)">Rensa</button>
             }
         </div>
+    </section>
+
+    <section class="card">
+        <div class="card__title"><h2>🎁 Gratis öl</h2></div>
+        <p class="muted">Bjud in @InviteRedemption.InvitesPerFreeBeer vänner med din länk så bjuder superadmin på en öl.</p>
+        <p><strong>@profile.InviteProgress av @InviteRedemption.InvitesPerFreeBeer</strong> inbjudna till nästa öl
+            @for (var i = 0; i < InviteRedemption.InvitesPerFreeBeer; i++) { <span>@(i < profile.InviteProgress ? "🍺" : "⚪")</span> }
+        </p>
+        @if (profile.FreeBeersEarned > 0)
+        {
+            <p class="success">Du har förtjänat @profile.FreeBeersEarned gratis öl hittills. Visa notisen för superadmin när ni ses.</p>
+        }
     </section>
 
     <InviteCard />

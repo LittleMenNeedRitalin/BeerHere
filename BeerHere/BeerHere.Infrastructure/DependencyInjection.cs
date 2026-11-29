@@ -65,9 +65,12 @@ public static class DependencyInjection
         services.AddScoped<ISafetyRepository, SafetyRepository>();
         services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IInviteRedemptionRepository, InviteRedemptionRepository>();
         services.AddScoped<IAvatarRepository, AvatarRepository>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();
         services.AddScoped<IPingRepository, PingRepository>();
+        services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
+        services.AddHostedService<SuperAdminSeeder>();
         services.AddScoped<IAccountService, AccountService>();
         return services;
     }

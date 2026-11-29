@@ -9,7 +9,8 @@ namespace BeerHere.Infrastructure.Identity;
 internal sealed class AccountService(
     UserManager<ApplicationUser> userManager,
     AppDbContext db,
-    TimeProvider clock) : IAccountService
+    TimeProvider clock,
+    Microsoft.Extensions.Options.IOptions<SuperAdminOptions> superAdmin) : IAccountService
 {
     public async Task<RegisterAccountResult> RegisterExternalAsync(RegisterExternalCommand command, CancellationToken ct = default)
     {
@@ -39,6 +40,9 @@ internal sealed class AccountService(
         var linked = await userManager.AddLoginAsync(identity, new UserLoginInfo(command.Provider, command.ProviderKey, command.Provider));
         if (!linked.Succeeded)
             return RegisterAccountResult.Failure(linked.Errors.Select(e => e.Description));
+
+        // The provider has verified this address, so the owner can be recognised straight away.
+        if (superAdmin.Value.Matches(command.Email)) domainUser.MakeSuperAdmin();
 
         db.DomainUsers.Add(domainUser);
         await db.SaveChangesAsync(ct);

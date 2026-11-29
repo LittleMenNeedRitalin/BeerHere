@@ -17,7 +17,14 @@ public sealed record ProfileView(
     bool RandomPingsRestricted,
     bool PushEnabled,
     long? AvatarVersion = null,
-    UserStatus Status = UserStatus.None);
+    UserStatus Status = UserStatus.None,
+    bool IsSuperAdmin = false,
+    int InvitedCount = 0)
+{
+    /// <summary>Invited friends so far towards the next free beer (0 to InvitesPerFreeBeer - 1).</summary>
+    public int InviteProgress => InvitedCount % InviteRedemption.InvitesPerFreeBeer;
+    public int FreeBeersEarned => InvitedCount / InviteRedemption.InvitesPerFreeBeer;
+}
 
 public sealed class ProfileService(
     IUserRepository users,
@@ -25,6 +32,7 @@ public sealed class ProfileService(
     IPushSubscriptionRepository subscriptions,
     IFriendshipRepository friendships,
     ISafetyRepository safety,
+    IInviteRedemptionRepository redemptions,
     NotificationService notifications,
     IPushSender pushSender,
     IUnitOfWork unitOfWork,
@@ -39,8 +47,10 @@ public sealed class ProfileService(
         var now = clock.GetUtcNow();
         var fresh = user.PositionUpdatedAt is { } at && now - at <= User.PositionMaxAge;
         var push = (await subscriptions.ListForUserAsync(id, ct)).Count > 0;
+        var invited = await redemptions.CountForInviterAsync(id, ct);
         return new ProfileView(user.DisplayName, user.OpenToRandom, user.RandomRadiusKm, fresh,
-            user.PositionUpdatedAt, user.RandomPingsRestricted, push, user.AvatarVersion, user.ActiveStatus(now));
+            user.PositionUpdatedAt, user.RandomPingsRestricted, push, user.AvatarVersion, user.ActiveStatus(now),
+            user.IsSuperAdmin, invited);
     }
 
     // ---- Profile ----
@@ -144,7 +154,7 @@ public sealed class ProfileService(
 
     /// <summary>Sends a notification to the user themselves, so they can check that notifications reach their phone.</summary>
     public Task SendTestNotificationAsync(UserId id, CancellationToken ct = default) =>
-        notifications.NotifyWithPushAlwaysAsync(id, NotificationKind.System, "Testnotis 🔔",
+        notifications.NotifyAsync(id, NotificationKind.System, "Testnotis 🔔",
             "Det här är ett test. Ser du den här fungerar notiserna!", "/settings", ct);
 
     private async Task<User> GetUserAsync(UserId id, CancellationToken ct) =>
