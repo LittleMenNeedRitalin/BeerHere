@@ -127,6 +127,10 @@ internal sealed class StampPhotoRepository(AppDbContext db) : IStampPhotoReposit
     public Task<StampPhoto?> GetAsync(Guid stampId, CancellationToken ct = default) =>
         db.StampPhotos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == stampId, ct);
 
+    public async Task<IReadOnlyDictionary<Guid, string>> ContentTypesAsync(IReadOnlyCollection<Guid> stampIds, CancellationToken ct = default) =>
+        stampIds.Count == 0 ? new Dictionary<Guid, string>()
+        : await db.StampPhotos.AsNoTracking().Where(p => stampIds.Contains(p.Id)).Select(p => new { p.Id, p.ContentType }).ToDictionaryAsync(x => x.Id, x => x.ContentType, ct);
+
     public async Task AddAsync(StampPhoto photo, CancellationToken ct = default) =>
         await db.StampPhotos.AddAsync(photo, ct);
 }

@@ -4,12 +4,17 @@ using BeerHere.Domain.Users;
 namespace BeerHere.Domain.Badges;
 
 /// <summary>
-/// The photo taken at a bar when checking in, kept with the stamp. The browser shrinks it before upload; this checks
-/// that what arrives really is a small JPEG. Seen only by the people who were at that ping, and by its owner.
+/// The photo (or a short film clip) taken at a bar when checking in, kept with the stamp. The browser shrinks it before
+/// upload; this checks that what arrives really is a small JPEG, WebM or MP4 file. Seen only by the people who were at
+/// that ping, and by its owner. The clip has no sound.
 /// </summary>
 public sealed class StampPhoto
 {
-    public const int MaxBytes = 400_000;
+    public const int MaxPhotoBytes = 400_000;
+    public const int MaxVideoBytes = 3_000_000;
+
+    /// <summary>Kept for older callers: the size limit of a still photo.</summary>
+    public const int MaxBytes = MaxPhotoBytes;
 
     private StampPhoto() { }
 
@@ -21,19 +26,35 @@ public sealed class StampPhoto
     public string ContentType { get; private set; } = "image/jpeg";
     public DateTimeOffset CreatedAt { get; private set; }
 
+    public bool IsVideo => ContentType.StartsWith("video/", StringComparison.Ordinal);
+
     public static StampPhoto Create(Guid stampId, UserId user, Guid pingId, byte[] data, DateTimeOffset now)
     {
-        if (data is null || data.Length == 0) throw new DomainException("Du måste ta en bild för att checka in.");
-        if (data.Length > MaxBytes) throw new DomainException("Bilden är för stor. Försök igen.");
-        if (!(data.Length > 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF))
-            throw new DomainException("Bilden måste vara en JPEG-bild från kameran.");
+        if (data is null || data.Length == 0) throw new DomainException("Du måste ta en bild eller filma för att checka in.");
 
-        return new StampPhoto { Id = stampId, UserId = user, PingId = pingId, Data = data, CreatedAt = now };
+        var type = Sniff(data) ?? throw new DomainException("Det måste vara en bild eller en film från kameran.");
+        var max = type.StartsWith("video/", StringComparison.Ordinal) ? MaxVideoBytes : MaxPhotoBytes;
+        if (data.Length > max) throw new DomainException(type == "image/jpeg" ? "Bilden är för stor. Försök igen." : "Filmen är för lång eller för stor. Försök igen med en kortare film.");
+
+        return new StampPhoto { Id = stampId, UserId = user, PingId = pingId, Data = data, ContentType = type, CreatedAt = now };
+    }
+
+    /// <summary>Decides the type from the file's first bytes, never from a name or a claimed type.</summary>
+    public static string? Sniff(byte[] d)
+    {
+        if (d.Length > 3 && d[0] == 0xFF && d[1] == 0xD8 && d[2] == 0xFF) return "image/jpeg";
+        if (d.Length > 4 && d[0] == 0x1A && d[1] == 0x45 && d[2] == 0xDF && d[3] == 0xA3) return "video/webm";
+        if (d.Length > 12 && d[4] == 'f' && d[5] == 't' && d[6] == 'y' && d[7] == 'p') return "video/mp4";
+        return null;
     }
 }
 
 public interface IStampPhotoRepository
 {
     Task<StampPhoto?> GetAsync(Guid stampId, CancellationToken ct = default);
+
+    /// <summary>The kind (content type) of the given stamps' media, without loading the files.</summary>
+    Task<IReadOnlyDictionary<Guid, string>> ContentTypesAsync(IReadOnlyCollection<Guid> stampIds, CancellationToken ct = default);
+
     Task AddAsync(StampPhoto photo, CancellationToken ct = default);
 }

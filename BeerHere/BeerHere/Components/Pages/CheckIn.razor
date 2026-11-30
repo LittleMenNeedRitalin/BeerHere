@@ -13,7 +13,7 @@
 
 <div class="page-head">
     <h1>Checka in 📍</h1>
-    <p>Ta en bild på baren, till exempel skylten eller namnet, för att samla stämpeln.</p>
+    <p>Fota eller filma skylten, namnet eller något från baren för att samla stämpeln.</p>
 </div>
 
 @if (message is not null)
@@ -30,7 +30,7 @@ else if (options.Count == 0)
     <div class="empty">
         <span class="empty__icon">🍻</span>
         Inget att checka in på just nu.
-        <p class="muted small" style="margin-top:.6rem">Du får en notis när en ping du är med på börjar, och kan checka in från @Ping.CheckInBefore.TotalMinutes minuter före starten till @Ping.CheckInAfter.TotalHours timmar efter. Ni måste vara minst två, och du måste ta en bild med kameran.</p>
+        <p class="muted small" style="margin-top:.6rem">Du får en notis när en ping du är med på börjar, och kan checka in från @Ping.CheckInBefore.TotalMinutes minuter före starten till @Ping.CheckInAfter.TotalHours timmar efter. Ni måste vara minst två, och du måste ta en bild eller filma med kameran.</p>
     </div>
 }
 else
@@ -49,29 +49,63 @@ else
             else if (shooting == o.PingId)
             {
                 <div class="camera">
-                    <video id="cam" class="camera__video" autoplay playsinline muted></video>
-                    <div class="camera__acts">
-                        <button type="button" class="sheet__send" disabled="@busy" @onclick="() => TakeAsync(o.PingId)">📸 Ta bild och checka in</button>
-                        <button type="button" class="secondary" disabled="@busy" @onclick="StopCameraAsync">Avbryt</button>
+                    <div class="camera__stage">
+                        <video id="cam" class="camera__video" autoplay playsinline muted></video>
+                        <span class="camera__frame" aria-hidden="true"></span>
+                        <span class="camera__caption">@(filming ? "● Spelar in… (ingen ljudupptagning)" : "Få med skylten eller namnet")</span>
                     </div>
-                    <p class="muted small">Rikta kameran mot skylten, namnet eller något annat som visar var du är.</p>
+                    <div class="camera__acts">
+                        @if (filming)
+                        {
+                            <button type="button" class="sheet__send" @onclick="StopFilmingAsync">⏹ Stoppa och checka in</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="sheet__send" disabled="@busy" @onclick="() => TakePhotoAsync(o.PingId)">📸 Ta bild och checka in</button>
+                            @if (canFilm)
+                            {
+                                <button type="button" class="secondary" disabled="@busy" @onclick="() => FilmAsync(o.PingId)">🎥 Filma (@FilmSeconds s)</button>
+                            }
+                        }
+                    </div>
+                    @if (!filming)
+                    {
+                        <button type="button" class="linkbtn small" disabled="@busy" @onclick="StopCameraAsync">Avbryt</button>
+                    }
+                    <div class="camera__hint">
+                        <strong>Vad ska jag fota eller filma?</strong>
+                        <ul>
+                            <li>🪧 <b>Skylten eller namnet</b> på baren, ute eller inne</li>
+                            <li>🍻 <b>Disken eller taparna</b>, eller något typiskt för stället</li>
+                            <li>🍺 <b>Ölen</b> med glaset, menyn eller bordet i bild</li>
+                        </ul>
+                        <span class="muted small">Det tas med kameran just nu, filmen är högst @FilmSeconds sekunder och utan ljud, och bara de som är med på pingen ser den.</span>
+                    </div>
                 </div>
             }
             else
             {
-                <button class="sheet__send" style="margin-top:.7rem" disabled="@busy" @onclick="() => OpenCameraAsync(o.PingId)">📸 Ta bild och checka in</button>
+                <button class="sheet__send" style="margin-top:.7rem" disabled="@busy" @onclick="() => OpenCameraAsync(o.PingId)">📸 Fota eller filma och checka in</button>
             }
 
             @if (o.Photos is { Count: > 0 } shots)
             {
-                <div class="group">Kvällens bilder</div>
+                <div class="group">Kvällens bilder och filmer</div>
                 <div class="shots">
                     @foreach (var p in shots)
                     {
-                        <figure class="shot">
-                            <img src="/stamp-photos/@p.StampId" alt="Bild från @o.VenueName av @p.Name" loading="lazy" />
-                            <figcaption>@(p.Mine ? "Du" : p.Name)</figcaption>
-                        </figure>
+                        <button type="button" class="shot" aria-label="Visa större" @onclick="() => OpenViewer(shots, p)">
+                            @if (p.IsVideo)
+                            {
+                                <video src="/stamp-photos/@p.StampId#t=0.1" preload="metadata" muted playsinline></video>
+                                <span class="shot__play" aria-hidden="true">▶</span>
+                            }
+                            else
+                            {
+                                <img src="/stamp-photos/@p.StampId" alt="Bild från @o.VenueName av @p.Name" loading="lazy" />
+                            }
+                            <span class="shot__cap">@(p.Mine ? "Du" : p.Name)</span>
+                        </button>
                     }
                 </div>
             }
@@ -79,7 +113,33 @@ else
     }
 }
 
+@if (viewList is not null && viewIndex >= 0 && viewIndex < viewList.Count)
+{
+    var cur = viewList[viewIndex];
+    <div class="viewer" role="dialog" aria-modal="true" aria-label="Stor bild" @onclick="CloseViewer">
+        <button type="button" class="viewer__close" aria-label="Stäng" @onclick="CloseViewer" @onclick:stopPropagation="true">✕</button>
+        <div class="viewer__body" @onclick:stopPropagation="true">
+            @if (cur.IsVideo)
+            {
+                <video src="/stamp-photos/@cur.StampId" controls autoplay playsinline loop></video>
+            }
+            else
+            {
+                <img src="/stamp-photos/@cur.StampId" alt="Bild av @cur.Name" />
+            }
+            <div class="viewer__cap">@(cur.Mine ? "Du" : cur.Name) · @(viewIndex + 1) / @viewList.Count</div>
+        </div>
+        @if (viewList.Count > 1)
+        {
+            <button type="button" class="viewer__nav viewer__nav--prev" aria-label="Föregående" @onclick="() => Step(-1)" @onclick:stopPropagation="true">‹</button>
+            <button type="button" class="viewer__nav viewer__nav--next" aria-label="Nästa" @onclick="() => Step(1)" @onclick:stopPropagation="true">›</button>
+        }
+    </div>
+}
+
 @code {
+    private const int FilmSeconds = 6;
+
     /// <summary>Set by the notification link: opens the camera for that ping straight away.</summary>
     [SupplyParameterFromQuery(Name = "ping")] public Guid? PingToCheckIn { get; set; }
 
@@ -87,9 +147,13 @@ else
     private string? message;
     private bool isError;
     private bool busy;
+    private bool filming;
+    private bool canFilm;
     private bool autoDone;
     private PingId? shooting;
     private IJSObjectReference? camera;
+    private IReadOnlyList<CheckInPhoto>? viewList;
+    private int viewIndex;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -108,6 +172,20 @@ else
         options = await Run.UseAsync<StampService, IReadOnlyList<CheckInOption>>(s => s.GetCheckInsAsync(me));
     }
 
+    private void OpenViewer(IReadOnlyList<CheckInPhoto> list, CheckInPhoto item)
+    {
+        viewList = list;
+        viewIndex = list.ToList().IndexOf(item);
+    }
+
+    private void CloseViewer() => viewList = null;
+
+    private void Step(int by)
+    {
+        if (viewList is null || viewList.Count == 0) return;
+        viewIndex = (viewIndex + by + viewList.Count) % viewList.Count;
+    }
+
     private async Task OpenCameraAsync(PingId pingId)
     {
         message = null;
@@ -124,35 +202,59 @@ else
             message = started.Reason == "denied"
                 ? "Du behöver tillåta kameran i webbläsaren för att checka in. Öppna webbplatsens inställningar och tillåt kameran."
                 : "Kameran gick inte att starta. Du behöver en kamera för att checka in.";
+            return;
         }
+        canFilm = await camera.InvokeAsync<bool>("canFilm");
     }
 
     private async Task StopCameraAsync()
     {
         shooting = null;
+        filming = false;
         if (camera is not null) await camera.InvokeVoidAsync("stop");
     }
 
-    private async Task TakeAsync(PingId pingId)
+    private Task TakePhotoAsync(PingId pingId) =>
+        SendAsync(async () => await camera!.InvokeAsync<SendResult>("takePhotoAndSend", "cam", pingId.Value.ToString()));
+
+    private Task FilmAsync(PingId pingId) =>
+        SendAsync(async () =>
+        {
+            filming = true;
+            StateHasChanged();
+            return await camera!.InvokeAsync<SendResult>("filmAndSend", pingId.Value.ToString(), FilmSeconds);
+        });
+
+    private async Task StopFilmingAsync()
+    {
+        if (camera is not null) await camera.InvokeVoidAsync("stopFilming");
+    }
+
+    private async Task SendAsync(Func<Task<SendResult>> action)
     {
         busy = true;
         message = null;
         try
         {
-            var base64 = camera is null ? null : await camera.InvokeAsync<string?>("capture", "cam");
-            if (string.IsNullOrEmpty(base64)) throw new DomainException("Kameran är inte redo än. Vänta en sekund och försök igen.");
-
-            var me = await CurrentUser.RequireIdAsync();
-            var photo = Convert.FromBase64String(base64);
-            await Run.UseAsync<StampService>(s => s.CheckInAsync(me, pingId, photo));
-            await StopCameraAsync();
-            message = "Incheckad! Stämpeln ligger i din samling. 🍺";
-            isError = false;
-            await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4, count = 70 });
+            var result = await action();
+            filming = false;
+            if (result.Ok)
+            {
+                await StopCameraAsync();
+                message = "Incheckad! Stämpeln ligger i din samling. 🍺";
+                isError = false;
+                await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4, count = 70 });
+            }
+            else
+            {
+                message = result.Error ?? "Det gick inte att checka in. Försök igen.";
+                isError = true;
+            }
         }
-        catch (DomainException ex)
+        catch (JSException)
         {
-            message = ex.Message;
+            filming = false;
+            message = "Något gick fel med kameran. Försök igen.";
             isError = true;
         }
         finally { busy = false; }
@@ -160,6 +262,7 @@ else
     }
 
     private sealed record CameraResult(bool Ok, string? Reason);
+    private sealed record SendResult(bool Ok, string? Error);
 
     public async ValueTask DisposeAsync()
     {

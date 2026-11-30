@@ -79,7 +79,36 @@ public static class AccountEndpoints
             http.Response.Headers.CacheControl = "private, max-age=86400";
             http.Response.Headers["X-Content-Type-Options"] = "nosniff";
             http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-            return Results.File(photo.Data, photo.ContentType);
+            return Results.File(photo.Data, photo.ContentType, enableRangeProcessing: photo.IsVideo);
+        }).RequireAuthorization();
+
+        // Check-in upload: the photo or short film comes from the browser as the raw request body (too big for the live connection).
+        // The custom header makes it impossible to send from another site's page without the browser's cross-origin check.
+        app.MapPost("/checkin/{pingId:guid}", async (Guid pingId, ClaimsPrincipal user, HttpRequest request,
+            BeerHere.Application.Stamps.StampService stamps, CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            if (request.Headers["X-Requested-With"] != "beerhere") return Results.BadRequest(new { error = "Ogiltig förfrågan." });
+
+            const int limit = BeerHere.Domain.Badges.StampPhoto.MaxVideoBytes + 1;
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16 * 1024];
+            int read;
+            while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Filen är för stor. Försök igen med en kortare film." });
+            }
+
+            try
+            {
+                await stamps.CheckInAsync(new UserId(me), new BeerHere.Domain.Pings.PingId(pingId), buffer.ToArray(), ct);
+                return Results.Ok(new { ok = true });
+            }
+            catch (BeerHere.Domain.SharedKernel.DomainException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
         }).RequireAuthorization();
     }
 

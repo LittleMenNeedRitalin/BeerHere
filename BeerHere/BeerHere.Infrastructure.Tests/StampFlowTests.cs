@@ -127,6 +127,41 @@ public class StampFlowTests : IAsyncLifetime
         var option = Assert.Single(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetCheckInsAsync(anna)));
         Assert.Contains(option.Photos!, p => p.StampId == stampId && p.Name == "Bosse");
     }
+
+    [Fact]
+    public async Task A_short_film_can_be_used_instead_of_a_photo()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+
+        byte[] webm = [0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x86, 0x81, 0x01];
+        byte[] mp4 = [0x00, 0x00, 0x00, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'m', (byte)'p', (byte)'4', (byte)'2', 0x00, 0x00];
+
+        await CheckIn(bosse, ping, webm);
+        await CheckIn(anna, ping, mp4);
+
+        var stamps = new[] { (await StampsOf(bosse)).Single().Id, (await StampsOf(anna)).Single().Id };
+        var kinds = await _app.RunAsync(sp => sp.GetRequiredService<IStampPhotoRepository>().ContentTypesAsync(stamps));
+        Assert.Equal("video/webm", kinds[stamps[0]]);
+        Assert.Equal("video/mp4", kinds[stamps[1]]);
+
+        var option = Assert.Single(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetCheckInsAsync(anna)));
+        Assert.All(option.Photos!, p => Assert.True(p.IsVideo));
+    }
+
+    [Fact]
+    public void Size_limits_differ_for_photos_and_films()
+    {
+        var user = Domain.Users.UserId.New();
+        var now = DateTimeOffset.UtcNow;
+        byte[] Padded(byte[] header, int size) { var d = new byte[size]; header.CopyTo(d, 0); return d; }
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0];
+        byte[] webm = [0x1A, 0x45, 0xDF, 0xA3];
+
+        Assert.NotNull(StampPhoto.Create(Guid.NewGuid(), user, Guid.NewGuid(), Padded(webm, StampPhoto.MaxPhotoBytes + 10), now));   // a film may be bigger than a photo
+        Assert.Throws<DomainException>(() => StampPhoto.Create(Guid.NewGuid(), user, Guid.NewGuid(), Padded(jpeg, StampPhoto.MaxPhotoBytes + 1), now));
+        Assert.Throws<DomainException>(() => StampPhoto.Create(Guid.NewGuid(), user, Guid.NewGuid(), Padded(webm, StampPhoto.MaxVideoBytes + 1), now));
+    }
     [Fact]
     public async Task Nobody_checks_in_at_a_bar_alone()
     {

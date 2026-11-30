@@ -13,7 +13,7 @@ namespace BeerHere.Application.Stamps;
 
 /// <summary>A ping the user can check in at right now.</summary>
 /// <summary>One check-in photo of the evening: whose it is and the stamp id used in the image address.</summary>
-public sealed record CheckInPhoto(Guid StampId, string Name, bool Mine);
+public sealed record CheckInPhoto(Guid StampId, string Name, bool Mine, bool IsVideo = false);
 
 public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn,
     IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null);
@@ -91,7 +91,9 @@ public sealed class StampService(
             // the photos taken at this ping, by the people who were there (only participants can see this list)
             var stampsHere = await stamps.ListForPingAsync(ping.Id.Value, ct);
             var names = (await users.GetManyAsync(stampsHere.Select(s => s.UserId).Distinct().ToList(), ct)).ToDictionary(u => u.Id, u => u.DisplayName);
-            var shots = stampsHere.Select(s => new CheckInPhoto(s.Id, names.GetValueOrDefault(s.UserId, "Okänd"), s.UserId == user)).ToList();
+            var kinds = await photos.ContentTypesAsync(stampsHere.Select(s => s.Id).ToList(), ct);
+            var shots = stampsHere.Where(s => kinds.ContainsKey(s.Id))
+                .Select(s => new CheckInPhoto(s.Id, names.GetValueOrDefault(s.UserId, "Okänd"), s.UserId == user, kinds[s.Id].StartsWith("video/"))).ToList();
 
             options.Add(new CheckInOption(ping.Id, ping.Venue.Name, ping.Venue.Address, ping.StartsAt, done,
                 ping.Participants().Select(p => p.Value).ToList(), shots));
@@ -103,7 +105,7 @@ public sealed class StampService(
     /// Checks the user in at the ping's bar with a photo taken there: gives the stamp. The user must be going (or have
     /// created the ping), the check-in window must be open, and a photo from the camera is required.
     /// </summary>
-    public async Task CheckInAsync(UserId user, PingId pingId, byte[] photo, CancellationToken ct = default)
+    public async Task CheckInAsync(UserId user, PingId pingId, byte[] photo, CancellationToken ct = default)   // photo = a picture or a short film
     {
         var now = clock.GetUtcNow();
         var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Pingen finns inte.");
