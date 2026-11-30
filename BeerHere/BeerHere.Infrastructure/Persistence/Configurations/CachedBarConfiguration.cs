@@ -17,6 +17,8 @@ internal sealed class CachedBarConfiguration : IEntityTypeConfiguration<CachedBa
         b.Property(x => x.Address).HasMaxLength(200);
         b.Property(x => x.OpeningHours).HasMaxLength(200);
         b.Property(x => x.Website).HasMaxLength(300);
+        b.Property(x => x.ImageUrl).HasMaxLength(500);
+        b.Property(x => x.ImageSourceUrl).HasMaxLength(500);
         b.HasIndex(x => x.TileKey);
         b.HasIndex(x => new { x.Latitude, x.Longitude });
     }

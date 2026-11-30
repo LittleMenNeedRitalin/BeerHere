@@ -130,7 +130,7 @@ public sealed class BarTileCache(
             {
                 ExternalId = b.ExternalId, TileKey = tile.Key, Name = b.Name, Kind = b.Kind, Address = b.Address,
                 Latitude = b.Position.Latitude, Longitude = b.Position.Longitude, BeerFocused = b.BeerFocused,
-                OpeningHours = b.OpeningHours, Website = b.Website,
+                OpeningHours = b.OpeningHours, Website = b.Website, ImageUrl = b.ImageUrl, ImageSourceUrl = b.ImageSourceUrl,
             }).ToList();
 
         // Drop rows with the same id stored under a neighbouring tile earlier.
@@ -168,6 +168,6 @@ public sealed class BarTileCache(
 
         return rows.Select(x => new BarInfo(
             x.ExternalId, x.Name, x.Kind, x.Address, new GeoPosition(x.Latitude, x.Longitude),
-            x.BeerFocused, x.OpeningHours, x.Website)).ToList();
+            x.BeerFocused, x.OpeningHours, x.Website, x.ImageUrl, x.ImageSourceUrl)).ToList();
     }
 }

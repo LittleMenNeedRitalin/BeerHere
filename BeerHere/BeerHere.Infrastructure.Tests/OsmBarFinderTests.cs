@@ -44,6 +44,60 @@ public class OsmBarFinderTests
             new MemoryCache(new MemoryCacheOptions()),
             Options.Create(new OsmOptions { OverpassUrls = [.. overpassUrls], HedgeDelay = TimeSpan.FromMilliseconds(50), AttemptTimeout = TimeSpan.FromSeconds(5) }));
 
+
+    [Fact]
+    public void Pictures_come_from_Wikimedia_Commons_or_https_image_links_only()
+    {
+        // a Commons file in the wikimedia_commons tag (spaces and special characters are handled)
+        var (url, source) = OsmBarFinder.PictureFrom("File:Pub Anchor, Södermalm.jpg", null);
+        Assert.Equal("https://commons.wikimedia.org/wiki/Special:FilePath/Pub_Anchor%2C_S%C3%B6dermalm.jpg?width=640", url);
+        Assert.Equal("https://commons.wikimedia.org/wiki/File:Pub_Anchor%2C_S%C3%B6dermalm.jpg", source);
+
+        // a Commons file page in the image tag
+        Assert.NotNull(OsmBarFinder.PictureFrom(null, "https://commons.wikimedia.org/wiki/File:Bar.jpg").ImageUrl);
+
+        // a direct https picture link
+        Assert.Equal("https://example.com/photos/bar.jpg", OsmBarFinder.PictureFrom(null, "https://example.com/photos/bar.jpg").ImageUrl);
+
+        // not accepted: categories, plain http, pages that are not pictures, nonsense
+        Assert.Null(OsmBarFinder.PictureFrom("Category:Pubs in Stockholm", null).ImageUrl);
+        Assert.Null(OsmBarFinder.PictureFrom(null, "http://example.com/bar.jpg").ImageUrl);
+        Assert.Null(OsmBarFinder.PictureFrom(null, "https://example.com/gallery").ImageUrl);
+        Assert.Null(OsmBarFinder.PictureFrom("File:../../etc/passwd", null).ImageUrl);
+        Assert.Null(OsmBarFinder.PictureFrom(null, null).ImageUrl);
+    }
+
+    [Fact]
+    public void A_Commons_category_gives_the_first_usable_picture_and_places_with_only_a_category_are_listed()
+    {
+        const string answer = """
+        {"query":{"pages":{
+          "111":{"title":"File:Map.svg","index":1,"imageinfo":[{"thumburl":"https://upload.wikimedia.org/x/Map.svg.png","descriptionurl":"https://commons.wikimedia.org/wiki/File:Map.svg","mime":"image/svg+xml"}]},
+          "222":{"title":"File:Pub.jpg","index":2,"imageinfo":[{"thumburl":"https://upload.wikimedia.org/thumb/Pub.jpg/640px-Pub.jpg","descriptionurl":"https://commons.wikimedia.org/wiki/File:Pub.jpg","mime":"image/jpeg"}]},
+          "333":{"title":"File:Other.jpg","index":3,"imageinfo":[{"thumburl":"https://upload.wikimedia.org/thumb/Other.jpg/640px-Other.jpg","descriptionurl":"https://commons.wikimedia.org/wiki/File:Other.jpg","mime":"image/jpeg"}]}
+        }}}
+        """;
+        var picture = OsmBarFinder.PictureFromCommonsApi(answer);
+        Assert.Equal("https://upload.wikimedia.org/thumb/Pub.jpg/640px-Pub.jpg", picture!.Value.ImageUrl);   // the SVG is skipped
+        Assert.Equal("https://commons.wikimedia.org/wiki/File:Pub.jpg", picture.Value.SourceUrl);
+
+        // addresses outside Wikimedia are never used, and an empty answer gives nothing
+        Assert.Null(OsmBarFinder.PictureFromCommonsApi("""{"query":{"pages":{"1":{"index":1,"imageinfo":[{"thumburl":"https://evil.example/a.jpg","descriptionurl":"https://evil.example/p","mime":"image/jpeg"}]}}}}"""));
+        Assert.Null(OsmBarFinder.PictureFromCommonsApi("{}"));
+
+        const string overpass = """
+        {"elements":[
+          {"type":"node","id":1,"lat":59.31,"lon":18.07,"tags":{"amenity":"pub","name":"Anchor","wikimedia_commons":"Category:Pub Anchor"}},
+          {"type":"node","id":2,"lat":59.31,"lon":18.07,"tags":{"amenity":"pub","name":"Direct","wikimedia_commons":"File:Direct.jpg"}},
+          {"type":"node","id":3,"lat":59.31,"lon":18.07,"tags":{"amenity":"pub","name":"Plain"}}
+        ]}
+        """;
+        var bars = OsmBarFinder.ParseBarsCore(overpass, out var categories);
+        Assert.Equal("Category:Pub Anchor", Assert.Single(categories).Value);
+        Assert.Equal("osm:node/1", categories.Keys.Single());
+        Assert.NotNull(bars.Single(b => b.Name == "Direct").ImageUrl);
+        Assert.Null(bars.Single(b => b.Name == "Plain").ImageUrl);
+    }
     [Fact]
     public void ParseBars_classifies_and_filters()
     {

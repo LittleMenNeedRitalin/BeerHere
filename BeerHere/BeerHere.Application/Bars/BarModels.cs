@@ -12,7 +12,10 @@ public sealed record BarInfo(
     GeoPosition Position,
     bool BeerFocused,
     string? OpeningHours,
-    string? Website);
+    string? Website,
+    /// <summary>A picture of the place from OpenStreetMap / Wikimedia Commons (hotlinked, with the source page to credit).</summary>
+    string? ImageUrl = null,
+    string? ImageSourceUrl = null);
 
 public sealed record BarSearchOptions(bool BeerFocusedOnly = false, int Limit = 100);
 

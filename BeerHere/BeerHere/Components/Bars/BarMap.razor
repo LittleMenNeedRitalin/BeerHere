@@ -73,6 +73,13 @@
         <section class="sheet" aria-label="@bar.Name">
             <button type="button" class="sheet__close" @onclick="CloseSheetAsync" aria-label="Stäng">✕</button>
             <div class="sheet__grab" aria-hidden="true"></div>
+            @if (bar.ImageUrl is { } photo)
+            {
+                <figure class="sheet__photo">
+                    <img src="@photo" alt="Bild av @bar.Name" referrerpolicy="no-referrer" loading="lazy" onerror="this.closest('figure').style.display='none'" />
+                    <figcaption><a href="@bar.ImageSourceUrl" target="_blank" rel="noopener noreferrer">Foto: OpenStreetMap / Wikimedia Commons</a></figcaption>
+                </figure>
+            }
             <h2 class="sheet__title">@bar.Name</h2>
             <div class="sheet__meta">
                 <span class="chip">@KindIcon(bar.Kind) @KindLabel(bar.Kind)</span>

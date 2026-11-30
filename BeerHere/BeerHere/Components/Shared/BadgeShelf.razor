@@ -66,7 +66,7 @@ else if (data is not null)
 
         var collected = data.Collection.Count(c => c.Collected);
         var pct = data.Collection.Count == 0 ? 0 : Math.Max(collected > 0 ? 2 : 0, collected * 100 / data.Collection.Count);
-        var shown = showAllStamps ? data.Collection : data.Collection.Take(18).ToList();
+        var shown = showAllStamps ? data.Collection : data.Collection.Take(12).ToList();
     <section class="card collection">
         <div class="sect" style="margin:0">
             <span>🍻 @data.CollectionName</span>
@@ -81,13 +81,17 @@ else if (data is not null)
         <div class="stamps2">
             @foreach (var bar in shown)
             {
-                <div class="stamp2 @(bar.Collected ? "stamp2--on" : "")" title="@bar.Name">
-                    <span>@Icon(bar.Kind)</span>
-                    @if (bar.Visits > 1) { <em>×@bar.Visits</em> }
+                <div class="stamp2 @(bar.Collected ? "stamp2--on" : "")" title="@TileTitle(bar)">
+                    <span class="stamp2__box">
+                        @if (bar.ImageUrl is { } pic) { <img class="stamp2__pic" src="@pic" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.style.display='none'" /> }
+                        else { <span>@Icon(bar.Kind)</span> }
+                        @if (bar.Visits > 1) { <em>×@bar.Visits</em> }
+                    </span>
+                    <span class="stamp2__name">@bar.Name</span>
                 </div>
             }
         </div>
-        @if (data.Collection.Count > 18)
+        @if (data.Collection.Count > 12)
         {
             <button type="button" class="linkbtn small" @onclick="() => showAllStamps = !showAllStamps">@(showAllStamps ? "Visa färre" : $"Visa alla {data.Collection.Count}")</button>
         }
@@ -142,6 +146,8 @@ else if (data is not null)
             error = ex.Message;
         }
     }
+
+    private static string TileTitle(CollectionBar bar) => bar.Collected ? bar.Name : bar.Name + " (inte samlad än)";
 
     private static string Icon(BarKind kind) => kind switch
     {

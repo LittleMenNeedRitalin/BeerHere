@@ -37,7 +37,8 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
     public async Task<IReadOnlyList<BarInfo>> DownloadBoundsAsync(GeoBounds bounds, int limit, CancellationToken ct = default)
     {
         var scope = $"({Inv2(bounds.South)},{Inv2(bounds.West)},{Inv2(bounds.North)},{Inv2(bounds.East)})";
-        return ParseBars(await PostOverpassAsync(BuildQuery(scope, null, limit), ct));
+        var bars = ParseBarsCore(await PostOverpassAsync(BuildQuery(scope, null, limit), ct), out var categories);
+        return categories.Count == 0 ? bars : await AttachCommonsPicturesAsync(bars, categories, ct);
     }
 
     public Task<IReadOnlyList<BarInfo>> SearchInBoundsAsync(GeoBounds bounds, BarSearchOptions searchOptions, CancellationToken ct = default)
@@ -153,8 +154,12 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
         return body;
     }
 
-    internal static IReadOnlyList<BarInfo> ParseBars(string json)
+    internal static IReadOnlyList<BarInfo> ParseBars(string json) => ParseBarsCore(json, out _);
+
+    /// <summary>Also returns, per place, the Commons category it points to when it has no picture of its own.</summary>
+    internal static IReadOnlyList<BarInfo> ParseBarsCore(string json, out Dictionary<string, string> categories)
     {
+        categories = [];
         using var doc = JsonDocument.Parse(json);
         if (!doc.RootElement.TryGetProperty("elements", out var elements)) return [];
 
@@ -184,8 +189,13 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
                 || Tag("brewery") is not null
                 || (amenity == "restaurant" && BeerName().IsMatch(name));
 
+            var commons = Tag("wikimedia_commons");
+            var picture = PictureFrom(commons, Tag("image"));
+
             var type = el.GetProperty("type").GetString();
             var id = el.GetProperty("id").GetInt64();
+            if (picture.ImageUrl is null && commons is { } category && category.StartsWith("Category:", StringComparison.OrdinalIgnoreCase) && category.Length <= 200)
+                categories[$"osm:{type}/{id}"] = category;
 
             bars.Add(new BarInfo(
                 ExternalId: $"osm:{type}/{id}",
@@ -195,7 +205,9 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
                 Position: position,
                 BeerFocused: beerFocused,
                 OpeningHours: Truncate(Tag("opening_hours"), 200),
-                Website: SafeWebsite(Tag("website") ?? Tag("contact:website"))));
+                Website: SafeWebsite(Tag("website") ?? Tag("contact:website")),
+                ImageUrl: picture.ImageUrl,
+                ImageSourceUrl: picture.SourceUrl));
         }
         return bars;
     }
@@ -220,6 +232,100 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
         var city = tag("addr:city");
         var line = string.Join(' ', new[] { street, number }.Where(s => !string.IsNullOrWhiteSpace(s)));
         return string.Join(", ", new[] { line, city }.Where(s => !string.IsNullOrWhiteSpace(s))) is { Length: > 0 } a ? a : null;
+    }
+
+    // ---- Pictures ----
+
+    /// <summary>
+    /// A picture of the place, if OpenStreetMap has one. Two sources are used, both free to show with credit:
+    /// a Wikimedia Commons file (wikimedia_commons=File:...), or an https image link in the image tag.
+    /// Categories and other pages are ignored. Returns the image to show and the page to credit.
+    /// </summary>
+    internal static (string? ImageUrl, string? SourceUrl) PictureFrom(string? commons, string? image)
+    {
+        // A Commons file: "File:Some name.jpg" (the image tag sometimes holds one too)
+        foreach (var candidate in new[] { commons, image })
+        {
+            var file = CommonsFile(candidate);
+            if (file is not null)
+            {
+                var encoded = Uri.EscapeDataString(file.Replace(' ', '_'));
+                return ($"https://commons.wikimedia.org/wiki/Special:FilePath/{encoded}?width=640",
+                        $"https://commons.wikimedia.org/wiki/File:{encoded}");
+            }
+        }
+
+        // A direct link to a picture file, over https only
+        if (Uri.TryCreate(image, UriKind.Absolute, out var u) && u.Scheme == "https" && u.AbsoluteUri.Length <= 400)
+        {
+            var path = u.AbsolutePath.ToLowerInvariant();
+            if (path.EndsWith(".jpg") || path.EndsWith(".jpeg") || path.EndsWith(".png") || path.EndsWith(".webp"))
+                return (u.AbsoluteUri, u.AbsoluteUri);
+        }
+        return (null, null);
+    }
+
+    private static string? CommonsFile(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        value = value.Trim();
+        const string page = "https://commons.wikimedia.org/wiki/File:";
+        if (value.StartsWith(page, StringComparison.OrdinalIgnoreCase)) value = "File:" + Uri.UnescapeDataString(value[page.Length..]);
+        if (!value.StartsWith("File:", StringComparison.OrdinalIgnoreCase)) return null;
+        var name = value[5..].Trim();
+        return name.Length is > 0 and <= 250 && !name.Contains('/') && !name.Contains('?') ? name : null;
+    }
+
+    // ---- Wikimedia Commons categories ----
+    // Most places in OpenStreetMap point to a Commons *category* (wikimedia_commons=Category:...), not to one file.
+    // For those, the first picture in the category is looked up once when the map data is downloaded, and then cached with the place.
+
+    private const int MaxCommonsLookups = 60;
+
+    private async Task<IReadOnlyList<BarInfo>> AttachCommonsPicturesAsync(IReadOnlyList<BarInfo> bars, Dictionary<string, string> categories, CancellationToken ct)
+    {
+        var found = new Dictionary<string, (string ImageUrl, string SourceUrl)?>();
+        foreach (var category in categories.Values.Distinct().Take(MaxCommonsLookups))
+        {
+            try
+            {
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                cts.CancelAfter(TimeSpan.FromSeconds(8));
+                var url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=categorymembers&gcmtype=file&gcmlimit=6"
+                          + "&gcmtitle=" + Uri.EscapeDataString(category) + "&prop=imageinfo&iiprop=url|mime&iiurlwidth=640";
+                found[category] = PictureFromCommonsApi(await http.GetStringAsync(url, cts.Token));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+            {
+                found[category] = null;   // no picture this time; the place still works without one
+            }
+        }
+
+        return bars.Select(b =>
+            categories.TryGetValue(b.ExternalId, out var c) && found.GetValueOrDefault(c) is { } pic
+                ? b with { ImageUrl = pic.ImageUrl, ImageSourceUrl = pic.SourceUrl }
+                : b).ToList();
+    }
+
+    /// <summary>The first JPEG or PNG in a Commons category answer, as (picture to show, page to credit). Null if there is none.</summary>
+    internal static (string ImageUrl, string SourceUrl)? PictureFromCommonsApi(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("query", out var query) || !query.TryGetProperty("pages", out var pages)) return null;
+
+        foreach (var page in pages.EnumerateObject().OrderBy(p => p.Value.TryGetProperty("index", out var i) ? i.GetInt32() : int.MaxValue))
+        {
+            if (!page.Value.TryGetProperty("imageinfo", out var infos) || infos.GetArrayLength() == 0) continue;
+            var info = infos[0];
+            var mime = info.TryGetProperty("mime", out var m) ? m.GetString() : null;
+            var thumb = info.TryGetProperty("thumburl", out var t) ? t.GetString() : null;
+            var source = info.TryGetProperty("descriptionurl", out var d) ? d.GetString() : null;
+            if (mime is not ("image/jpeg" or "image/png") || thumb is null || source is null) continue;
+            if (!thumb.StartsWith("https://upload.wikimedia.org/", StringComparison.Ordinal)
+                || !source.StartsWith("https://commons.wikimedia.org/", StringComparison.Ordinal)) continue;
+            return (thumb, source);
+        }
+        return null;
     }
 
     // Only allow http(s) links; the value is shown as a link in the UI.

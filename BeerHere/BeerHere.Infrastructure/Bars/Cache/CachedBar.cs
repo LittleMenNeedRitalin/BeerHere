@@ -15,6 +15,8 @@ public sealed class CachedBar
     public bool BeerFocused { get; set; }
     public string? OpeningHours { get; set; }
     public string? Website { get; set; }
+    public string? ImageUrl { get; set; }
+    public string? ImageSourceUrl { get; set; }
 }
 
 /// <summary>Marks a map tile as downloaded, and when.</summary>

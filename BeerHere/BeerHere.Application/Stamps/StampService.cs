@@ -18,7 +18,7 @@ public sealed record CheckInPhoto(Guid StampId, string Name, bool Mine, bool IsV
 public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn,
     IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null);
 
-public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int Visits)
+public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int Visits, string? ImageUrl = null, string? ImageSourceUrl = null)
 {
     public bool Collected => Visits > 0;
 }
@@ -194,7 +194,7 @@ public sealed class StampService(
         var area = await SafeAreaBarsAsync(ct);
 
         var collection = area.Select(b => new CollectionBar(b.ExternalId, b.Name, b.Kind,
-                visits.TryGetValue(b.ExternalId, out var v) ? v.Count : 0))
+                visits.TryGetValue(b.ExternalId, out var v) ? v.Count : 0, b.ImageUrl, b.ImageSourceUrl))
             .OrderByDescending(b => b.Collected).ThenBy(b => b.Name).ToList();
         var inCollection = area.Select(b => b.ExternalId).ToHashSet();
         var others = visits.Where(kv => !inCollection.Contains(kv.Key))

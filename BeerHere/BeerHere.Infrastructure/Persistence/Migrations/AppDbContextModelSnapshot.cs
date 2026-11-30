@@ -520,6 +520,14 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<bool>("BeerFocused")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("ImageSourceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(20)
