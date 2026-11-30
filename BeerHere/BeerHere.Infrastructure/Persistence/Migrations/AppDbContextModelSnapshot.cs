@@ -36,6 +36,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Day")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PingId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("StampedAt")
                         .HasColumnType("INTEGER");
 
@@ -48,6 +51,38 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("BarStamps", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Badges.StampPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<Guid>("PingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PingId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("StampPhotos", (string)null);
                 });
 
             modelBuilder.Entity("BeerHere.Domain.Chat.ChatMessage", b =>

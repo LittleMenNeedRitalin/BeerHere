@@ -100,7 +100,7 @@ app.Use(async (context, next) =>
     headers["X-Content-Type-Options"] = "nosniff";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
     headers["X-Frame-Options"] = "DENY";
-    headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)";
+    headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=(self)";   // the camera is used for check-in photos
     await next();
 });
 

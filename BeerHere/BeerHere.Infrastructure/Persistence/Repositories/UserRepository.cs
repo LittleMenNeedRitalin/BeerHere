@@ -81,6 +81,9 @@ internal sealed class BarStampRepository(AppDbContext db) : IBarStampRepository
     public Task<bool> ExistsAsync(UserId user, string barId, DateOnly day, CancellationToken ct = default) =>
         db.BarStamps.AnyAsync(s => s.UserId == user && s.BarId == barId && s.Day == day, ct);
 
+    public async Task<IReadOnlyList<BarStamp>> ListForPingAsync(Guid pingId, CancellationToken ct = default) =>
+        await db.BarStamps.AsNoTracking().Where(s => s.PingId == pingId).ToListAsync(ct);
+
     public async Task AddAsync(BarStamp stamp, CancellationToken ct = default) =>
         await db.BarStamps.AddAsync(stamp, ct);
 }
@@ -117,4 +120,13 @@ internal sealed class ChatRepository(AppDbContext db) : IChatRepository
 
     public async Task AddAsync(ChatMessage message, CancellationToken ct = default) =>
         await db.ChatMessages.AddAsync(message, ct);
+}
+
+internal sealed class StampPhotoRepository(AppDbContext db) : IStampPhotoRepository
+{
+    public Task<StampPhoto?> GetAsync(Guid stampId, CancellationToken ct = default) =>
+        db.StampPhotos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == stampId, ct);
+
+    public async Task AddAsync(StampPhoto photo, CancellationToken ct = default) =>
+        await db.StampPhotos.AddAsync(photo, ct);
 }

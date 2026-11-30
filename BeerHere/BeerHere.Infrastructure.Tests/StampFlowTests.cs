@@ -27,8 +27,11 @@ public class StampFlowTests : IAsyncLifetime
 
     private Task Prompts() => _app.RunAsync(sp => sp.GetRequiredService<StampService>().SendCheckInPromptsAsync(_app.Clock.GetUtcNow()));
 
-    private Task CheckIn(Domain.Users.UserId user, PingId ping) =>
-        _app.RunAsync(sp => sp.GetRequiredService<StampService>().CheckInAsync(user, ping));
+    /// <summary>A tiny stand-in for a camera photo: it only has to look like a JPEG.</summary>
+    private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9];
+
+    private Task CheckIn(Domain.Users.UserId user, PingId ping, byte[]? photo = null) =>
+        _app.RunAsync(sp => sp.GetRequiredService<StampService>().CheckInAsync(user, ping, photo ?? Jpeg));
 
     private Task<IReadOnlyList<BarStamp>> StampsOf(Domain.Users.UserId user) =>
         _app.RunAsync(sp => sp.GetRequiredService<IBarStampRepository>().ListForUserAsync(user));
@@ -89,6 +92,41 @@ public class StampFlowTests : IAsyncLifetime
         await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping));    // too late
     }
 
+
+    [Fact]
+    public async Task A_camera_photo_is_required_and_must_be_a_jpeg()
+    {
+        var (_, bosse, ping) = await AnnaAndBosseGoingAsync();
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping, []));                                  // no photo
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping, "not an image"u8.ToArray()));          // not a JPEG
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping, new byte[StampPhoto.MaxBytes + 1]));   // far too big
+        Assert.Empty(await StampsOf(bosse));
+
+        await CheckIn(bosse, ping);
+        Assert.Single(await StampsOf(bosse));
+    }
+
+    [Fact]
+    public async Task The_photo_is_seen_by_the_people_at_the_ping_and_nobody_else()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        var cia = await _app.AddUserAsync("Cia");
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await CheckIn(bosse, ping);
+
+        var stampId = (await StampsOf(bosse)).Single().Id;
+        Task<StampPhoto?> Photo(Domain.Users.UserId viewer) => _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetPhotoAsync(viewer, stampId));
+
+        Assert.NotNull(await Photo(bosse));    // the one who took it
+        Assert.NotNull(await Photo(anna));     // someone else at the same ping
+        Assert.Null(await Photo(cia));         // a stranger to that evening
+
+        // the check-in list shows the evening's photos to the participants
+        var option = Assert.Single(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetCheckInsAsync(anna)));
+        Assert.Contains(option.Photos!, p => p.StampId == stampId && p.Name == "Bosse");
+    }
     [Fact]
     public async Task Nobody_checks_in_at_a_bar_alone()
     {

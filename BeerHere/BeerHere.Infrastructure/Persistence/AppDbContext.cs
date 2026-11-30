@@ -25,6 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<User> DomainUsers => Set<User>();
     public DbSet<BarStamp> BarStamps => Set<BarStamp>();
+    public DbSet<StampPhoto> StampPhotos => Set<StampPhoto>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<InviteRedemption> InviteRedemptions => Set<InviteRedemption>();
     public DbSet<Friendship> Friendships => Set<Friendship>();

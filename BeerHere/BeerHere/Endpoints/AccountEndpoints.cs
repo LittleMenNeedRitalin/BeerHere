@@ -68,6 +68,19 @@ public static class AccountEndpoints
             http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
             return Results.File(avatar.Data, avatar.ContentType);
         }).RequireAuthorization();
+
+        // Check-in photos. Only people who were at that ping (and the one who took it) may see one; never cached in shared caches.
+        app.MapGet("/stamp-photos/{id:guid}", async (Guid id, ClaimsPrincipal user, BeerHere.Application.Stamps.StampService stamps, HttpContext http) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            var photo = await stamps.GetPhotoAsync(new UserId(me), id);
+            if (photo is null) return Results.NotFound();
+
+            http.Response.Headers.CacheControl = "private, max-age=86400";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            return Results.File(photo.Data, photo.ContentType);
+        }).RequireAuthorization();
     }
 
     /// <summary>Only paths on this site, never another address (prevents open redirects).</summary>

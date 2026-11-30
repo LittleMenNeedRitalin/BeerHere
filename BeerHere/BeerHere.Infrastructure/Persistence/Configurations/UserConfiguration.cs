@@ -67,3 +67,16 @@ internal sealed class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMe
         b.HasIndex(m => new { m.RecipientId, m.ReadAt });
     }
 }
+
+internal sealed class StampPhotoConfiguration : IEntityTypeConfiguration<StampPhoto>
+{
+    public void Configure(EntityTypeBuilder<StampPhoto> b)
+    {
+        b.ToTable("StampPhotos");
+        b.HasKey(p => p.Id);
+        b.Property(p => p.Id).ValueGeneratedNever();
+        b.Property(p => p.ContentType).HasMaxLength(30).IsRequired();
+        b.HasIndex(p => p.PingId);
+        b.HasIndex(p => p.UserId);
+    }
+}

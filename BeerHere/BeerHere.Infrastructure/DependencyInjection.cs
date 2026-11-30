@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IInviteRedemptionRepository, InviteRedemptionRepository>();
         services.AddScoped<IAvatarRepository, AvatarRepository>();
         services.AddScoped<IBarStampRepository, BarStampRepository>();
+        services.AddScoped<IStampPhotoRepository, StampPhotoRepository>();
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddHostedService<StampAwardService>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();

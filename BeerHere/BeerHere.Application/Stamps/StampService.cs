@@ -12,7 +12,11 @@ using BeerHere.Domain.Users;
 namespace BeerHere.Application.Stamps;
 
 /// <summary>A ping the user can check in at right now.</summary>
-public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn, IReadOnlyList<Guid>? ParticipantIds = null);
+/// <summary>One check-in photo of the evening: whose it is and the stamp id used in the image address.</summary>
+public sealed record CheckInPhoto(Guid StampId, string Name, bool Mine);
+
+public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn,
+    IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null);
 
 public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int Visits)
 {
@@ -43,6 +47,7 @@ public sealed class StampService(
     IUserRepository users,
     IPingRepository pings,
     IBarStampRepository stamps,
+    IStampPhotoRepository photos,
     IInviteRedemptionRepository redemptions,
     IFriendshipRepository friendships,
     ISafetyRepository safety,
@@ -73,7 +78,7 @@ public sealed class StampService(
         }
     }
 
-    /// <summary>The pings the user can check in at right now (and whether they already have).</summary>
+    /// <summary>The pings the user can check in at right now (and whether they already have), with the evening's photos.</summary>
     public async Task<IReadOnlyList<CheckInOption>> GetCheckInsAsync(UserId user, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
@@ -82,16 +87,23 @@ public sealed class StampService(
         {
             if (!ping.IsCheckInOpen(now) || ping.Participants().Count < 2) continue;
             var done = await stamps.ExistsAsync(user, ping.Venue.ExternalId!, DayOf(ping), ct);
-            options.Add(new CheckInOption(ping.Id, ping.Venue.Name, ping.Venue.Address, ping.StartsAt, done, ping.Participants().Select(p => p.Value).ToList()));
+
+            // the photos taken at this ping, by the people who were there (only participants can see this list)
+            var stampsHere = await stamps.ListForPingAsync(ping.Id.Value, ct);
+            var names = (await users.GetManyAsync(stampsHere.Select(s => s.UserId).Distinct().ToList(), ct)).ToDictionary(u => u.Id, u => u.DisplayName);
+            var shots = stampsHere.Select(s => new CheckInPhoto(s.Id, names.GetValueOrDefault(s.UserId, "Okänd"), s.UserId == user)).ToList();
+
+            options.Add(new CheckInOption(ping.Id, ping.Venue.Name, ping.Venue.Address, ping.StartsAt, done,
+                ping.Participants().Select(p => p.Value).ToList(), shots));
         }
         return options;
     }
 
     /// <summary>
-    /// Checks the user in at the ping's bar: gives the stamp. The user must be going (or have created the ping),
-    /// and the check-in window must be open. One tap is enough, no position is needed.
+    /// Checks the user in at the ping's bar with a photo taken there: gives the stamp. The user must be going (or have
+    /// created the ping), the check-in window must be open, and a photo from the camera is required.
     /// </summary>
-    public async Task CheckInAsync(UserId user, PingId pingId, CancellationToken ct = default)
+    public async Task CheckInAsync(UserId user, PingId pingId, byte[] photo, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
         var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Pingen finns inte.");
@@ -99,25 +111,43 @@ public sealed class StampService(
         if (!ping.IsCheckInOpen(now)) throw new DomainException("Det går inte att checka in på den här pingen just nu.");
         if (ping.Participants().Count < 2) throw new DomainException("Ni måste vara minst två för att checka in.");
 
-        if (!await StampAsync(user, ping.Venue.ExternalId!, ping.Venue.Name, DayOf(ping), now, ct))
-            throw new DomainException("Du har redan checkat in här idag.");
+        var stamp = await StampAsync(user, ping.Venue.ExternalId!, ping.Venue.Name, DayOf(ping), now, ping.Id.Value, photo, ct);
+        if (stamp is null) throw new DomainException("Du har redan checkat in här idag.");
+    }
+
+    /// <summary>
+    /// The photo behind a stamp, for the person who took it and for the others who were at the same ping. Null if there is none
+    /// or the viewer may not see it.
+    /// </summary>
+    public async Task<StampPhoto?> GetPhotoAsync(UserId viewer, Guid stampId, CancellationToken ct = default)
+    {
+        var photo = await photos.GetAsync(stampId, ct);
+        if (photo is null) return null;
+        if (photo.UserId == viewer) return photo;
+
+        var ping = await pings.GetAsync(new PingId(photo.PingId), ct);
+        return ping is not null && ping.IsParticipant(viewer) && !await safety.IsBlockedEitherWayAsync(viewer, photo.UserId, ct) ? photo : null;
     }
 
     private static DateOnly DayOf(Ping ping) => DateOnly.FromDateTime(ping.StartsAt.UtcDateTime);
 
-    private async Task<bool> StampAsync(UserId user, string barId, string barName, DateOnly day, DateTimeOffset now, CancellationToken ct)
+    private async Task<BarStamp?> StampAsync(UserId user, string barId, string barName, DateOnly day, DateTimeOffset now, Guid pingId, byte[] photo, CancellationToken ct)
     {
-        if (await stamps.ExistsAsync(user, barId, day, ct)) return false;
+        if (await stamps.ExistsAsync(user, barId, day, ct)) return null;
         var account = await users.GetAsync(user, ct);
-        if (account is null) return false;
+        if (account is null) return null;
+
+        var stamp = BarStamp.Create(user, barId, barName, day, now, pingId);
+        var picture = StampPhoto.Create(stamp.Id, user, pingId, photo, now);   // checks the photo before anything is saved
 
         var before = await StatsAsync(user, ct);
-        await stamps.AddAsync(BarStamp.Create(user, barId, barName, day, now), ct);
+        await stamps.AddAsync(stamp, ct);
+        await photos.AddAsync(picture, ct);
         await unitOfWork.SaveChangesAsync(ct);
         var after = await StatsAsync(user, ct);
 
         await AnnounceAsync(user, barName, day, before, after, ct);
-        return true;
+        return stamp;
     }
 
     private async Task AnnounceAsync(UserId user, string barName, DateOnly day, CollectorStats before, CollectorStats after, CancellationToken ct)

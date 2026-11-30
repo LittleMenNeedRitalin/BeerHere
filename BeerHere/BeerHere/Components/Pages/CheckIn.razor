@@ -1,5 +1,6 @@
 @page "/checkin"
 @attribute [Authorize]
+@implements IAsyncDisposable
 @using BeerHere.Application.Stamps
 @using BeerHere.Domain.Pings
 @using BeerHere.Domain.SharedKernel
@@ -12,7 +13,7 @@
 
 <div class="page-head">
     <h1>Checka in 📍</h1>
-    <p>Tryck för att checka in och samla stämpeln.</p>
+    <p>Ta en bild på baren, till exempel skylten eller namnet, för att samla stämpeln.</p>
 </div>
 
 @if (message is not null)
@@ -29,7 +30,7 @@ else if (options.Count == 0)
     <div class="empty">
         <span class="empty__icon">🍻</span>
         Inget att checka in på just nu.
-        <p class="muted small" style="margin-top:.6rem">Du får en notis när en ping du är med på börjar, och kan checka in från @Ping.CheckInBefore.TotalMinutes minuter före starten till @Ping.CheckInAfter.TotalHours timmar efter. Ni måste vara minst två.</p>
+        <p class="muted small" style="margin-top:.6rem">Du får en notis när en ping du är med på börjar, och kan checka in från @Ping.CheckInBefore.TotalMinutes minuter före starten till @Ping.CheckInAfter.TotalHours timmar efter. Ni måste vara minst två, och du måste ta en bild med kameran.</p>
     </div>
 }
 else
@@ -40,20 +41,46 @@ else
             <h2>@o.VenueName</h2>
             @if (o.Address is not null) { <div class="muted small">📍 @o.Address</div> }
             <div class="muted small">Pingen startar @AppTime.ToLocal(o.StartsAt).ToString("HH:mm")</div>
+
             @if (o.CheckedIn)
             {
                 <p class="success" style="margin-top:.7rem">✓ Du har checkat in här.</p>
             }
+            else if (shooting == o.PingId)
+            {
+                <div class="camera">
+                    <video id="cam" class="camera__video" autoplay playsinline muted></video>
+                    <div class="camera__acts">
+                        <button type="button" class="sheet__send" disabled="@busy" @onclick="() => TakeAsync(o.PingId)">📸 Ta bild och checka in</button>
+                        <button type="button" class="secondary" disabled="@busy" @onclick="StopCameraAsync">Avbryt</button>
+                    </div>
+                    <p class="muted small">Rikta kameran mot skylten, namnet eller något annat som visar var du är.</p>
+                </div>
+            }
             else
             {
-                <button class="sheet__send" style="margin-top:.7rem" disabled="@busy" @onclick="() => CheckInAsync(o.PingId)">📍 Checka in</button>
+                <button class="sheet__send" style="margin-top:.7rem" disabled="@busy" @onclick="() => OpenCameraAsync(o.PingId)">📸 Ta bild och checka in</button>
+            }
+
+            @if (o.Photos is { Count: > 0 } shots)
+            {
+                <div class="group">Kvällens bilder</div>
+                <div class="shots">
+                    @foreach (var p in shots)
+                    {
+                        <figure class="shot">
+                            <img src="/stamp-photos/@p.StampId" alt="Bild från @o.VenueName av @p.Name" loading="lazy" />
+                            <figcaption>@(p.Mine ? "Du" : p.Name)</figcaption>
+                        </figure>
+                    }
+                </div>
             }
         </section>
     }
 }
 
 @code {
-    /// <summary>Set by the notification link: tapping the notification checks the user in at once.</summary>
+    /// <summary>Set by the notification link: opens the camera for that ping straight away.</summary>
     [SupplyParameterFromQuery(Name = "ping")] public Guid? PingToCheckIn { get; set; }
 
     private IReadOnlyList<CheckInOption>? options;
@@ -61,6 +88,8 @@ else
     private bool isError;
     private bool busy;
     private bool autoDone;
+    private PingId? shooting;
+    private IJSObjectReference? camera;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -69,7 +98,7 @@ else
         // Only once the live connection exists (not while the page is pre-rendered on the server).
         if (!firstRender || autoDone || PingToCheckIn is not { } id) return;
         autoDone = true;
-        await CheckInAsync(new PingId(id));
+        await OpenCameraAsync(new PingId(id));
         StateHasChanged();
     }
 
@@ -79,14 +108,44 @@ else
         options = await Run.UseAsync<StampService, IReadOnlyList<CheckInOption>>(s => s.GetCheckInsAsync(me));
     }
 
-    private async Task CheckInAsync(PingId pingId)
+    private async Task OpenCameraAsync(PingId pingId)
+    {
+        message = null;
+        shooting = pingId;
+        StateHasChanged();
+        await Task.Yield();   // let the video element appear before the camera is attached to it
+
+        camera ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/camera.js");
+        var started = await camera.InvokeAsync<CameraResult>("start", "cam");
+        if (!started.Ok)
+        {
+            shooting = null;
+            isError = true;
+            message = started.Reason == "denied"
+                ? "Du behöver tillåta kameran i webbläsaren för att checka in. Öppna webbplatsens inställningar och tillåt kameran."
+                : "Kameran gick inte att starta. Du behöver en kamera för att checka in.";
+        }
+    }
+
+    private async Task StopCameraAsync()
+    {
+        shooting = null;
+        if (camera is not null) await camera.InvokeVoidAsync("stop");
+    }
+
+    private async Task TakeAsync(PingId pingId)
     {
         busy = true;
         message = null;
         try
         {
+            var base64 = camera is null ? null : await camera.InvokeAsync<string?>("capture", "cam");
+            if (string.IsNullOrEmpty(base64)) throw new DomainException("Kameran är inte redo än. Vänta en sekund och försök igen.");
+
             var me = await CurrentUser.RequireIdAsync();
-            await Run.UseAsync<StampService>(s => s.CheckInAsync(me, pingId));
+            var photo = Convert.FromBase64String(base64);
+            await Run.UseAsync<StampService>(s => s.CheckInAsync(me, pingId, photo));
+            await StopCameraAsync();
             message = "Incheckad! Stämpeln ligger i din samling. 🍺";
             isError = false;
             await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4, count = 70 });
@@ -98,5 +157,20 @@ else
         }
         finally { busy = false; }
         await LoadAsync();
+    }
+
+    private sealed record CameraResult(bool Ok, string? Reason);
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (camera is not null)
+            {
+                await camera.InvokeVoidAsync("stop");
+                await camera.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
     }
 }
