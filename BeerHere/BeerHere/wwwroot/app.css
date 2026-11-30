@@ -1644,3 +1644,8 @@ input[type=date]::-webkit-datetime-edit, input[type=datetime-local]::-webkit-dat
 .badge-tile__bar > span { display: block; height: 100%; background: var(--brand-500); border-radius: inherit; }
 .badge-tile__done { font-size: .75rem; font-weight: 800; color: var(--brand-600); }
 .checkin-banner { display: block; font-weight: 800; text-decoration: none; margin-bottom: 1rem; border-color: var(--brand-500); box-shadow: var(--ring); }
+
+.invite__progress { margin: .9rem 0 .4rem; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--bg-sunken); }
+.invite__progress-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.invite__progress .levelbar { margin: .55rem 0 .3rem; }
+.invite__progress p { margin: 0; }

@@ -85,18 +85,6 @@ else
         </div>
     </section>
 
-    <section class="card">
-        <div class="card__title"><h2>🎁 Gratis öl</h2></div>
-        <p class="muted">Bjud in @InviteRedemption.InvitesPerFreeBeer vänner med din länk så bjuder @profile.FreeBeerGiver på en öl.</p>
-        <p><strong>@profile.InviteProgress av @InviteRedemption.InvitesPerFreeBeer</strong> inbjudna till nästa öl
-            @for (var i = 0; i < InviteRedemption.InvitesPerFreeBeer; i++) { <span>@(i < profile.InviteProgress ? "🍺" : "⚪")</span> }
-        </p>
-        @if (profile.FreeBeersEarned > 0)
-        {
-            <p class="success">Du har förtjänat @profile.FreeBeersEarned gratis öl hittills. Visa notisen för @profile.FreeBeerGiver när ni ses.</p>
-        }
-    </section>
-
     <BadgeShelf Target="me!.Value" />
 
     <InviteCard />

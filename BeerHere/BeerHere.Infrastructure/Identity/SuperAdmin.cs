@@ -36,14 +36,20 @@ internal sealed class SuperAdminSeeder(
             var identity = await userManager.FindByEmailAsync(options.Value.Email.Trim());
             if (identity is null) return;
 
-            // A password account's e-mail is not verified, so only a provider login (Google) proves it is the owner.
-            if ((await userManager.GetLoginsAsync(identity)).Count == 0)
+            // The e-mail address is unique, so an existing account with it belongs to its owner. A password account's
+            // address is not verified though, so after the first super admin exists, only an account that signs in
+            // through a provider (Google, which has verified the address) can be promoted.
+            var id = new UserId(identity.Id);
+            var hasProviderLogin = (await userManager.GetLoginsAsync(identity)).Count > 0;
+            var otherSuperAdminExists = await db.DomainUsers.AnyAsync(u => u.IsSuperAdmin && u.Id != id, ct);
+            if (!hasProviderLogin && otherSuperAdminExists)
             {
-                logger.LogWarning("The super admin account has no verified provider login; not promoting it.");
+                logger.LogWarning("There is already a super admin and this account has no verified provider login; not promoting it.");
                 return;
             }
 
-            var user = await db.DomainUsers.FirstOrDefaultAsync(u => u.Id == new UserId(identity.Id), ct);
+
+            var user = await db.DomainUsers.FirstOrDefaultAsync(u => u.Id == id, ct);
             if (user is null || user.IsSuperAdmin) return;
             user.MakeSuperAdmin();
             await db.SaveChangesAsync(ct);
