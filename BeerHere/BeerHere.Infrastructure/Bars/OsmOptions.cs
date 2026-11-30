@@ -34,6 +34,40 @@ public sealed class OsmOptions
     /// <summary>Areas downloaded in the background at start-up. Default: central Stockholm.</summary>
     public List<SeedArea> SeedAreas { get; set; } = [new() { South = 59.28, West = 17.98, North = 59.36, East = 18.14 }];
 
+    /// <summary>
+    /// Places added by hand because the automatic search does not find them (for example a café that also sells beer).
+    /// They are shown on the map next to the places from OpenStreetMap.
+    /// </summary>
+    public List<ExtraPlace> ExtraPlaces { get; set; } =
+    [
+        new()
+        {
+            Id = "osm:node/580137586",
+            Name = "Lykke",
+            Kind = "Cafe",
+            Address = "Nytorget, Södermalm",
+            Latitude = 59.3134193,
+            Longitude = 18.0820560,
+            OpeningHours = "Mo,Tu 09:00-18:00; We,Th 09:00-22:00; Fr,Sa 09:00-24:00; Su 09:00-18:00",
+            Website = "https://www.lykkenytorget.se/",
+            BeerFocused = true,
+        },
+    ];
+
+    public sealed class ExtraPlace
+    {
+        /// <summary>Stable id, e.g. the place's OpenStreetMap id ("osm:node/123"). Stamps and pings refer to it.</summary>
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Kind { get; set; } = "Bar";
+        public string? Address { get; set; }
+        public double Latitude { get; set; }
+        public double Longitude { get; set; }
+        public string? OpeningHours { get; set; }
+        public string? Website { get; set; }
+        public bool BeerFocused { get; set; } = true;
+    }
+
     public sealed class SeedArea
     {
         public double South { get; set; }

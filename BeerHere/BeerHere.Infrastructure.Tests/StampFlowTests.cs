@@ -2,12 +2,14 @@ using BeerHere.Application.Pings;
 using BeerHere.Application.Stamps;
 using BeerHere.Domain.Badges;
 using BeerHere.Domain.Pings;
+using BeerHere.Domain.SharedKernel;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BeerHere.Infrastructure.Tests;
 
 public class StampFlowTests : IAsyncLifetime
 {
+
     private TestApp _app = null!;
 
     public async Task InitializeAsync() => _app = await TestApp.CreateAsync();
@@ -17,48 +19,86 @@ public class StampFlowTests : IAsyncLifetime
     {
         var id = await _app.RunAsync(sp => sp.GetRequiredService<PingService>().CreateAsync(creator,
             new CreatePingCommand("Pelikan", null, _app.Clock.GetUtcNow().AddHours(2), null, PingAudience.Friends,
-                VenueExternalId: "osm:node/1")));
+                VenueLatitude: 59.3140, VenueLongitude: 18.0720, VenueExternalId: "osm:node/1")));
         foreach (var user in going)
             await _app.RunAsync(sp => sp.GetRequiredService<PingService>().RespondAsync(user, id, ResponseKind.Going));
         return id;
     }
 
-    private Task AwardAsync() => _app.RunAsync(sp =>
-        sp.GetRequiredService<StampService>().AwardForStartedPingsAsync(_app.Clock.GetUtcNow()));
+    private Task Prompts() => _app.RunAsync(sp => sp.GetRequiredService<StampService>().SendCheckInPromptsAsync(_app.Clock.GetUtcNow()));
+
+    private Task CheckIn(Domain.Users.UserId user, PingId ping) =>
+        _app.RunAsync(sp => sp.GetRequiredService<StampService>().CheckInAsync(user, ping));
 
     private Task<IReadOnlyList<BarStamp>> StampsOf(Domain.Users.UserId user) =>
         _app.RunAsync(sp => sp.GetRequiredService<IBarStampRepository>().ListForUserAsync(user));
 
-    [Fact]
-    public async Task Everyone_who_was_in_gets_a_stamp_once_the_ping_has_started()
+    private async Task<(Domain.Users.UserId Anna, Domain.Users.UserId Bosse, PingId Ping)> AnnaAndBosseGoingAsync()
     {
         var anna = await _app.AddUserAsync("Anna");
         var bosse = await _app.AddUserAsync("Bosse");
         await _app.BefriendAsync(anna, bosse);
-        await PingAtBarAsync(anna, bosse);
-
-        await AwardAsync();                                  // not started yet
-        Assert.Empty(await StampsOf(anna));
-
-        _app.Clock.Advance(TimeSpan.FromHours(3));
-        await AwardAsync();
-        await AwardAsync();                                  // running again must not duplicate
-
-        Assert.Single(await StampsOf(anna));
-        Assert.Single(await StampsOf(bosse));
-        Assert.Contains(await _app.InboxAsync(anna), n => n.Title.Contains("Första stämpeln"));
+        return (anna, bosse, await PingAtBarAsync(anna, bosse));
     }
 
     [Fact]
-    public async Task Nobody_stamps_a_bar_alone()
+    public async Task Everyone_going_gets_a_check_in_reminder_once_when_the_ping_starts()
+    {
+        var (anna, bosse, _) = await AnnaAndBosseGoingAsync();
+        await _app.RunAsync(sp => sp.GetRequiredService<Application.Profile.ProfileService>().SavePushSubscriptionAsync(bosse, "https://push.example/bosse", "k", "a"));
+
+        await Prompts();                                     // not started yet
+        Assert.DoesNotContain(await _app.InboxAsync(bosse), n => n.Title.Contains("checka in"));
+
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await Prompts();
+        await Prompts();                                     // running every minute must not remind twice
+
+        foreach (var who in new[] { anna, bosse })
+            Assert.Single(await _app.InboxAsync(who), n => n.Title.Contains("checka in") && n.Link.StartsWith("/checkin?ping="));
+        Assert.Contains(_app.Push.Sent, p => p.Payload.Url.StartsWith("/checkin?ping="));   // tapping the push checks in
+    }
+
+    [Fact]
+    public async Task Checking_in_near_the_bar_gives_a_stamp_and_a_badge_once_per_day()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+
+        await CheckIn(bosse, ping);
+
+        Assert.Single(await StampsOf(bosse));
+        Assert.Contains(await _app.InboxAsync(bosse), n => n.Title.Contains("First Sip"));
+        Assert.Empty(await StampsOf(anna));                  // only the one who checked in
+
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping));   // not twice
+    }
+
+    [Fact]
+    public async Task Check_in_is_only_open_around_the_start_and_only_for_those_taking_part()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        var cia = await _app.AddUserAsync("Cia");
+
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping));    // two hours early
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(cia, ping));      // not going
+        Assert.Single(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetCheckInsAsync(anna)));
+
+        _app.Clock.Advance(TimeSpan.FromHours(4));
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping));    // too late
+    }
+
+    [Fact]
+    public async Task Nobody_checks_in_at_a_bar_alone()
     {
         var anna = await _app.AddUserAsync("Anna");
-        await PingAtBarAsync(anna);
+        var ping = await PingAtBarAsync(anna);               // nobody answered
+        _app.Clock.Advance(TimeSpan.FromHours(2));
 
-        _app.Clock.Advance(TimeSpan.FromHours(3));
-        await AwardAsync();
-
-        Assert.Empty(await StampsOf(anna));
+        await Prompts();
+        Assert.DoesNotContain(await _app.InboxAsync(anna), n => n.Title.Contains("checka in"));
+        await Assert.ThrowsAsync<DomainException>(() => CheckIn(anna, ping));
     }
 
     [Fact]
@@ -67,7 +107,7 @@ public class StampFlowTests : IAsyncLifetime
         var anna = await _app.AddUserAsync("Anna");
         var bosse = await _app.AddUserAsync("Bosse");
 
-        await Assert.ThrowsAsync<Domain.SharedKernel.DomainException>(() => _app.RunAsync(sp =>
+        await Assert.ThrowsAsync<DomainException>(() => _app.RunAsync(sp =>
             sp.GetRequiredService<StampService>().GetProfileAsync(bosse, anna)));
     }
 

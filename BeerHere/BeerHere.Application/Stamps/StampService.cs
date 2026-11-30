@@ -11,6 +11,9 @@ using BeerHere.Domain.Users;
 
 namespace BeerHere.Application.Stamps;
 
+/// <summary>A ping the user can check in at right now.</summary>
+public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn);
+
 public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int Visits)
 {
     public bool Collected => Visits > 0;
@@ -48,34 +51,61 @@ public sealed class StampService(
     public const string CollectionName = "Södermalm";
     private static readonly GeoBounds CollectionArea = new(59.298, 18.025, 59.325, 18.115);
 
-    /// <summary>How far back unprocessed pings are looked at.</summary>
-    private static readonly TimeSpan Lookback = TimeSpan.FromDays(2);
-
     /// <summary>
-    /// Stamps for pings that have started at a known bar: the creator and everyone who said "Going" get one, but only
-    /// if at least two people are in (nobody stamps a bar alone). One stamp per person, bar and day.
+    /// When a ping with a known bar starts, everyone going gets a "check in" reminder (once). Called every minute by a
+    /// background service. Nobody checks in alone, so a ping needs at least two people (the creator plus one "Going").
     /// </summary>
-    public async Task AwardForStartedPingsAsync(DateTimeOffset now, CancellationToken ct = default)
+    public async Task SendCheckInPromptsAsync(DateTimeOffset now, CancellationToken ct = default)
     {
-        var started = await pings.ListStartedAtBarsBetweenAsync(now - Lookback, now, ct);
-        foreach (var ping in started)
+        foreach (var ping in await pings.ListDueForCheckInPromptAsync(now, ct))
         {
-            var participants = ping.Responses.Where(r => r.Kind == ResponseKind.Going).Select(r => r.UserId)
-                .Append(ping.CreatorId).Distinct().ToList();
-            if (participants.Count < 2) continue;
+            var participants = ping.Participants();
+            if (participants.Count < 2) continue;   // asked again next minute, in case someone says "Going" in time
 
-            var barId = ping.Venue.ExternalId!;
-            var day = DateOnly.FromDateTime(ping.StartsAt.UtcDateTime);
-            foreach (var user in participants)
-                await StampAsync(user, barId, ping.Venue.Name, day, now, ct);
+            await notifications.NotifyManyAsync(participants, NotificationKind.System, "Dags att checka in 🍻",
+                $"Är du på {ping.Venue.Name}? Tryck för att checka in.", $"/checkin?ping={ping.Id.Value}", ct);
+            ping.MarkCheckInPrompted(now);
+            await unitOfWork.SaveChangesAsync(ct);
         }
     }
 
-    private async Task StampAsync(UserId user, string barId, string barName, DateOnly day, DateTimeOffset now, CancellationToken ct)
+    /// <summary>The pings the user can check in at right now (and whether they already have).</summary>
+    public async Task<IReadOnlyList<CheckInOption>> GetCheckInsAsync(UserId user, CancellationToken ct = default)
     {
-        if (await stamps.ExistsAsync(user, barId, day, ct)) return;
+        var now = clock.GetUtcNow();
+        var options = new List<CheckInOption>();
+        foreach (var ping in await pings.ListForParticipantStartingBetweenAsync(user, now - Ping.CheckInAfter, now + Ping.CheckInBefore, ct))
+        {
+            if (!ping.IsCheckInOpen(now) || ping.Participants().Count < 2) continue;
+            var done = await stamps.ExistsAsync(user, ping.Venue.ExternalId!, DayOf(ping), ct);
+            options.Add(new CheckInOption(ping.Id, ping.Venue.Name, ping.Venue.Address, ping.StartsAt, done));
+        }
+        return options;
+    }
+
+    /// <summary>
+    /// Checks the user in at the ping's bar: gives the stamp. The user must be going (or have created the ping),
+    /// and the check-in window must be open. One tap is enough, no position is needed.
+    /// </summary>
+    public async Task CheckInAsync(UserId user, PingId pingId, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Pingen finns inte.");
+        if (!ping.IsParticipant(user)) throw new DomainException("Bara de som ska vara med kan checka in.");
+        if (!ping.IsCheckInOpen(now)) throw new DomainException("Det går inte att checka in på den här pingen just nu.");
+        if (ping.Participants().Count < 2) throw new DomainException("Ni måste vara minst två för att checka in.");
+
+        if (!await StampAsync(user, ping.Venue.ExternalId!, ping.Venue.Name, DayOf(ping), now, ct))
+            throw new DomainException("Du har redan checkat in här idag.");
+    }
+
+    private static DateOnly DayOf(Ping ping) => DateOnly.FromDateTime(ping.StartsAt.UtcDateTime);
+
+    private async Task<bool> StampAsync(UserId user, string barId, string barName, DateOnly day, DateTimeOffset now, CancellationToken ct)
+    {
+        if (await stamps.ExistsAsync(user, barId, day, ct)) return false;
         var account = await users.GetAsync(user, ct);
-        if (account is null) return;
+        if (account is null) return false;
 
         var before = await StatsAsync(user, ct);
         await stamps.AddAsync(BarStamp.Create(user, barId, barName, day, now), ct);
@@ -83,6 +113,7 @@ public sealed class StampService(
         var after = await StatsAsync(user, ct);
 
         await AnnounceAsync(user, barName, day, before, after, ct);
+        return true;
     }
 
     private async Task AnnounceAsync(UserId user, string barName, DateOnly day, CollectorStats before, CollectorStats after, CancellationToken ct)

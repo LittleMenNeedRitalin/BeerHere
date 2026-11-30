@@ -4,6 +4,7 @@
 @using BeerHere.Application.Friends
 @using BeerHere.Application.Notifications
 @using BeerHere.Application.Pings
+@using BeerHere.Application.Stamps
 @using BeerHere.Application.Safety
 @using BeerHere.Domain.Pings
 @using BeerHere.Domain.Safety
@@ -22,6 +23,11 @@
     <h1>Pingar 🍻</h1>
     <p>Se vilka som pingar just nu, och svara med ett tryck. Nya pingar dyker upp direkt.</p>
 </div>
+
+@if (checkInCount > 0)
+{
+    <a class="card checkin-banner" href="/checkin">📍 Du kan checka in nu och samla en stämpel →</a>
+}
 
 @if (message is not null)
 {
@@ -125,6 +131,7 @@ else
 }
 
 @code {
+    private int checkInCount;
     private readonly PingForm form = new();
     private IReadOnlyList<PingView>? feed;
     private string? message;
@@ -210,6 +217,7 @@ else
     {
         var me = await CurrentUser.RequireIdAsync();
         feed = await Run.UseAsync<PingService, IReadOnlyList<PingView>>(s => s.GetFeedAsync(me));
+        checkInCount = (await Run.UseAsync<StampService, IReadOnlyList<CheckInOption>>(s => s.GetCheckInsAsync(me))).Count(o => !o.CheckedIn);
         friends = (await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me))).Friends;
         pickedFriends.IntersectWith(friends.Select(f => f.Id.Value));   // a friend who was removed meanwhile is unticked
     }

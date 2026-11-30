@@ -32,6 +32,13 @@ public sealed class Ping : AggregateRoot<PingId>
     public PingAudience Audience { get; private set; }
     public PingStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>When the "check in now" reminder was sent to the people going. Null = not yet.</summary>
+    public DateTimeOffset? CheckInPromptedAt { get; private set; }
+
+    /// <summary>Check-in is possible from this long before the start until this long after it.</summary>
+    public static readonly TimeSpan CheckInBefore = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan CheckInAfter = TimeSpan.FromHours(3);
     public IReadOnlyCollection<PingResponse> Responses => _responses.AsReadOnly();
 
     /// <summary>The friends picked for this ping. Empty means all of the creator's friends.</summary>
@@ -75,6 +82,18 @@ public sealed class Ping : AggregateRoot<PingId>
     public bool SentToRandom => Audience is PingAudience.Random or PingAudience.FriendsAndRandom;
 
     public bool IsActive(DateTimeOffset now) => Status == PingStatus.Open && StartsAt > now;
+
+    public bool IsCheckInOpen(DateTimeOffset now) =>
+        Status == PingStatus.Open && Venue.ExternalId is not null && now >= StartsAt - CheckInBefore && now <= StartsAt + CheckInAfter;
+
+    /// <summary>The creator and everyone who said "Going" are the ones who can check in.</summary>
+    public bool IsParticipant(UserId user) =>
+        user == CreatorId || _responses.Any(r => r.UserId == user && r.Kind == ResponseKind.Going);
+
+    public IReadOnlyList<UserId> Participants() =>
+        _responses.Where(r => r.Kind == ResponseKind.Going).Select(r => r.UserId).Append(CreatorId).Distinct().ToList();
+
+    public void MarkCheckInPrompted(DateTimeOffset now) => CheckInPromptedAt ??= now;
 
     public ResponseKind? ResponseOf(UserId user) =>
         _responses.FirstOrDefault(r => r.UserId == user)?.Kind;

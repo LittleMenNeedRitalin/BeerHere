@@ -48,7 +48,7 @@ public sealed class BarTileCacheTests : IAsyncLifetime
 
     public Task InitializeAsync() => Task.CompletedTask;
 
-    private async Task<IBarFinder> BuildAsync(TimeSpan? tileMaxAge = null)
+    private async Task<IBarFinder> BuildAsync(TimeSpan? tileMaxAge = null, bool withExtraPlaces = false)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -64,6 +64,7 @@ public sealed class BarTileCacheTests : IAsyncLifetime
         {
             o.OverpassUrls = ["https://overpass.test/api"];
             o.SeedAreas = [];
+            if (!withExtraPlaces) o.ExtraPlaces = [];   // most tests are about the tile cache; hand-added places have their own test
             if (tileMaxAge is { } age) o.TileMaxAge = age;
         });
         services.AddHttpClient<OsmBarFinder>().ConfigurePrimaryHttpMessageHandler(() => _handler);
@@ -82,6 +83,22 @@ public sealed class BarTileCacheTests : IAsyncLifetime
             if (File.Exists(f)) File.Delete(f);
     }
 
+
+    [Fact]
+    public async Task Hand_added_places_like_Lykke_are_shown_with_the_found_ones()
+    {
+        var finder = await BuildAsync(withExtraPlaces: true);
+        var aroundNytorget = new GeoBounds(59.310, 18.075, 59.320, 18.090);
+
+        var all = await finder.SearchInBoundsAsync(aroundNytorget, new BarSearchOptions());
+        var lykke = Assert.Single(all, b => b.Name == "Lykke");
+        Assert.Equal(BarKind.Cafe, lykke.Kind);
+        Assert.True(lykke.BeerFocused);
+
+        // also in the "only beer" view, and not outside its area
+        Assert.Contains(await finder.SearchInBoundsAsync(aroundNytorget, new BarSearchOptions(BeerFocusedOnly: true)), b => b.Name == "Lykke");
+        Assert.DoesNotContain(await finder.SearchInBoundsAsync(new GeoBounds(59.40, 18.0, 59.41, 18.01), new BarSearchOptions()), b => b.Name == "Lykke");
+    }
     [Fact]
     public async Task First_view_downloads_the_tile_and_later_views_use_the_database()
     {

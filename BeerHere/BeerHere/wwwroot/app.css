@@ -1630,3 +1630,17 @@ input[type=date]::-webkit-datetime-edit, input[type=datetime-local]::-webkit-dat
 :root[data-skin-pref="auto"] .choice[data-skin-opt="auto"], :root[data-skin-pref="jul"] .choice[data-skin-opt="jul"], :root[data-skin-pref="liberty"] .choice[data-skin-opt="liberty"],
 :root[data-skin-pref="bright"] .choice[data-skin-opt="bright"], :root[data-skin-pref="positron"] .choice[data-skin-opt="positron"],
 :root[data-skin-pref="dark"] .choice[data-skin-opt="dark"], :root[data-skin-pref="fiord"] .choice[data-skin-opt="fiord"] { border-color: var(--brand-500); box-shadow: var(--ring); }
+
+/* ---- Badges: medals with a progress bar, and the check-in banner ---- */
+.badges { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+.badge-tile { padding: .9rem .6rem .8rem; gap: .25rem; border-radius: 1.2rem; }
+.badge-tile__medal { width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center; margin-bottom: .2rem;
+    background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .28), transparent 55%), var(--bg-sunken); border: 3px solid var(--line); }
+.badge-tile--on .badge-tile__medal { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .55), transparent 55%), var(--grad); border-color: rgb(var(--brand-rgb) / .8);
+    box-shadow: 0 0 0 4px rgb(var(--brand-rgb) / .18), 0 8px 22px rgb(var(--brand-rgb) / .35); }
+.badge-tile__icon { font-size: 1.9rem; line-height: 1; }
+.badge-tile__desc { font-size: .74rem; line-height: 1.25; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.badge-tile__bar { align-self: stretch; height: .35rem; border-radius: 99px; background: rgb(255 255 255 / .12); overflow: hidden; margin-top: .25rem; }
+.badge-tile__bar > span { display: block; height: 100%; background: var(--brand-500); border-radius: inherit; }
+.badge-tile__done { font-size: .75rem; font-weight: 800; color: var(--brand-600); }
+.checkin-banner { display: block; font-weight: 800; text-decoration: none; margin-bottom: 1rem; border-color: var(--brand-500); box-shadow: var(--ring); }

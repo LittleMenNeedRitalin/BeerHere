@@ -2,7 +2,7 @@ using BeerHere.Domain.SharedKernel;
 
 namespace BeerHere.Application.Bars;
 
-public enum BarKind { Pub, Bar, Biergarten, Brewery, Restaurant }
+public enum BarKind { Pub, Bar, Biergarten, Brewery, Restaurant, Cafe }
 
 public sealed record BarInfo(
     string ExternalId,

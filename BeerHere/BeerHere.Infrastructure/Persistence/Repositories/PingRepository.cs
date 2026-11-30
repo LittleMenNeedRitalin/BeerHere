@@ -32,10 +32,23 @@ internal sealed class PingRepository(AppDbContext db) : IPingRepository
         db.Pings.CountAsync(p => p.CreatorId == creator && p.CreatedAt >= since
                                  && (p.Audience == PingAudience.Random || p.Audience == PingAudience.FriendsAndRandom), ct);
 
-    public async Task<IReadOnlyList<Ping>> ListStartedAtBarsBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
+    public async Task<IReadOnlyList<Ping>> ListDueForCheckInPromptAsync(DateTimeOffset now, CancellationToken ct = default)
+    {
+        var earliest = now - Ping.CheckInAfter;
+        return await db.Pings
+            .Include(p => p.Responses)
+            .Where(p => p.Status == PingStatus.Open && p.CheckInPromptedAt == null && p.Venue.ExternalId != null
+                        && p.StartsAt <= now && p.StartsAt >= earliest)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Ping>> ListForParticipantStartingBetweenAsync(
+        UserId user, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default) =>
         await db.Pings
             .Include(p => p.Responses)
-            .Where(p => p.Status == PingStatus.Open && p.StartsAt >= from && p.StartsAt <= to && p.Venue.ExternalId != null)
+            .Where(p => p.Status == PingStatus.Open && p.Venue.ExternalId != null && p.StartsAt >= from && p.StartsAt <= to
+                        && (p.CreatorId == user || p.Responses.Any(r => r.UserId == user && r.Kind == ResponseKind.Going)))
+            .OrderBy(p => p.StartsAt)
             .ToListAsync(ct);
 
     public async Task AddAsync(Ping ping, CancellationToken ct = default) =>

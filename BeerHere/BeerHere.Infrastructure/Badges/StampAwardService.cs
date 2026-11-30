@@ -5,11 +5,11 @@ using Microsoft.Extensions.Logging;
 
 namespace BeerHere.Infrastructure.Badges;
 
-/// <summary>Every few minutes, hands out stamps for pings that have started (see <see cref="StampService"/>).</summary>
+/// <summary>Every minute, reminds people to check in at pings that have started (see <see cref="StampService"/>).</summary>
 internal sealed class StampAwardService(IServiceScopeFactory scopes, TimeProvider clock, ILogger<StampAwardService> logger)
     : BackgroundService
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Interval = TimeSpan.FromMinutes(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -20,7 +20,7 @@ internal sealed class StampAwardService(IServiceScopeFactory scopes, TimeProvide
             {
                 using var scope = scopes.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<StampService>()
-                    .AwardForStartedPingsAsync(clock.GetUtcNow(), stoppingToken);
+                    .SendCheckInPromptsAsync(clock.GetUtcNow(), stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

@@ -38,9 +38,18 @@ else if (data is not null)
             @foreach (var b in data.Badges)
             {
                 <div class="badge-tile @(b.Earned ? "badge-tile--on" : "")" title="@b.Description">
-                    <span class="badge-tile__icon">@b.Emoji</span>
+                    <span class="badge-tile__medal"><span class="badge-tile__icon">@b.Emoji</span></span>
                     <strong>@b.Name</strong>
-                    @if (!b.Earned) { <span class="muted small">@b.Progress / @b.Target</span> }
+                    <span class="badge-tile__desc">@b.Description</span>
+                    @if (b.Earned)
+                    {
+                        <span class="badge-tile__done">✓ Klar</span>
+                    }
+                    else
+                    {
+                        <span class="badge-tile__bar" aria-hidden="true"><span style="width:@(Math.Min(100, b.Progress * 100 / b.Target))%"></span></span>
+                        <span class="muted small">@b.Progress / @b.Target</span>
+                    }
                 </div>
             }
         </div>
@@ -51,7 +60,7 @@ else if (data is not null)
             <h2>🍻 @data.CollectionName-samlingen</h2>
             <span class="chip">@data.Collection.Count(c => c.Collected) / @data.Collection.Count</span>
         </div>
-        <p class="muted small">En stämpel får du när en ping till baren har startat och ni var minst två som sa att ni kommer. Högst en per bar och dag.</p>
+        <p class="muted small">Du får en stämpel genom att <a href="/checkin">checka in</a> när en ping du är med på börjar: ni ska vara minst två. Högst en stämpel per bar och dag. Du får en push när det är dags, och med ett tryck på den checkar du in.</p>
         @if (data.Collection.Count == 0)
         {
             <p class="muted">Barerna laddas. Kom tillbaka om en stund.</p>
@@ -115,6 +124,7 @@ else if (data is not null)
     private static string Icon(BarKind kind) => kind switch
     {
         BarKind.Restaurant => "🍽️",
+        BarKind.Cafe => "☕",
         BarKind.Brewery => "🏭",
         BarKind.Biergarten => "🌳",
         BarKind.Pub => "🍺",

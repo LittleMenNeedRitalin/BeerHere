@@ -1,0 +1,102 @@
+@page "/checkin"
+@attribute [Authorize]
+@using BeerHere.Application.Stamps
+@using BeerHere.Domain.Pings
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IJSRuntime JS
+
+<PageTitle>Checka in</PageTitle>
+
+<div class="page-head">
+    <h1>Checka in 📍</h1>
+    <p>Tryck för att checka in och samla stämpeln.</p>
+</div>
+
+@if (message is not null)
+{
+    <div class="toast @(isError ? "toast--err" : "toast--ok")" role="status">@message</div>
+}
+
+@if (options is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (options.Count == 0)
+{
+    <div class="empty">
+        <span class="empty__icon">🍻</span>
+        Inget att checka in på just nu.
+        <p class="muted small" style="margin-top:.6rem">Du får en notis när en ping du är med på börjar, och kan checka in från @Ping.CheckInBefore.TotalMinutes minuter före starten till @Ping.CheckInAfter.TotalHours timmar efter. Ni måste vara minst två.</p>
+    </div>
+}
+else
+{
+    @foreach (var o in options)
+    {
+        <section class="card checkin">
+            <h2>@o.VenueName</h2>
+            @if (o.Address is not null) { <div class="muted small">📍 @o.Address</div> }
+            <div class="muted small">Pingen startar @AppTime.ToLocal(o.StartsAt).ToString("HH:mm")</div>
+            @if (o.CheckedIn)
+            {
+                <p class="success" style="margin-top:.7rem">✓ Du har checkat in här.</p>
+            }
+            else
+            {
+                <button class="sheet__send" style="margin-top:.7rem" disabled="@busy" @onclick="() => CheckInAsync(o.PingId)">📍 Checka in</button>
+            }
+        </section>
+    }
+}
+
+@code {
+    /// <summary>Set by the notification link: tapping the notification checks the user in at once.</summary>
+    [SupplyParameterFromQuery(Name = "ping")] public Guid? PingToCheckIn { get; set; }
+
+    private IReadOnlyList<CheckInOption>? options;
+    private string? message;
+    private bool isError;
+    private bool busy;
+    private bool autoDone;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Only once the live connection exists (not while the page is pre-rendered on the server).
+        if (!firstRender || autoDone || PingToCheckIn is not { } id) return;
+        autoDone = true;
+        await CheckInAsync(new PingId(id));
+        StateHasChanged();
+    }
+
+    private async Task LoadAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        options = await Run.UseAsync<StampService, IReadOnlyList<CheckInOption>>(s => s.GetCheckInsAsync(me));
+    }
+
+    private async Task CheckInAsync(PingId pingId)
+    {
+        busy = true;
+        message = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<StampService>(s => s.CheckInAsync(me, pingId));
+            message = "Incheckad! Stämpeln ligger i din samling. 🍺";
+            isError = false;
+            await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4, count = 70 });
+        }
+        catch (DomainException ex)
+        {
+            message = ex.Message;
+            isError = true;
+        }
+        finally { busy = false; }
+        await LoadAsync();
+    }
+}
