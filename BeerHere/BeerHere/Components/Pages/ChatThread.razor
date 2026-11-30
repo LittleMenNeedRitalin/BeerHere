@@ -3,6 +3,7 @@
 @implements IDisposable
 @using BeerHere.Application.Chat
 @using BeerHere.Application.Friends
+@using BeerHere.Application.Stamps
 @using BeerHere.Application.Notifications
 @using BeerHere.Domain.Chat
 @using BeerHere.Domain.Notifications
@@ -18,43 +19,52 @@
 
 <PageTitle>@(friend?.DisplayName ?? "Chatt")</PageTitle>
 
-<p><a href="/chat">← Chatt</a></p>
-
 @if (error is not null)
 {
+    <p><a href="/chat">← Chatt</a></p>
     <div class="toast toast--err" role="alert">@error</div>
 }
 
 @if (friend is not null)
 {
-    <section class="card chat">
-        <div class="card__title">
-            <a class="row" href="/u/@friend.Id.Value">
+    <header class="thread-head">
+        <a class="thread-head__back" href="/chat" aria-label="Tillbaka till chatt">‹</a>
+        <a class="thread-head__who" href="/u/@friend.Id.Value">
+            <span class="avatar-wrap">
                 <Avatar Name="@friend.DisplayName" Small="true" Id="@friend.Id" Version="@friend.AvatarVersion" />
-                <h2>@friend.DisplayName</h2>
-            </a>
-        </div>
+                @if (Hub.IsOnline(friend.Id)) { <span class="presence presence--on" title="Online"></span> }
+            </span>
+            <span><strong>@friend.DisplayName</strong> <span class="muted small">· @(Hub.IsOnline(friend.Id) ? "online" : "offline")</span></span>
+        </a>
+        <a class="thread-head__profile" href="/u/@friend.Id.Value" aria-label="Öppna profil">👤</a>
+    </header>
 
-        <div class="chat__log" id="chat-log" aria-live="polite">
-            @if (lines.Count == 0)
-            {
-                <p class="muted" style="text-align:center">Inga meddelanden än. Säg hej! 👋</p>
-            }
-            @foreach (var l in lines)
-            {
-                <div class="chat__msg @(l.Mine ? "chat__msg--mine" : "")">
-                    <span class="chat__bubble">@l.Text</span>
-                    <span class="chat__time muted small">@Time(l.SentAt)@(l.Mine && l.IsRead ? " ✓✓" : "")</span>
-                </div>
-            }
-        </div>
+    <div class="chat__log" id="chat-log" aria-live="polite">
+        @if (lines.Count == 0)
+        {
+            <p class="muted" style="text-align:center">Inga meddelanden än. Säg hej! 👋</p>
+        }
+        @foreach (var l in lines)
+        {
+            <div class="chat__msg @(l.Mine ? "chat__msg--mine" : "")">
+                <span class="chat__bubble">@l.Text</span>
+                <span class="chat__time muted small">@Time(l.SentAt)@(l.Mine && l.IsRead ? " ✓✓" : "")</span>
+            </div>
+        }
+        @foreach (var c in checkIns)
+        {
+            <div class="chat__sys">
+                <span>📍 <strong>@c.VenueName</strong> har startat. Checka in och samla stämpeln.</span>
+                <a class="btn" href="/checkin?ping=@c.PingId.Value">Checka in</a>
+            </div>
+        }
+    </div>
 
-        <form class="chat__form" @onsubmit="SendAsync">
-            <input type="text" @bind="draft" @bind:event="oninput" maxlength="@ChatMessage.TextMaxLength"
-                   placeholder="Skriv ett meddelande…" autocomplete="off" aria-label="Meddelande" />
-            <button type="submit" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">Skicka</button>
-        </form>
-    </section>
+    <form class="chat__form" @onsubmit="SendAsync">
+        <input type="text" @bind="draft" @bind:event="oninput" maxlength="@ChatMessage.TextMaxLength"
+               placeholder="Skriv ett meddelande…" autocomplete="off" aria-label="Meddelande" />
+        <button type="submit" class="chat__send" aria-label="Skicka" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">➤</button>
+    </form>
 }
 
 @code {
@@ -62,6 +72,7 @@
 
     private UserSummary? friend;
     private IReadOnlyList<ChatLine> lines = [];
+    private IReadOnlyList<CheckInOption> checkIns = [];
     private string draft = "";
     private string? error;
     private bool busy;
@@ -107,6 +118,8 @@
         var me = await CurrentUser.RequireIdAsync();
         var other = new UserId(FriendGuid);
         lines = await Run.UseAsync<ChatService, IReadOnlyList<ChatLine>>(s => s.OpenAsync(me, other));
+        checkIns = (await Run.UseAsync<StampService, IReadOnlyList<CheckInOption>>(s => s.GetCheckInsAsync(me)))
+            .Where(c => !c.CheckedIn && c.ParticipantIds is { } ids && ids.Contains(FriendGuid)).ToList();
         scrollNext = true;
         UnreadState.Raise();   // the bell no longer counts this conversation
     }

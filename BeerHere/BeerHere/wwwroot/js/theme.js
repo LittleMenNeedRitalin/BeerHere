@@ -8,7 +8,7 @@
     const paletteKey = "beerhere-palette";
     const seasonKey = "beerhere-season";     // auto (1-24 December) | on | off
     const skinKey = "beerhere-mapskin";      // auto | jul | liberty | bright | positron | dark | fiord
-    const COLORS = { dark: "#0b100e", light: "#f3f5ef" };
+    const COLORS = { dark: "#101713", light: "#f3f5ef" };
     const PALETTES = ["lime", "amber", "violet", "sky", "rose", "mint"];
     const SEASONS = ["auto", "on", "off"];
     const SKINS = ["auto", "jul", "liberty", "bright", "positron", "dark", "fiord"];
@@ -64,7 +64,7 @@
             const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
             last = now;
             ctx.clearRect(0, 0, w, h);
-            ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "rgba(120,160,205,.75)" : "rgba(255,255,255,.85)";
+            ctx.fillStyle = document.documentElement.dataset.theme === "light" ? "rgba(120,160,205,.55)" : "rgba(255,255,255,.7)";
             for (const f of flakes) {
                 f.y += f.v * dt;
                 f.sway += dt;

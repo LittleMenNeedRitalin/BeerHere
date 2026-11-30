@@ -72,11 +72,21 @@
     {
         <section class="sheet" aria-label="@bar.Name">
             <button type="button" class="sheet__close" @onclick="CloseSheetAsync" aria-label="Stäng">✕</button>
-            <h2 class="sheet__title">@bar.Name @if (bar.BeerFocused) { <span class="badge">Öl</span> }</h2>
-            <div class="muted">@KindLabel(bar.Kind)@(bar.Address is null ? "" : " · " + bar.Address)</div>
-            @if (bar.OpeningHours is not null) { <div class="muted small">🕒 @bar.OpeningHours</div> }
+            <div class="sheet__grab" aria-hidden="true"></div>
+            <h2 class="sheet__title">@bar.Name</h2>
+            <div class="sheet__meta">
+                <span class="chip">@KindIcon(bar.Kind) @KindLabel(bar.Kind)</span>
+                @if (bar.BeerFocused) { <span class="chip chip--hl">Öl</span> }
+                @if (bar.OpeningHours is not null) { <span class="chip">🕒 @bar.OpeningHours</span> }
+            </div>
+            @if (bar.Address is not null) { <div class="muted small">📍 @bar.Address</div> }
             @if (bar.Website is not null) { <div class="small"><a href="@bar.Website" target="_blank" rel="noopener noreferrer">Webbplats ↗</a></div> }
-
+            <div class="sheet__acts">
+                <button type="button" class="sheet__send" @onclick="() => showPingForm = !showPingForm">🍻 @(showPingForm ? "Dölj formuläret" : "Pinga hit")</button>
+                <a class="btn secondary sheet__checkin" href="/checkin">📍 Checka in</a>
+            </div>
+            @if (showPingForm)
+            {
             <EditForm Model="form" OnValidSubmit="SendPingAsync" class="sheet__form">
                 <DataAnnotationsValidator />
                 <div class="sheet__grid">
@@ -109,7 +119,20 @@
                 @if (formError is not null) { <div class="toast toast--err" role="alert">@formError</div> }
                 <button type="submit" class="sheet__send" disabled="@sending">🍻 @SendLabel</button>
             </EditForm>
+            }
         </section>
+    }
+
+    @if (selected is null && selectedPing is null && NextPing is { } next)
+    {
+        <div class="mapstrip">
+            <Avatar Name="@next.Creator.DisplayName" Id="@next.Creator.Id" Version="@next.Creator.AvatarVersion" />
+            <div class="mapstrip__text">
+                <strong>@next.VenueName · @StripCountdown(next)</strong>
+                <span class="muted small">@(next.IsMine ? "Din ping" : next.Creator.DisplayName + " pingar") · @next.GoingNames.Count kommer</span>
+            </div>
+            <button type="button" class="sm" @onclick='() => OnPingClicked(next.Id.Value.ToString())'>Se</button>
+        </div>
     }
 </div>
 
@@ -126,6 +149,19 @@
     private string? toast;
     private string? formError;
     private bool sending;
+    private bool showPingForm;   // the ping form opens from "Pinga hit" in the bar sheet
+
+    /// <summary>The ping that starts first, shown as a strip at the bottom of the map when nothing is selected.</summary>
+    private PingView? NextPing => pings.OrderBy(p => p.StartsAt).FirstOrDefault();
+
+    private string StripCountdown(PingView p)
+    {
+        var d = p.StartsAt - Clock.GetUtcNow();
+        if (d.TotalMinutes <= 1) return "nu!";
+        if (d.TotalMinutes < 60) return $"om {(int)d.TotalMinutes} min";
+        if (d.TotalHours < 24) return $"om {(int)d.TotalHours} tim";
+        return $"om {(int)d.TotalDays} d";
+    }
 
     private IReadOnlyList<PingView> pings = [];
     private PingView? selectedPing;
@@ -255,6 +291,7 @@
     {
         if (bars.FirstOrDefault(b => b.ExternalId == id) is not { } bar) return;
         selected = bar;
+        showPingForm = false;
         selectedPing = null;
         formError = null;
         toast = null;
@@ -377,6 +414,7 @@
     private async Task CloseSheetAsync()
     {
         selected = null;
+        showPingForm = false;
         selectedPing = null;
         await module!.InvokeVoidAsync("setSelected", MapId, (string?)null);
         await PushPingsAsync();
@@ -425,6 +463,16 @@
         form.Who = "friends";
         pickedFriends.Clear();
     }
+
+    private static string KindIcon(BarKind k) => k switch
+    {
+        BarKind.Restaurant => "🍽️",
+        BarKind.Brewery => "🏭",
+        BarKind.Biergarten => "🌳",
+        BarKind.Cafe => "☕",
+        BarKind.Bar => "🍸",
+        _ => "🍺",
+    };
 
     private static string KindLabel(BarKind k) => k switch
     {

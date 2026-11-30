@@ -10,7 +10,7 @@
     <div class="card__title"><h2>💌 Bjud in en vän</h2></div>
     <p class="muted">Skicka din länk. Den som öppnar den och loggar in blir din vän direkt, utan att du behöver godkänna något.</p>
 
-    @if (profile is not null)
+    @if (ShowProgress && profile is not null)
     {
         <div class="invite__progress">
             <div class="invite__progress-head">
@@ -42,6 +42,9 @@
 </section>
 
 @code {
+    /// <summary>The "invite 3, get a beer" progress; the friends page shows it as a banner instead.</summary>
+    [Parameter] public bool ShowProgress { get; set; } = true;
+
     private ProfileView? profile;
     private string? link;
     private string? note;

@@ -12,7 +12,7 @@
 
 <div class="page-head">
     <h1>Notiser 🔔</h1>
-    <p>Vänförfrågningar, pingar och svar.</p>
+    <p>Det senaste från dig och dina vänner.</p>
 </div>
 
 @if (items is null)
@@ -25,19 +25,19 @@ else if (items.Count == 0)
 }
 else
 {
-    <section class="card">
-        @foreach (var n in items)
-        {
-            <a class="notice @(wasUnread.Contains(n.Id) ? "notice--new" : "")" href="@n.Link">
-                <span class="notice__icon" aria-hidden="true">@Icon(n.Kind)</span>
-                <span class="notice__text">
-                    <strong>@n.Title</strong>
-                    @if (!string.IsNullOrEmpty(n.Body)) { <span class="muted">@n.Body</span> }
-                </span>
-                <span class="muted small notice__time">@Ago(n.CreatedAt)</span>
-            </a>
-        }
-    </section>
+    var fresh = items.Where(n => wasUnread.Contains(n.Id)).ToList();
+    var older = items.Where(n => !wasUnread.Contains(n.Id)).ToList();
+
+    @if (fresh.Count > 0)
+    {
+        <div class="group">Nya</div>
+        @foreach (var n in fresh) { @Note(n, true) }
+    }
+    @if (older.Count > 0)
+    {
+        <div class="group">@(fresh.Count > 0 ? "Tidigare" : "Notiser")</div>
+        @foreach (var n in older) { @Note(n, false) }
+    }
 }
 
 @code {
@@ -53,6 +53,29 @@ else
         await Run.UseAsync<NotificationService>(s => s.MarkAllReadAsync(me));
         UnreadState.Raise(); // the bell in the top bar drops to zero
     }
+
+    private RenderFragment Note(NotificationDto n, bool isNew) => __builder =>
+    {
+        <a class="note @(isNew ? "note--new" : "")" href="@n.Link">
+            <span class="note__icon note__icon--@Tone(n.Kind)" aria-hidden="true">@Icon(n.Kind)</span>
+            <span class="note__text">
+                <strong>@n.Title</strong>
+                @if (!string.IsNullOrEmpty(n.Body)) { <span class="muted">@n.Body</span> }
+            </span>
+            <span class="note__time">
+                <span class="muted small">@Ago(n.CreatedAt)</span>
+                @if (isNew) { <span class="note__dot" aria-label="Ny"></span> }
+            </span>
+        </a>
+    };
+
+    private static string Tone(NotificationKind kind) => kind switch
+    {
+        NotificationKind.FriendRequest or NotificationKind.FriendAccepted => "friend",
+        NotificationKind.PingFromFriend or NotificationKind.PingNearby or NotificationKind.PingResponse => "ping",
+        NotificationKind.Chat => "chat",
+        _ => "system",
+    };
 
     private static string Icon(NotificationKind kind) => kind switch
     {

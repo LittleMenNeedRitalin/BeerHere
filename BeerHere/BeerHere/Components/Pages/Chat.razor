@@ -8,6 +8,7 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 @inject IRealtimeHub Hub
+@inject TimeProvider Clock
 
 <PageTitle>Chatt</PageTitle>
 
@@ -26,26 +27,39 @@ else if (items.Count == 0)
 }
 else
 {
-    <section class="card">
+    <div class="convs">
         @foreach (var c in items)
         {
-            <a class="notice @(c.Unread > 0 ? "notice--new" : "")" href="/chat/@c.Friend.Id.Value">
-                <span class="notice__icon"><Avatar Name="@c.Friend.DisplayName" Small="true" Id="@c.Friend.Id" Version="@c.Friend.AvatarVersion" /></span>
-                <span class="notice__text">
+            <a class="conv @(c.Unread > 0 ? "conv--new" : "")" href="/chat/@c.Friend.Id.Value">
+                <span class="avatar-wrap">
+                    <Avatar Name="@c.Friend.DisplayName" Id="@c.Friend.Id" Version="@c.Friend.AvatarVersion" />
+                    @if (Hub.IsOnline(c.Friend.Id)) { <span class="presence presence--on" title="Online"></span> }
+                </span>
+                <span class="conv__text">
                     <strong>@c.Friend.DisplayName</strong>
                     <span class="muted">@(c.LastText is null ? "Säg hej! 👋" : (c.LastWasMine ? "Du: " : "") + c.LastText)</span>
                 </span>
-                @if (c.Unread > 0)
-                {
-                    <span class="bell__badge">@(c.Unread > 9 ? "9+" : c.Unread.ToString())</span>
-                }
+                <span class="conv__meta">
+                    <span class="muted small">@When(c.LastAt)</span>
+                    @if (c.Unread > 0) { <span class="conv__badge">@(c.Unread > 9 ? "9+" : c.Unread.ToString())</span> }
+                </span>
             </a>
         }
-    </section>
+    </div>
 }
 
 @code {
     private IReadOnlyList<ConversationSummary>? items;
+
+    private string When(DateTimeOffset? at)
+    {
+        if (at is not { } t) return "";
+        var local = AppTime.ToLocal(t);
+        var today = AppTime.NowLocal(Clock).Date;
+        if (local.Date == today) return local.ToString("HH:mm");
+        if (local.Date == today.AddDays(-1)) return "igår";
+        return local.Date > today.AddDays(-7) ? local.ToString("ddd", System.Globalization.CultureInfo.GetCultureInfo("sv-SE")) : local.ToString("d MMM", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
+    }
     private IDisposable? subscription;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();

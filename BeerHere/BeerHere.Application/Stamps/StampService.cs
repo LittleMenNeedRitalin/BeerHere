@@ -12,7 +12,7 @@ using BeerHere.Domain.Users;
 namespace BeerHere.Application.Stamps;
 
 /// <summary>A ping the user can check in at right now.</summary>
-public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn);
+public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn, IReadOnlyList<Guid>? ParticipantIds = null);
 
 public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int Visits)
 {
@@ -30,7 +30,11 @@ public sealed record CollectorProfile(
     IReadOnlyList<Badge> Badges,
     string CollectionName,
     IReadOnlyList<CollectionBar> Collection,
-    IReadOnlyList<CollectionBar> OtherStamps);
+    IReadOnlyList<CollectionBar> OtherStamps,
+    int Stamps = 0,
+    int Bars = 0,
+    int Friends = 0,
+    int Invited = 0);
 
 /// <summary>Level and earned badge emojis, shown next to a person in lists.</summary>
 public sealed record CollectorSummary(Level Level, IReadOnlyList<string> BadgeEmojis);
@@ -78,7 +82,7 @@ public sealed class StampService(
         {
             if (!ping.IsCheckInOpen(now) || ping.Participants().Count < 2) continue;
             var done = await stamps.ExistsAsync(user, ping.Venue.ExternalId!, DayOf(ping), ct);
-            options.Add(new CheckInOption(ping.Id, ping.Venue.Name, ping.Venue.Address, ping.StartsAt, done));
+            options.Add(new CheckInOption(ping.Id, ping.Venue.Name, ping.Venue.Address, ping.StartsAt, done, ping.Participants().Select(p => p.Value).ToList()));
         }
         return options;
     }
@@ -167,7 +171,8 @@ public sealed class StampService(
 
         return new CollectorProfile(UserSummary.From(user, clock.GetUtcNow()), viewer == target && user.IsSuperAdmin,
             BadgeCatalog.LevelFor(stats.Points), BadgeCatalog.NextLevel(stats.Points), stats.Points,
-            BadgeCatalog.Evaluate(stats), CollectionName, collection, others);
+            BadgeCatalog.Evaluate(stats), CollectionName, collection, others,
+            stats.Stamps, stats.DistinctBars, (await friendships.ListFriendIdsAsync(target, ct)).Count, stats.InvitedFriends);
     }
 
     /// <summary>A short badge summary per friend (level and earned badges), for lists. Strangers get none.</summary>

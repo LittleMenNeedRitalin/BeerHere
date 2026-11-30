@@ -21,7 +21,7 @@
 
 <div class="page-head">
     <h1>Pingar 🍻</h1>
-    <p>Se vilka som pingar just nu, och svara med ett tryck. Nya pingar dyker upp direkt.</p>
+    <p>Vilka är sugna just nu?</p>
 </div>
 
 @if (checkInCount > 0)
@@ -55,10 +55,15 @@
     </section>
 }
 
-<section class="card">
-    <div class="card__title">
-        <h2>Ny ping</h2>
-        <button class="secondary sm" type="button" @onclick="() => showForm = !showForm">@(showForm ? "Dölj" : "+ Ny ping")</button>
+<section class="newping">
+    <button type="button" class="newping__head" @onclick="() => showForm = !showForm" aria-expanded="@showForm">
+        <span class="newping__plus" aria-hidden="true">@(showForm ? "−" : "+")</span>
+        <span>Skicka en ping</span>
+    </button>
+    <div class="newping__quick" aria-label="Snabbval för tid">
+        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeIn(TimeSpan.FromHours(1)))">⏱ Om 1 tim</button>
+        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeAt(19, 0))">🌆 Ikväll 19:00</button>
+        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeAt(18, 0, tomorrow: true))">🗓 Imorgon 18:00</button>
     </div>
 
     @if (showForm)
@@ -76,11 +81,6 @@
             <label for="when">När?</label>
             <InputDate id="when" Type="InputDateType.DateTimeLocal" @bind-Value="form.When" />
             <ValidationMessage For="() => form.When" />
-            <div class="quick" aria-label="Snabbval för tid">
-                <button type="button" class="quickchip" @onclick="() => SetTimeIn(TimeSpan.FromHours(1))">⏱️ Om 1 tim</button>
-                <button type="button" class="quickchip" @onclick="() => SetTimeAt(19, 0)">🌆 Ikväll 19:00</button>
-                <button type="button" class="quickchip" @onclick="() => SetTimeAt(18, 0, tomorrow: true)">🗓️ Imorgon 18:00</button>
-            </div>
 
             <label for="msg">Meddelande <span class="muted">(valfritt)</span></label>
             <InputText id="msg" @bind-Value="form.Message" maxlength="280" placeholder="Är någon sugen på en öl?" />
@@ -118,7 +118,7 @@ else
 {
     @foreach (var (title, pings) in Groups())
     {
-        <h2>@title (@pings.Count)</h2>
+        <div class="sect"><span>@title</span><span class="tiny">@pings.Count @(pings.Count == 1 ? "aktiv" : "aktiva")</span></div>
         @foreach (var p in pings)
         {
             <PingCard @key="p.Id" Ping="p"
@@ -183,6 +183,12 @@ else
         form.When = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0).AddHours(2);
         await RefreshAsync();
         showForm = feed is not { Count: > 0 };
+        if (FriendToPing is { } friendId && friends.Any(x => x.Id.Value == friendId))
+        {
+            who = "picked";
+            pickedFriends.Add(friendId);
+            showForm = true;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -198,6 +204,16 @@ else
         // Keeps the "om 25 min" countdowns ticking.
         tick = new Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
+
+    /// <summary>A quick time button on the "Skicka en ping" card sets the time and opens the form.</summary>
+    private void QuickTime(Action setTime)
+    {
+        setTime();
+        showForm = true;
+    }
+
+    /// <summary>Opened from a friend ("🍻" on the friends page): that friend is already picked.</summary>
+    [SupplyParameterFromQuery(Name = "friend")] public Guid? FriendToPing { get; set; }
 
     private void SetTimeIn(TimeSpan span)
     {

@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @using System.ComponentModel.DataAnnotations
 @using BeerHere.Application.Profile
+@using BeerHere.Application.Stamps
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Domain.Users
 @using BeerHere.Services
@@ -12,11 +13,6 @@
 @inject UnreadState TopBar
 
 <PageTitle>Min profil</PageTitle>
-
-<div class="page-head">
-    <h1>Min profil 🙋</h1>
-    <p>Så ser dina vänner dig.</p>
-</div>
 
 @if (message is not null)
 {
@@ -29,22 +25,9 @@
 }
 else
 {
-    <section class="card profile-hero">
-        <div class="profile-hero__avatar">
-            <Avatar Name="@profile.DisplayName" Id="@me" Version="@profile.AvatarVersion" />
-        </div>
-        <div class="profile-hero__text">
-            <h2>@profile.DisplayName</h2>
-            @if (profile.IsSuperAdmin)
-            {
-                <span class="chip chip--status" title="Appens ägare">👑 Superadmin</span>
-            }
-            @if (profile.Status != UserStatus.None)
-            {
-                <span class="chip chip--status">@StatusLabel(profile.Status)</span>
-            }
-        </div>
-    </section>
+    <ProfileHero Name="@profile.DisplayName" Id="me" AvatarVersion="@profile.AvatarVersion" Status="profile.Status" Data="shelf" />
+
+    <BadgeShelf Target="me!.Value" Loaded="OnShelfLoaded" />
 
     <section class="card">
         <div class="card__title"><h2>📸 Profilbild</h2></div>
@@ -85,7 +68,6 @@ else
         </div>
     </section>
 
-    <BadgeShelf Target="me!.Value" />
 
     <InviteCard />
 
@@ -96,6 +78,8 @@ else
 
 @code {
     private ProfileView? profile;
+    private CollectorProfile? shelf;
+    private void OnShelfLoaded(CollectorProfile p) => shelf = p;
     private UserId? me;
     private readonly NameForm nameForm = new();
     private string? message;

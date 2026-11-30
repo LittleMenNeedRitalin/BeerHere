@@ -10,18 +10,11 @@
 
 @if (profile is not null)
 {
-    <section class="card profile-hero">
-        <div class="profile-hero__avatar">
-            <Avatar Name="@profile.User.DisplayName" Id="@profile.User.Id" Version="@profile.User.AvatarVersion" />
-        </div>
-        <div class="profile-hero__text">
-            <h2>@profile.User.DisplayName</h2>
-            @if (profile.User.Status != UserStatus.None)
-            {
-                <span class="chip chip--status">@StatusText.Label(profile.User.Status)</span>
-            }
-        </div>
-    </section>
+    <ProfileHero Name="@profile.User.DisplayName" Id="profile.User.Id" AvatarVersion="@profile.User.AvatarVersion" Status="profile.User.Status" Data="profile" />
+    <div class="phero__actions">
+        <a class="btn" href="/chat/@UserGuid">💬 Chatta</a>
+        <a class="btn secondary" href="/pings?friend=@UserGuid">🍻 Pinga</a>
+    </div>
 }
 
 <BadgeShelf Target="new UserId(UserGuid)" Loaded="OnLoaded" />

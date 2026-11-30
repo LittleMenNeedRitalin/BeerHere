@@ -6,7 +6,7 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-@* Level, badges and the bar collection of one person. Works for your own profile and for a friend's. *@
+@* Numbers, badges (as medals) and the bar collection of one person. Works for your own profile and for a friend's. *@
 
 @if (error is not null)
 {
@@ -14,67 +14,83 @@
 }
 else if (data is not null)
 {
-    <section class="card">
-        <div class="card__title">
-            <h2>🏅 Nivå @data.Level.Number: @data.Level.Name</h2>
-            <span class="chip">@data.Points p</span>
-        </div>
-        @if (data.NextLevel is { } next)
-        {
-            var span = Math.Max(1, next.MinPoints - data.Level.MinPoints);
-            var pct = Math.Clamp((data.Points - data.Level.MinPoints) * 100 / span, 0, 100);
-            <div class="levelbar" role="progressbar" aria-valuenow="@pct" aria-valuemin="0" aria-valuemax="100"><span style="width:@(pct)%"></span></div>
-            <p class="muted small">@(next.MinPoints - data.Points) poäng till @next.Name</p>
-        }
-        else
-        {
-            <p class="muted small">Högsta nivån. Grattis! 🎉</p>
-        }
-    </section>
+    <div class="pstats">
+        <div><b>@data.Stamps</b><span>Stämplar</span></div>
+        <div><b>@data.Bars</b><span>Barer</span></div>
+        <div><b>@data.Friends</b><span>Vänner</span></div>
+        <div><b>@data.Invited</b><span>Inbjudna</span></div>
+    </div>
 
-    <section class="card">
-        <div class="card__title"><h2>🎖️ Märken</h2></div>
-        <div class="badges">
-            @foreach (var b in data.Badges)
+    var ordered = data.Badges.OrderByDescending(b => b.Earned).ThenByDescending(b => b.Target == 0 ? 0 : b.Progress * 100 / b.Target).ToList();
+    <div class="sect">
+        <span>Märken</span>
+        <button type="button" class="linkbtn small" @onclick="() => showAllBadges = !showAllBadges">@data.Badges.Count(b => b.Earned) av @data.Badges.Count · @(showAllBadges ? "visa färre" : "se alla")</button>
+    </div>
+
+    @if (!showAllBadges)
+    {
+        <div class="medals" role="list">
+            @foreach (var b in ordered)
             {
-                <div class="badge-tile @(b.Earned ? "badge-tile--on" : "")" title="@b.Description">
-                    <span class="badge-tile__medal"><span class="badge-tile__icon">@b.Emoji</span></span>
-                    <strong>@b.Name</strong>
-                    <span class="badge-tile__desc">@b.Description</span>
-                    @if (b.Earned)
-                    {
-                        <span class="badge-tile__done">✓ Klar</span>
-                    }
-                    else
-                    {
-                        <span class="badge-tile__bar" aria-hidden="true"><span style="width:@(Math.Min(100, b.Progress * 100 / b.Target))%"></span></span>
-                        <span class="muted small">@b.Progress / @b.Target</span>
-                    }
+                <div class="medal @(b.Earned ? "" : "medal--off")" role="listitem" title="@b.Description">
+                    <span class="medal__disc">@b.Emoji</span>
+                    <span class="medal__name">@b.Name</span>
                 </div>
             }
         </div>
-    </section>
+    }
+    else
+    {
+        <section class="card">
+            <div class="badges">
+                @foreach (var b in ordered)
+                {
+                    <div class="badge-tile @(b.Earned ? "badge-tile--on" : "")" title="@b.Description">
+                        <span class="badge-tile__medal"><span class="badge-tile__icon">@b.Emoji</span></span>
+                        <strong>@b.Name</strong>
+                        <span class="badge-tile__desc">@b.Description</span>
+                        @if (b.Earned)
+                        {
+                            <span class="badge-tile__done">✓ Klar</span>
+                        }
+                        else
+                        {
+                            <span class="badge-tile__bar" aria-hidden="true"><span style="width:@(Math.Min(100, b.Progress * 100 / b.Target))%"></span></span>
+                            <span class="muted small">@b.Progress / @b.Target</span>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
 
-    <section class="card">
-        <div class="card__title">
-            <h2>🍻 @data.CollectionName-samlingen</h2>
-            <span class="chip">@data.Collection.Count(c => c.Collected) / @data.Collection.Count</span>
+        var collected = data.Collection.Count(c => c.Collected);
+        var pct = data.Collection.Count == 0 ? 0 : Math.Max(collected > 0 ? 2 : 0, collected * 100 / data.Collection.Count);
+        var shown = showAllStamps ? data.Collection : data.Collection.Take(18).ToList();
+    <section class="card collection">
+        <div class="sect" style="margin:0">
+            <span>🍻 @data.CollectionName</span>
+            <span class="chip chip--hl">@collected / @data.Collection.Count</span>
         </div>
-        <p class="muted small">Du får en stämpel genom att <a href="/checkin">checka in</a> när en ping du är med på börjar: ni ska vara minst två. Högst en stämpel per bar och dag. Du får en push när det är dags, och med ett tryck på den checkar du in.</p>
+        <div class="levelbar" aria-hidden="true"><span style="width:@(pct)%"></span></div>
+        <p class="muted small">Du får en stämpel genom att <a href="/checkin">checka in</a> när en ping du är med på börjar. Ni ska vara minst två, och det blir högst en stämpel per bar och dag.</p>
         @if (data.Collection.Count == 0)
         {
             <p class="muted">Barerna laddas. Kom tillbaka om en stund.</p>
         }
-        <div class="stamps">
-            @foreach (var bar in data.Collection)
+        <div class="stamps2">
+            @foreach (var bar in shown)
             {
-                <div class="stamp @(bar.Collected ? "stamp--on" : "")" title="@bar.Name">
-                    <span class="stamp__icon">@Icon(bar.Kind)</span>
-                    <span class="stamp__name">@bar.Name</span>
-                    @if (bar.Visits > 1) { <span class="stamp__count">×@bar.Visits</span> }
+                <div class="stamp2 @(bar.Collected ? "stamp2--on" : "")" title="@bar.Name">
+                    <span>@Icon(bar.Kind)</span>
+                    @if (bar.Visits > 1) { <em>×@bar.Visits</em> }
                 </div>
             }
         </div>
+        @if (data.Collection.Count > 18)
+        {
+            <button type="button" class="linkbtn small" @onclick="() => showAllStamps = !showAllStamps">@(showAllStamps ? "Visa färre" : $"Visa alla {data.Collection.Count}")</button>
+        }
     </section>
 
     @if (data.OtherStamps.Count > 0)
@@ -98,19 +114,25 @@ else if (data is not null)
 @code {
     [Parameter, EditorRequired] public UserId Target { get; set; }
 
-    /// <summary>Raised once the profile has loaded, so the page can show the name and picture.</summary>
+    /// <summary>Raised once the profile has loaded, so the page can show the name, picture and level ring.</summary>
     [Parameter] public EventCallback<CollectorProfile> Loaded { get; set; }
 
     private CollectorProfile? data;
     private string? error;
+    private bool showAllBadges;
+    private bool showAllStamps;
+    private UserId? loadedFor;
 
     protected override async Task OnParametersSetAsync()
     {
+        // Parent re-renders (e.g. when it receives the loaded profile) must not trigger another load.
+        if (loadedFor == Target && data is not null) return;
         try
         {
             var me = await CurrentUser.RequireIdAsync();
             var target = Target;
             data = await Run.UseAsync<StampService, CollectorProfile>(s => s.GetProfileAsync(me, target));
+            loadedFor = target;
             error = null;
             await Loaded.InvokeAsync(data);
         }
@@ -124,10 +146,10 @@ else if (data is not null)
     private static string Icon(BarKind kind) => kind switch
     {
         BarKind.Restaurant => "🍽️",
-        BarKind.Cafe => "☕",
         BarKind.Brewery => "🏭",
         BarKind.Biergarten => "🌳",
         BarKind.Pub => "🍺",
+        BarKind.Cafe => "☕",
         _ => "🍸",
     };
 }

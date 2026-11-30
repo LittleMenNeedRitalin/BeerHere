@@ -1,0 +1,31 @@
+@using BeerHere.Application.Profile
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+@* A slim "invite 3 friends, get a free beer" card with the progress. Tapping it opens the invite link. *@
+
+@if (profile is not null)
+{
+    <button type="button" class="invitebar" @onclick="() => OnOpen.InvokeAsync()">
+        <span class="invitebar__gift" aria-hidden="true">🎁</span>
+        <span class="invitebar__txt">
+            <strong>Bjud in @InviteRedemption.InvitesPerFreeBeer vänner, få en öl av @profile.FreeBeerGiver</strong>
+            <span class="levelbar" aria-hidden="true"><span style="width:@(profile.InviteProgress * 100 / InviteRedemption.InvitesPerFreeBeer)%"></span></span>
+        </span>
+        <span class="chip chip--hl">@profile.InviteProgress av @InviteRedemption.InvitesPerFreeBeer</span>
+    </button>
+}
+
+@code {
+    [Parameter] public EventCallback OnOpen { get; set; }
+
+    private ProfileView? profile;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await CurrentUser.GetIdAsync() is not { } me) return;
+        profile = await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me));
+    }
+}

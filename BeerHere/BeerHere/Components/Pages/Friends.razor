@@ -17,7 +17,7 @@
 
 <div class="page-head">
     <h1>Vänner 👥</h1>
-    <p>Lägg till dem du vill dricka öl med. Gröna prickar visar vilka som är online just nu.</p>
+    <p>@(overview is null ? "Laddar…" : $"{overview.Friends.Count} {(overview.Friends.Count == 1 ? "vän" : "vänner")} · {overview.Friends.Count(f => Hub.IsOnline(f.Id))} online nu")</p>
 </div>
 
 @if (message is not null)
@@ -25,41 +25,7 @@
     <div class="toast @(isError ? "toast--err" : "toast--ok")" role="status">@message</div>
 }
 
-@if (overview?.Incoming.Count > 0)
-{
-    <section class="card card--alert">
-        <div class="card__title"><h2>Förfrågningar <span class="badge">@overview.Incoming.Count</span></h2></div>
-        @foreach (var r in overview.Incoming)
-        {
-            <div class="row">
-                <Avatar Name="@r.From.DisplayName" Id="@r.From.Id" Version="@r.From.AvatarVersion" />
-                <span class="row__main">@r.From.DisplayName <span class="muted small">vill bli din vän</span></span>
-                <span class="actions">
-                    <button class="sm" @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
-                    <button class="secondary sm" @onclick="() => DeclineAsync(r.Id)">Neka</button>
-                </span>
-            </div>
-        }
-    </section>
-}
-
-<section class="card">
-    <div class="card__title"><h2>Hitta vänner</h2></div>
-    <input type="search" placeholder="Sök på namn…" aria-label="Sök på namn"
-           @bind="term" @bind:event="oninput" @onkeyup="SearchAsync" />
-    @foreach (var u in results)
-    {
-        <div class="row">
-            <Avatar Name="@u.DisplayName" Id="@u.Id" Version="@u.AvatarVersion" />
-            <span class="row__main">@u.DisplayName</span>
-            <button class="sm" @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
-        </div>
-    }
-    @if (term.Trim().Length >= 2 && results.Count == 0)
-    {
-        <p class="muted" style="margin-top:.7rem">Inga träffar.</p>
-    }
-</section>
+<InviteBanner OnOpen="() => tab = Tab.Find" />
 
 @if (overview is null)
 {
@@ -67,55 +33,91 @@
 }
 else
 {
-    <section class="card">
-        <div class="card__title">
-            <h2>Mina vänner</h2>
-            <span class="chip">@overview.Friends.Count (@overview.Friends.Count(f => Hub.IsOnline(f.Id)) online)</span>
-        </div>
-        @foreach (var f in overview.Friends.OrderByDescending(f => Hub.IsOnline(f.Id)).ThenBy(f => f.DisplayName))
+    <div class="tabs2" role="tablist" aria-label="Vänner">
+        <button type="button" role="tab" class="@(tab == Tab.Friends ? "on" : "")" aria-selected="@(tab == Tab.Friends)" @onclick="() => tab = Tab.Friends">Vänner</button>
+        <button type="button" role="tab" class="@(tab == Tab.Requests ? "on" : "")" aria-selected="@(tab == Tab.Requests)" @onclick="() => tab = Tab.Requests">
+            Förfrågningar @if (overview.Incoming.Count > 0) { <span class="chip chip--warn">@overview.Incoming.Count</span> }
+        </button>
+        <button type="button" role="tab" class="@(tab == Tab.Find ? "on" : "")" aria-selected="@(tab == Tab.Find)" @onclick="() => tab = Tab.Find">Hitta</button>
+    </div>
+
+    @if (tab == Tab.Friends)
+    {
+        var sorted = overview.Friends.OrderBy(f => f.DisplayName).ToList();
+        var onlineNow = sorted.Where(f => Hub.IsOnline(f.Id)).ToList();
+        var others = sorted.Where(f => !Hub.IsOnline(f.Id)).ToList();
+
+        @if (sorted.Count == 0)
         {
-            var online = Hub.IsOnline(f.Id);
-            <div class="row">
-                <span class="avatar-wrap">
-                    <a href="/u/@f.Id.Value" tabindex="-1" aria-hidden="true"><Avatar Name="@f.DisplayName" Id="@f.Id" Version="@f.AvatarVersion" /></a>
-                    <span class="presence @(online ? "presence--on" : "")" title="@(online ? "Online" : "Offline")"></span>
-                </span>
-                <span class="row__main"><a href="/u/@f.Id.Value">@f.DisplayName</a>@if (summaries.TryGetValue(f.Id, out var sum)) { <span class="muted small friend-badges" title="Nivå @sum.Level.Number: @sum.Level.Name">Nivå @sum.Level.Number @string.Concat(sum.BadgeEmojis)</span> }</span>
-                @if (f.Status != UserStatus.None)
-                {
-                    <span class="chip chip--status">@StatusText.Label(f.Status)</span>
-                }
-                else
-                {
-                    <span class="muted small">@(online ? "Online" : "Offline")</span>
-                }
+            <div class="empty"><span class="empty__icon">🍻</span>Inga vänner ännu. Bjud in någon eller sök upp dem under <button type="button" class="linkbtn" @onclick="() => tab = Tab.Find">Hitta</button>.</div>
+        }
+        @if (onlineNow.Count > 0)
+        {
+            <div class="group">Online nu</div>
+            @foreach (var f in onlineNow) { @FriendRow(f, true) }
+        }
+        @if (others.Count > 0)
+        {
+            <div class="group">@(onlineNow.Count > 0 ? "Övriga" : "Vänner")</div>
+            @foreach (var f in others) { @FriendRow(f, false) }
+        }
+    }
+    else if (tab == Tab.Requests)
+    {
+        @if (overview.Incoming.Count == 0 && overview.Outgoing.Count == 0)
+        {
+            <div class="empty"><span class="empty__icon">📭</span>Inga förfrågningar just nu.</div>
+        }
+        @foreach (var r in overview.Incoming)
+        {
+            <div class="friend">
+                <Avatar Name="@r.From.DisplayName" Id="@r.From.Id" Version="@r.From.AvatarVersion" />
+                <div class="friend__name"><b>@r.From.DisplayName</b><span class="small">vill bli din vän</span></div>
+                <button class="sm" @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
+                <button class="friend__btn" aria-label="Neka" title="Neka" @onclick="() => DeclineAsync(r.Id)">✕</button>
             </div>
         }
-        @if (overview.Friends.Count == 0)
+        @if (overview.Outgoing.Count > 0)
         {
-            <div class="empty"><span class="empty__icon">🍻</span>Inga vänner ännu. Sök upp någon ovan.</div>
-        }
-    </section>
-
-    <InviteCard />
-
-    @if (overview.Outgoing.Count > 0)
-    {
-        <section class="card">
-            <div class="card__title"><h2>Skickade förfrågningar</h2></div>
+            <div class="group">Skickade förfrågningar</div>
             @foreach (var o in overview.Outgoing)
             {
-                <div class="row">
+                <div class="friend">
                     <Avatar Name="@o.DisplayName" Id="@o.Id" Version="@o.AvatarVersion" />
-                    <span class="row__main">@o.DisplayName</span>
-                    <span class="chip">Väntar på svar</span>
+                    <div class="friend__name"><b>@o.DisplayName</b><span class="small">väntar på svar</span></div>
+                    <span class="chip">⏳</span>
                 </div>
             }
+        }
+    }
+    else
+    {
+        <section class="card">
+            <div class="card__title"><h2>Hitta vänner</h2></div>
+            <input type="search" placeholder="Sök på namn…" aria-label="Sök på namn"
+                   @bind="term" @bind:event="oninput" @onkeyup="SearchAsync" />
+            @foreach (var u in results)
+            {
+                <div class="row">
+                    <Avatar Name="@u.DisplayName" Id="@u.Id" Version="@u.AvatarVersion" />
+                    <span class="row__main">@u.DisplayName</span>
+                    <button class="sm" @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
+                </div>
+            }
+            @if (term.Trim().Length >= 2 && results.Count == 0)
+            {
+                <p class="muted" style="margin-top:.7rem">Inga träffar.</p>
+            }
         </section>
+
+        <InviteCard ShowProgress="false" />
     }
 }
 
 @code {
+    private enum Tab { Friends, Requests, Find }
+
+    private Tab tab = Tab.Friends;
     private FriendsOverview? overview;
     private IReadOnlyDictionary<UserId, CollectorSummary> summaries = new Dictionary<UserId, CollectorSummary>();
     private IReadOnlyList<UserSummary> results = [];
@@ -125,7 +127,34 @@ else
     private IDisposable? subscription;
     private Timer? presenceTimer;
 
-    protected override Task OnInitializedAsync() => RefreshAsync();
+    private RenderFragment FriendRow(UserSummary f, bool online) => __builder =>
+    {
+        <div class="friend">
+            <span class="avatar-wrap">
+                <a href="/u/@f.Id.Value" tabindex="-1" aria-hidden="true"><Avatar Name="@f.DisplayName" Id="@f.Id" Version="@f.AvatarVersion" /></a>
+                <span class="presence @(online ? "presence--on" : "")" title="@(online ? "Online" : "Offline")"></span>
+            </span>
+            <div class="friend__name">
+                <b><a href="/u/@f.Id.Value">@f.DisplayName</a></b>
+                @if (summaries.TryGetValue(f.Id, out var sum))
+                {
+                    <span class="small" title="Nivå @sum.Level.Number: @sum.Level.Name">Nivå @sum.Level.Number @string.Concat(sum.BadgeEmojis)</span>
+                }
+            </div>
+            @if (f.Status != UserStatus.None)
+            {
+                <span class="chip chip--hl">@StatusText.Label(f.Status)</span>
+            }
+            <a class="friend__btn" href="/chat/@f.Id.Value" aria-label="Chatta med @f.DisplayName" title="Chatta">💬</a>
+            <a class="friend__btn friend__btn--go" href="/pings?friend=@f.Id.Value" aria-label="Pinga @f.DisplayName" title="Pinga">🍻</a>
+        </div>
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAsync();
+        if (overview is { Friends.Count: 0 }) tab = overview.Incoming.Count > 0 ? Tab.Requests : Tab.Find;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
