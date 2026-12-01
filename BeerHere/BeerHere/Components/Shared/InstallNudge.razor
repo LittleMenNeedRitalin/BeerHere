@@ -1,4 +1,4 @@
-@inject IJSRuntime JS
+﻿@inject IJSRuntime JS
 
 @* "Add BeerHere to your home screen". Shows only where it can work: a browser that can install the app (one tap), or
    Safari on iPhone/iPad (two manual steps). Hidden once installed, and for 14 days after "Inte nu". See js/install.js. *@
@@ -31,6 +31,9 @@
     /// <summary>Check as soon as the component has appeared (the invite page). Otherwise call <see cref="OfferAsync"/>.</summary>
     [Parameter] public bool AutoOffer { get; set; }
 
+    /// <summary>Show the offer even if the person pressed "Inte nu" before (used on the settings page).</summary>
+    [Parameter] public bool IgnoreSnooze { get; set; }
+
     private string state = "unsupported";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -50,7 +53,7 @@
     public async Task OfferAsync()
     {
         var before = state;
-        try { state = await JS.InvokeAsync<string>("beerInstall.state"); }
+        try { state = await JS.InvokeAsync<string>("beerInstall.state", IgnoreSnooze); }
         catch (JSException) { state = "unsupported"; }      // script blocked or too old: just skip the offer
         if (state != before) await InvokeAsync(StateHasChanged);
     }

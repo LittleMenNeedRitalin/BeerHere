@@ -1,0 +1,215 @@
+@implements IAsyncDisposable
+@using BeerHere.Application.Profile
+@using BeerHere.Services
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+@* Shown once per device, the first time someone opens the app: turn on notifications and add BeerHere to the home
+   screen right here, or go on to the settings page. Only appears when at least one of the two is still missing.
+   See js/install.js (beerWelcome) for the "seen" flag. *@
+
+@if (show)
+{
+    <div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+        <div class="welcome__card">
+            <h2 id="welcome-title">Välkommen till BeerHere 🍻</h2>
+            <p class="muted">Två snabba saker så att du inte missar när vännerna pingar:</p>
+
+            <ul class="welcome__list">
+                <li class="@(needPush ? "" : "done")">
+                    <span aria-hidden="true">@(needPush ? "🔔" : "✅")</span>
+                    <div>
+                        <b>Slå på notiser</b>
+                        @if (!needPush)
+                        {
+                            <span>Klart på den här enheten.</span>
+                        }
+                        else if (pushBlocked)
+                        {
+                            <span class="error">Notiser är blockerade i webbläsaren. Tillåt dem i webbplatsinställningarna.</span>
+                        }
+                        else if (!pushAvailable)
+                        {
+                            <span>Lägg först till appen på hemskärmen, så går det att slå på notiser.</span>
+                        }
+                        else
+                        {
+                            <span>Så får du en notis när någon pingar dig.</span>
+                            <button type="button" class="sm" @ref="primary" @onclick="EnablePushAsync" disabled="@busy">Slå på notiser</button>
+                        }
+                    </div>
+                </li>
+                <li class="@(needInstall ? "" : "done")">
+                    <span aria-hidden="true">@(needInstall ? "📲" : "✅")</span>
+                    <div>
+                        <b>Lägg till appen på hemskärmen</b>
+                        @if (!needInstall)
+                        {
+                            <span>Klart.</span>
+                        }
+                        else if (installState == "ios")
+                        {
+                            <span>Tryck på <b class="inline">Dela</b>-knappen <span class="inline" aria-hidden="true">⎙</span> i Safari och välj <b class="inline">Lägg till på hemskärmen</b>.</span>
+                        }
+                        else
+                        {
+                            <span>Då öppnas BeerHere direkt, som en riktig app.</span>
+                            <button type="button" class="sm" @onclick="InstallAsync" disabled="@busy">Installera appen</button>
+                        }
+                    </div>
+                </li>
+            </ul>
+
+            @if (message is not null)
+            {
+                <p class="small muted" role="status">@message</p>
+            }
+
+            <div class="actions">
+                @if (needPush || needInstall)
+                {
+                    <button type="button" class="secondary" @onclick="LaterAsync">Senare</button>
+                    <button type="button" class="linkbtn" @onclick="GoToSettingsAsync">Öppna inställningar →</button>
+                }
+                else
+                {
+                    <button type="button" @ref="doneButton" @onclick="LaterAsync">Klar 🍻</button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool show;
+    private bool needPush;
+    private bool needInstall;
+    private bool pushAvailable;
+    private bool pushBlocked;
+    private bool busy;
+    private string installState = "unsupported";
+    private string? pushKey;
+    private string? message;
+    private ElementReference primary;
+    private ElementReference doneButton;
+    private bool focusPending;
+    private IJSObjectReference? pushModule;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                if (await JS.InvokeAsync<bool>("beerWelcome.seen")) return;
+
+                // Chrome announces "can be installed" a moment after the page loads.
+                await Task.Delay(1200);
+
+                installState = await JS.InvokeAsync<string>("beerInstall.state", true);
+                needInstall = installState is "prompt" or "ios";
+
+                pushKey = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
+                pushModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/push.js");
+                var state = await pushModule.InvokeAsync<PushState>("getState");
+
+                pushBlocked = state.Permission == "denied";
+                pushAvailable = state.Supported && pushKey is not null;
+                needPush = pushKey is not null && !(state.Supported && state.Subscribed);
+                // Where push cannot work at all (e.g. Safari outside the home screen) and there is nothing to install: nothing to ask.
+                if (!state.Supported && !needInstall) needPush = false;
+
+                if (needPush || needInstall)
+                {
+                    show = true;
+                    focusPending = true;
+                    StateHasChanged();
+                }
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
+        }
+        else if (focusPending)
+        {
+            focusPending = false;
+            try { await (needPush && pushAvailable && !pushBlocked ? primary : doneButton).FocusAsync(); }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { }
+        }
+    }
+
+    private async Task EnablePushAsync()
+    {
+        if (pushModule is null || pushKey is null || busy) return;
+        busy = true;
+        message = null;
+        try
+        {
+            var result = await pushModule.InvokeAsync<PushResult>("subscribe", pushKey);
+            if (result.Ok)
+            {
+                if (await CurrentUser.GetIdAsync() is { } me)
+                    await Run.UseAsync<ProfileService>(s => s.SavePushSubscriptionAsync(me, result.Endpoint!, result.P256dh!, result.Auth!));
+                needPush = false;
+            }
+            else if (result.Reason == "denied")
+            {
+                pushBlocked = true;
+                message = "Du tillät inte notiser. Du kan slå på dem senare i inställningarna.";
+            }
+            else
+            {
+                message = "Det gick inte att slå på notiser just nu. Försök igen i inställningarna.";
+            }
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { message = "Det gick inte att slå på notiser just nu."; }
+        finally { busy = false; }
+        await FinishIfDoneAsync();
+    }
+
+    private async Task InstallAsync()
+    {
+        if (busy) return;
+        busy = true;
+        message = null;
+        try
+        {
+            var outcome = await JS.InvokeAsync<string>("beerInstall.prompt");
+            if (outcome == "accepted") needInstall = false;
+            else if (outcome == "unavailable") message = "Det gick inte att installera härifrån. Prova i inställningarna eller via webbläsarens meny.";
+        }
+        catch (JSException) { message = "Det gick inte att installera just nu."; }
+        finally { busy = false; }
+        await FinishIfDoneAsync();
+    }
+
+    // When both are done the buttons turn into "Klar".
+    private Task FinishIfDoneAsync()
+    {
+        if (!needPush && !needInstall) focusPending = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task GoToSettingsAsync()
+    {
+        await MarkSeenAsync();
+        Nav.NavigateTo("/settings");
+    }
+
+    private Task LaterAsync() => MarkSeenAsync();
+
+    private async Task MarkSeenAsync()
+    {
+        show = false;
+        try { await JS.InvokeVoidAsync("beerWelcome.markSeen"); } catch (Exception ex) when (ex is JSException or JSDisconnectedException) { }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (pushModule is not null) await pushModule.DisposeAsync(); }
+        catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException) { }
+    }
+
+    private sealed record PushState(bool Supported, string Permission, bool Subscribed, string? Endpoint);
+    private sealed record PushResult(bool Ok, string? Reason, string? Endpoint, string? P256dh, string? Auth);
+}

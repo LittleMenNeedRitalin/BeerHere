@@ -1,4 +1,4 @@
-// "Add BeerHere to your home screen".
+﻿// "Add BeerHere to your home screen".
 //
 // Chrome/Edge/Android send a "beforeinstallprompt" event once the app can be installed; it is kept here until the user
 // presses our own button. iPhones and iPads have no such event, so there the page shows the two Safari steps instead.
@@ -32,9 +32,9 @@
 
     window.beerInstall = {
         // 'installed' | 'snoozed' | 'prompt' (one-tap install) | 'ios' (manual steps) | 'unsupported'
-        state() {
+        state(ignoreSnooze) {
             if (standalone()) return 'installed';
-            if (snoozed()) return 'snoozed';
+            if (!ignoreSnooze && snoozed()) return 'snoozed';
             if (deferred) return 'prompt';
             if (isIos()) return 'ios';
             return 'unsupported';
@@ -50,5 +50,13 @@
             } catch { return 'unavailable'; }
         },
         snooze() { try { localStorage.setItem(DISMISSED_KEY, String(Date.now())); } catch { } },
+    };
+
+
+    // The first-visit welcome (notifications + home screen) is shown once per device.
+    const WELCOME_KEY = 'beerhere-welcome-seen';
+    window.beerWelcome = {
+        seen() { try { return localStorage.getItem(WELCOME_KEY) === '1'; } catch { return true; } },
+        markSeen() { try { localStorage.setItem(WELCOME_KEY, '1'); } catch { } },
     };
 })();
