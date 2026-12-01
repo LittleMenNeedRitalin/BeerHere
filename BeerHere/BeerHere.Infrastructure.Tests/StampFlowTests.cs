@@ -129,6 +129,23 @@ public class StampFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Memories_are_the_users_own_check_in_photos_only()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await CheckIn(bosse, ping);
+
+        var stampId = (await StampsOf(bosse)).Single().Id;
+        var mine = await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetMemoriesAsync(bosse));
+        var memory = Assert.Single(mine);
+        Assert.Equal(stampId, memory.StampId);
+        Assert.False(memory.IsVideo);
+
+        // Anna was at the same ping but did not check in: nothing of Bosse's shows up for her.
+        Assert.Empty(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetMemoriesAsync(anna)));
+    }
+
+    [Fact]
     public async Task A_short_film_can_be_used_instead_of_a_photo()
     {
         var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();

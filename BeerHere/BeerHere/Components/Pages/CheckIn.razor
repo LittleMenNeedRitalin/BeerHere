@@ -113,28 +113,9 @@ else
     }
 }
 
-@if (viewList is not null && viewIndex >= 0 && viewIndex < viewList.Count)
+@if (viewItems is not null)
 {
-    var cur = viewList[viewIndex];
-    <div class="viewer" role="dialog" aria-modal="true" aria-label="Stor bild" @onclick="CloseViewer">
-        <button type="button" class="viewer__close" aria-label="Stäng" @onclick="CloseViewer" @onclick:stopPropagation="true">✕</button>
-        <div class="viewer__body" @onclick:stopPropagation="true">
-            @if (cur.IsVideo)
-            {
-                <video src="/stamp-photos/@cur.StampId" controls autoplay playsinline loop></video>
-            }
-            else
-            {
-                <img src="/stamp-photos/@cur.StampId" alt="Bild av @cur.Name" />
-            }
-            <div class="viewer__cap">@(cur.Mine ? "Du" : cur.Name) · @(viewIndex + 1) / @viewList.Count</div>
-        </div>
-        @if (viewList.Count > 1)
-        {
-            <button type="button" class="viewer__nav viewer__nav--prev" aria-label="Föregående" @onclick="() => Step(-1)" @onclick:stopPropagation="true">‹</button>
-            <button type="button" class="viewer__nav viewer__nav--next" aria-label="Nästa" @onclick="() => Step(1)" @onclick:stopPropagation="true">›</button>
-        }
-    </div>
+    <ImageViewer Items="viewItems" @bind-Index="viewIndex" OnClose="CloseViewer" />
 }
 
 @code {
@@ -152,7 +133,7 @@ else
     private bool autoDone;
     private PingId? shooting;
     private IJSObjectReference? camera;
-    private IReadOnlyList<CheckInPhoto>? viewList;
+    private IReadOnlyList<ViewerItem>? viewItems;
     private int viewIndex;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
@@ -174,17 +155,11 @@ else
 
     private void OpenViewer(IReadOnlyList<CheckInPhoto> list, CheckInPhoto item)
     {
-        viewList = list;
+        viewItems = list.Select(p => new ViewerItem($"/stamp-photos/{p.StampId}", p.Mine ? "Du" : p.Name, $"Bild av {p.Name}", p.IsVideo)).ToList();
         viewIndex = list.ToList().IndexOf(item);
     }
 
-    private void CloseViewer() => viewList = null;
-
-    private void Step(int by)
-    {
-        if (viewList is null || viewList.Count == 0) return;
-        viewIndex = (viewIndex + by + viewList.Count) % viewList.Count;
-    }
+    private void CloseViewer() => viewItems = null;
 
     private async Task OpenCameraAsync(PingId pingId)
     {

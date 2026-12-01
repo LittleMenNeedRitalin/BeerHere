@@ -1,7 +1,7 @@
 // Profile picture: the browser crops it to a small square before it is sent, so uploads stay tiny and the
 // server never has to decode images from strangers.
 
-const TARGET_BYTES = 120_000;
+const TARGET_BYTES = 150_000;   // its base64 form must fit the 256 KB SignalR message limit
 
 async function toSquareJpeg(file, size) {
     // from-image applies the photo's rotation (phones store it as metadata)

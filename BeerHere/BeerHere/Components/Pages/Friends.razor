@@ -71,7 +71,7 @@ else
         @foreach (var r in overview.Incoming)
         {
             <div class="friend">
-                <Avatar Name="@r.From.DisplayName" Id="@r.From.Id" Version="@r.From.AvatarVersion" />
+                <Avatar Name="@r.From.DisplayName" Id="@r.From.Id" Version="@r.From.AvatarVersion" Zoom="true" />
                 <div class="friend__name"><b>@r.From.DisplayName</b><span class="small">vill bli din vän</span></div>
                 <button class="sm" @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
                 <button class="friend__btn" aria-label="Neka" title="Neka" @onclick="() => DeclineAsync(r.Id)">✕</button>
@@ -83,7 +83,7 @@ else
             @foreach (var o in overview.Outgoing)
             {
                 <div class="friend">
-                    <Avatar Name="@o.DisplayName" Id="@o.Id" Version="@o.AvatarVersion" />
+                    <Avatar Name="@o.DisplayName" Id="@o.Id" Version="@o.AvatarVersion" Zoom="true" />
                     <div class="friend__name"><b>@o.DisplayName</b><span class="small">väntar på svar</span></div>
                     <span class="chip">⏳</span>
                 </div>
@@ -99,7 +99,7 @@ else
             @foreach (var u in results)
             {
                 <div class="row">
-                    <Avatar Name="@u.DisplayName" Id="@u.Id" Version="@u.AvatarVersion" />
+                    <Avatar Name="@u.DisplayName" Id="@u.Id" Version="@u.AvatarVersion" Zoom="true" />
                     <span class="row__main">@u.DisplayName</span>
                     <button class="sm" @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
                 </div>

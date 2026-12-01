@@ -13,7 +13,7 @@
 <article class="ping @(Ping.IsMine ? "ping--mine" : "") @(Compact ? "ping--sheet" : "")">
     <div class="ping__body">
         <div class="ping__who-row">
-            @if (CreatorHref is { } avatarHref) { <a class="ping__who-link" href="@avatarHref" aria-label="Öppna profil"><Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" /></a> } else { <Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" /> }
+            @if (CreatorHref is { } avatarHref) { <a class="ping__who-link" href="@avatarHref" aria-label="Öppna profil"><Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" /></a> } else { <Avatar Name="@Ping.Creator.DisplayName" Id="@Ping.Creator.Id" Version="@Ping.Creator.AvatarVersion" Zoom="true" /> }
             <div class="ping__who-text">
                 @if (CreatorHref is { } href) { <a href="@href"><strong>@(Ping.IsMine ? "Du" : Ping.Creator.DisplayName)</strong></a> } else { <strong>@Ping.Creator.DisplayName</strong> }
                 <span class="muted small">pingar @local.ToString("dddd HH:mm", Sv)</span>

@@ -1,4 +1,4 @@
-using BeerHere.Application.Bars;
+﻿using BeerHere.Application.Bars;
 using BeerHere.Application.Friends;
 using BeerHere.Application.Notifications;
 using BeerHere.Domain.Badges;
@@ -14,6 +14,9 @@ namespace BeerHere.Application.Stamps;
 /// <summary>A ping the user can check in at right now.</summary>
 /// <summary>One check-in photo of the evening: whose it is and the stamp id used in the image address.</summary>
 public sealed record CheckInPhoto(Guid StampId, string Name, bool Mine, bool IsVideo = false);
+
+/// <summary>One of the user's own check-in photos or clips, kept as a memory.</summary>
+public sealed record Memory(Guid StampId, string BarId, string BarName, DateOnly Day, bool IsVideo);
 
 public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn,
     IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null);
@@ -131,6 +134,16 @@ public sealed class StampService(
         return ping is not null && ping.IsParticipant(viewer) && !await safety.IsBlockedEitherWayAsync(viewer, photo.UserId, ct) ? photo : null;
     }
 
+    /// <summary>The user's own check-in photos and clips, newest first. Only the owner sees these.</summary>
+    public async Task<IReadOnlyList<Memory>> GetMemoriesAsync(UserId user, CancellationToken ct = default)
+    {
+        var mine = await stamps.ListForUserAsync(user, ct);
+        var kinds = await photos.ContentTypesAsync(mine.Select(s => s.Id).ToList(), ct);
+        return mine.Where(s => kinds.ContainsKey(s.Id))
+            .OrderByDescending(s => s.Day).ThenByDescending(s => s.StampedAt)
+            .Select(s => new Memory(s.Id, s.BarId, s.BarName, s.Day, kinds[s.Id].StartsWith("video/", StringComparison.Ordinal)))
+            .ToList();
+    }
     private static DateOnly DayOf(Ping ping) => DateOnly.FromDateTime(ping.StartsAt.UtcDateTime);
 
     private async Task<BarStamp?> StampAsync(UserId user, string barId, string barName, DateOnly day, DateTimeOffset now, Guid pingId, byte[] photo, CancellationToken ct)

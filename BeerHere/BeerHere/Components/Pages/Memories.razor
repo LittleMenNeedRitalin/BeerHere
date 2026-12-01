@@ -1,0 +1,116 @@
+@page "/minnen"
+@attribute [Authorize]
+@using System.Globalization
+@using BeerHere.Application.Stamps
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Minnen</PageTitle>
+
+<div class="page-head">
+    <h1>Minnen 📸</h1>
+    <p>Bilderna och filmerna från dina incheckningar. Bara du ser den här sidan.</p>
+</div>
+
+@if (memories is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (memories.Count == 0)
+{
+    <div class="empty">
+        <div class="empty__icon">📸</div>
+        <p>Inga minnen än. Checka in på en krog med en vän, så sparas bilden här.</p>
+        <p><a class="btn" href="/checkin">Checka in</a></p>
+    </div>
+}
+else
+{
+    <p class="muted small">@memories.Count @(memories.Count == 1 ? "minne" : "minnen") från @bars @(bars == 1 ? "ställe" : "ställen")</p>
+
+    @if (throwbacks.Count > 0)
+    {
+        <section class="card throwback">
+            <div class="card__title"><h2>🕰️ Den här tiden förr</h2></div>
+            @foreach (var g in throwbacks)
+            {
+                <div class="throwback__row">
+                    <div class="throwback__when">@YearsAgo(g.Key)</div>
+                    <div class="throwback__strip">
+                        @foreach (var m in g)
+                        {
+                            <MemoryTile Item="m" OnOpen="() => Open(m)" />
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+
+    @foreach (var month in byMonth)
+    {
+        <section class="memmonth">
+            <h2 class="memmonth__title">@MonthName(month.Key)</h2>
+            <div class="shots shots--mem">
+                @foreach (var m in month)
+                {
+                    <MemoryTile Item="m" OnOpen="() => Open(m)" />
+                }
+            </div>
+        </section>
+    }
+}
+
+@if (viewItems is not null)
+{
+    <ImageViewer Items="viewItems" @bind-Index="viewIndex" OnClose="() => viewItems = null" Label="Minne" />
+}
+
+@code {
+    private static readonly CultureInfo Swedish = new("sv-SE");
+
+    private IReadOnlyList<Memory>? memories;
+    private List<IGrouping<DateOnly, Memory>> byMonth = [];
+    private List<IGrouping<int, Memory>> throwbacks = [];
+    private int bars;
+    private IReadOnlyList<ViewerItem>? viewItems;
+    private int viewIndex;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        memories = await Run.UseAsync<StampService, IReadOnlyList<Memory>>(s => s.GetMemoriesAsync(me));
+        bars = memories.Select(m => m.BarId).Distinct().Count();
+        byMonth = memories.GroupBy(m => new DateOnly(m.Day.Year, m.Day.Month, 1)).ToList();   // already newest first
+
+        // Same time of year, earlier years (within three days either side).
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        throwbacks = memories
+            .Where(m => m.Day.Year < today.Year && Math.Abs(DayOfYearDistance(m.Day, today)) <= 3)
+            .GroupBy(m => today.Year - m.Day.Year)
+            .OrderBy(g => g.Key)
+            .ToList();
+    }
+
+    private static int DayOfYearDistance(DateOnly past, DateOnly today)
+    {
+        var sameDay = new DateOnly(today.Year, Math.Min(past.Month, 12), Math.Min(past.Day, DateTime.DaysInMonth(today.Year, past.Month)));
+        return sameDay.DayNumber - today.DayNumber;
+    }
+
+    private void Open(Memory m)
+    {
+        if (memories is null) return;
+        viewItems = memories.Select(x => new ViewerItem($"/stamp-photos/{x.StampId}", $"{x.BarName} · {x.Day.ToString("d MMMM yyyy", Swedish)}", $"Minne från {x.BarName}", x.IsVideo)).ToList();
+        viewIndex = memories.ToList().IndexOf(m);
+    }
+
+    private static string MonthName(DateOnly d)
+    {
+        var name = d.ToString("MMMM yyyy", Swedish);
+        return char.ToUpper(name[0], Swedish) + name[1..];
+    }
+
+    private static string YearsAgo(int years) => years == 1 ? "För ett år sedan" : $"För {years} år sedan";
+}

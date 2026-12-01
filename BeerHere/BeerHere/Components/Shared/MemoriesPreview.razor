@@ -1,0 +1,47 @@
+@using BeerHere.Application.Stamps
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+@* A small taste of the user's memories on the profile page, with a link to all of them. Shows nothing until there is one. *@
+
+@if (memories is { Count: > 0 })
+{
+    <section class="card">
+        <div class="card__title">
+            <h2>📸 Minnen</h2>
+            <a class="small" href="/minnen">Visa alla (@memories.Count) →</a>
+        </div>
+        <div class="shots shots--preview">
+            @foreach (var m in memories.Take(6))
+            {
+                <MemoryTile Item="m" OnOpen="() => Open(m)" />
+            }
+        </div>
+    </section>
+}
+
+@if (viewItems is not null)
+{
+    <ImageViewer Items="viewItems" @bind-Index="viewIndex" OnClose="() => viewItems = null" Label="Minne" />
+}
+
+@code {
+    private IReadOnlyList<Memory>? memories;
+    private IReadOnlyList<ViewerItem>? viewItems;
+    private int viewIndex;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        memories = await Run.UseAsync<StampService, IReadOnlyList<Memory>>(s => s.GetMemoriesAsync(me));
+    }
+
+    private void Open(Memory m)
+    {
+        if (memories is null) return;
+        var shown = memories.Take(6).ToList();
+        viewItems = shown.Select(x => new ViewerItem($"/stamp-photos/{x.StampId}", $"{x.BarName} · {x.Day:yyyy-MM-dd}", $"Minne från {x.BarName}", x.IsVideo)).ToList();
+        viewIndex = shown.IndexOf(m);
+    }
+}

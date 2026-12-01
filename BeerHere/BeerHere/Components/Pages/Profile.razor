@@ -29,6 +29,8 @@ else
 
     <BadgeShelf Target="me!.Value" Loaded="OnShelfLoaded" />
 
+    <MemoriesPreview />
+
     <section class="card">
         <div class="card__title"><h2>📸 Profilbild</h2></div>
         <p class="muted">Välj en bild, så beskärs den till en fyrkant i din webbläsare innan den skickas. Visas bara för inloggade användare.</p>
@@ -102,7 +104,7 @@ else
     private async Task BindInputAsync()
     {
         if (module is null || self is null) return;
-        await module.InvokeVoidAsync("bindAvatarInput", "avatar-file", self, 256);
+        await module.InvokeVoidAsync("bindAvatarInput", "avatar-file", self, 640);
     }
 
     private async Task LoadAsync()

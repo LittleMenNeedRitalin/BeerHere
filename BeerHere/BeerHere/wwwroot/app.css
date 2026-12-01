@@ -1932,6 +1932,15 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .shot:hover { transform: none; filter: none; box-shadow: none; }
 .shot img, .shot video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .shot__cap { position: absolute; left: 0; right: 0; bottom: 0; padding: .15rem .4rem; font-size: .7rem; font-weight: 700; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.65)); }
+.shots--mem { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); }
+.shots--mem .shot:first-child { grid-column: span 2; grid-row: span 2; }
+.shots--preview { grid-template-columns: repeat(3, 1fr); }
+.memmonth { margin: 1.2rem 0 0; }
+.memmonth__title { margin: 0 0 .5rem; font-size: 1.15rem; letter-spacing: -.03em; }
+.throwback__row + .throwback__row { margin-top: .9rem; }
+.throwback__when { font-weight: 800; font-size: .85rem; color: var(--ink-soft); margin-bottom: .4rem; }
+.throwback__strip { display: flex; gap: .45rem; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: .2rem; }
+.throwback__strip .shot { flex: 0 0 8.5rem; scroll-snap-align: start; }
 .shot__play { position: absolute; top: .35rem; right: .35rem; width: 1.5rem; height: 1.5rem; display: grid; place-items: center; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: .65rem; }
 
 /* camera guidance */
@@ -1943,8 +1952,9 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .camera__hint ul { margin: .4rem 0; padding-left: 0; list-style: none; display: grid; gap: .25rem; }
 
 /* big picture viewer */
-.viewer { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 1rem; background: rgba(0,0,0,.88); }
-.viewer__body { max-width: min(100%, 60rem); max-height: 100%; display: grid; gap: .6rem; justify-items: center; }
+.viewer { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 1rem; background: rgba(0,0,0,var(--va, .88)); touch-action: none; overscroll-behavior: contain; animation: viewer-fade .16s ease-out; }
+.viewer__body { max-width: min(100%, 60rem); max-height: 100%; display: grid; gap: .6rem; justify-items: center; animation: viewer-pop .22s cubic-bezier(.2,.8,.2,1); }
+.viewer__media { transform-origin: center; user-select: none; -webkit-user-drag: none; will-change: transform; }
 .viewer__body img, .viewer__body video { max-width: 100%; max-height: calc(100dvh - 7rem); border-radius: 1rem; background: #000; }
 .viewer__cap { color: #fff; font-weight: 700; font-size: .95rem; }
 .viewer__close { position: absolute; top: calc(.8rem + var(--safe-top)); right: .8rem; width: 2.6rem; height: 2.6rem; padding: 0; border-radius: 50%; background: rgba(255,255,255,.15); color: #fff; border: 0; box-shadow: none; font-size: 1.2rem; }
@@ -1952,6 +1962,15 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .viewer__nav--prev { left: .5rem; } .viewer__nav--next { right: .5rem; }
 .viewer__close:hover, .viewer__nav:hover { transform: none; }
 .viewer__nav:hover { transform: translateY(-50%); }
+.viewer__close:focus-visible, .viewer__nav:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@keyframes viewer-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes viewer-pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .viewer, .viewer__body { animation: none; } }
+
+/* a profile picture that opens in the viewer */
+.avatar-zoom { flex: none; display: inline-grid; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; filter: none; cursor: zoom-in; }
+.avatar-zoom:hover { transform: none; box-shadow: none; filter: none; }
+.avatar-zoom:focus-visible { outline: 3px solid var(--brand-500); outline-offset: 2px; }
 
 /* ---- Pictures of the places (from OpenStreetMap / Wikimedia Commons) ---- */
 .sheet__photo { margin: 0 0 .7rem; border-radius: 1rem; overflow: hidden; background: var(--bg-sunken); }

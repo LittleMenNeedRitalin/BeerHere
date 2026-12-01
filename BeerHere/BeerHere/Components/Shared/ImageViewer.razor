@@ -1,0 +1,88 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Full-screen viewer. Render it only while it should be open; removing it closes it.
+   Esc, arrow keys, focus handling, scroll lock, pinch / double-tap zoom and swipe are in js/viewer.js. *@
+
+@if (Items.Count > 0 && Index >= 0 && Index < Items.Count)
+{
+    var cur = Items[Index];
+    <div class="viewer" @ref="root" role="dialog" aria-modal="true" aria-label="@Label" @onclick="CloseAsync">
+        <button type="button" class="viewer__close" aria-label="Stäng" @onclick="CloseAsync" @onclick:stopPropagation="true">✕</button>
+        <div class="viewer__body" @onclick:stopPropagation="true">
+            @if (cur.IsVideo)
+            {
+                <video @key="cur.Src" class="viewer__media" src="@cur.Src" controls autoplay playsinline loop></video>
+            }
+            else
+            {
+                <img @key="cur.Src" class="viewer__media" src="@cur.Src" alt="@cur.Alt" draggable="false" />
+            }
+            <div class="viewer__cap">@cur.Caption@(Items.Count > 1 ? $" · {Index + 1} / {Items.Count}" : "")</div>
+        </div>
+        @if (Items.Count > 1)
+        {
+            <button type="button" class="viewer__nav viewer__nav--prev" aria-label="Föregående" @onclick="() => StepAsync(-1)" @onclick:stopPropagation="true">‹</button>
+            <button type="button" class="viewer__nav viewer__nav--next" aria-label="Nästa" @onclick="() => StepAsync(1)" @onclick:stopPropagation="true">›</button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ViewerItem> Items { get; set; } = [];
+    [Parameter] public int Index { get; set; }
+    [Parameter] public EventCallback<int> IndexChanged { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public string Label { get; set; } = "Stor bild";
+
+    private ElementReference root;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<ImageViewer>? self;
+    private bool attached;
+    private int shownIndex = -1;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Items.Count == 0) return;
+        try
+        {
+            if (!attached)
+            {
+                attached = true;
+                module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/viewer.js");
+                self = DotNetObjectReference.Create(this);
+                await module.InvokeVoidAsync("attach", root, self);
+            }
+            else if (module is not null && shownIndex != Index)
+            {
+                await module.InvokeVoidAsync("reset", root);   // new picture: back to normal size
+            }
+            shownIndex = Index;
+        }
+        catch (JSDisconnectedException) { }
+    }
+
+    [JSInvokable] public Task CloseAsync() => OnClose.InvokeAsync();
+
+    [JSInvokable]
+    public async Task StepAsync(int by)
+    {
+        if (Items.Count < 2) return;
+        await IndexChanged.InvokeAsync((Index + by + Items.Count) % Items.Count);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null)
+            {
+                await module.InvokeVoidAsync("detach");
+                await module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        self?.Dispose();
+    }
+}

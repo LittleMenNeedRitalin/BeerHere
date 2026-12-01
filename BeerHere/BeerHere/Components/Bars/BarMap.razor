@@ -133,7 +133,7 @@
     @if (selected is null && selectedPing is null && NextPing is { } next)
     {
         <div class="mapstrip">
-            <Avatar Name="@next.Creator.DisplayName" Id="@next.Creator.Id" Version="@next.Creator.AvatarVersion" />
+            <Avatar Name="@next.Creator.DisplayName" Id="@next.Creator.Id" Version="@next.Creator.AvatarVersion" Zoom="true" />
             <div class="mapstrip__text">
                 <strong>@next.VenueName · @StripCountdown(next)</strong>
                 <span class="muted small">@(next.IsMine ? "Din ping" : next.Creator.DisplayName + " pingar") · @next.GoingNames.Count kommer</span>
