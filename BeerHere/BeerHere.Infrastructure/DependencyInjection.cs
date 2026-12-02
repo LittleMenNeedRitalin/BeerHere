@@ -5,6 +5,7 @@ using BeerHere.Application.Notifications;
 using BeerHere.Domain.Notifications;
 using BeerHere.Domain.Push;
 using BeerHere.Domain.Safety;
+using BeerHere.Domain.Social;
 using BeerHere.Infrastructure.Notifications;
 using BeerHere.Infrastructure.Bars;
 using BeerHere.Infrastructure.Bars.Cache;
@@ -72,6 +73,9 @@ public static class DependencyInjection
         services.AddScoped<IAvatarRepository, AvatarRepository>();
         services.AddScoped<IBarStampRepository, BarStampRepository>();
         services.AddScoped<IStampPhotoRepository, StampPhotoRepository>();
+        services.AddScoped<IStampReactionRepository, StampReactionRepository>();
+        services.AddScoped<IPingArrivalRepository, PingArrivalRepository>();
+        services.AddScoped<IFriendGroupRepository, FriendGroupRepository>();
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddHostedService<StampAwardService>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();

@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<FriendshipService>();
+        services.AddScoped<FriendGroupService>();
         services.AddScoped<Pings.PingService>();
         services.AddScoped<Bars.BarService>();
         services.AddScoped<Notifications.NotificationService>();

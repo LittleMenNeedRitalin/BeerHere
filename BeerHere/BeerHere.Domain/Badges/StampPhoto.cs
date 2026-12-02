@@ -26,6 +26,18 @@ public sealed class StampPhoto
     public string ContentType { get; private set; } = "image/jpeg";
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>A small JPEG preview made by the browser, so lists don't have to load the whole picture. Older photos have none.</summary>
+    public byte[]? Thumb { get; private set; }
+
+    public const int MaxThumbBytes = 60_000;
+
+    public void SetThumbnail(byte[] data)
+    {
+        if (data is null || data.Length == 0 || data.Length > MaxThumbBytes || Sniff(data) != "image/jpeg")
+            throw new DomainException("Förhandsbilden måste vara en liten JPEG-bild.");
+        Thumb = data;
+    }
+
     public bool IsVideo => ContentType.StartsWith("video/", StringComparison.Ordinal);
 
     public static StampPhoto Create(Guid stampId, UserId user, Guid pingId, byte[] data, DateTimeOffset now)
@@ -49,9 +61,23 @@ public sealed class StampPhoto
     }
 }
 
+/// <summary>Who a photo belongs to and which ping it was taken at, without loading the file.</summary>
+public sealed record StampPhotoInfo(UserId UserId, Guid PingId, string ContentType);
+
 public interface IStampPhotoRepository
 {
     Task<StampPhoto?> GetAsync(Guid stampId, CancellationToken ct = default);
+
+    Task<StampPhotoInfo?> GetInfoAsync(Guid stampId, CancellationToken ct = default);
+
+    /// <summary>The preview picture only (null when the photo has none).</summary>
+    Task<byte[]?> GetThumbAsync(Guid stampId, CancellationToken ct = default);
+
+    /// <summary>The given stamps that have a preview picture.</summary>
+    Task<IReadOnlySet<Guid>> WithThumbnailAsync(IReadOnlyCollection<Guid> stampIds, CancellationToken ct = default);
+
+    /// <summary>The photo, tracked so that it can be changed and saved.</summary>
+    Task<StampPhoto?> GetForUpdateAsync(Guid stampId, CancellationToken ct = default);
 
     /// <summary>The kind (content type) of the given stamps' media, without loading the files.</summary>
     Task<IReadOnlyDictionary<Guid, string>> ContentTypesAsync(IReadOnlyCollection<Guid> stampIds, CancellationToken ct = default);

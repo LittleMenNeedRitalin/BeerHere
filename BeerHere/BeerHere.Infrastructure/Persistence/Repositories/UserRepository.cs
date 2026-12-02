@@ -127,6 +127,19 @@ internal sealed class StampPhotoRepository(AppDbContext db) : IStampPhotoReposit
     public Task<StampPhoto?> GetAsync(Guid stampId, CancellationToken ct = default) =>
         db.StampPhotos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == stampId, ct);
 
+    public Task<StampPhotoInfo?> GetInfoAsync(Guid stampId, CancellationToken ct = default) =>
+        db.StampPhotos.AsNoTracking().Where(p => p.Id == stampId).Select(p => new StampPhotoInfo(p.UserId, p.PingId, p.ContentType)).FirstOrDefaultAsync(ct);
+
+    public Task<byte[]?> GetThumbAsync(Guid stampId, CancellationToken ct = default) =>
+        db.StampPhotos.AsNoTracking().Where(p => p.Id == stampId).Select(p => p.Thumb).FirstOrDefaultAsync(ct);
+
+    public async Task<IReadOnlySet<Guid>> WithThumbnailAsync(IReadOnlyCollection<Guid> stampIds, CancellationToken ct = default) =>
+        stampIds.Count == 0 ? new HashSet<Guid>()
+        : (await db.StampPhotos.AsNoTracking().Where(p => stampIds.Contains(p.Id) && p.Thumb != null).Select(p => p.Id).ToListAsync(ct)).ToHashSet();
+
+    public Task<StampPhoto?> GetForUpdateAsync(Guid stampId, CancellationToken ct = default) =>
+        db.StampPhotos.FirstOrDefaultAsync(p => p.Id == stampId, ct);
+
     public async Task<IReadOnlyDictionary<Guid, string>> ContentTypesAsync(IReadOnlyCollection<Guid> stampIds, CancellationToken ct = default) =>
         stampIds.Count == 0 ? new Dictionary<Guid, string>()
         : await db.StampPhotos.AsNoTracking().Where(p => stampIds.Contains(p.Id)).Select(p => new { p.Id, p.ContentType }).ToDictionaryAsync(x => x.Id, x => x.ContentType, ct);

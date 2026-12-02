@@ -1,7 +1,9 @@
 using BeerHere.Application.Friends;
+using BeerHere.Application.Stamps;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Pings;
 using BeerHere.Domain.Safety;
+using BeerHere.Domain.Social;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 
@@ -12,6 +14,7 @@ public sealed class PingService(
     IFriendshipRepository friendships,
     IUserRepository users,
     ISafetyRepository safety,
+    IPingArrivalRepository arrivals,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -87,7 +90,12 @@ public sealed class PingService(
             visible.AddRange(strangers.Select(p => (p, PingOrigin.Nearby)));
         }
 
+        // "On my way" / "here" is only shown to the people taking part.
+        var taking = visible.Where(v => v.Ping.IsParticipant(user)).Select(v => v.Ping.Id.Value).ToHashSet();
+        var arrivalRows = (await arrivals.ListForPingsAsync(taking, ct)).Where(a => !blocked.Contains(a.UserId)).ToList();
+
         var ids = visible.Select(v => v.Ping.CreatorId)
+            .Concat(arrivalRows.Select(a => a.UserId))
             .Concat(visible.SelectMany(v => v.Ping.Responses.Select(r => r.UserId)))
             .Concat(visible.Where(v => v.Origin == PingOrigin.Mine).SelectMany(v => v.Ping.Recipients.Select(r => r.UserId)))
             .Distinct().ToList();
@@ -115,8 +123,24 @@ public sealed class PingService(
                     .OrderBy(r => r.Kind).ThenBy(r => r.RespondedAt)
                     .Select(r => new PingReply(r.UserId == user ? "Du" : Name(r.UserId), r.Kind, r.Comment,
                         friendIds.Contains(r.UserId) ? r.UserId.Value : null))
-                    .ToList());
+                    .ToList(),
+                taking.Contains(p.Id.Value)
+                    ? arrivalRows.Where(a => a.PingId == p.Id.Value).OrderBy(a => a.At).Select(a => new ArrivalView(a.UserId.Value, a.UserId == user ? "Du" : Name(a.UserId), a.Kind)).ToList()
+                    : null,
+                arrivalRows.FirstOrDefault(a => a.PingId == p.Id.Value && a.UserId == user)?.Kind,
+                taking.Contains(p.Id.Value) && StampService.IsArrivalOpen(p, now));
         }).ToList();
+    }
+
+    /// <summary>What a calendar file needs for a ping: the creator and the people going (and anyone who was sent it as a friend) may fetch it.</summary>
+    public async Task<CalendarEntry> GetCalendarEntryAsync(UserId user, PingId id, CancellationToken ct = default)
+    {
+        var ping = await GetOrThrowAsync(id, ct);
+        if (!ping.IsParticipant(user)) await EnsureCanSeeAsync(ping, user, ct);
+        var who = (await users.GetAsync(ping.CreatorId, ct))?.DisplayName ?? "en vän";
+        var description = ping.Message is { } m ? $"{who} pingar: {m}" : $"{who} pingar.";
+        return new CalendarEntry(ping.Id.Value, $"🍻 {ping.Venue.Name}", string.Join(", ", new[] { ping.Venue.Name, ping.Venue.Address }.Where(x => !string.IsNullOrWhiteSpace(x))),
+            description, ping.StartsAt, ping.StartsAt.AddHours(2));
     }
 
     /// <summary>Only your own, unblocked friends can be picked. Anything else is refused rather than silently dropped.</summary>

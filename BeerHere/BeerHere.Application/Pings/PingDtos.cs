@@ -1,5 +1,7 @@
 using BeerHere.Application.Friends;
+using BeerHere.Application.Stamps;
 using BeerHere.Domain.Pings;
+using BeerHere.Domain.Social;
 
 namespace BeerHere.Application.Pings;
 
@@ -40,7 +42,15 @@ public sealed record PingView(
     /// <summary>The viewer's own answer text, if any.</summary>
     string? MyComment = null,
     /// <summary>Everyone's answers. "No" answers are only shown to the creator and to the person who gave them.</summary>
-    IReadOnlyList<PingReply>? Replies = null);
+    IReadOnlyList<PingReply>? Replies = null,
+    /// <summary>Who is on their way / here. Only filled in for people taking part in the ping.</summary>
+    IReadOnlyList<ArrivalView>? Arrivals = null,
+    ArrivalKind? MyArrival = null,
+    /// <summary>The viewer takes part and it is time to say "on my way" / "here".</summary>
+    bool CanArrive = false);
+
+/// <summary>What a calendar file for a ping is made of.</summary>
+public sealed record CalendarEntry(Guid PingId, string Title, string Location, string? Description, DateTimeOffset Start, DateTimeOffset End);
 
 /// <summary>ProfileId is set when the answerer is one of the viewer's friends, so their profile can be opened.</summary>
 public sealed record PingReply(string Name, ResponseKind Kind, string? Comment, Guid? ProfileId = null);

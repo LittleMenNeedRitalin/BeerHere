@@ -73,6 +73,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PingId")
                         .HasColumnType("TEXT");
 
+                    b.Property<byte[]>("Thumb")
+                        .HasColumnType("BLOB");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("TEXT");
 
@@ -390,6 +393,90 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.HasIndex("ReportedId", "CreatedAt");
 
                     b.ToTable("Reports", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Social.FriendGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("FriendGroups", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Social.FriendGroupMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("FriendGroupMembers", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Social.PingArrival", b =>
+                {
+                    b.Property<Guid>("PingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("At")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("PingId", "UserId");
+
+                    b.ToTable("PingArrivals", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Social.StampReaction", b =>
+                {
+                    b.Property<Guid>("StampId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Emoji")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("StampId", "UserId");
+
+                    b.ToTable("StampReactions", (string)null);
                 });
 
             modelBuilder.Entity("BeerHere.Domain.Users.InviteRedemption", b =>
@@ -790,6 +877,14 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Social.FriendGroupMember", b =>
+                {
+                    b.HasOne("BeerHere.Domain.Social.FriendGroup", null)
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -846,6 +941,11 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Navigation("Recipients");
 
                     b.Navigation("Responses");
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Social.FriendGroup", b =>
+                {
+                    b.Navigation("Members");
                 });
 #pragma warning restore 612, 618
         }

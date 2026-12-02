@@ -5,6 +5,7 @@ using BeerHere.Domain.Notifications;
 using BeerHere.Domain.Pings;
 using BeerHere.Domain.Push;
 using BeerHere.Domain.Safety;
+using BeerHere.Domain.Social;
 using BeerHere.Infrastructure.Bars.Cache;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
@@ -26,6 +27,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<User> DomainUsers => Set<User>();
     public DbSet<BarStamp> BarStamps => Set<BarStamp>();
     public DbSet<StampPhoto> StampPhotos => Set<StampPhoto>();
+    public DbSet<StampReaction> StampReactions => Set<StampReaction>();
+    public DbSet<PingArrival> PingArrivals => Set<PingArrival>();
+    public DbSet<FriendGroup> FriendGroups => Set<FriendGroup>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<InviteRedemption> InviteRedemptions => Set<InviteRedemption>();
     public DbSet<Friendship> Friendships => Set<Friendship>();

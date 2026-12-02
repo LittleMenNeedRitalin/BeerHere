@@ -82,6 +82,62 @@ public static class AccountEndpoints
             return Results.File(photo.Data, photo.ContentType, enableRangeProcessing: photo.IsVideo);
         }).RequireAuthorization();
 
+        // The small preview of a check-in photo (same visibility rules as the photo itself).
+        app.MapGet("/stamp-photos/{id:guid}/thumb", async (Guid id, ClaimsPrincipal user, BeerHere.Application.Stamps.StampService stamps, HttpContext http) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            var thumb = await stamps.GetThumbnailAsync(new UserId(me), id);
+            if (thumb is null) return Results.NotFound();
+
+            http.Response.Headers.CacheControl = "private, max-age=604800, immutable";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            return Results.File(thumb, "image/jpeg");
+        }).RequireAuthorization();
+
+        // The browser sends a small preview right after a check-in (the photo itself is already saved by then).
+        app.MapPost("/checkin/{pingId:guid}/thumb", async (Guid pingId, ClaimsPrincipal user, HttpRequest request,
+            BeerHere.Application.Stamps.StampService stamps, CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            if (request.Headers["X-Requested-With"] != "beerhere") return Results.BadRequest(new { error = "Ogiltig förfrågan." });
+
+            const int limit = BeerHere.Domain.Badges.StampPhoto.MaxThumbBytes + 1;
+            using var buffer = new MemoryStream();
+            var chunk = new byte[8 * 1024];
+            int read;
+            while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Förhandsbilden är för stor." });
+            }
+
+            try
+            {
+                await stamps.SetThumbnailAsync(new UserId(me), new BeerHere.Domain.Pings.PingId(pingId), buffer.ToArray(), ct);
+                return Results.Ok(new { ok = true });
+            }
+            catch (BeerHere.Domain.SharedKernel.DomainException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }).RequireAuthorization();
+
+        // "Add to calendar": an .ics file for a ping the user takes part in or has been sent.
+        app.MapGet("/pings/{id:guid}/calendar.ics", async (Guid id, ClaimsPrincipal user, BeerHere.Application.Pings.PingService pings) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            try
+            {
+                var entry = await pings.GetCalendarEntryAsync(new UserId(me), new BeerHere.Domain.Pings.PingId(id));
+                return Results.Text(CalendarFile(entry), "text/calendar; charset=utf-8");
+            }
+            catch (BeerHere.Domain.SharedKernel.DomainException)
+            {
+                return Results.NotFound();
+            }
+        }).RequireAuthorization();
+
         // Check-in upload: the photo or short film comes from the browser as the raw request body (too big for the live connection).
         // The custom header makes it impossible to send from another site's page without the browser's cross-origin check.
         app.MapPost("/checkin/{pingId:guid}", async (Guid pingId, ClaimsPrincipal user, HttpRequest request,
@@ -110,6 +166,27 @@ public static class AccountEndpoints
                 return Results.BadRequest(new { error = ex.Message });
             }
         }).RequireAuthorization();
+    }
+
+    internal static string CalendarFile(BeerHere.Application.Pings.CalendarEntry e)
+    {
+        static string Esc(string? s) => (s ?? "").Replace("\\", "\\\\").Replace(";", "\\;").Replace(",", "\\,").Replace("\r", "").Replace("\n", "\\n");
+        static string Utc(DateTimeOffset d) => d.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'");
+        return string.Join("\r\n",
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//BeerHere//Ping//SV",
+            "CALSCALE:GREGORIAN",
+            "BEGIN:VEVENT",
+            $"UID:{e.PingId}@beerhere",
+            $"DTSTAMP:{Utc(DateTimeOffset.UtcNow)}",
+            $"DTSTART:{Utc(e.Start)}",
+            $"DTEND:{Utc(e.End)}",
+            $"SUMMARY:{Esc(e.Title)}",
+            $"LOCATION:{Esc(e.Location)}",
+            $"DESCRIPTION:{Esc(e.Description)}",
+            "END:VEVENT",
+            "END:VCALENDAR") + "\r\n";
     }
 
     /// <summary>Only paths on this site, never another address (prevents open redirects).</summary>

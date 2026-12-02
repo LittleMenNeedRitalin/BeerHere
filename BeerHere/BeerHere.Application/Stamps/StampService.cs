@@ -6,6 +6,7 @@ using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Notifications;
 using BeerHere.Domain.Pings;
 using BeerHere.Domain.Safety;
+using BeerHere.Domain.Social;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 
@@ -13,13 +14,24 @@ namespace BeerHere.Application.Stamps;
 
 /// <summary>A ping the user can check in at right now.</summary>
 /// <summary>One check-in photo of the evening: whose it is and the stamp id used in the image address.</summary>
-public sealed record CheckInPhoto(Guid StampId, string Name, bool Mine, bool IsVideo = false);
+public sealed record CheckInPhoto(Guid StampId, string Name, bool Mine, bool IsVideo = false, bool HasThumb = false);
 
 /// <summary>One of the user's own check-in photos or clips, kept as a memory.</summary>
-public sealed record Memory(Guid StampId, string BarId, string BarName, DateOnly Day, bool IsVideo);
+public sealed record Memory(Guid StampId, string BarId, string BarName, DateOnly Day, bool IsVideo, bool HasThumb = false, string? By = null);
+
+/// <summary>Someone's "on my way" / "here" for a ping.</summary>
+public sealed record ArrivalView(Guid UserId, string Name, ArrivalKind Kind);
+
+/// <summary>One emoji on a photo: how many gave it, whether the viewer did, and who.</summary>
+public sealed record ReactionView(string Emoji, int Count, bool Mine, IReadOnlyList<string> Names);
+
+/// <summary>Reactions on a photo. Mine is the viewer's own emoji, if any.</summary>
+public sealed record StampReactions(IReadOnlyList<ReactionView> Items, string? Mine);
+
 
 public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn,
-    IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null);
+    IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null,
+    IReadOnlyList<ArrivalView>? Arrivals = null, ArrivalKind? MyArrival = null);
 
 public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int Visits, string? ImageUrl = null, string? ImageSourceUrl = null)
 {
@@ -51,6 +63,8 @@ public sealed class StampService(
     IPingRepository pings,
     IBarStampRepository stamps,
     IStampPhotoRepository photos,
+    IStampReactionRepository reactions,
+    IPingArrivalRepository arrivals,
     IInviteRedemptionRepository redemptions,
     IFriendshipRepository friendships,
     ISafetyRepository safety,
@@ -95,11 +109,13 @@ public sealed class StampService(
             var stampsHere = await stamps.ListForPingAsync(ping.Id.Value, ct);
             var names = (await users.GetManyAsync(stampsHere.Select(s => s.UserId).Distinct().ToList(), ct)).ToDictionary(u => u.Id, u => u.DisplayName);
             var kinds = await photos.ContentTypesAsync(stampsHere.Select(s => s.Id).ToList(), ct);
+            var thumbs = await photos.WithThumbnailAsync(stampsHere.Select(s => s.Id).ToList(), ct);
             var shots = stampsHere.Where(s => kinds.ContainsKey(s.Id))
-                .Select(s => new CheckInPhoto(s.Id, names.GetValueOrDefault(s.UserId, "Okänd"), s.UserId == user, kinds[s.Id].StartsWith("video/"))).ToList();
+                .Select(s => new CheckInPhoto(s.Id, names.GetValueOrDefault(s.UserId, "Okänd"), s.UserId == user, kinds[s.Id].StartsWith("video/"), thumbs.Contains(s.Id))).ToList();
+            var here = await ArrivalViewsAsync(ping.Id.Value, ct);
 
             options.Add(new CheckInOption(ping.Id, ping.Venue.Name, ping.Venue.Address, ping.StartsAt, done,
-                ping.Participants().Select(p => p.Value).ToList(), shots));
+                ping.Participants().Select(p => p.Value).ToList(), shots, here, here.FirstOrDefault(a => a.UserId == user.Value)?.Kind));
         }
         return options;
     }
@@ -138,11 +154,161 @@ public sealed class StampService(
     public async Task<IReadOnlyList<Memory>> GetMemoriesAsync(UserId user, CancellationToken ct = default)
     {
         var mine = await stamps.ListForUserAsync(user, ct);
-        var kinds = await photos.ContentTypesAsync(mine.Select(s => s.Id).ToList(), ct);
+        var ids = mine.Select(s => s.Id).ToList();
+        var kinds = await photos.ContentTypesAsync(ids, ct);
+        var thumbs = await photos.WithThumbnailAsync(ids, ct);
         return mine.Where(s => kinds.ContainsKey(s.Id))
             .OrderByDescending(s => s.Day).ThenByDescending(s => s.StampedAt)
-            .Select(s => new Memory(s.Id, s.BarId, s.BarName, s.Day, kinds[s.Id].StartsWith("video/", StringComparison.Ordinal)))
+            .Select(s => new Memory(s.Id, s.BarId, s.BarName, s.Day, kinds[s.Id].StartsWith("video/", StringComparison.Ordinal), thumbs.Contains(s.Id)))
             .ToList();
+    }
+
+    /// <summary>
+    /// The evenings the viewer and a friend were at together (both took part in the ping), with the photos either of them took there.
+    /// Nothing for people who are blocked or are not friends.
+    /// </summary>
+    public async Task<IReadOnlyList<Memory>> GetSharedMemoriesAsync(UserId viewer, UserId friend, CancellationToken ct = default)
+    {
+        if (viewer == friend) return await GetMemoriesAsync(viewer, ct);
+        if (await friendships.FindActiveBetweenAsync(viewer, friend, ct) is not { Status: FriendshipStatus.Accepted }
+            || await safety.IsBlockedEitherWayAsync(viewer, friend, ct))
+            return [];
+
+        var both = (await stamps.ListForUsersAsync([viewer, friend], ct)).Where(s => s.PingId is not null).ToList();
+        var together = new HashSet<Guid>();
+        foreach (var pingId in both.Select(s => s.PingId!.Value).Distinct())
+            if (await pings.GetAsync(new PingId(pingId), ct) is { } ping && ping.IsParticipant(viewer) && ping.IsParticipant(friend))
+                together.Add(pingId);
+
+        var shared = both.Where(s => together.Contains(s.PingId!.Value)).ToList();
+        var ids = shared.Select(s => s.Id).ToList();
+        var kinds = await photos.ContentTypesAsync(ids, ct);
+        var thumbs = await photos.WithThumbnailAsync(ids, ct);
+        var names = (await users.GetManyAsync([viewer, friend], ct)).ToDictionary(u => u.Id, u => u.DisplayName);
+        return shared.Where(s => kinds.ContainsKey(s.Id))
+            .OrderByDescending(s => s.Day).ThenByDescending(s => s.StampedAt)
+            .Select(s => new Memory(s.Id, s.BarId, s.BarName, s.Day, kinds[s.Id].StartsWith("video/", StringComparison.Ordinal), thumbs.Contains(s.Id),
+                s.UserId == viewer ? "Du" : names.GetValueOrDefault(s.UserId, "Okänd")))
+            .ToList();
+    }
+
+    // ---- Preview pictures ----
+
+    /// <summary>
+    /// Saves the small preview picture the browser made of the photo that the user just took at the ping.
+    /// Only the owner of the photo can do this, and only once.
+    /// </summary>
+    public async Task SetThumbnailAsync(UserId user, PingId pingId, byte[] thumb, CancellationToken ct = default)
+    {
+        var stamp = (await stamps.ListForPingAsync(pingId.Value, ct)).FirstOrDefault(s => s.UserId == user)
+            ?? throw new DomainException("Du har inte checkat in här.");
+        var photo = await photos.GetForUpdateAsync(stamp.Id, ct) ?? throw new DomainException("Bilden finns inte.");
+        if (photo.Thumb is not null) return;
+        photo.SetThumbnail(thumb);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The preview of a photo for someone who may see the photo. Null when there is none (or the viewer may not see it).</summary>
+    public async Task<byte[]?> GetThumbnailAsync(UserId viewer, Guid stampId, CancellationToken ct = default) =>
+        await MayViewAsync(viewer, stampId, ct) ? await photos.GetThumbAsync(stampId, ct) : null;
+
+    private async Task<bool> MayViewAsync(UserId viewer, Guid stampId, CancellationToken ct)
+    {
+        var info = await photos.GetInfoAsync(stampId, ct);
+        if (info is null) return false;
+        if (info.UserId == viewer) return true;
+        var ping = await pings.GetAsync(new PingId(info.PingId), ct);
+        return ping is not null && ping.IsParticipant(viewer) && !await safety.IsBlockedEitherWayAsync(viewer, info.UserId, ct);
+    }
+
+    // ---- Reactions ----
+
+    /// <summary>Gives (or changes, or with the same emoji again: removes) the viewer's reaction on a photo they may see.</summary>
+    public async Task ReactAsync(UserId user, Guid stampId, string emoji, CancellationToken ct = default)
+    {
+        if (!await MayViewAsync(user, stampId, ct)) throw new DomainException("Du kan inte reagera på den här bilden.");
+        var now = clock.GetUtcNow();
+        var existing = await reactions.FindAsync(stampId, user, ct);
+        var announce = false;
+        if (existing is null)
+        {
+            await reactions.AddAsync(StampReaction.Create(stampId, user, emoji, now), ct);
+            announce = true;
+        }
+        else if (existing.Emoji == emoji) reactions.Remove(existing);
+        else { existing.Change(emoji, now); announce = true; }
+        await unitOfWork.SaveChangesAsync(ct);
+
+        var owner = (await photos.GetInfoAsync(stampId, ct))!.UserId;
+        if (announce && owner != user && await users.GetAsync(user, ct) is { } who)
+            await notifications.NotifyAsync(owner, NotificationKind.System, $"{who.DisplayName} reagerade {emoji}",
+                "På din bild från en incheckning.", "/minnen", ct);
+    }
+
+    /// <summary>The reactions on the given photos, as the viewer sees them (blocked people left out). Photos the viewer may not see give nothing.</summary>
+    public async Task<IReadOnlyDictionary<Guid, StampReactions>> GetReactionsAsync(UserId viewer, IReadOnlyCollection<Guid> stampIds, CancellationToken ct = default)
+    {
+        var allowed = new List<Guid>();
+        foreach (var id in stampIds.Distinct())
+            if (await MayViewAsync(viewer, id, ct)) allowed.Add(id);
+
+        var blocked = (await safety.ListBlockedEitherWayAsync(viewer, ct)).ToHashSet();
+        var rows = (await reactions.ListForStampsAsync(allowed, ct)).Where(r => !blocked.Contains(r.UserId)).ToList();
+        var names = (await users.GetManyAsync(rows.Select(r => r.UserId).Distinct().ToList(), ct)).ToDictionary(u => u.Id, u => u.DisplayName);
+
+        return allowed.ToDictionary(id => id, id =>
+        {
+            var mine = rows.Where(r => r.StampId == id).ToList();
+            var items = StampReaction.Allowed
+                .Select(e => (Emoji: e, Who: mine.Where(r => r.Emoji == e).ToList()))
+                .Where(x => x.Who.Count > 0)
+                .Select(x => new ReactionView(x.Emoji, x.Who.Count, x.Who.Any(r => r.UserId == viewer),
+                    x.Who.Select(r => r.UserId == viewer ? "Du" : names.GetValueOrDefault(r.UserId, "Okänd")).ToList()))
+                .ToList();
+            return new StampReactions(items, mine.FirstOrDefault(r => r.UserId == viewer)?.Emoji);
+        });
+    }
+
+    // ---- "On my way" / "here" ----
+
+    /// <summary>People can say they are on their way from this long before the start until the check-in window closes.</summary>
+    public static readonly TimeSpan ArrivalBefore = TimeSpan.FromHours(2);
+
+    public static bool IsArrivalOpen(Ping ping, DateTimeOffset now) =>
+        ping.Status == PingStatus.Open && now >= ping.StartsAt - ArrivalBefore && now <= ping.StartsAt + Ping.CheckInAfter;
+
+    /// <summary>Sets the user's status for the ping (or clears it with null). The other people going get a notification when it is set.</summary>
+    public async Task SetArrivalAsync(UserId user, PingId pingId, ArrivalKind? kind, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Pingen finns inte.");
+        if (!ping.IsParticipant(user)) throw new DomainException("Bara de som ska vara med kan säga att de är på väg.");
+        if (!IsArrivalOpen(ping, now)) throw new DomainException("Det är för tidigt (eller för sent) för det här.");
+
+        var existing = await arrivals.FindAsync(pingId.Value, user, ct);
+        if (kind is null)
+        {
+            if (existing is not null) arrivals.Remove(existing);
+            await unitOfWork.SaveChangesAsync(ct);
+            return;
+        }
+
+        var changed = existing is null || existing.Kind != kind;
+        if (existing is null) await arrivals.AddAsync(PingArrival.Create(pingId.Value, user, kind.Value, now), ct);
+        else if (changed) existing.Change(kind.Value, now);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        if (changed && await users.GetAsync(user, ct) is { } who)
+            await notifications.NotifyManyAsync(ping.Participants().Where(p => p != user), NotificationKind.System,
+                kind == ArrivalKind.Here ? $"{who.DisplayName} är på plats 📍" : $"{who.DisplayName} är på väg 🚶",
+                ping.Venue.Name, "/pings", ct);
+    }
+
+    private async Task<IReadOnlyList<ArrivalView>> ArrivalViewsAsync(Guid pingId, CancellationToken ct)
+    {
+        var rows = await arrivals.ListForPingsAsync([pingId], ct);
+        var names = (await users.GetManyAsync(rows.Select(r => r.UserId).ToList(), ct)).ToDictionary(u => u.Id, u => u.DisplayName);
+        return rows.OrderBy(r => r.At).Select(r => new ArrivalView(r.UserId.Value, names.GetValueOrDefault(r.UserId, "Okänd"), r.Kind)).ToList();
     }
     private static DateOnly DayOf(Ping ping) => DateOnly.FromDateTime(ping.StartsAt.UtcDateTime);
 
