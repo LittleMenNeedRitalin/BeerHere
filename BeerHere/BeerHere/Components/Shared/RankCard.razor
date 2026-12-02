@@ -20,7 +20,7 @@
                 }
                 else
                 {
-                    <span>Toppen. Perfekt organism.</span>
+                    <span>Toppen. Gå hem.</span>
                 }
             </span>
         </div>
@@ -33,6 +33,7 @@
         {
             <li class="ladder__step @(r.Number == Data.Rank.Number ? "ladder__step--now" : Data.Rating >= r.MinRating ? "ladder__step--done" : "")" data-rank="@r.Number" title="@r.Name från @r.MinRating elo">
                 <span class="ladder__icon"><RankIcon Rank="r" /></span>
+                <span class="ladder__name">@r.Name</span>
             </li>
         }
     </ol>

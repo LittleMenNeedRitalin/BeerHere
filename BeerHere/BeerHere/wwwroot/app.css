@@ -2042,23 +2042,13 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .board__who a { color: inherit; text-decoration: none; }
 .board__elo { font-size: 1.15rem; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 
-/* ---- Alien ranks: colours and the drawn emblems ---- */
-[data-rank="1"] { --rank-rgb: 196 184 150; }   /* Ägg: bone */
-[data-rank="2"] { --rank-rgb: 214 168 92; }    /* Facehugger: amber */
-[data-rank="3"] { --rank-rgb: 226 84 74; }     /* Chestburster: blood */
-[data-rank="4"] { --rank-rgb: 72 176 160; }    /* Drone: teal */
-[data-rank="5"] { --rank-rgb: 120 214 70; }    /* Warrior: green */
-[data-rank="6"] { --rank-rgb: 168 120 240; }   /* Queen: violet */
-[data-rank="7"] { --rank-rgb: 150 255 60; }    /* Xenomorph: acid */
+/* ---- Ranks: colours and the drawn emblems (an empty glass, a filling glass, an overflowing glass, a house) ---- */
 .rankicon { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.25em; background: rgb(var(--rank-rgb, var(--brand-rgb)));
     -webkit-mask: var(--rank-img) center / contain no-repeat; mask: var(--rank-img) center / contain no-repeat; }
 .rankicon[data-rank="1"] { --rank-img: url("/ranks/1.svg"); }
 .rankicon[data-rank="2"] { --rank-img: url("/ranks/2.svg"); }
 .rankicon[data-rank="3"] { --rank-img: url("/ranks/3.svg"); }
 .rankicon[data-rank="4"] { --rank-img: url("/ranks/4.svg"); }
-.rankicon[data-rank="5"] { --rank-img: url("/ranks/5.svg"); }
-.rankicon[data-rank="6"] { --rank-img: url("/ranks/6.svg"); }
-.rankicon[data-rank="7"] { --rank-img: url("/ranks/7.svg"); }
 .rankcard .rankcard__emblem { background: rgb(var(--rank-rgb) / .14); box-shadow: inset 0 0 0 2px rgb(var(--rank-rgb) / .55), 0 0 22px rgb(var(--rank-rgb) / .25); }
 .rankcard__emblem .rankicon { width: 2.5rem; height: 2.5rem; vertical-align: 0; }
 .ladder__icon .rankicon { width: 1.7rem; height: 1.7rem; vertical-align: 0; }
@@ -2188,3 +2178,11 @@ svg.cpiece--b .e { fill: #e9e6dc; stroke: none; }
 .topnav a.navicon { display: inline-flex; align-items: center; padding-left: .65rem; padding-right: .65rem; }
 .cplayer__elo { margin-left: .35rem; font-size: .75rem; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .csound { background: none; border: 0; box-shadow: none; padding: .3rem .5rem; font-size: 1.15rem; }
+[data-rank="1"] { --rank-rgb: 200 196 182; }   /* Nykter: pale */
+[data-rank="2"] { --rank-rgb: 240 182 56; }    /* Törstig: amber */
+[data-rank="3"] { --rank-rgb: 228 92 62; }     /* Sista: last-call red */
+[data-rank="4"] { --rank-rgb: 96 164 244; }    /* Gå Hem: calm blue */
+.ladder { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
+.ladder__step { gap: .1rem; }
+.ladder__name { font-size: .68rem; font-weight: 750; }
+.ladder__icon .rankicon { width: 1.5rem; height: 1.5rem; }

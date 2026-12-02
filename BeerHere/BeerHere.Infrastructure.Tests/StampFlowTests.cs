@@ -205,12 +205,12 @@ public class StampFlowTests : IAsyncLifetime
     [Fact]
     public void Rating_and_rank_follow_the_stamps()
     {
-        var stats = new CollectorStats(Stamps: 6, DistinctBars: 5, InvitedFriends: 0);
+        var stats = new CollectorStats(Stamps: 10, DistinctBars: 5, InvitedFriends: 0);
 
-        Assert.Equal(135, stats.Points);                      // 60 + 75
-        Assert.Equal(1070, stats.RatingAt(DateTimeOffset.UtcNow));                     // 800 + 135 * 2
-        Assert.Equal("Facehugger", Ranking.RankFor(stats.RatingAt(DateTimeOffset.UtcNow)).Name);
-        Assert.Equal("Chestburster", Ranking.NextRank(stats.RatingAt(DateTimeOffset.UtcNow))!.Name);
+        Assert.Equal(175, stats.Points);                      // 100 + 75
+        Assert.Equal(1150, stats.RatingAt(DateTimeOffset.UtcNow));                     // 800 + 175 * 2
+        Assert.Equal("Törstig", Ranking.RankFor(stats.RatingAt(DateTimeOffset.UtcNow)).Name);
+        Assert.Equal("Sista", Ranking.NextRank(stats.RatingAt(DateTimeOffset.UtcNow))!.Name);
     }
 
     [Fact]

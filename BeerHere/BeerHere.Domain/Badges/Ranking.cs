@@ -88,7 +88,7 @@ public sealed record CollectorStats(
     }
 }
 
-/// <summary>A rank named after the life cycle of the Xenomorph, reached at a given rating. Emoji is the plain-text stand-in (notifications); the app draws its own icon.</summary>
+/// <summary>A rank, reached at a given rating. Emoji is the plain-text stand-in (notifications); the app draws its own icon.</summary>
 public sealed record Rank(int Number, string Emoji, string Name, int MinRating);
 
 public static class Ranking
@@ -100,13 +100,10 @@ public static class Ranking
 
     public static readonly IReadOnlyList<Rank> Ranks =
     [
-        new(1, "🥚", "Ägg", StartRating),
-        new(2, "🕷️", "Facehugger", 1000),
-        new(3, "🪱", "Chestburster", 1200),
-        new(4, "🐜", "Drone", 1500),
-        new(5, "⚔️", "Warrior", 1800),
-        new(6, "👑", "Queen", 2100),
-        new(7, "👽", "Xenomorph", 2400),
+        new(1, "💧", "Nykter", StartRating),
+        new(2, "🥤", "Törstig", 1100),
+        new(3, "🍻", "Sista", 1700),
+        new(4, "🏠", "Gå Hem", 2400),
     ];
 
     public static Rank RankFor(int rating) => Ranks.Last(r => rating >= r.MinRating);
