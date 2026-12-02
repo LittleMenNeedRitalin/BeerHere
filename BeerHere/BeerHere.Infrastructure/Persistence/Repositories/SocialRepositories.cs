@@ -1,4 +1,5 @@
 using BeerHere.Domain.Badges;
+using BeerHere.Domain.Chess;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Social;
 using BeerHere.Domain.Users;
@@ -58,15 +59,27 @@ internal sealed class ActivityRepository(AppDbContext db) : IActivityRepository
             accepted.Where(f => users.Contains(f.RequesterId)).Select(f => new Row { Id = f.RequesterId, At = f.CreatedAt })
                 .Concat(accepted.Where(f => users.Contains(f.AddresseeId)).Select(f => new Row { Id = f.AddresseeId, At = f.CreatedAt })), ct);
 
+        var finished = db.ChessGames.Where(g => g.Status == ChessGameStatus.Finished);
+        var played = await Grouped(
+            finished.Where(g => users.Contains(g.WhiteId)).Select(g => new Row { Id = g.WhiteId, At = g.UpdatedAt })
+                .Concat(finished.Where(g => users.Contains(g.BlackId)).Select(g => new Row { Id = g.BlackId, At = g.UpdatedAt })), ct);
+        var won = await Grouped(
+            finished.Where(g => g.Result == ChessResult.WhiteWins && users.Contains(g.WhiteId)).Select(g => new Row { Id = g.WhiteId, At = g.UpdatedAt })
+                .Concat(finished.Where(g => g.Result == ChessResult.BlackWins && users.Contains(g.BlackId)).Select(g => new Row { Id = g.BlackId, At = g.UpdatedAt })), ct);
+        var moves = await Grouped(
+            db.ChessGames.Where(g => g.Status != ChessGameStatus.Invited && users.Contains(g.WhiteId)).Select(g => new Row { Id = g.WhiteId, At = g.UpdatedAt })
+                .Concat(db.ChessGames.Where(g => g.Status != ChessGameStatus.Invited && users.Contains(g.BlackId)).Select(g => new Row { Id = g.BlackId, At = g.UpdatedAt })), ct);
+
         return users.Distinct().ToDictionary(u => u, u =>
         {
             // being befriended is not something you did yourself, so friendships do not count as "last active"
-            var last = new[] { pings, messages, reactions, arrivals }
+            var last = new[] { pings, messages, reactions, arrivals, moves }
                 .Select(g => g.TryGetValue(u, out var x) ? x.Last : (DateTimeOffset?)null)
                 .Where(t => t is not null).DefaultIfEmpty(null).Max();
             return new ActivityCounts(
                 pings.GetValueOrDefault(u).Count, messages.GetValueOrDefault(u).Count, reactions.GetValueOrDefault(u).Count,
-                arrivals.GetValueOrDefault(u).Count, friends.GetValueOrDefault(u).Count, last);
+                arrivals.GetValueOrDefault(u).Count, friends.GetValueOrDefault(u).Count,
+                played.GetValueOrDefault(u).Count, won.GetValueOrDefault(u).Count, last);
         });
     }
 

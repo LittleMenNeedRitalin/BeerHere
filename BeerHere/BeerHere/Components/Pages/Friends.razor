@@ -138,7 +138,7 @@ else
                 <b><a href="/u/@f.Id.Value">@f.DisplayName</a></b>
                 @if (summaries.TryGetValue(f.Id, out var sum))
                 {
-                    <span class="small" title="@sum.Rank.Name">@sum.Rank.Emoji @sum.Rating elo</span>
+                    <span class="small rankline" title="@sum.Rank.Name"><RankIcon Rank="sum.Rank" /> @sum.Rank.Name · @sum.Rating</span>
                 }
             </div>
             @if (f.Status != UserStatus.None)
@@ -146,6 +146,7 @@ else
                 <span class="chip chip--hl">@StatusText.Label(f.Status)</span>
             }
             <a class="friend__btn" href="/chat/@f.Id.Value" aria-label="Chatta med @f.DisplayName" title="Chatta">💬</a>
+            <a class="friend__btn" href="/chess?friend=@f.Id.Value" aria-label="Schack mot @f.DisplayName" title="Schack">♟️</a>
             <a class="friend__btn friend__btn--go" href="/pings?friend=@f.Id.Value" aria-label="Pinga @f.DisplayName" title="Pinga">🍻</a>
         </div>
     };

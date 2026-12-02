@@ -163,9 +163,9 @@ public sealed class PingService(
         if (!user.OpenToRandom)
             throw new DomainException("Slå på \"Öppen för slumpade pingar\" i inställningarna för att kunna pinga andra i närheten.");
         if (user.RandomPingsRestricted)
-            throw new DomainException("Du kan inte skicka pingar till okända just nu, eftersom flera användare har rapporterat dig.");
+            throw new DomainException("Du är rapporterad och kan inte pinga okända just nu.");
         if (await pings.CountRandomByCreatorSinceAsync(creator, now.AddHours(-1), ct) >= MaxRandomPingsPerHour)
-            throw new DomainException($"Du har redan skickat {MaxRandomPingsPerHour} pingar till okända den senaste timmen. Vänta en stund.");
+            throw new DomainException($"Du har pingat {MaxRandomPingsPerHour} okända den senaste timmen. Vänta lite.");
     }
 
     private async Task EnsureCanSeeAsync(Ping ping, UserId user, CancellationToken ct)

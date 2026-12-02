@@ -13,7 +13,7 @@
 
 <div class="page-head">
     <h1>Checka in 📍</h1>
-    <p>Fota eller filma skylten, namnet eller något från baren för att samla stämpeln.</p>
+    <p>Fota eller filma något från baren för stämpeln.</p>
 </div>
 
 @if (message is not null)
@@ -30,7 +30,7 @@ else if (options.Count == 0)
     <div class="empty">
         <span class="empty__icon">🍻</span>
         Inget att checka in på just nu.
-        <p class="muted small" style="margin-top:.6rem">Du får en notis när en ping du är med på börjar, och kan checka in från @Ping.CheckInBefore.TotalMinutes minuter före starten till @Ping.CheckInAfter.TotalHours timmar efter. Ni måste vara minst två, och du måste ta en bild eller filma med kameran.</p>
+        <p class="muted small" style="margin-top:.6rem">Du får en notis när pingen startar. Du kan checka in från @Ping.CheckInBefore.TotalMinutes min före till @Ping.CheckInAfter.TotalHours h efter, med kameran. Minst två.</p>
     </div>
 }
 else

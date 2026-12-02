@@ -1,0 +1,272 @@
+@page "/chess"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Friends
+@using BeerHere.Domain.Chess
+@using BeerHere.Domain.Notifications
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Application.Notifications
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IRealtimeHub Hub
+@inject NavigationManager Nav
+
+<PageTitle>Schack</PageTitle>
+
+<div class="card__title"><h2>♟️ Schack</h2></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (overview is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else
+{
+    @if (overview.Invitations.Count > 0)
+    {
+        <div class="sect"><span>Utmaningar till dig</span></div>
+        @foreach (var g in overview.Invitations)
+        {
+            <div class="cgame cgame--hot">
+                <a class="cgame__who" href="/chess/@g.Id"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.TimeLabel</span></span></a>
+                <button class="sm" @onclick="() => AnswerAsync(g.Id, true)" disabled="@busy">Spela</button>
+                <button class="secondary sm" @onclick="() => AnswerAsync(g.Id, false)" disabled="@busy">Nej</button>
+            </div>
+        }
+    }
+
+    @if (overview.Playing.Count > 0)
+    {
+        <div class="sect"><span>Pågående</span></div>
+        @foreach (var g in overview.Playing)
+        {
+            <a class="cgame @(g.MyTurn ? "cgame--hot" : "")" href="/chess/@g.Id">
+                <span class="cgame__who"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.TimeLabel</span></span></span>
+                <span class="chip @(g.MyTurn ? "chip--hl" : "")">@(g.MyTurn ? "Din tur" : "Väntar")</span>
+            </a>
+        }
+    }
+
+    @if (overview.Sent.Count > 0)
+    {
+        <div class="sect"><span>Skickade</span></div>
+        @foreach (var g in overview.Sent)
+        {
+            <div class="cgame">
+                <a class="cgame__who" href="/chess/@g.Id"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.TimeLabel</span></span></a>
+                <button class="secondary sm" @onclick="() => CancelAsync(g.Id)" disabled="@busy">Dra tillbaka</button>
+            </div>
+        }
+    }
+
+    <section class="card cnew">
+        <div class="card__title"><h2>Ny match</h2></div>
+        @if (friends.Count == 0)
+        {
+            <p class="muted">Du behöver en vän att spela mot. <a href="/friends">Hitta vänner</a>.</p>
+        }
+        else
+        {
+            <label class="field-label" for="chess-friend">Vem?</label>
+            <select id="chess-friend" @bind="friendId" @bind:after="OnFriendChanged">
+                <option value="">Välj vän…</option>
+                @foreach (var (f, online) in friends)
+                {
+                    <option value="@f.Id.Value">@(online ? "🟢 " : "") @f.DisplayName</option>
+                }
+            </select>
+
+            <label class="field-label">Tid</label>
+            <div class="cchips" role="group" aria-label="Tid för live-parti">
+                @foreach (var p in LivePresets)
+                {
+                    var preset = p;
+                    <button type="button" class="quickchip @(IsSelected(preset) ? "on" : "")" disabled="@(!FriendOnline)" @onclick="() => Pick(preset)">@preset.Label</button>
+                }
+            </div>
+            @if (selectedFriend is not null && !FriendOnline)
+            {
+                <p class="muted small">@selectedFriend.DisplayName är inte online, så live-schack går inte. Välj dagsschack.</p>
+            }
+            <div class="cchips" role="group" aria-label="Tid för dagsschack">
+                @foreach (var p in DailyPresets)
+                {
+                    var preset = p;
+                    <button type="button" class="quickchip @(IsSelected(preset) ? "on" : "")" @onclick="() => Pick(preset)">@preset.Label</button>
+                }
+            </div>
+
+            <div class="ccustom">
+                <button type="button" class="linkbtn small" @onclick="() => custom = !custom">Egen tid @(custom ? "▴" : "▾")</button>
+                @if (custom)
+                {
+                    <div class="ccustom__row">
+                        <label>Live: minuter <input type="number" min="1" max="180" @bind="customMinutes" @bind:after="PickCustomLive" /></label>
+                        <label>+ sek per drag <input type="number" min="0" max="60" @bind="customBonus" @bind:after="PickCustomLive" /></label>
+                    </div>
+                    <div class="ccustom__row">
+                        <label>Dagsschack: timmar per drag <input type="number" min="1" max="168" @bind="customHours" @bind:after="PickCustomDaily" /></label>
+                    </div>
+                }
+            </div>
+
+            <label class="field-label">Du spelar</label>
+            <div class="cchips" role="group" aria-label="Färg">
+                <button type="button" class="quickchip @(color == ColorChoice.White ? "on" : "")" @onclick="() => color = ColorChoice.White">⚪ Vit</button>
+                <button type="button" class="quickchip @(color == ColorChoice.Black ? "on" : "")" @onclick="() => color = ColorChoice.Black">⚫ Svart</button>
+                <button type="button" class="quickchip @(color == ColorChoice.Random ? "on" : "")" @onclick="() => color = ColorChoice.Random">🎲 Slump</button>
+            </div>
+
+            <div class="actions">
+                <button @onclick="ChallengeAsync" disabled="@(busy || selectedFriend is null || (time.IsLive && !FriendOnline))">Utmana @(selectedFriend?.DisplayName) · @time.Label</button>
+            </div>
+        }
+    </section>
+
+    @if (overview.Finished.Count > 0)
+    {
+        <div class="sect"><span>Avslutade</span></div>
+        @foreach (var g in overview.Finished)
+        {
+            <a class="cgame" href="/chess/@g.Id">
+                <span class="cgame__who"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.ResultText</span></span></span>
+                <span class="muted small">@g.TimeLabel</span>
+            </a>
+        }
+    }
+}
+
+@code {
+    private static readonly TimeControl[] LivePresets =
+        [TimeControl.Live(1), TimeControl.Live(3), TimeControl.Live(3, 2), TimeControl.Live(5), TimeControl.Live(10), TimeControl.Live(15, 10), TimeControl.Live(30)];
+    private static readonly TimeControl[] DailyPresets = [TimeControl.Daily(12), TimeControl.Daily(24), TimeControl.Daily(72)];
+
+    [SupplyParameterFromQuery(Name = "friend")] public Guid? FriendQuery { get; set; }
+
+    private ChessOverview? overview;
+    private IReadOnlyList<(UserSummary Friend, bool Online)> friends = [];
+    private string friendId = "";
+    private UserSummary? selectedFriend;
+    private TimeControl time = TimeControl.Live(5);
+    private ColorChoice color = ColorChoice.Random;
+    private bool custom;
+    private int customMinutes = 7, customBonus = 3, customHours = 48;
+    private string? error;
+    private bool busy;
+    private IDisposable? subscription;
+
+    private bool FriendOnline => selectedFriend is not null && friends.Any(x => x.Friend.Id == selectedFriend.Id && x.Online);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        if (FriendQuery is { } f && friends.Any(x => x.Friend.Id.Value == f))
+        {
+            friendId = f.ToString();
+            OnFriendChanged();
+            if (!FriendOnline) time = TimeControl.Daily(24);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || await CurrentUser.GetIdAsync() is not { } me) return;
+        // a new challenge, or an answer to yours, shows up at once
+        subscription = Hub.Subscribe(me, n => n.Link.StartsWith("/chess")
+            ? InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); })
+            : Task.CompletedTask);
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            overview = await Run.UseAsync<ChessService, ChessOverview>(s => s.ListAsync(me));
+            friends = await Run.UseAsync<ChessService, IReadOnlyList<(UserSummary, bool)>>(s => s.ListFriendsAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private void OnFriendChanged()
+    {
+        selectedFriend = friends.Select(x => x.Friend).FirstOrDefault(f => f.Id.Value.ToString() == friendId);
+        if (selectedFriend is not null && time.IsLive && !FriendOnline) time = TimeControl.Daily(24);   // a friend who is away gets a daily game
+    }
+
+    private bool IsSelected(TimeControl tc) => tc == time;
+    private void Pick(TimeControl tc) { time = tc; custom = false; }
+
+    private void PickCustomLive() => Try(() => time = TimeControl.Live(customMinutes, customBonus));
+    private void PickCustomDaily() => Try(() => time = TimeControl.Daily(customHours));
+
+    private void Try(Action action)
+    {
+        try { error = null; action(); }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task ChallengeAsync()
+    {
+        if (busy || selectedFriend is null) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var friend = selectedFriend.Id;
+            var tc = time;
+            var chosen = color;
+            var id = await Run.UseAsync<ChessService, Guid>(s => s.ChallengeAsync(me, friend, tc, chosen));
+            Nav.NavigateTo($"/chess/{id}");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private async Task AnswerAsync(Guid id, bool accept)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            if (accept)
+            {
+                await Run.UseAsync<ChessService>(s => s.AcceptAsync(me, id));
+                Nav.NavigateTo($"/chess/{id}");
+            }
+            else await Run.UseAsync<ChessService>(s => s.DeclineAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task CancelAsync(Guid id)
+    {
+        busy = true;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<ChessService>(s => s.CancelAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}

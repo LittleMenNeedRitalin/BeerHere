@@ -31,7 +31,7 @@ else
 {
     <section class="card">
         <div class="card__title"><h2>🎨 Utseende</h2></div>
-        <p class="muted">Välj en färg för appen. Den funkar både i mörkt och ljust läge (växla med ☼/☾ uppe i menyn) och sparas på den här enheten.</p>
+        <p class="muted">Välj färg. Gäller både mörkt och ljust läge och sparas på den här enheten.</p>
         <div class="palettes" role="group" aria-label="Färgtema">
             <button type="button" class="palette" data-palette="lime" style="--swatch:#c3f05a"><span class="palette__dot"></span>Humle</button>
             <button type="button" class="palette" data-palette="amber" style="--swatch:#ffbf47"><span class="palette__dot"></span>Bärnsten</button>
@@ -44,7 +44,7 @@ else
 
     <section class="card">
         <div class="card__title"><h2>🎄 Jul</h2></div>
-        <p class="muted">Från 1 till 24 december blir appen julig: röda och gröna färger, ljusslinga, tomteluva, snöfall och en snöig karta. Under jul går julfärgerna före den färg du valt ovan. Du kan stänga av det, eller slå på det när som helst.</p>
+        <p class="muted">Julläge 1–24 december: röda och gröna färger, ljusslinga, snöfall. Går före din färg.</p>
         <div class="choices" role="group" aria-label="Julstämning">
             <button type="button" class="choice" data-season-opt="auto">Automatiskt (1–24 dec)</button>
             <button type="button" class="choice" data-season-opt="on">Alltid på</button>
@@ -54,7 +54,7 @@ else
 
     <section class="card">
         <div class="card__title"><h2>🗺️ Kartskin</h2></div>
-        <p class="muted">Välj utseende på kartan. "Auto" följer mörkt och ljust läge, och blir snöig i jul.</p>
+        <p class="muted">Kartans utseende. "Auto" följer läget och blir snöig i jul.</p>
         <div class="choices" role="group" aria-label="Kartskin">
             <button type="button" class="choice" data-skin-opt="auto">Auto</button>
             <button type="button" class="choice" data-skin-opt="jul">❄️ Jul</button>
@@ -68,13 +68,13 @@ else
 
     <section class="card">
         <div class="card__title"><h2>📲 Lägg till på hemskärmen</h2></div>
-        <p class="muted">Då öppnas BeerHere som en riktig app, och på iPhone behövs det för att notiser ska fungera.</p>
+        <p class="muted">Öppnas som en riktig app. På iPhone krävs det för notiser.</p>
         <InstallNudge AutoOffer="true" IgnoreSnooze="true" />
     </section>
 
     <section class="card">
         <div class="card__title"><h2>🔔 Notiser på den här enheten</h2></div>
-        <p class="muted">Du får en pushnotis när någon pingar dig, oavsett om appen är öppen, i bakgrunden eller stängd. Notiser är på som standard; webbläsaren frågar om tillstånd första gången du trycker någonstans i appen.</p>
+        <p class="muted">Notis när någon pingar dig, även när appen är stängd.</p>
 
         @if (pushKey is null)
         {
@@ -82,11 +82,11 @@ else
         }
         else if (push is { Supported: false })
         {
-            <p class="muted">Din webbläsare stöder inte notiser. På iPhone måste appen först läggas till på hemskärmen (Dela → Lägg till på hemskärmen).</p>
+            <p class="muted">Webbläsaren stöder inte notiser. På iPhone: Dela → Lägg till på hemskärmen först.</p>
         }
         else if (push is { Permission: "denied" })
         {
-            <p class="error">Notiser är blockerade i webbläsaren. Tillåt dem i webbplatsinställningarna och försök igen.</p>
+            <p class="error">Notiser är blockerade. Tillåt dem i webbplatsinställningarna.</p>
         }
         else if (push is { Subscribed: true } && profile.PushEnabled)
         {
@@ -116,7 +116,7 @@ else
 
         @if (profile.RandomPingsRestricted)
         {
-            <p class="error">Flera användare har rapporterat dig, så du kan inte skicka pingar till okända just nu.</p>
+            <p class="error">Du är rapporterad och kan inte pinga okända just nu.</p>
         }
 
         <label class="switch">

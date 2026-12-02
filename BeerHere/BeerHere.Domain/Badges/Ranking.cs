@@ -5,6 +5,7 @@ namespace BeerHere.Domain.Badges;
 /// <summary>Everyday use of the app, counted from what is already saved (nothing extra is stored).</summary>
 public sealed record ActivityCounts(
     int PingsCreated = 0, int MessagesSent = 0, int ReactionsGiven = 0, int Arrivals = 0, int Friends = 0,
+    int ChessGames = 0, int ChessWins = 0,
     DateTimeOffset? LastActiveAt = null)
 {
     public static readonly ActivityCounts None = new();
@@ -26,7 +27,7 @@ public sealed record CollectorStats(
     private ActivityCounts A => Activity ?? ActivityCounts.None;
 
     /// <summary>Everyday things count up to a cap, so nobody can farm elo by spamming.</summary>
-    public const int PingCap = 50, MessageCap = 100, ReactionCap = 50, ArrivalCap = 30, FriendCap = 40;
+    public const int PingCap = 50, MessageCap = 100, ReactionCap = 50, ArrivalCap = 30, FriendCap = 40, ChessGameCap = 50, ChessWinCap = 50;
 
     /// <summary>
     /// Being active earns points, and exploring earns more: a new bar is worth more than a repeat visit.
@@ -37,7 +38,9 @@ public sealed record CollectorStats(
         + Math.Min(A.MessagesSent, MessageCap)
         + Math.Min(A.ReactionsGiven, ReactionCap)
         + Math.Min(A.Arrivals, ArrivalCap) * 3
-        + Math.Min(A.Friends, FriendCap) * 5;
+        + Math.Min(A.Friends, FriendCap) * 5
+        + Math.Min(A.ChessGames, ChessGameCap) * 3
+        + Math.Min(A.ChessWins, ChessWinCap) * 5;
 
     /// <summary>The elo earned so far, before any loss for being away.</summary>
     public int EarnedElo => Points * Ranking.RatingPerPoint;
@@ -59,7 +62,7 @@ public sealed record CollectorStats(
         return Math.Min(lost, EarnedElo / 2);
     }
 
-    /// <summary>A chess-style rating: everyone starts at <see cref="Ranking.StartRating"/> and climbs with activity.</summary>
+    /// <summary>An Elo-style rating: everyone starts at <see cref="Ranking.StartRating"/> and climbs with activity.</summary>
     public int RatingAt(DateTimeOffset now) => Ranking.StartRating + EarnedElo - DecayAt(now);
 
     /// <summary>Where the elo comes from, biggest first, with the loss for being away last.</summary>
@@ -76,6 +79,8 @@ public sealed record CollectorStats(
             new("👥", "Vänner", A.Friends, Math.Min(A.Friends, FriendCap) * 5 * k, A.Friends > FriendCap),
             new("💬", "Meddelanden", A.MessagesSent, Math.Min(A.MessagesSent, MessageCap) * k, A.MessagesSent > MessageCap),
             new("❤️", "Reaktioner", A.ReactionsGiven, Math.Min(A.ReactionsGiven, ReactionCap) * k, A.ReactionsGiven > ReactionCap),
+            new("♟️", "Schackpartier", A.ChessGames, Math.Min(A.ChessGames, ChessGameCap) * 3 * k, A.ChessGames > ChessGameCap),
+            new("🏆", "Schackvinster", A.ChessWins, Math.Min(A.ChessWins, ChessWinCap) * 5 * k, A.ChessWins > ChessWinCap),
         };
         var shown = parts.Where(p => p.Count > 0).OrderByDescending(p => p.Elo).ToList();
         if (DecayAt(now) is > 0 and var decay) shown.Add(new EloPart("😴", "Borta ett tag", 0, -decay));
@@ -83,7 +88,7 @@ public sealed record CollectorStats(
     }
 }
 
-/// <summary>A rank named after a chess piece, reached at a given rating.</summary>
+/// <summary>A rank named after the life cycle of the Xenomorph, reached at a given rating. Emoji is the plain-text stand-in (notifications); the app draws its own icon.</summary>
 public sealed record Rank(int Number, string Emoji, string Name, int MinRating);
 
 public static class Ranking
@@ -95,13 +100,13 @@ public static class Ranking
 
     public static readonly IReadOnlyList<Rank> Ranks =
     [
-        new(1, "♟️", "Bonde", StartRating),
-        new(2, "♞", "Springare", 1000),
-        new(3, "♝", "Löpare", 1200),
-        new(4, "♜", "Torn", 1500),
-        new(5, "♛", "Dam", 1800),
-        new(6, "♚", "Kung", 2100),
-        new(7, "🏆", "Stormästare", 2400),
+        new(1, "🥚", "Ägg", StartRating),
+        new(2, "🕷️", "Facehugger", 1000),
+        new(3, "🪱", "Chestburster", 1200),
+        new(4, "🐜", "Drone", 1500),
+        new(5, "⚔️", "Warrior", 1800),
+        new(6, "👑", "Queen", 2100),
+        new(7, "👽", "Xenomorph", 2400),
     ];
 
     public static Rank RankFor(int rating) => Ranks.Last(r => rating >= r.MinRating);

@@ -209,8 +209,8 @@ public class StampFlowTests : IAsyncLifetime
 
         Assert.Equal(135, stats.Points);                      // 60 + 75
         Assert.Equal(1070, stats.RatingAt(DateTimeOffset.UtcNow));                     // 800 + 135 * 2
-        Assert.Equal("Springare", Ranking.RankFor(stats.RatingAt(DateTimeOffset.UtcNow)).Name);
-        Assert.Equal("Löpare", Ranking.NextRank(stats.RatingAt(DateTimeOffset.UtcNow))!.Name);
+        Assert.Equal("Facehugger", Ranking.RankFor(stats.RatingAt(DateTimeOffset.UtcNow)).Name);
+        Assert.Equal("Chestburster", Ranking.NextRank(stats.RatingAt(DateTimeOffset.UtcNow))!.Name);
     }
 
     [Fact]

@@ -10,7 +10,7 @@
     </div>
     <h2 class="phero__name">@Name</h2>
     <div class="phero__chips">
-        @if (Data is not null) { <span class="chip chip--hl">@Data.Rank.Emoji @Data.Rank.Name</span> }
+        @if (Data is not null) { <a class="chip chip--hl chip--rank" href="/rank" data-rank="@Data.Rank.Number"><RankIcon Rank="Data.Rank" /> @Data.Rank.Name</a> }
         @if (Status != UserStatus.None) { <span class="chip">@StatusText.Label(Status)</span> }
         @if (Data is { IsSuperAdmin: true }) { <span class="chip chip--warn" title="Appens ägare. Det här ser bara du.">👑 Superadmin</span> }
     </div>

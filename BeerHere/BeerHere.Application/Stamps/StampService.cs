@@ -118,7 +118,7 @@ public sealed class StampService(
             if (u.AnnouncedRank == rank.Number) continue;
             if (u.AnnouncedRank is { } told && rank.Number > told)
                 await notifications.NotifyAsync(u.Id, NotificationKind.System, $"Ny rank: {rank.Emoji} {rank.Name} 🎉",
-                    $"Du har klättrat till {rank.Name} ({rating} elo) genom att vara aktiv på BeerHere.", "/rank", ct);
+                    $"Du är nu {rank.Name} med {rating} elo.", "/rank", ct);
             u.SetAnnouncedRank(rank.Number);   // also when it goes down, so climbing back is announced again
             changed = true;
         }
@@ -373,7 +373,7 @@ public sealed class StampService(
 
         if (rankUp is not null)
             await notifications.NotifyAsync(user, NotificationKind.System, $"Ny rank: {rankUp.Emoji} {rankUp.Name} 🎉",
-                $"Du har klättrat till {rankUp.Name} ({afterElo} elo). Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
+                $"Du är nu {rankUp.Name} med {afterElo} elo. Stämpel: {barName}.", "/profile", ct);
         else
             await notifications.NotifyAsync(user, NotificationKind.System, $"+{gained} elo · {barName} 🍺",
                 $"Du har nu {afterElo} elo ({day:yyyy-MM-dd}).", "/profile", ct);

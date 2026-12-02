@@ -125,7 +125,7 @@ public sealed class FriendshipService(
         var admins = (await users.ListSuperAdminsAsync(ct)).Where(a => a.Id != inviter.Id).ToList();
         var giver = admins.FirstOrDefault()?.DisplayName ?? "BeerHere";
         await notifications.NotifyAsync(inviter.Id, NotificationKind.System, "Du har förtjänat en gratis öl 🍺",
-            $"Du har bjudit in {InviteRedemption.InvitesPerFreeBeer} vänner. Visa den här notisen för {giver} så bjuder hen på en öl!",
+            $"{InviteRedemption.InvitesPerFreeBeer} vänner inbjudna! Visa notisen för {giver} så bjuder hen på en öl.",
             "/profile", ct);
 
         var invitedName = (await users.GetAsync(invitee, ct))?.DisplayName ?? "en vän";

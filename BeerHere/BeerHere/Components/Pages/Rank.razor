@@ -18,7 +18,7 @@ else if (profile is null || rows is null)
 }
 else
 {
-    <RankCard Data="profile" ShowLeaderboardLink="false" />
+    <RankCard Data="profile" ShowLeaderboardLink="false" Celebrate="true" />
 
     <section class="card">
         <div class="card__title"><h2>🏅 Topplista bland vänner</h2></div>
@@ -34,7 +34,7 @@ else
                     <a href="@(r.IsMe ? "/profile" : $"/u/{r.UserId.Value}")" tabindex="-1" aria-hidden="true"><Avatar Name="@r.Name" Id="@r.UserId" Version="@r.AvatarVersion" /></a>
                     <span class="board__who">
                         <a href="@(r.IsMe ? "/profile" : $"/u/{r.UserId.Value}")"><b>@(r.IsMe ? "Du" : r.Name)</b></a>
-                        <span class="small">@r.Rank.Emoji @r.Rank.Name</span>
+                        <span class="small rankline"><RankIcon Rank="r.Rank" /> @r.Rank.Name</span>
                     </span>
                     <b class="board__elo">@r.Rating</b>
                 </li>

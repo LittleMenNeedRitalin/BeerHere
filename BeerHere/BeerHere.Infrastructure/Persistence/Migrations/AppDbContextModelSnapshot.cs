@@ -119,6 +119,83 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("ChatMessages", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Chess.ChessGame", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BlackId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("BlackMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ChallengerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ClockAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("DrawOfferedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("End")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Fen")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("IncrementSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("InitialSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Moves")
+                        .IsRequired()
+                        .HasMaxLength(8000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("PerMove")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("WhiteId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("WhiteMs")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BlackId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("WhiteId");
+
+                    b.ToTable("ChessGames", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Friendships.Friendship", b =>
                 {
                     b.Property<Guid>("Id")

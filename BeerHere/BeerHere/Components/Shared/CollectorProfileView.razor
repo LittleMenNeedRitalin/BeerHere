@@ -22,18 +22,18 @@ else if (data is not null)
         <div><b>@data.Invited</b><span>Inbjudna</span></div>
     </div>
 
-    <RankCard Data="data" />
+    <RankCard Data="data" Celebrate="Own" />
 
         var collected = data.Collection.Count(c => c.Collected);
         var pct = data.Collection.Count == 0 ? 0 : Math.Max(collected > 0 ? 2 : 0, collected * 100 / data.Collection.Count);
         var shown = showAllStamps ? data.Collection : data.Collection.Take(12).ToList();
-    <section class="card collection">
+    <section class="card collection" data-rank="@data.Rank.Number">
         <div class="sect" style="margin:0">
-            <span>🍻 @data.CollectionName</span>
+            <span><RankIcon Rank="data.Rank" /> @data.CollectionName</span>
             <span class="chip chip--hl">@collected / @data.Collection.Count</span>
         </div>
         <div class="levelbar" aria-hidden="true"><span style="width:@(pct)%"></span></div>
-        <p class="muted small">Du får en stämpel genom att <a href="/checkin">checka in</a> när en ping du är med på börjar. Ni ska vara minst två, och det blir högst en stämpel per bar och dag.</p>
+        <p class="muted small"><a href="/checkin">Checka in</a> när en ping startar och samla stämplar. Ni är minst två, och det blir en per bar och dag.</p>
         @if (data.Collection.Count == 0)
         {
             <p class="muted">Barerna laddas. Kom tillbaka om en stund.</p>
@@ -77,6 +77,9 @@ else if (data is not null)
 
 @code {
     [Parameter, EditorRequired] public UserId Target { get; set; }
+
+    /// <summary>Your own profile (not a friend's): the rank-up moment is shown here.</summary>
+    [Parameter] public bool Own { get; set; }
 
     /// <summary>Raised once the profile has loaded, so the page can show the name, picture and level ring.</summary>
     [Parameter] public EventCallback<CollectorProfile> Loaded { get; set; }

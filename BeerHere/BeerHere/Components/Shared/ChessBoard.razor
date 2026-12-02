@@ -1,0 +1,143 @@
+@using BeerHere.Domain.Chess
+
+@* The board. Tap a piece to see where it can go, tap a square to move. The server decides what is allowed: this only shows it. *@
+
+<div class="cboard-wrap">
+    <div class="cboard @(Interactive ? "cboard--live" : "")" role="grid" aria-label="Schackbräde">
+        @foreach (var sq in Squares())
+        {
+            var piece = position.At(sq);
+            var dark = (sq % 8 + sq / 8) % 2 == 0;
+            var isTarget = targets.Contains(sq);
+            var classes = "csq " + (dark ? "csq--dark" : "csq--light")
+                + (sq == selected ? " csq--sel" : "")
+                + (lastFrom == sq || lastTo == sq ? " csq--last" : "")
+                + (isTarget ? (piece != 0 ? " csq--hit" : " csq--dot") : "")
+                + (InCheck && piece == KingOfSide() && piece != 0 ? " csq--check" : "");
+            <button type="button" class="@classes" @onclick="() => ClickAsync(sq)" aria-label="@Label(sq, piece)" tabindex="@(Interactive ? 0 : -1)">
+                @if (piece != 0)
+                {
+                    <span class="cpiece @(piece > 0 ? "cpiece--w" : "cpiece--b")">@Glyph(piece)</span>
+                }
+                @if (ShowFile(sq)) { <i class="csq__file">@((char)('a' + sq % 8))</i> }
+                @if (ShowRank(sq)) { <i class="csq__rank">@(sq / 8 + 1)</i> }
+            </button>
+        }
+    </div>
+
+    @if (promoting is not null)
+    {
+        <div class="cpromo" role="dialog" aria-label="Välj pjäs">
+            <span>Gör om till</span>
+            @foreach (var kind in new[] { Piece.Queen, Piece.Rook, Piece.Bishop, Piece.Knight })
+            {
+                var k = kind;
+                <button type="button" class="cpromo__btn" @onclick="() => PromoteAsync(k)"><span class="cpiece @(IAmWhite ? "cpiece--w" : "cpiece--b")">@Glyph(k)</span></button>
+            }
+            <button type="button" class="secondary sm" @onclick="CancelPromotion">Avbryt</button>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The position as text.</summary>
+    [Parameter, EditorRequired] public string Fen { get; set; } = ChessPosition.StartFen;
+
+    /// <summary>Which side sits at the bottom.</summary>
+    [Parameter] public bool IAmWhite { get; set; } = true;
+
+    /// <summary>The moves the player may make now (empty when it is not their turn).</summary>
+    [Parameter] public IReadOnlyList<string> LegalMoves { get; set; } = [];
+
+    [Parameter] public string? LastMove { get; set; }
+    [Parameter] public bool InCheck { get; set; }
+
+    /// <summary>Called with the chosen move, such as "e2e4" or "e7e8q".</summary>
+    [Parameter] public EventCallback<string> OnMove { get; set; }
+
+    private ChessPosition position = ChessPosition.Start();
+    private string shownFen = "";
+    private int? selected;
+    private HashSet<int> targets = [];
+    private (int From, int To)? promoting;
+    private int lastFrom = -1, lastTo = -1;
+
+    private bool Interactive => LegalMoves.Count > 0;
+
+    protected override void OnParametersSet()
+    {
+        if (Fen != shownFen)
+        {
+            position = ChessPosition.FromFen(Fen);
+            shownFen = Fen;
+            ClearSelection();
+        }
+        (lastFrom, lastTo) = LastMove is { Length: >= 4 } m ? (Move.ParseSquare(m[..2]), Move.ParseSquare(m[2..4])) : (-1, -1);
+        if (!Interactive) ClearSelection();
+    }
+
+    private IEnumerable<int> Squares()
+    {
+        for (var i = 0; i < 64; i++)
+            yield return IAmWhite ? (7 - i / 8) * 8 + i % 8 : (i / 8) * 8 + (7 - i % 8);
+    }
+
+    // coordinates are drawn on the edge nearest the player
+    private bool ShowFile(int sq) => sq / 8 == (IAmWhite ? 0 : 7);
+    private bool ShowRank(int sq) => sq % 8 == (IAmWhite ? 0 : 7);
+
+    private int KingOfSide() => position.WhiteToMove ? Piece.King : -Piece.King;
+
+    private static string Glyph(int piece) => Math.Abs(piece) switch
+    {
+        Piece.Pawn => "♟︎", Piece.Knight => "♞︎", Piece.Bishop => "♝︎",
+        Piece.Rook => "♜︎", Piece.Queen => "♛︎", _ => "♚︎",
+    };
+
+    private static string Label(int sq, int piece)
+    {
+        var name = Math.Abs(piece) switch
+        {
+            Piece.Pawn => "bonde", Piece.Knight => "springare", Piece.Bishop => "löpare", Piece.Rook => "torn", Piece.Queen => "dam", Piece.King => "kung", _ => "tom",
+        };
+        return piece == 0 ? $"{Move.SquareName(sq)}, tom" : $"{Move.SquareName(sq)}, {(piece > 0 ? "vit" : "svart")} {name}";
+    }
+
+    private void ClearSelection()
+    {
+        selected = null;
+        targets = [];
+        promoting = null;
+    }
+
+    private async Task ClickAsync(int sq)
+    {
+        if (!Interactive) return;
+        promoting = null;
+
+        if (selected is { } from && targets.Contains(sq))
+        {
+            var options = LegalMoves.Where(m => Move.ParseSquare(m[..2]) == from && Move.ParseSquare(m[2..4]) == sq).ToList();
+            if (options.Any(m => m.Length == 5)) { promoting = (from, sq); return; }
+            ClearSelection();
+            await OnMove.InvokeAsync(options[0]);
+            return;
+        }
+
+        var mine = position.At(sq) != 0 && (position.At(sq) > 0) == IAmWhite;
+        var moves = mine ? LegalMoves.Where(m => Move.ParseSquare(m[..2]) == sq).ToList() : [];
+        if (moves.Count == 0 || selected == sq) { ClearSelection(); return; }
+        selected = sq;
+        targets = moves.Select(m => Move.ParseSquare(m[2..4])).ToHashSet();
+    }
+
+    private async Task PromoteAsync(int kind)
+    {
+        if (promoting is not { } p) return;
+        var letter = kind switch { Piece.Rook => 'r', Piece.Bishop => 'b', Piece.Knight => 'n', _ => 'q' };
+        ClearSelection();
+        await OnMove.InvokeAsync($"{Move.SquareName(p.From)}{Move.SquareName(p.To)}{letter}");
+    }
+
+    private void CancelPromotion() => ClearSelection();
+}

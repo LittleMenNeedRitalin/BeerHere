@@ -1,0 +1,270 @@
+@page "/chess/{GameId:guid}"
+@attribute [Authorize]
+@implements IDisposable
+@using System.Diagnostics
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Chess
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IGameEvents Events
+@inject UnreadState UnreadState
+
+<PageTitle>Schack</PageTitle>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    <p><a href="/chess">← Schack</a></p>
+    @if (loaded) { <p class="muted">Partiet finns inte.</p> } else { <p class="muted">Laddar…</p> }
+}
+else
+{
+    var opp = view.Opponent;
+    <header class="thread-head">
+        <a class="thread-head__back" href="/chess" aria-label="Tillbaka till schack">‹</a>
+        <a class="thread-head__who" href="/u/@opp.User.Id.Value">
+            <span class="avatar-wrap">
+                <Avatar Name="@opp.User.DisplayName" Small="true" Id="@opp.User.Id" Version="@opp.User.AvatarVersion" />
+                @if (opp.Online) { <span class="presence presence--on" title="Online"></span> }
+            </span>
+            <span><strong>@opp.User.DisplayName</strong> <span class="muted small">· @view.TimeControl.Label</span></span>
+        </a>
+    </header>
+
+    @if (view.Status == ChessGameStatus.Invited)
+    {
+        <section class="card cinvite">
+            @if (view.IAmChallenger)
+            {
+                <h2>Väntar på svar ♟️</h2>
+                <p class="muted">@opp.User.DisplayName har fått din utmaning (@view.TimeControl.Label). @InviteLeft()</p>
+                <button class="secondary" @onclick="CancelAsync" disabled="@busy">Dra tillbaka</button>
+            }
+            else
+            {
+                <h2>@opp.User.DisplayName utmanar dig ♟️</h2>
+                <p class="muted">@view.TimeControl.Label · du spelar @(view.IAmWhite ? "vit" : "svart"). @InviteLeft()</p>
+                <div class="actions">
+                    <button @onclick="AcceptAsync" disabled="@busy">Spela</button>
+                    <button class="secondary" @onclick="DeclineAsync" disabled="@busy">Nej tack</button>
+                </div>
+            }
+        </section>
+    }
+    else if (view.Status is ChessGameStatus.Declined or ChessGameStatus.Cancelled)
+    {
+        <section class="card cinvite">
+            <h2>@(view.Status == ChessGameStatus.Declined ? "Utmaningen avböjdes" : "Utmaningen gick ut")</h2>
+            <a class="btn" href="/chess?friend=@opp.User.Id.Value">Utmana igen</a>
+        </section>
+    }
+    else
+    {
+        @PlayerBar(view.Opponent)
+        <ChessBoard Fen="@view.Fen" IAmWhite="view.IAmWhite" LegalMoves="view.LegalMoves" LastMove="@view.LastMove" InCheck="view.InCheck" OnMove="MoveAsync" />
+        @PlayerBar(view.Me)
+
+        <div class="cstatus @(view.Status == ChessGameStatus.Finished ? "cstatus--done" : view.MyTurn ? "cstatus--me" : "")" role="status">
+            @if (view.Status == ChessGameStatus.Finished)
+            {
+                <strong>@Capitalize(view.ResultText)</strong>
+            }
+            else if (view.InCheck)
+            {
+                <strong>@(view.MyTurn ? "Du står i schack" : $"{opp.User.DisplayName} står i schack")</strong>
+            }
+            else
+            {
+                <strong>@(view.MyTurn ? "Din tur" : $"{opp.User.DisplayName}s tur")</strong>
+            }
+        </div>
+
+        @if (view.Status == ChessGameStatus.Active)
+        {
+            @if (view.DrawOfferedToMe)
+            {
+                <div class="cdraw">
+                    <span>@opp.User.DisplayName föreslår remi.</span>
+                    <button class="sm" @onclick="() => AnswerDrawAsync(true)" disabled="@busy">Ta remi</button>
+                    <button class="secondary sm" @onclick="() => AnswerDrawAsync(false)" disabled="@busy">Nej</button>
+                </div>
+            }
+            <div class="cactions">
+                @if (view.DrawOfferedByMe)
+                {
+                    <span class="muted small">Remi föreslaget…</span>
+                }
+                else if (!view.DrawOfferedToMe)
+                {
+                    <button class="secondary sm" @onclick="OfferDrawAsync" disabled="@busy">Föreslå remi</button>
+                }
+                @if (confirmResign)
+                {
+                    <button class="danger sm" @onclick="ResignAsync" disabled="@busy">Ja, ge upp</button>
+                    <button class="secondary sm" @onclick="() => confirmResign = false">Avbryt</button>
+                }
+                else
+                {
+                    <button class="secondary sm" @onclick="() => confirmResign = true">Ge upp</button>
+                }
+            </div>
+        }
+        else if (view.Status == ChessGameStatus.Finished)
+        {
+            <div class="cactions">
+                <a class="btn sm" href="/chess?friend=@opp.User.Id.Value">Spela igen</a>
+                <a class="btn--ghost btn sm" href="/chess">Alla partier</a>
+            </div>
+        }
+
+        @if (view.Moves.Count > 0)
+        {
+            <ol class="cmoves" aria-label="Dragen">
+                @for (var i = 0; i < view.Moves.Count; i += 2)
+                {
+                    <li><span class="cmoves__n">@(i / 2 + 1).</span> <span>@view.Moves[i]</span> <span>@(i + 1 < view.Moves.Count ? view.Moves[i + 1] : "")</span></li>
+                }
+            </ol>
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid GameId { get; set; }
+
+    private ChessGameView? view;
+    private bool loaded;
+    private string? error;
+    private bool busy;
+    private bool confirmResign;
+    private long fetchedAt;
+    private IDisposable? subscription;
+    private Timer? ticker;
+    private DateTimeOffset lastFlagTry = DateTimeOffset.MinValue;
+
+    protected override async Task OnParametersSetAsync() => await ReloadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        // A move or result from the other player shows up at once.
+        subscription = Events.Subscribe(GameId, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
+        ticker = new Timer(_ => InvokeAsync(Tick), null, 1000, 1000);
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            view = await Run.UseAsync<ChessService, ChessGameView>(s => s.GetAsync(me, GameId));
+            fetchedAt = Stopwatch.GetTimestamp();
+            await Run.UseAsync<NotificationService>(s => s.MarkReadForLinkAsync(me, $"/chess/{GameId}"));
+            UnreadState.Raise();
+        }
+        catch (DomainException ex)
+        {
+            view = null;
+            error = ex.Message;
+        }
+        loaded = true;
+    }
+
+    // ---- The clocks tick on this page, and the server settles them ----
+
+    private void Tick()
+    {
+        if (view is { Status: ChessGameStatus.Active })
+        {
+            // when the clock of the player to move reaches zero, ask the server to settle it
+            var turn = view.White.IsWhite == WhiteToMove ? view.White : view.Black;
+            if (Remaining(turn) <= 0 && DateTimeOffset.UtcNow - lastFlagTry > TimeSpan.FromSeconds(3))
+            {
+                lastFlagTry = DateTimeOffset.UtcNow;
+                _ = InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); });
+                return;
+            }
+        }
+        StateHasChanged();
+    }
+
+    private bool WhiteToMove => view!.Fen.Split(' ')[1] == "w";
+
+    private long Remaining(ChessPlayer p)
+    {
+        var ms = p.RemainingMs;
+        if (view is { Status: ChessGameStatus.Active } && p.IsWhite == WhiteToMove)
+            ms -= (long)Stopwatch.GetElapsedTime(fetchedAt).TotalMilliseconds;
+        return Math.Max(0, ms);
+    }
+
+    private static string Clock(long ms)
+    {
+        var t = TimeSpan.FromMilliseconds(ms);
+        if (t.TotalDays >= 1) return $"{(int)t.TotalDays} d {t.Hours} tim";
+        if (t.TotalHours >= 1) return $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}";
+        if (t.TotalSeconds < 20) return $"{t.Seconds}.{t.Milliseconds / 100}";
+        return $"{t.Minutes}:{t.Seconds:00}";
+    }
+
+    private RenderFragment PlayerBar(ChessPlayer p) => __builder =>
+    {
+        var ms = Remaining(p);
+        var running = view is { Status: ChessGameStatus.Active } && p.IsWhite == WhiteToMove;
+        var low = view is { Status: ChessGameStatus.Active } && !view.TimeControl.PerMove && ms < 20_000;
+        <div class="cplayer @(running ? "cplayer--turn" : "")">
+            <span class="cplayer__side" title="@(p.IsWhite ? "Vit" : "Svart")">@(p.IsWhite ? "⚪" : "⚫")</span>
+            <span class="cplayer__name">@(p.IsMe ? "Du" : p.User.DisplayName)</span>
+            <span class="cplayer__clock @(low ? "cplayer__clock--low" : "")">@Clock(ms)</span>
+        </div>
+    };
+
+    private string InviteLeft()
+    {
+        var left = view!.InviteExpiresAt - DateTimeOffset.UtcNow;
+        if (left <= TimeSpan.Zero) return "Inbjudan har gått ut.";
+        return left.TotalHours >= 1 ? $"Gäller i {(int)left.TotalHours} tim till." : $"Gäller i {Math.Max(1, (int)left.TotalMinutes)} min till.";
+    }
+
+    private static string Capitalize(string? s) => string.IsNullOrEmpty(s) ? "" : char.ToUpper(s[0]) + s[1..];
+
+    // ---- Actions ----
+
+    private async Task DoAsync(Func<UserId, ChessService, Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<ChessService>(s => action(me, s));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        confirmResign = false;
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private Task MoveAsync(string uci) => DoAsync((me, s) => s.PlayAsync(me, GameId, uci));
+    private Task AcceptAsync() => DoAsync((me, s) => s.AcceptAsync(me, GameId));
+    private Task DeclineAsync() => DoAsync((me, s) => s.DeclineAsync(me, GameId));
+    private Task CancelAsync() => DoAsync((me, s) => s.CancelAsync(me, GameId));
+    private Task ResignAsync() => DoAsync((me, s) => s.ResignAsync(me, GameId));
+    private Task OfferDrawAsync() => DoAsync((me, s) => s.OfferDrawAsync(me, GameId));
+    private Task AnswerDrawAsync(bool accept) => DoAsync((me, s) => s.AnswerDrawAsync(me, GameId, accept));
+
+    public void Dispose()
+    {
+        subscription?.Dispose();
+        ticker?.Dispose();
+    }
+}

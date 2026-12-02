@@ -1,5 +1,6 @@
 using BeerHere.Domain.Badges;
 using BeerHere.Domain.Chat;
+using BeerHere.Domain.Chess;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -78,5 +79,32 @@ internal sealed class StampPhotoConfiguration : IEntityTypeConfiguration<StampPh
         b.Property(p => p.ContentType).HasMaxLength(30).IsRequired();
         b.HasIndex(p => p.PingId);
         b.HasIndex(p => p.UserId);
+    }
+}
+
+internal sealed class ChessGameConfiguration : IEntityTypeConfiguration<ChessGame>
+{
+    public void Configure(EntityTypeBuilder<ChessGame> b)
+    {
+        b.ToTable("ChessGames");
+        b.HasKey(g => g.Id);
+        b.Property(g => g.Id).ValueGeneratedNever();
+        b.Property(g => g.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(g => g.Result).HasConversion<string>().HasMaxLength(20);
+        b.Property(g => g.End).HasConversion<string>().HasMaxLength(24);
+        b.Property(g => g.Fen).HasMaxLength(100).IsRequired();
+        b.Property(g => g.Moves).HasMaxLength(8000).IsRequired();
+        b.Ignore(g => g.DomainEvents);
+        b.Ignore(g => g.TimeControl);
+        b.Ignore(g => g.Position);
+        b.Ignore(g => g.MoveList);
+        b.Ignore(g => g.IsFinished);
+        b.Ignore(g => g.IsOpen);
+        b.Ignore(g => g.InviteeId);
+        b.Ignore(g => g.InviteExpiresAt);
+        b.Ignore(g => g.Turn);
+        b.HasIndex(g => g.WhiteId);
+        b.HasIndex(g => g.BlackId);
+        b.HasIndex(g => g.Status);
     }
 }

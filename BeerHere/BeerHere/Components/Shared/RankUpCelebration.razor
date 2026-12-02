@@ -1,0 +1,47 @@
+@using BeerHere.Domain.Badges
+@inject IJSRuntime JS
+
+@* Full-screen moment when you reach a new rank. Shown once per rank and device: the last rank seen is kept in the browser. *@
+
+@if (show)
+{
+    <div class="rankup" data-rank="@Rank.Number" role="dialog" aria-modal="true" aria-label="Ny rank: @Rank.Name" @onclick="Close">
+        <div class="rankup__glow" aria-hidden="true"></div>
+        <div class="rankup__body" @onclick:stopPropagation="true">
+            <span class="rankup__label">Ny rank</span>
+            <span class="rankup__emblem"><RankIcon Rank="Rank" /></span>
+            <strong class="rankup__name">@Rank.Name</strong>
+            <span class="rankup__elo">@Elo elo</span>
+            <button type="button" class="rankup__btn" @onclick="Close">Fortsätt</button>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Rank Rank { get; set; } = null!;
+    [Parameter, EditorRequired] public int Elo { get; set; }
+    [Parameter, EditorRequired] public Guid UserId { get; set; }
+
+    private bool show;
+    private string Key => $"beerhere-rank-seen-{UserId}";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var seen = int.TryParse(await JS.InvokeAsync<string?>("localStorage.getItem", Key), out var n) ? n : 0;
+            if (seen == Rank.Number) return;
+            await JS.InvokeVoidAsync("localStorage.setItem", Key, Rank.Number.ToString());
+            if (seen != 0 && Rank.Number > seen)   // the first visit on a device only remembers, and a drop is not celebrated
+            {
+                show = true;
+                StateHasChanged();
+            }
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }   // no browser yet (prerender)
+    }
+
+    private void Close() => show = false;
+}

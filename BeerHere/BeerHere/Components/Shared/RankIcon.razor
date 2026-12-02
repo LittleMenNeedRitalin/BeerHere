@@ -1,0 +1,8 @@
+@using BeerHere.Domain.Badges
+
+@* The drawn emblem of a rank (egg, facehugger, ... xenomorph), tinted with the rank's own colour. *@
+<span class="rankicon" data-rank="@Rank.Number" role="img" aria-label="@Rank.Name"></span>
+
+@code {
+    [Parameter, EditorRequired] public Rank Rank { get; set; } = null!;
+}

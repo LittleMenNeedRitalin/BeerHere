@@ -15,7 +15,7 @@
     <div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
         <div class="welcome__card">
             <h2 id="welcome-title">Välkommen till BeerHere 🍻</h2>
-            <p class="muted">Två snabba saker så att du inte missar när vännerna pingar:</p>
+            <p class="muted">Två snabba saker så du inte missar pingar:</p>
 
             <ul class="welcome__list">
                 <li class="@(needPush ? "" : "done")">
@@ -28,11 +28,11 @@
                         }
                         else if (pushBlocked)
                         {
-                            <span class="error">Notiser är blockerade i webbläsaren. Tillåt dem i webbplatsinställningarna.</span>
+                            <span class="error">Notiser är blockerade. Tillåt dem i webbplatsinställningarna.</span>
                         }
                         else if (!pushAvailable)
                         {
-                            <span>Lägg först till appen på hemskärmen, så går det att slå på notiser.</span>
+                            <span>Lägg till appen på hemskärmen först.</span>
                         }
                         else
                         {
