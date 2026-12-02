@@ -1,0 +1,67 @@
+@using BeerHere.Application.Stamps
+@using BeerHere.Domain.Badges
+
+@* The chess-style rank: emblem, elo, progress to the next rank, the ladder, and where the elo comes from. *@
+
+<section class="card rankcard" data-rank="@Data.Rank.Number">
+    <div class="rankcard__top">
+        <span class="rankcard__emblem" aria-hidden="true">@Data.Rank.Emoji</span>
+        <div class="rankcard__who">
+            <span class="rankcard__label">Rank</span>
+            <strong class="rankcard__name">@Data.Rank.Name</strong>
+        </div>
+        <div class="rankcard__elo"><b>@Data.Rating</b><span>elo</span></div>
+    </div>
+    <div class="levelbar rankcard__bar" role="img" aria-label="@Pct procent till nästa rank"><span style="width:@(Pct)%"></span></div>
+    <div class="rankcard__next small">
+        @if (Data.NextRank is { } next)
+        {
+            <span>@(next.MinRating - Data.Rating) elo till @next.Emoji @next.Name</span>
+        }
+        else
+        {
+            <span>Högsta ranken. Du har sett allt. 🍻</span>
+        }
+    </div>
+
+    <ol class="ladder" aria-label="Alla ranker">
+        @foreach (var r in Ranking.Ranks)
+        {
+            <li class="ladder__step @(r.Number == Data.Rank.Number ? "ladder__step--now" : Data.Rating >= r.MinRating ? "ladder__step--done" : "")" data-rank="@r.Number" title="@r.Name från @r.MinRating elo">
+                <span class="ladder__icon">@r.Emoji</span>
+                <span class="ladder__name">@r.Name</span>
+                <span class="ladder__elo">@r.MinRating</span>
+            </li>
+        }
+    </ol>
+
+    @if (Data.EloParts.Count > 0)
+    {
+        <div class="sect rankcard__sect"><span>Varifrån din elo kommer</span></div>
+        <ul class="eloparts">
+            @foreach (var p in Data.EloParts)
+            {
+                <li class="elopart @(p.Elo < 0 ? "elopart--neg" : "")">
+                    <span class="elopart__icon" aria-hidden="true">@p.Emoji</span>
+                    <span class="elopart__label">@p.Label@(p.Count > 0 ? $" · {p.Count}" : "")@(p.Capped ? " (max)" : "")</span>
+                    <b class="elopart__elo">@(p.Elo > 0 ? "+" : "")@p.Elo</b>
+                </li>
+            }
+        </ul>
+    }
+
+    <p class="muted small rankcard__hint">Du får elo genom att vara aktiv: checka in, skapa pingar, chatta, reagera, ta dig dit och skaffa vänner. Mest för nya barer och inbjudna vänner. Är du borta i över tre veckor tappar du lite elo.</p>
+    @if (ShowLeaderboardLink)
+    {
+        <a class="linkbtn small" href="/rank">Se topplistan bland vänner →</a>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public CollectorProfile Data { get; set; } = null!;
+    [Parameter] public bool ShowLeaderboardLink { get; set; } = true;
+
+    private int Pct => Data.NextRank is { } nx
+        ? Math.Clamp((Data.Rating - Data.Rank.MinRating) * 100 / Math.Max(1, nx.MinRating - Data.Rank.MinRating), 2, 100)
+        : 100;
+}

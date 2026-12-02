@@ -17,5 +17,8 @@ public interface IUserRepository
 
     Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default);
 
+    /// <summary>Everyone (tracked, so changes can be saved). Used by the rank announcer.</summary>
+    Task<IReadOnlyList<User>> ListAllAsync(CancellationToken ct = default);
+
     Task AddAsync(User user, CancellationToken ct = default);
 }

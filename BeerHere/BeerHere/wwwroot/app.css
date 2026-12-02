@@ -2012,3 +2012,39 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .ladder__elo { font-size: .6rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .rankcard__hint { margin: .8rem 0 0; }
 @media (max-width: 380px) { .ladder__name { font-size: .55rem; } .rankcard__elo b { font-size: 1.6rem; } }
+
+/* ---- Rank colours: every rank has its own tone (used by the card, the ladder and the leaderboard) ---- */
+[data-rank="1"] { --rank-rgb: 168 148 124; }   /* Bonde: worn wood */
+[data-rank="2"] { --rank-rgb: 76 175 106; }    /* Springare: green */
+[data-rank="3"] { --rank-rgb: 66 153 225; }    /* Löpare: blue */
+[data-rank="4"] { --rank-rgb: 155 102 230; }   /* Torn: purple */
+[data-rank="5"] { --rank-rgb: 236 84 160; }    /* Dam: pink */
+[data-rank="6"] { --rank-rgb: 240 178 40; }    /* Kung: gold */
+[data-rank="7"] { --rank-rgb: 239 83 60; }     /* Stormästare: ember */
+.rankcard { --rank-rgb: var(--brand-rgb); }
+.rankcard .rankcard__emblem { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .5), transparent 55%), rgb(var(--rank-rgb));
+    box-shadow: 0 0 0 3px rgb(var(--rank-rgb) / .25), 0 8px 18px rgb(var(--rank-rgb) / .35); }
+.rankcard .levelbar > span { background: rgb(var(--rank-rgb)); }
+.rankcard .ladder__step--now { background: rgb(var(--rank-rgb) / .16); box-shadow: inset 0 0 0 2px rgb(var(--rank-rgb) / .8); }
+.ladder__step--done { background: rgb(var(--rank-rgb) / .1); }
+.rankcard__sect { margin-top: 1rem; }
+
+/* ---- Where the elo comes from ---- */
+.eloparts { list-style: none; margin: 0 0 .2rem; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
+.elopart { display: flex; align-items: center; gap: .6rem; padding: .45rem .1rem; border-bottom: 1px solid var(--line); }
+.elopart:last-child { border-bottom: 0; }
+.elopart__icon { flex: none; width: 1.6rem; text-align: center; }
+.elopart__label { flex: 1; min-width: 0; font-size: .9rem; }
+.elopart__elo { font-variant-numeric: tabular-nums; color: var(--brand-600); }
+.elopart--neg .elopart__elo { color: #e0564a; }
+
+/* ---- Leaderboard among friends ---- */
+.board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .4rem; }
+.board__row { --rank-rgb: var(--brand-rgb); display: flex; align-items: center; gap: .7rem; padding: .55rem .7rem; border-radius: 1rem;
+    background: var(--bg-elev); border: 1px solid var(--line); border-left: 4px solid rgb(var(--rank-rgb)); }
+.board__row--me { background: rgb(var(--rank-rgb) / .12); border-color: rgb(var(--rank-rgb) / .5); }
+.board__pos { flex: none; width: 1.4rem; text-align: center; font-weight: 800; color: var(--ink-soft); }
+.board__row:nth-child(-n+3) .board__pos { color: rgb(var(--rank-rgb)); }
+.board__who { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.board__who a { color: inherit; text-decoration: none; }
+.board__elo { font-size: 1.15rem; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }

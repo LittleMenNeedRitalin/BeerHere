@@ -1,0 +1,61 @@
+@page "/rank"
+@attribute [Authorize]
+@using BeerHere.Application.Stamps
+@using BeerHere.Domain.Badges
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Rank och topplista</PageTitle>
+
+@if (error is not null)
+{
+    <p class="muted">@error</p>
+}
+else if (profile is null || rows is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else
+{
+    <RankCard Data="profile" ShowLeaderboardLink="false" />
+
+    <section class="card">
+        <div class="card__title"><h2>🏅 Topplista bland vänner</h2></div>
+        @if (rows.Count < 2)
+        {
+            <p class="muted">Du har inga vänner här än. <a href="/friends">Hitta vänner</a> så får du en topplista.</p>
+        }
+        <ol class="board">
+            @foreach (var (r, i) in rows.Select((r, i) => (r, i)))
+            {
+                <li class="board__row @(r.IsMe ? "board__row--me" : "")" data-rank="@r.Rank.Number">
+                    <span class="board__pos">@(i + 1)</span>
+                    <a href="@(r.IsMe ? "/profile" : $"/u/{r.UserId.Value}")" tabindex="-1" aria-hidden="true"><Avatar Name="@r.Name" Id="@r.UserId" Version="@r.AvatarVersion" /></a>
+                    <span class="board__who">
+                        <a href="@(r.IsMe ? "/profile" : $"/u/{r.UserId.Value}")"><b>@(r.IsMe ? "Du" : r.Name)</b></a>
+                        <span class="small">@r.Rank.Emoji @r.Rank.Name</span>
+                    </span>
+                    <b class="board__elo">@r.Rating</b>
+                </li>
+            }
+        </ol>
+    </section>
+}
+
+@code {
+    private CollectorProfile? profile;
+    private IReadOnlyList<StampService.LeaderboardRow>? rows;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            profile = await Run.UseAsync<StampService, CollectorProfile>(s => s.GetProfileAsync(me, me));
+            rows = await Run.UseAsync<StampService, IReadOnlyList<StampService.LeaderboardRow>>(s => s.GetLeaderboardAsync(me));
+        }
+        catch (BeerHere.Domain.SharedKernel.DomainException ex) { error = ex.Message; }
+    }
+}

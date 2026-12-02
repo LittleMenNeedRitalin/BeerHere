@@ -508,6 +508,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("AnnouncedRank")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long?>("AvatarUpdatedAt")
                         .HasColumnType("INTEGER");
 

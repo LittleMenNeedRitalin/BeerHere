@@ -11,6 +11,9 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
     public Task<User?> GetAsync(UserId id, CancellationToken ct = default) =>
         db.DomainUsers.FirstOrDefaultAsync(u => u.Id == id, ct);
 
+    public async Task<IReadOnlyList<User>> ListAllAsync(CancellationToken ct = default) =>
+        await db.DomainUsers.ToListAsync(ct);
+
     public async Task<IReadOnlyList<User>> GetManyAsync(IReadOnlyCollection<UserId> ids, CancellationToken ct = default) =>
         ids.Count == 0 ? [] : await db.DomainUsers.Where(u => ids.Contains(u.Id)).ToListAsync(ct);
 

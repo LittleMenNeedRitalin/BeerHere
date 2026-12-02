@@ -46,6 +46,7 @@ public sealed record CollectorProfile(
     Rank Rank,
     Rank? NextRank,
     int Rating,
+    IReadOnlyList<EloPart> EloParts,
     string CollectionName,
     IReadOnlyList<CollectionBar> Collection,
     IReadOnlyList<CollectionBar> OtherStamps,
@@ -93,6 +94,35 @@ public sealed class StampService(
             ping.MarkCheckInPrompted(now);
             await unitOfWork.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// Tells people when everyday use (chatting, pinging, reacting, friends) has taken them up a rank. Check-ins announce
+    /// themselves. Called every few minutes by the background service. The first run for a person is silent.
+    /// </summary>
+    public async Task AnnounceRankChangesAsync(CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var all = await users.ListAllAsync(ct);
+        if (all.Count == 0) return;
+        var ids = all.Select(u => u.Id).ToList();
+        var allStamps = (await stamps.ListForUsersAsync(ids, ct)).ToLookup(s => s.UserId);
+        var invited = await redemptions.CountsForInvitersAsync(ids, ct);
+        var active = await activity.CountsAsync(ids, ct);
+
+        var changed = false;
+        foreach (var u in all)
+        {
+            var rating = Ranking.StatsFrom(allStamps[u.Id], invited.GetValueOrDefault(u.Id), active.GetValueOrDefault(u.Id)).RatingAt(now);
+            var rank = Ranking.RankFor(rating);
+            if (u.AnnouncedRank == rank.Number) continue;
+            if (u.AnnouncedRank is { } told && rank.Number > told)
+                await notifications.NotifyAsync(u.Id, NotificationKind.System, $"Ny rank: {rank.Emoji} {rank.Name} 🎉",
+                    $"Du har klättrat till {rank.Name} ({rating} elo) genom att vara aktiv på BeerHere.", "/rank", ct);
+            u.SetAnnouncedRank(rank.Number);   // also when it goes down, so climbing back is announced again
+            changed = true;
+        }
+        if (changed) await unitOfWork.SaveChangesAsync(ct);
     }
 
     /// <summary>The pings the user can check in at right now (and whether they already have), with the evening's photos.</summary>
@@ -328,21 +358,25 @@ public sealed class StampService(
         var after = await StatsAsync(user, ct);
 
         await AnnounceAsync(user, barName, day, before, after, ct);
+        account.SetAnnouncedRank(Ranking.RankFor(after.RatingAt(now)).Number);   // so the rank announcer does not say it twice
+        await unitOfWork.SaveChangesAsync(ct);
         return stamp;
     }
 
     private async Task AnnounceAsync(UserId user, string barName, DateOnly day, CollectorStats before, CollectorStats after, CancellationToken ct)
     {
-        var gained = after.Rating - before.Rating;
-        var rankUp = Ranking.RankFor(after.Rating).Number > Ranking.RankFor(before.Rating).Number
-            ? Ranking.RankFor(after.Rating) : null;
+        var now = clock.GetUtcNow();
+        var (afterElo, beforeElo) = (after.RatingAt(now), before.RatingAt(now));
+        var gained = afterElo - beforeElo;
+        var rankUp = Ranking.RankFor(afterElo).Number > Ranking.RankFor(beforeElo).Number
+            ? Ranking.RankFor(afterElo) : null;
 
         if (rankUp is not null)
             await notifications.NotifyAsync(user, NotificationKind.System, $"Ny rank: {rankUp.Emoji} {rankUp.Name} 🎉",
-                $"Du har klättrat till {rankUp.Name} ({after.Rating} elo). Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
+                $"Du har klättrat till {rankUp.Name} ({afterElo} elo). Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
         else
             await notifications.NotifyAsync(user, NotificationKind.System, $"+{gained} elo · {barName} 🍺",
-                $"Du har nu {after.Rating} elo ({day:yyyy-MM-dd}).", "/profile", ct);
+                $"Du har nu {afterElo} elo ({day:yyyy-MM-dd}).", "/profile", ct);
     }
 
     private async Task<CollectorStats> StatsAsync(UserId user, CancellationToken ct) =>
@@ -366,6 +400,8 @@ public sealed class StampService(
         var user = await users.GetAsync(target, ct) ?? throw new DomainException("Användaren finns inte.");
         var mine = await stamps.ListForUserAsync(target, ct);
         var stats = Ranking.StatsFrom(mine, await redemptions.CountForInviterAsync(target, ct), await ActivityOfAsync(target, ct));
+        var now = clock.GetUtcNow();
+        var rating = stats.RatingAt(now);
 
         var visits = mine.GroupBy(s => s.BarId).ToDictionary(g => g.Key, g => (Name: g.First().BarName, Count: g.Count()));
         var area = await SafeAreaBarsAsync(ct);
@@ -378,8 +414,8 @@ public sealed class StampService(
             .Select(kv => new CollectionBar(kv.Key, kv.Value.Name, BarKind.Bar, kv.Value.Count))
             .OrderByDescending(b => b.Visits).ThenBy(b => b.Name).ToList();
 
-        return new CollectorProfile(UserSummary.From(user, clock.GetUtcNow()), viewer == target && user.IsSuperAdmin,
-            Ranking.RankFor(stats.Rating), Ranking.NextRank(stats.Rating), stats.Rating,
+        return new CollectorProfile(UserSummary.From(user, now), viewer == target && user.IsSuperAdmin,
+            Ranking.RankFor(rating), Ranking.NextRank(rating), rating, stats.Parts(now),
             CollectionName, collection, others,
             stats.Stamps, stats.DistinctBars, (await friendships.ListFriendIdsAsync(target, ct)).Count, stats.InvitedFriends);
     }
@@ -397,8 +433,24 @@ public sealed class StampService(
         return ids.ToDictionary(id => id, id =>
         {
             var stats = Ranking.StatsFrom(allStamps[id], invited.GetValueOrDefault(id), active.GetValueOrDefault(id));
-            return new CollectorSummary(Ranking.RankFor(stats.Rating), stats.Rating);
+            var rating = stats.RatingAt(clock.GetUtcNow());
+            return new CollectorSummary(Ranking.RankFor(rating), rating);
         });
+    }
+
+    /// <summary>One row on the friends' leaderboard.</summary>
+    public sealed record LeaderboardRow(UserId UserId, string Name, long? AvatarVersion, Rank Rank, int Rating, bool IsMe);
+
+    /// <summary>The viewer and their friends (not blocked), highest elo first.</summary>
+    public async Task<IReadOnlyList<LeaderboardRow>> GetLeaderboardAsync(UserId viewer, CancellationToken ct = default)
+    {
+        var blocked = (await safety.ListBlockedEitherWayAsync(viewer, ct)).ToHashSet();
+        var ids = (await friendships.ListFriendIdsAsync(viewer, ct)).Where(f => !blocked.Contains(f)).Append(viewer).Distinct().ToList();
+        var summaries = await GetSummariesAsync(viewer, ids, ct);
+        var accounts = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id);
+        return ids.Where(id => summaries.ContainsKey(id) && accounts.ContainsKey(id))
+            .Select(id => new LeaderboardRow(id, accounts[id].DisplayName, accounts[id].AvatarVersion, summaries[id].Rank, summaries[id].Rating, id == viewer))
+            .OrderByDescending(r => r.Rating).ThenBy(r => r.Name).ToList();
     }
 
     private async Task<IReadOnlyList<BarInfo>> SafeAreaBarsAsync(CancellationToken ct)

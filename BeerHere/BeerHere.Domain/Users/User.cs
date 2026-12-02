@@ -35,6 +35,10 @@ public sealed class User : AggregateRoot<UserId>
     public bool RandomPingsRestricted { get; private set; }
 
     /// <summary>The app owner. Shown on the profile, and hands out the free beers for inviting friends.</summary>
+    /// <summary>The highest rank number the user has been told about (null until the first check, which stays silent).</summary>
+    public int? AnnouncedRank { get; private set; }
+    public void SetAnnouncedRank(int rank) => AnnouncedRank = rank;
+
     public bool IsSuperAdmin { get; private set; }
     public void MakeSuperAdmin() => IsSuperAdmin = true;
 

@@ -3,6 +3,7 @@ using BeerHere.Application.Stamps;
 using BeerHere.Domain.Badges;
 using BeerHere.Domain.Pings;
 using BeerHere.Domain.SharedKernel;
+using BeerHere.Domain.Users;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BeerHere.Infrastructure.Tests;
@@ -207,9 +208,9 @@ public class StampFlowTests : IAsyncLifetime
         var stats = new CollectorStats(Stamps: 6, DistinctBars: 5, InvitedFriends: 0);
 
         Assert.Equal(135, stats.Points);                      // 60 + 75
-        Assert.Equal(1070, stats.Rating);                     // 800 + 135 * 2
-        Assert.Equal("Springare", Ranking.RankFor(stats.Rating).Name);
-        Assert.Equal("Löpare", Ranking.NextRank(stats.Rating)!.Name);
+        Assert.Equal(1070, stats.RatingAt(DateTimeOffset.UtcNow));                     // 800 + 135 * 2
+        Assert.Equal("Springare", Ranking.RankFor(stats.RatingAt(DateTimeOffset.UtcNow)).Name);
+        Assert.Equal("Löpare", Ranking.NextRank(stats.RatingAt(DateTimeOffset.UtcNow))!.Name);
     }
 
     [Fact]
@@ -230,6 +231,61 @@ public class StampFlowTests : IAsyncLifetime
         var spam = new CollectorStats(0, 0, 0, new ActivityCounts(MessagesSent: 100_000));
         var cap = new CollectorStats(0, 0, 0, new ActivityCounts(MessagesSent: 100));
 
-        Assert.Equal(cap.Rating, spam.Rating);
+        Assert.Equal(cap.EarnedElo, spam.EarnedElo);
+    }
+
+    [Fact]
+    public void Being_away_costs_elo_but_never_more_than_half_of_what_was_earned()
+    {
+        var now = new DateTimeOffset(2026, 12, 2, 12, 0, 0, TimeSpan.Zero);
+        var stats = new CollectorStats(10, 5, 0, LastStampAt: now.AddDays(-10));   // 100 + 75 points = 350 elo earned
+
+        Assert.Equal(0, stats.DecayAt(now));                                       // inside the grace period
+        Assert.Equal(0, new CollectorStats(10, 5, 0, LastStampAt: now.AddDays(-21)).DecayAt(now));
+
+        var away = new CollectorStats(10, 5, 0, LastStampAt: now.AddDays(-49));    // four weeks past the grace
+        Assert.InRange(away.DecayAt(now), 90, 112);
+        Assert.True(away.RatingAt(now) < stats.RatingAt(now));
+
+        var gone = new CollectorStats(10, 5, 0, LastStampAt: now.AddYears(-3));
+        Assert.Equal(gone.EarnedElo / 2, gone.DecayAt(now));                       // the floor
+        Assert.Contains(gone.Parts(now), p => p.Elo < 0);
+        Assert.Equal(0, new CollectorStats(0, 0, 0).DecayAt(now));
+    }
+
+    [Fact]
+    public async Task The_leaderboard_has_me_and_my_friends_with_the_highest_elo_first()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await CheckIn(bosse, ping);
+
+        var rows = await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetLeaderboardAsync(anna));
+
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(bosse, rows[0].UserId);                    // checked in, so ahead
+        Assert.True(rows.Single(r => r.IsMe).UserId == anna);
+    }
+
+    [Fact]
+    public async Task Everyday_activity_that_raises_the_rank_is_announced_once_and_first_run_is_silent()
+    {
+        var anna = await _app.AddUserAsync("Anna");
+        await _app.RunAsync(sp => sp.GetRequiredService<StampService>().AnnounceRankChangesAsync());   // first run: silent
+        Assert.DoesNotContain(await _app.InboxAsync(anna), n => n.Title.StartsWith("Ny rank"));
+
+        // a fresh account sits at Bonde, so pretending they were told "rank 0" makes the next run announce Bonde
+        await _app.RunAsync(async sp =>
+        {
+            var u = (await sp.GetRequiredService<IUserRepository>().GetAsync(anna))!;
+            u.SetAnnouncedRank(0);                                                                       // pretend they were told "below Bonde"
+            await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+            return 0;
+        });
+        await _app.RunAsync(sp => sp.GetRequiredService<StampService>().AnnounceRankChangesAsync());
+        Assert.Contains(await _app.InboxAsync(anna), n => n.Title.StartsWith("Ny rank"));
+
+        await _app.RunAsync(sp => sp.GetRequiredService<StampService>().AnnounceRankChangesAsync());
+        Assert.Single(await _app.InboxAsync(anna), n => n.Title.StartsWith("Ny rank"));                  // not twice
     }
 }
