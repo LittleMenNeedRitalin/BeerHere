@@ -138,7 +138,7 @@ else
                 <b><a href="/u/@f.Id.Value">@f.DisplayName</a></b>
                 @if (summaries.TryGetValue(f.Id, out var sum))
                 {
-                    <span class="small" title="Nivå @sum.Level.Number: @sum.Level.Name">Nivå @sum.Level.Number @string.Concat(sum.BadgeEmojis)</span>
+                    <span class="small" title="@sum.Rank.Name">@sum.Rank.Emoji @sum.Rating elo</span>
                 }
             </div>
             @if (f.Status != UserStatus.None)

@@ -2,7 +2,7 @@
 @using BeerHere.Domain.Users
 @using BeerHere.Services
 
-@* Top of a profile: the picture with a ring that shows how far it is to the next level, the name and the chips. *@
+@* Top of a profile: the picture with a ring that shows how far it is to the next rank, the name and the chips. *@
 
 <section class="phero">
     <div class="phero__ring" style="--pct:@(Pct)%" role="img" aria-label="@RingLabel">
@@ -10,13 +10,13 @@
     </div>
     <h2 class="phero__name">@Name</h2>
     <div class="phero__chips">
-        @if (Data is not null) { <span class="chip chip--hl">Nivå @Data.Level.Number · @Data.Level.Name</span> }
+        @if (Data is not null) { <span class="chip chip--hl">@Data.Rank.Emoji @Data.Rank.Name</span> }
         @if (Status != UserStatus.None) { <span class="chip">@StatusText.Label(Status)</span> }
         @if (Data is { IsSuperAdmin: true }) { <span class="chip chip--warn" title="Appens ägare. Det här ser bara du.">👑 Superadmin</span> }
     </div>
     @if (Data is not null)
     {
-        <div class="phero__points small">@Data.Points poäng@(Data.NextLevel is { } next ? $" · {next.MinPoints - Data.Points} till {next.Name}" : " · högsta nivån")</div>
+        <div class="phero__points small">@Data.Rating elo@(Data.NextRank is { } next ? $" · {next.MinRating - Data.Rating} till {next.Name}" : " · högsta ranken")</div>
     }
 </section>
 
@@ -32,11 +32,11 @@
         get
         {
             if (Data is null) return 0;
-            if (Data.NextLevel is not { } next) return 100;
-            var span = Math.Max(1, next.MinPoints - Data.Level.MinPoints);
-            return Math.Clamp((Data.Points - Data.Level.MinPoints) * 100 / span, 0, 100);
+            if (Data.NextRank is not { } next) return 100;
+            var span = Math.Max(1, next.MinRating - Data.Rank.MinRating);
+            return Math.Clamp((Data.Rating - Data.Rank.MinRating) * 100 / span, 0, 100);
         }
     }
 
-    private string RingLabel => Data is null ? "" : $"{Pct} procent till nästa nivå";
+    private string RingLabel => Data is null ? "" : $"{Pct} procent till nästa rank";
 }

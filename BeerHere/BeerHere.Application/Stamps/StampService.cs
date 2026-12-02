@@ -38,15 +38,14 @@ public sealed record CollectionBar(string BarId, string Name, BarKind Kind, int 
     public bool Collected => Visits > 0;
 }
 
-/// <summary>A collector's page: who, level, badges and the bars they have stamped.</summary>
+/// <summary>A collector's page: who, chess-style rating and rank, and the bars they have stamped.</summary>
 public sealed record CollectorProfile(
     UserSummary User,
     /// <summary>True only when the viewer is the super admin themselves; nobody else gets to see who it is.</summary>
     bool IsSuperAdmin,
-    Level Level,
-    Level? NextLevel,
-    int Points,
-    IReadOnlyList<Badge> Badges,
+    Rank Rank,
+    Rank? NextRank,
+    int Rating,
     string CollectionName,
     IReadOnlyList<CollectionBar> Collection,
     IReadOnlyList<CollectionBar> OtherStamps,
@@ -55,13 +54,14 @@ public sealed record CollectorProfile(
     int Friends = 0,
     int Invited = 0);
 
-/// <summary>Level and earned badge emojis, shown next to a person in lists.</summary>
-public sealed record CollectorSummary(Level Level, IReadOnlyList<string> BadgeEmojis);
+/// <summary>Rank and rating, shown next to a person in lists.</summary>
+public sealed record CollectorSummary(Rank Rank, int Rating);
 
 public sealed class StampService(
     IUserRepository users,
     IPingRepository pings,
     IBarStampRepository stamps,
+    IActivityRepository activity,
     IStampPhotoRepository photos,
     IStampReactionRepository reactions,
     IPingArrivalRepository arrivals,
@@ -333,25 +333,23 @@ public sealed class StampService(
 
     private async Task AnnounceAsync(UserId user, string barName, DateOnly day, CollectorStats before, CollectorStats after, CancellationToken ct)
     {
-        var earned = BadgeCatalog.Evaluate(after).Where(b => b.Earned).Select(b => b.Key)
-            .Except(BadgeCatalog.Evaluate(before).Where(b => b.Earned).Select(b => b.Key)).ToHashSet();
-        var newBadges = BadgeCatalog.Evaluate(after).Where(b => earned.Contains(b.Key)).ToList();
-        var levelUp = BadgeCatalog.LevelFor(after.Points).Number > BadgeCatalog.LevelFor(before.Points).Number
-            ? BadgeCatalog.LevelFor(after.Points) : null;
+        var gained = after.Rating - before.Rating;
+        var rankUp = Ranking.RankFor(after.Rating).Number > Ranking.RankFor(before.Rating).Number
+            ? Ranking.RankFor(after.Rating) : null;
 
-        if (levelUp is not null)
-            await notifications.NotifyAsync(user, NotificationKind.System, $"Ny nivå: {levelUp.Name} 🎉",
-                $"Du har klättrat en nivå på BeerHere! Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
-        foreach (var badge in newBadges)
-            await notifications.NotifyAsync(user, NotificationKind.System, $"Nytt märke: {badge.Emoji} {badge.Name}",
-                $"{badge.Description} Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
-        if (levelUp is null && newBadges.Count == 0)
-            await notifications.NotifyAsync(user, NotificationKind.System, $"Ny stämpel: {barName} 🍺",
-                $"Den ligger nu i din samling ({day:yyyy-MM-dd}).", "/profile", ct);
+        if (rankUp is not null)
+            await notifications.NotifyAsync(user, NotificationKind.System, $"Ny rank: {rankUp.Emoji} {rankUp.Name} 🎉",
+                $"Du har klättrat till {rankUp.Name} ({after.Rating} elo). Stämpel: {barName}, {day:yyyy-MM-dd}.", "/profile", ct);
+        else
+            await notifications.NotifyAsync(user, NotificationKind.System, $"+{gained} elo · {barName} 🍺",
+                $"Du har nu {after.Rating} elo ({day:yyyy-MM-dd}).", "/profile", ct);
     }
 
     private async Task<CollectorStats> StatsAsync(UserId user, CancellationToken ct) =>
-        BadgeCatalog.StatsFrom(await stamps.ListForUserAsync(user, ct), await redemptions.CountForInviterAsync(user, ct));
+        Ranking.StatsFrom(await stamps.ListForUserAsync(user, ct), await redemptions.CountForInviterAsync(user, ct), await ActivityOfAsync(user, ct));
+
+    private async Task<ActivityCounts> ActivityOfAsync(UserId user, CancellationToken ct) =>
+        (await activity.CountsAsync([user], ct)).GetValueOrDefault(user, ActivityCounts.None);
 
     /// <summary>
     /// A collector's profile. Visible to the person themselves and to their friends, not to anyone else.
@@ -367,7 +365,7 @@ public sealed class StampService(
 
         var user = await users.GetAsync(target, ct) ?? throw new DomainException("Användaren finns inte.");
         var mine = await stamps.ListForUserAsync(target, ct);
-        var stats = BadgeCatalog.StatsFrom(mine, await redemptions.CountForInviterAsync(target, ct));
+        var stats = Ranking.StatsFrom(mine, await redemptions.CountForInviterAsync(target, ct), await ActivityOfAsync(target, ct));
 
         var visits = mine.GroupBy(s => s.BarId).ToDictionary(g => g.Key, g => (Name: g.First().BarName, Count: g.Count()));
         var area = await SafeAreaBarsAsync(ct);
@@ -381,12 +379,12 @@ public sealed class StampService(
             .OrderByDescending(b => b.Visits).ThenBy(b => b.Name).ToList();
 
         return new CollectorProfile(UserSummary.From(user, clock.GetUtcNow()), viewer == target && user.IsSuperAdmin,
-            BadgeCatalog.LevelFor(stats.Points), BadgeCatalog.NextLevel(stats.Points), stats.Points,
-            BadgeCatalog.Evaluate(stats), CollectionName, collection, others,
+            Ranking.RankFor(stats.Rating), Ranking.NextRank(stats.Rating), stats.Rating,
+            CollectionName, collection, others,
             stats.Stamps, stats.DistinctBars, (await friendships.ListFriendIdsAsync(target, ct)).Count, stats.InvitedFriends);
     }
 
-    /// <summary>A short badge summary per friend (level and earned badges), for lists. Strangers get none.</summary>
+    /// <summary>A short rank summary per friend (rank and rating), for lists. Strangers get none.</summary>
     public async Task<IReadOnlyDictionary<UserId, CollectorSummary>> GetSummariesAsync(
         UserId viewer, IReadOnlyCollection<UserId> people, CancellationToken ct = default)
     {
@@ -394,12 +392,12 @@ public sealed class StampService(
         var ids = people.Where(p => p == viewer || friendIds.Contains(p)).Distinct().ToList();
         var allStamps = (await stamps.ListForUsersAsync(ids, ct)).ToLookup(s => s.UserId);
         var invited = await redemptions.CountsForInvitersAsync(ids, ct);
+        var active = await activity.CountsAsync(ids, ct);
 
         return ids.ToDictionary(id => id, id =>
         {
-            var stats = BadgeCatalog.StatsFrom(allStamps[id], invited.GetValueOrDefault(id));
-            return new CollectorSummary(BadgeCatalog.LevelFor(stats.Points),
-                BadgeCatalog.Evaluate(stats).Where(b => b.Earned).Select(b => b.Emoji).ToList());
+            var stats = Ranking.StatsFrom(allStamps[id], invited.GetValueOrDefault(id), active.GetValueOrDefault(id));
+            return new CollectorSummary(Ranking.RankFor(stats.Rating), stats.Rating);
         });
     }
 

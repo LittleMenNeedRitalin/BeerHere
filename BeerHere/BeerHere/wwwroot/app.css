@@ -1448,10 +1448,6 @@ html[data-theme="light"] .theme-toggle__moon { display: none; }
 /* ---- Badges, levels and bar stamps ---- */
 .levelbar { height: .7rem; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; margin: .5rem 0; }
 .levelbar > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-500); transition: width .4s ease; }
-.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .6rem; }
-.badge-tile { display: flex; flex-direction: column; align-items: center; gap: .15rem; text-align: center; padding: .8rem .5rem; border: 1px solid rgba(255,255,255,.1); border-radius: 1rem; opacity: .45; filter: grayscale(1); }
-.badge-tile--on { opacity: 1; filter: none; border-color: rgb(var(--brand-rgb) / .45); }
-.badge-tile__icon { font-size: 1.8rem; }
 .stamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr)); gap: .5rem; margin-top: .6rem; }
 .stamp { position: relative; display: flex; flex-direction: column; align-items: center; gap: .2rem; text-align: center; padding: .7rem .4rem; border: 1px dashed rgba(255,255,255,.18); border-radius: .9rem; opacity: .4; filter: grayscale(1); }
 .stamp--on { opacity: 1; filter: none; border-style: solid; border-color: rgb(var(--brand-rgb) / .5); }
@@ -1737,17 +1733,8 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 :root[data-skin-pref="dark"] .choice[data-skin-opt="dark"], :root[data-skin-pref="fiord"] .choice[data-skin-opt="fiord"] { border-color: var(--brand-500); box-shadow: var(--ring); }
 
 /* ---- Badges: medals with a progress bar, and the check-in banner ---- */
-.badges { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
-.badge-tile { padding: .9rem .6rem .8rem; gap: .25rem; border-radius: 1.2rem; }
-.badge-tile__medal { width: 3.6rem; height: 3.6rem; border-radius: 50%; display: grid; place-items: center; margin-bottom: .2rem;
     background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .28), transparent 55%), var(--bg-sunken); border: 3px solid var(--line); }
-.badge-tile--on .badge-tile__medal { background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .55), transparent 55%), var(--grad); border-color: rgb(var(--brand-rgb) / .8);
     box-shadow: 0 0 0 4px rgb(var(--brand-rgb) / .18), 0 8px 22px rgb(var(--brand-rgb) / .35); }
-.badge-tile__icon { font-size: 1.9rem; line-height: 1; }
-.badge-tile__desc { font-size: .74rem; line-height: 1.25; color: var(--ink-soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.badge-tile__bar { align-self: stretch; height: .35rem; border-radius: 99px; background: rgb(255 255 255 / .12); overflow: hidden; margin-top: .25rem; }
-.badge-tile__bar > span { display: block; height: 100%; background: var(--brand-500); border-radius: inherit; }
-.badge-tile__done { font-size: .75rem; font-weight: 800; color: var(--brand-600); }
 .checkin-banner { display: block; font-weight: 800; text-decoration: none; margin-bottom: 1rem; border-color: var(--brand-500); box-shadow: var(--ring); }
 
 .invite__progress { margin: .9rem 0 .4rem; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--bg-sunken); }
@@ -1858,13 +1845,7 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .pstats div { text-align: center; padding: .65rem .2rem; border-radius: 1rem; background: var(--bg-elev); border: 1px solid var(--line); }
 .pstats b { display: block; font-size: 1.3rem; letter-spacing: -.03em; }
 .pstats span { font-size: .72rem; color: var(--ink-soft); }
-.medals { display: flex; gap: .8rem; overflow-x: auto; scrollbar-width: none; padding: .2rem .1rem .6rem; margin-bottom: .6rem; }
-.medals::-webkit-scrollbar { display: none; }
-.medal { flex: none; width: 4.3rem; text-align: center; }
-.medal__disc { display: grid; place-items: center; width: 3.9rem; height: 3.9rem; margin: 0 auto .3rem; border-radius: 50%; font-size: 1.8rem;
     background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .5), transparent 55%), var(--grad); box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .22), 0 8px 18px rgb(var(--brand-rgb) / .3); }
-.medal__name { display: block; font-size: .68rem; font-weight: 700; line-height: 1.15; color: var(--ink-soft); }
-.medal--off .medal__disc { background: var(--bg-sunken); box-shadow: none; filter: grayscale(1); opacity: .5; }
 .collection { margin-bottom: 1rem; }
 .collection .levelbar { margin: .55rem 0 .4rem; }
 .stamps2 { display: grid; grid-template-columns: repeat(6, 1fr); gap: .4rem; margin: .6rem 0 .3rem; }
@@ -2007,3 +1988,27 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .welcome__list button.sm { margin-top: .4rem; }
 .welcome__list .inline { display: inline; font-weight: 800; color: var(--ink); }
 .welcome .actions .linkbtn { margin-left: auto; }
+
+/* ---- Rank card: chess-style rating, progress to the next rank and the ladder ---- */
+.rankcard { margin-bottom: 1rem; }
+.rankcard__top { display: flex; align-items: center; gap: .8rem; }
+.rankcard__emblem { flex: none; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: 1.1rem; font-size: 2rem; line-height: 1;
+    background: radial-gradient(circle at 30% 25%, rgb(255 255 255 / .5), transparent 55%), var(--grad); box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .22), 0 8px 18px rgb(var(--brand-rgb) / .3); }
+.rankcard__who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rankcard__label { font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.rankcard__name { font-size: 1.35rem; letter-spacing: -.04em; line-height: 1.15; }
+.rankcard__elo { text-align: right; line-height: 1; }
+.rankcard__elo b { display: block; font-size: 1.9rem; font-weight: 850; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.rankcard__elo span { font-size: .72rem; font-weight: 700; color: var(--ink-soft); }
+.rankcard__bar { margin: .9rem 0 .35rem; }
+.rankcard__next { color: var(--ink-soft); margin-bottom: .8rem; }
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: .3rem; }
+.ladder__step { display: flex; flex-direction: column; align-items: center; gap: .1rem; padding: .5rem .1rem; border-radius: .9rem; text-align: center;
+    background: var(--bg-sunken); opacity: .5; filter: grayscale(1); }
+.ladder__step--done { opacity: .9; filter: none; }
+.ladder__step--now { opacity: 1; filter: none; background: rgb(var(--brand-rgb) / .14); box-shadow: inset 0 0 0 2px rgb(var(--brand-rgb) / .7); }
+.ladder__icon { font-size: 1.35rem; line-height: 1.2; }
+.ladder__name { font-size: .62rem; font-weight: 750; line-height: 1.1; overflow-wrap: anywhere; }
+.ladder__elo { font-size: .6rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.rankcard__hint { margin: .8rem 0 0; }
+@media (max-width: 380px) { .ladder__name { font-size: .55rem; } .rankcard__elo b { font-size: 1.6rem; } }

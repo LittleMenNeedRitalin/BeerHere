@@ -63,7 +63,7 @@ public class StampFlowTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Checking_in_near_the_bar_gives_a_stamp_and_a_badge_once_per_day()
+    public async Task Checking_in_near_the_bar_gives_a_stamp_and_elo_once_per_day()
     {
         var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
         _app.Clock.Advance(TimeSpan.FromHours(2));
@@ -71,7 +71,7 @@ public class StampFlowTests : IAsyncLifetime
         await CheckIn(bosse, ping);
 
         Assert.Single(await StampsOf(bosse));
-        Assert.Contains(await _app.InboxAsync(bosse), n => n.Title.Contains("First Sip"));
+        Assert.Contains(await _app.InboxAsync(bosse), n => n.Title.Contains("+50 elo"));
         Assert.Empty(await StampsOf(anna));                  // only the one who checked in
 
         await Assert.ThrowsAsync<DomainException>(() => CheckIn(bosse, ping));   // not twice
@@ -202,13 +202,34 @@ public class StampFlowTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Level_and_badges_follow_the_stamps()
+    public void Rating_and_rank_follow_the_stamps()
     {
-        var stats = new CollectorStats(Stamps: 6, DistinctBars: 5, MostVisitsOneBar: 2, InvitedFriends: 0);
+        var stats = new CollectorStats(Stamps: 6, DistinctBars: 5, InvitedFriends: 0);
 
-        Assert.Equal(85, stats.Points);                       // 60 + 25
-        Assert.Equal("Törstig", BadgeCatalog.LevelFor(stats.Points).Name);
-        Assert.Contains(BadgeCatalog.Evaluate(stats), b => b.Key == "explorer" && b.Earned);
-        Assert.DoesNotContain(BadgeCatalog.Evaluate(stats), b => b.Key == "regular" && b.Earned);
+        Assert.Equal(135, stats.Points);                      // 60 + 75
+        Assert.Equal(1070, stats.Rating);                     // 800 + 135 * 2
+        Assert.Equal("Springare", Ranking.RankFor(stats.Rating).Name);
+        Assert.Equal("Löpare", Ranking.NextRank(stats.Rating)!.Name);
+    }
+
+    [Fact]
+    public async Task Being_active_gives_elo_even_without_checking_in()
+    {
+        var (anna, bosse, _) = await AnnaAndBosseGoingAsync();   // friends, and Anna has made a ping
+
+        var summaries = await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetSummariesAsync(anna, [anna, bosse]));
+
+        Assert.True(summaries[anna].Rating > Ranking.StartRating);   // a ping and a friend
+        Assert.True(summaries[anna].Rating > summaries[bosse].Rating - 1);
+        Assert.True(summaries[bosse].Rating > Ranking.StartRating);  // a friend, and said "Going"
+    }
+
+    [Fact]
+    public void Everyday_activity_is_capped_so_it_cannot_be_farmed()
+    {
+        var spam = new CollectorStats(0, 0, 0, new ActivityCounts(MessagesSent: 100_000));
+        var cap = new CollectorStats(0, 0, 0, new ActivityCounts(MessagesSent: 100));
+
+        Assert.Equal(cap.Rating, spam.Rating);
     }
 }

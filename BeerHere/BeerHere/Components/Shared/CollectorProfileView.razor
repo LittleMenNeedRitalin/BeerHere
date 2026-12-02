@@ -1,12 +1,13 @@
 @using BeerHere.Application.Bars
 @using BeerHere.Application.Stamps
+@using BeerHere.Domain.Badges
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Domain.Users
 @using BeerHere.Services
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-@* Numbers, badges (as medals) and the bar collection of one person. Works for your own profile and for a friend's. *@
+@* Numbers, rating and rank and the bar collection of one person. Works for your own profile and for a friend's. *@
 
 @if (error is not null)
 {
@@ -21,48 +22,39 @@ else if (data is not null)
         <div><b>@data.Invited</b><span>Inbjudna</span></div>
     </div>
 
-    var ordered = data.Badges.OrderByDescending(b => b.Earned).ThenByDescending(b => b.Target == 0 ? 0 : b.Progress * 100 / b.Target).ToList();
-    <div class="sect">
-        <span>Märken</span>
-        <button type="button" class="linkbtn small" @onclick="() => showAllBadges = !showAllBadges">@data.Badges.Count(b => b.Earned) av @data.Badges.Count · @(showAllBadges ? "visa färre" : "se alla")</button>
-    </div>
-
-    @if (!showAllBadges)
-    {
-        <div class="medals" role="list">
-            @foreach (var b in ordered)
+    var rankPct = data.NextRank is { } nx ? Math.Clamp((data.Rating - data.Rank.MinRating) * 100 / Math.Max(1, nx.MinRating - data.Rank.MinRating), 2, 100) : 100;
+    <section class="card rankcard">
+        <div class="rankcard__top">
+            <span class="rankcard__emblem" aria-hidden="true">@data.Rank.Emoji</span>
+            <div class="rankcard__who">
+                <span class="rankcard__label">Rank</span>
+                <strong class="rankcard__name">@data.Rank.Name</strong>
+            </div>
+            <div class="rankcard__elo"><b>@data.Rating</b><span>elo</span></div>
+        </div>
+        <div class="levelbar rankcard__bar" role="img" aria-label="@rankPct procent till nästa rank"><span style="width:@(rankPct)%"></span></div>
+        <div class="rankcard__next small">
+            @if (data.NextRank is { } next)
             {
-                <div class="medal @(b.Earned ? "" : "medal--off")" role="listitem" title="@b.Description">
-                    <span class="medal__disc">@b.Emoji</span>
-                    <span class="medal__name">@b.Name</span>
-                </div>
+                <span>@(next.MinRating - data.Rating) elo till @next.Emoji @next.Name</span>
+            }
+            else
+            {
+                <span>Högsta ranken. Du har sett allt. 🍻</span>
             }
         </div>
-    }
-    else
-    {
-        <section class="card">
-            <div class="badges">
-                @foreach (var b in ordered)
-                {
-                    <div class="badge-tile @(b.Earned ? "badge-tile--on" : "")" title="@b.Description">
-                        <span class="badge-tile__medal"><span class="badge-tile__icon">@b.Emoji</span></span>
-                        <strong>@b.Name</strong>
-                        <span class="badge-tile__desc">@b.Description</span>
-                        @if (b.Earned)
-                        {
-                            <span class="badge-tile__done">✓ Klar</span>
-                        }
-                        else
-                        {
-                            <span class="badge-tile__bar" aria-hidden="true"><span style="width:@(Math.Min(100, b.Progress * 100 / b.Target))%"></span></span>
-                            <span class="muted small">@b.Progress / @b.Target</span>
-                        }
-                    </div>
-                }
-            </div>
-        </section>
-    }
+        <ol class="ladder" aria-label="Alla ranker">
+            @foreach (var r in Ranking.Ranks)
+            {
+                <li class="ladder__step @(r.Number == data.Rank.Number ? "ladder__step--now" : data.Rating >= r.MinRating ? "ladder__step--done" : "")" title="@r.Name från @r.MinRating elo">
+                    <span class="ladder__icon">@r.Emoji</span>
+                    <span class="ladder__name">@r.Name</span>
+                    <span class="ladder__elo">@r.MinRating</span>
+                </li>
+            }
+        </ol>
+        <p class="muted small rankcard__hint">Du får elo genom att vara aktiv: checka in, skapa pingar, chatta, reagera, ta dig dit och skaffa vänner. Mest för nya barer och inbjudna vänner.</p>
+    </section>
 
         var collected = data.Collection.Count(c => c.Collected);
         var pct = data.Collection.Count == 0 ? 0 : Math.Max(collected > 0 ? 2 : 0, collected * 100 / data.Collection.Count);
@@ -123,7 +115,6 @@ else if (data is not null)
 
     private CollectorProfile? data;
     private string? error;
-    private bool showAllBadges;
     private bool showAllStamps;
     private UserId? loadedFor;
 
