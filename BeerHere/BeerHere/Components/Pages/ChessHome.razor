@@ -133,6 +133,30 @@ else
         }
     </section>
 
+    @if (standings.Count > 1)
+    {
+        <section class="card">
+            <div class="card__title"><h2>🏅 Rankning</h2><span class="muted small">Schack-elo bland vänner</span></div>
+            <ol class="board">
+                @foreach (var (r, i) in standings.Select((r, i) => (r, i)))
+                {
+                    <li class="board__row @(r.IsMe ? "board__row--me" : "")">
+                        <span class="board__pos">@(r.Standing.Games > 0 ? i + 1 : "–")</span>
+                        <span class="avatar-wrap">
+                            <Avatar Name="@r.User.DisplayName" Small="true" Id="@r.User.Id" Version="@r.User.AvatarVersion" />
+                            @if (r.Online && !r.IsMe) { <span class="presence presence--on" title="Online"></span> }
+                        </span>
+                        <span class="board__who">
+                            <b>@(r.IsMe ? "Du" : r.User.DisplayName)</b>
+                            <span class="small muted">@(r.Standing.Games == 0 ? "Inga partier än" : $"{r.Standing.Wins} v · {r.Standing.Draws} o · {r.Standing.Losses} f")</span>
+                        </span>
+                        <b class="board__elo" title="@(r.Standing.Provisional ? "Ungefärlig, tills du spelat 10 partier" : "Schackrating")">@r.Standing.Rating@(r.Standing.Provisional ? "?" : "")</b>
+                    </li>
+                }
+            </ol>
+        </section>
+    }
+
     @if (overview.Finished.Count > 0)
     {
         <div class="sect"><span>Avslutade</span></div>
@@ -156,6 +180,7 @@ else
 
     private ChessOverview? overview;
     private IReadOnlyList<(UserSummary Friend, bool Online)> friends = [];
+    private IReadOnlyList<ChessStandingRow> standings = [];
     private string friendId = "";
     private UserSummary? selectedFriend;
     private TimeControl time = TimeControl.Live(5);
@@ -195,6 +220,7 @@ else
             var me = await CurrentUser.RequireIdAsync();
             overview = await Run.UseAsync<ChessService, ChessOverview>(s => s.ListAsync(me));
             friends = await Run.UseAsync<ChessService, IReadOnlyList<(UserSummary, bool)>>(s => s.ListFriendsAsync(me));
+            standings = await Run.UseAsync<ChessService, IReadOnlyList<ChessStandingRow>>(s => s.GetStandingsAsync(me));
         }
         catch (DomainException ex) { error = ex.Message; }
     }

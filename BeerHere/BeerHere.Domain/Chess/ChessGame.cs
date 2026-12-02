@@ -305,6 +305,9 @@ public interface IChessRepository
     /// <summary>How many games the user has open (invited or active), for the limit.</summary>
     Task<int> CountOpenForUserAsync(UserId user, CancellationToken ct = default);
 
+    /// <summary>Every finished game, oldest first. The chess rating is calculated from these.</summary>
+    Task<IReadOnlyList<ChessGame>> ListFinishedAsync(CancellationToken ct = default);
+
     /// <summary>An open invitation or game between these two people, if any.</summary>
     Task<ChessGame?> FindOpenBetweenAsync(UserId a, UserId b, CancellationToken ct = default);
 

@@ -12,6 +12,7 @@
 @inject CurrentUser CurrentUser
 @inject IGameEvents Events
 @inject UnreadState UnreadState
+@inject IJSRuntime JS
 
 <PageTitle>Schack</PageTitle>
 
@@ -37,6 +38,7 @@ else
             </span>
             <span><strong>@opp.User.DisplayName</strong> <span class="muted small">· @view.TimeControl.Label</span></span>
         </a>
+        <button type="button" class="thread-head__profile csound" aria-label="@(soundOn ? "Stäng av ljud" : "Slå på ljud")" title="Ljud" @onclick="ToggleSoundAsync">@(soundOn ? "🔊" : "🔇")</button>
     </header>
 
     @if (view.Status == ChessGameStatus.Invited)
@@ -149,15 +151,20 @@ else
     private IDisposable? subscription;
     private Timer? ticker;
     private DateTimeOffset lastFlagTry = DateTimeOffset.MinValue;
+    private int? prevMoves;
+    private ChessGameStatus? prevStatus;
+    private bool soundOn = true;
 
     protected override async Task OnParametersSetAsync() => await ReloadAsync();
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
         // A move or result from the other player shows up at once.
         subscription = Events.Subscribe(GameId, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
         ticker = new Timer(_ => InvokeAsync(Tick), null, 1000, 1000);
+        try { soundOn = await JS.InvokeAsync<bool>("beerChessSoundOn"); } catch (JSException) { } catch (InvalidOperationException) { }
+        StateHasChanged();
     }
 
     private async Task ReloadAsync()
@@ -167,6 +174,7 @@ else
             var me = await CurrentUser.RequireIdAsync();
             view = await Run.UseAsync<ChessService, ChessGameView>(s => s.GetAsync(me, GameId));
             fetchedAt = Stopwatch.GetTimestamp();
+            await PlaySoundAsync(view);
             await Run.UseAsync<NotificationService>(s => s.MarkReadForLinkAsync(me, $"/chess/{GameId}"));
             UnreadState.Raise();
         }
@@ -222,7 +230,7 @@ else
         var low = view is { Status: ChessGameStatus.Active } && !view.TimeControl.PerMove && ms < 20_000;
         <div class="cplayer @(running ? "cplayer--turn" : "")">
             <span class="cplayer__side" title="@(p.IsWhite ? "Vit" : "Svart")">@(p.IsWhite ? "⚪" : "⚫")</span>
-            <span class="cplayer__name">@(p.IsMe ? "Du" : p.User.DisplayName)</span>
+            <span class="cplayer__name">@(p.IsMe ? "Du" : p.User.DisplayName) <span class="cplayer__elo" title="Schackrating@(p.Standing.Provisional ? " (ungefärlig)" : "")">@p.Standing.Rating@(p.Standing.Provisional ? "?" : "")</span></span>
             <span class="cplayer__clock @(low ? "cplayer__clock--low" : "")">@Clock(ms)</span>
         </div>
     };
@@ -235,6 +243,40 @@ else
     }
 
     private static string Capitalize(string? s) => string.IsNullOrEmpty(s) ? "" : char.ToUpper(s[0]) + s[1..];
+
+    // ---- Sound ----
+
+    /// <summary>A sound for what just happened: a move, a capture, check, the start or the end. The first load is silent.</summary>
+    private async Task PlaySoundAsync(ChessGameView v)
+    {
+        string? kind = null;
+        if (prevStatus == ChessGameStatus.Invited && v.Status == ChessGameStatus.Active) kind = "start";
+        else if (prevMoves is { } before && v.Moves.Count > before)
+        {
+            var san = v.Moves[^1];
+            kind = v.Status == ChessGameStatus.Finished ? "end" : san.Contains('+') ? "check" : san.Contains('x') ? "capture" : "move";
+        }
+        else if (prevStatus == ChessGameStatus.Active && v.Status == ChessGameStatus.Finished) kind = "end";
+
+        prevMoves = v.Moves.Count;
+        prevStatus = v.Status;
+        if (kind is null || !soundOn) return;
+        try { await JS.InvokeVoidAsync("beerChessSound", kind); }
+        catch (JSException) { }
+        catch (JSDisconnectedException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task ToggleSoundAsync()
+    {
+        soundOn = !soundOn;
+        try
+        {
+            await JS.InvokeVoidAsync("beerChessSoundSet", soundOn);
+            if (soundOn) await JS.InvokeVoidAsync("beerChessSound", "move");
+        }
+        catch (JSException) { }
+    }
 
     // ---- Actions ----
 

@@ -20,6 +20,9 @@ internal sealed class ChessRepository(AppDbContext db) : IChessRepository
     public async Task<IReadOnlyList<ChessGame>> ListOpenAsync(CancellationToken ct = default) =>
         await db.ChessGames.Where(g => g.Status == ChessGameStatus.Invited || g.Status == ChessGameStatus.Active).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<ChessGame>> ListFinishedAsync(CancellationToken ct = default) =>
+        await db.ChessGames.Where(g => g.Status == ChessGameStatus.Finished).OrderBy(g => g.UpdatedAt).ToListAsync(ct);
+
     public Task<int> CountOpenForUserAsync(UserId user, CancellationToken ct = default) =>
         db.ChessGames.CountAsync(g => (g.WhiteId == user || g.BlackId == user)
             && (g.Status == ChessGameStatus.Invited || g.Status == ChessGameStatus.Active), ct);

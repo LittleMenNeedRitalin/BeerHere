@@ -202,4 +202,29 @@ public sealed class ChessFlowTests : IAsyncLifetime
         Assert.Equal(before.Anna + 3 * 2, await Elo(anna));            // a finished game
         Assert.Equal(before.Bosse + (3 + 5) * 2, await Elo(bosse));    // a finished game and a win
     }
+
+    [Fact]
+    public async Task The_friends_ranking_uses_chess_elo_and_puts_players_before_beginners()
+    {
+        var (anna, bosse) = await FriendsAsync();
+        var stina = await _app.AddUserAsync("Stina");
+        await _app.BefriendAsync(anna, stina);
+
+        var id = await StartedLiveGameAsync(anna, bosse);
+        var t = new[] { (anna, "e2e4"), (bosse, "e7e5"), (anna, "g1f3"), (bosse, "b8c6") };
+        foreach (var (who, uci) in t) await Chess(s => s.PlayAsync(who, id, uci));
+        await Chess(s => s.ResignAsync(bosse, id));                       // Anna wins a game that counts
+
+        var rows = await Chess(s => s.GetStandingsAsync(anna));
+        Assert.Equal(3, rows.Count);
+        Assert.Equal(anna, rows[0].User.Id);
+        Assert.Equal(1216, rows[0].Standing.Rating);
+        Assert.Equal(bosse, rows[1].User.Id);
+        Assert.Equal(1184, rows[1].Standing.Rating);
+        Assert.Equal(0, rows[2].Standing.Games);                          // Stina has not played yet
+        Assert.True(rows[0].IsMe);
+
+        var view = await Chess(s => s.GetAsync(bosse, id));
+        Assert.Equal(1216, view.Opponent.Standing.Rating);                // shown beside the name in the game
+    }
 }

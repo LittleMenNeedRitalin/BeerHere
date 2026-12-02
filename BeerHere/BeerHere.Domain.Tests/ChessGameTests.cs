@@ -190,3 +190,56 @@ public class ChessGameTests
         Assert.Throws<DomainException>(() => TimeControl.Daily(24 * 8));
     }
 }
+
+public class ChessRatingTests
+{
+    private static readonly DateTimeOffset T0 = new(2026, 12, 2, 20, 0, 0, TimeSpan.Zero);
+    private readonly UserId _anna = UserId.New();
+    private readonly UserId _bosse = UserId.New();
+
+    /// <summary>A finished game of four moves where the first player wins by resigning at the end (or a draw by agreement).</summary>
+    private ChessGame Game(UserId white, UserId black, ChessResult result, int day)
+    {
+        var game = ChessGame.Challenge(white, black, true, TimeControl.Live(5), T0.AddDays(day));
+        game.Accept(black, T0.AddDays(day));
+        var t = T0.AddDays(day);
+        foreach (var (who, uci) in new[] { (white, "e2e4"), (black, "e7e5"), (white, "g1f3"), (black, "b8c6") })
+            game.Play(who, uci, t = t.AddSeconds(5));
+        if (result == ChessResult.Draw) { game.OfferDraw(white, t); game.AnswerDraw(black, true, t); }
+        else game.Resign(result == ChessResult.WhiteWins ? black : white, t);
+        return game;
+    }
+
+    [Fact]
+    public void Equal_players_split_the_points_and_the_total_stays_the_same()
+    {
+        var table = ChessRating.Calculate([Game(_anna, _bosse, ChessResult.WhiteWins, 1)]);
+
+        Assert.Equal(1216, table[_anna].Rating);                  // 1200 + 32 * (1 - 0.5)
+        Assert.Equal(1184, table[_bosse].Rating);
+        Assert.Equal((1, 1, 0, 0), (table[_anna].Games, table[_anna].Wins, table[_anna].Draws, table[_anna].Losses));
+        Assert.True(table[_anna].Provisional);
+    }
+
+    [Fact]
+    public void A_draw_between_equals_changes_nothing_and_beating_a_stronger_player_pays_more()
+    {
+        Assert.Equal(1200, ChessRating.Calculate([Game(_anna, _bosse, ChessResult.Draw, 1)])[_anna].Rating);
+
+        var table = ChessRating.Calculate([
+            Game(_anna, _bosse, ChessResult.WhiteWins, 1),    // Anna 1216, Bosse 1184
+            Game(_bosse, _anna, ChessResult.WhiteWins, 2)]);  // Bosse wins as the underdog
+        Assert.True(table[_bosse].Rating > 1200);             // regained more than he lost
+        Assert.Equal(table[_anna].Games, 2);
+    }
+
+    [Fact]
+    public void Games_that_ended_almost_at_once_do_not_count()
+    {
+        var quick = ChessGame.Challenge(_anna, _bosse, true, TimeControl.Live(5), T0);
+        quick.Accept(_bosse, T0);
+        quick.Resign(_bosse, T0.AddSeconds(2));
+
+        Assert.Empty(ChessRating.Calculate([quick]));
+    }
+}

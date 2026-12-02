@@ -2169,3 +2169,22 @@ input:focus,select:focus,textarea:focus { border-color: rgb(var(--brand-rgb) / .
 .ccustom__row { display: flex; gap: .8rem; flex-wrap: wrap; margin: .4rem 0; }
 .ccustom__row label { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; color: var(--ink-soft); }
 .ccustom__row input { width: 6.5rem; }
+
+/* ---- Drawn chess pieces (replace the font glyphs) ---- */
+.csq svg.cpiece, .cpromo__btn svg.cpiece { position: relative; z-index: 1; width: 92%; height: 92%; font-size: 0; -webkit-text-stroke: 0; text-shadow: none;
+    stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 1.5px 1.5px rgb(0 0 0 / .4)); pointer-events: none; }
+svg.cpiece--w { fill: #f6f3ea; stroke: #1c1c1c; stroke-width: 1.5; }
+svg.cpiece--w .d { fill: none; stroke: #1c1c1c; stroke-width: 1.2; }
+svg.cpiece--w .e { fill: #1c1c1c; stroke: none; }
+svg.cpiece--b { fill: #35353b; stroke: #0a0a0a; stroke-width: 1.5; }
+svg.cpiece--b .d { fill: none; stroke: #e9e6dc; stroke-width: 1.2; opacity: .75; }
+svg.cpiece--b .e { fill: #e9e6dc; stroke: none; }
+.cpromo__btn { width: 3.6rem; height: 3.6rem; display: grid; place-items: center; }
+
+/* ---- Icon-only menu entry (chess) ---- */
+.navsvg { width: 1.35rem; height: 1.35rem; display: block; }
+.tabbar a.tab--icon { flex: .65; }
+.tabbar a.tab--icon .navsvg { width: 1.5rem; height: 1.5rem; }
+.topnav a.navicon { display: inline-flex; align-items: center; padding-left: .65rem; padding-right: .65rem; }
+.cplayer__elo { margin-left: .35rem; font-size: .75rem; font-weight: 700; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.csound { background: none; border: 0; box-shadow: none; padding: .3rem .5rem; font-size: 1.15rem; }

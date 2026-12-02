@@ -17,7 +17,7 @@
             <button type="button" class="@classes" @onclick="() => ClickAsync(sq)" aria-label="@Label(sq, piece)" tabindex="@(Interactive ? 0 : -1)">
                 @if (piece != 0)
                 {
-                    <span class="cpiece @(piece > 0 ? "cpiece--w" : "cpiece--b")">@Glyph(piece)</span>
+                    <ChessPieceIcon Piece="piece" />
                 }
                 @if (ShowFile(sq)) { <i class="csq__file">@((char)('a' + sq % 8))</i> }
                 @if (ShowRank(sq)) { <i class="csq__rank">@(sq / 8 + 1)</i> }
@@ -32,7 +32,7 @@
             @foreach (var kind in new[] { Piece.Queen, Piece.Rook, Piece.Bishop, Piece.Knight })
             {
                 var k = kind;
-                <button type="button" class="cpromo__btn" @onclick="() => PromoteAsync(k)"><span class="cpiece @(IAmWhite ? "cpiece--w" : "cpiece--b")">@Glyph(k)</span></button>
+                <button type="button" class="cpromo__btn" @onclick="() => PromoteAsync(k)"><ChessPieceIcon Piece="@(IAmWhite ? k : -k)" /></button>
             }
             <button type="button" class="secondary sm" @onclick="CancelPromotion">Avbryt</button>
         </div>
@@ -88,11 +88,6 @@
 
     private int KingOfSide() => position.WhiteToMove ? Piece.King : -Piece.King;
 
-    private static string Glyph(int piece) => Math.Abs(piece) switch
-    {
-        Piece.Pawn => "♟︎", Piece.Knight => "♞︎", Piece.Bishop => "♝︎",
-        Piece.Rook => "♜︎", Piece.Queen => "♛︎", _ => "♚︎",
-    };
 
     private static string Label(int sq, int piece)
     {

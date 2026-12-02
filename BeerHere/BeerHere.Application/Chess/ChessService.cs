@@ -18,7 +18,10 @@ public interface IGameEvents
     IDisposable Subscribe(Guid gameId, Func<Task> onChanged);
 }
 
-public sealed record ChessPlayer(UserSummary User, bool IsWhite, bool IsMe, bool Online, long RemainingMs);
+public sealed record ChessPlayer(UserSummary User, bool IsWhite, bool IsMe, bool Online, long RemainingMs, ChessStanding Standing);
+
+/// <summary>One row of the friends' chess ranking.</summary>
+public sealed record ChessStandingRow(UserSummary User, bool IsMe, bool Online, ChessStanding Standing);
 
 /// <summary>One game as one of the two players sees it.</summary>
 public sealed record ChessGameView(
@@ -240,6 +243,19 @@ public sealed class ChessService(
             .OrderByDescending(x => x.Online).ThenBy(x => x.Friend.DisplayName).ToList();
     }
 
+    /// <summary>The viewer and their friends ranked by chess rating. People who have not played yet come last.</summary>
+    public async Task<IReadOnlyList<ChessStandingRow>> GetStandingsAsync(UserId me, CancellationToken ct = default)
+    {
+        var table = ChessRating.Calculate(await games.ListFinishedAsync(ct));
+        var friends = await ListFriendsAsync(me, ct);
+        var now = clock.GetUtcNow();
+        var self = await users.GetAsync(me, ct);
+
+        var rows = friends.Select(x => new ChessStandingRow(x.Friend, false, x.Online, table.GetValueOrDefault(x.Friend.Id, ChessRating.Unrated(x.Friend.Id)))).ToList();
+        if (self is not null) rows.Add(new ChessStandingRow(UserSummary.From(self, now), true, true, table.GetValueOrDefault(me, ChessRating.Unrated(me))));
+        return rows.OrderByDescending(r => r.Standing.Games > 0).ThenByDescending(r => r.Standing.Rating).ThenBy(r => r.User.DisplayName).ToList();
+    }
+
     /// <summary>Games waiting for the viewer: invitations and games where it is their turn. For a badge.</summary>
     public async Task<int> CountWaitingAsync(UserId me, CancellationToken ct = default)
     {
@@ -311,9 +327,11 @@ public sealed class ChessService(
     private async Task<ChessGameView> ViewAsync(ChessGame game, UserId viewer, DateTimeOffset now, CancellationToken ct)
     {
         var people = (await users.GetManyAsync([game.WhiteId, game.BlackId], ct)).ToDictionary(u => u.Id);
+        var standings = ChessRating.Calculate(await games.ListFinishedAsync(ct));
         ChessPlayer Player(UserId id) => new(
             people.TryGetValue(id, out var u) ? UserSummary.From(u, now) : new UserSummary(id, "Okänd"),
-            game.IsWhite(id), id == viewer, id == viewer || hub.IsOnline(id), game.RemainingMs(game.IsWhite(id), now));
+            game.IsWhite(id), id == viewer, id == viewer || hub.IsOnline(id), game.RemainingMs(game.IsWhite(id), now),
+            standings.GetValueOrDefault(id, ChessRating.Unrated(id)));
 
         var position = game.Position;
         var moves = game.MoveList;
