@@ -152,10 +152,30 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
         b.Property(i => i.KindKey).HasMaxLength(30).IsRequired();
         b.Ignore(i => i.DomainEvents);
         b.Ignore(i => i.IsOpen);
+        b.Ignore(i => i.IsLocked);
         b.Ignore(i => i.Wear);
         b.Ignore(i => i.Value);
         b.Ignore(i => i.Kind);
         b.Ignore(i => i.Name);
         b.HasIndex(i => i.OwnerId);
+    }
+}
+
+internal sealed class ItemTradeConfiguration : IEntityTypeConfiguration<ItemTrade>
+{
+    public void Configure(EntityTypeBuilder<ItemTrade> b)
+    {
+        b.ToTable("ItemTrades");
+        b.HasKey(t => t.Id);
+        b.Property(t => t.Id).ValueGeneratedNever();
+        b.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(t => t.Offered).HasMaxLength(400).IsRequired();
+        b.Property(t => t.Requested).HasMaxLength(400).IsRequired();
+        b.Ignore(t => t.DomainEvents);
+        b.Ignore(t => t.OfferedIds);
+        b.Ignore(t => t.RequestedIds);
+        b.Ignore(t => t.IsGift);
+        b.HasIndex(t => t.FromId);
+        b.HasIndex(t => t.ToId);
     }
 }

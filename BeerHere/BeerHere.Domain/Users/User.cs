@@ -51,6 +51,12 @@ public sealed class User : AggregateRoot<UserId>
         Coins -= coins;
     }
 
+    /// <summary>The cue and the table cloth the user plays with (ids of items in their inventory).</summary>
+    public Guid? CueItemId { get; private set; }
+    public Guid? FeltItemId { get; private set; }
+    public void EquipCue(Guid? itemId) => CueItemId = itemId;
+    public void EquipFelt(Guid? itemId) => FeltItemId = itemId;
+
     public void GiveCoins(int coins)
     {
         if (coins < 0) throw new DomainException("Ogiltigt belopp.");

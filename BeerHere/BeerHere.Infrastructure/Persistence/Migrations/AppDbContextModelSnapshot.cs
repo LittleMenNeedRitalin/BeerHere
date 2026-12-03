@@ -250,6 +250,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("LockedInGameId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("OpenedAt")
                         .HasColumnType("INTEGER");
 
@@ -261,6 +264,47 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerId");
 
                     b.ToTable("InventoryItems", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Items.ItemTrade", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("FromId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Offered")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Requested")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ToId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromId");
+
+                    b.HasIndex("ToId");
+
+                    b.ToTable("ItemTrades", (string)null);
                 });
 
             modelBuilder.Entity("BeerHere.Domain.Notifications.Notification", b =>
@@ -439,6 +483,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ChallengerId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ChallengerItemId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
@@ -446,6 +493,12 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(24)
                         .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("InviteeItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("ItemsSettled")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("LastShot")
                         .IsRequired()
@@ -742,12 +795,18 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(100);
 
+                    b.Property<Guid?>("CueItemId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateOnly>("DateOfBirth")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FeltItemId")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("InviteCode")

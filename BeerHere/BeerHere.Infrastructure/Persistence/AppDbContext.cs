@@ -37,6 +37,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ChessGame> ChessGames => Set<ChessGame>();
     public DbSet<PoolGame> PoolGames => Set<PoolGame>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<ItemTrade> ItemTrades => Set<ItemTrade>();
     public DbSet<InviteRedemption> InviteRedemptions => Set<InviteRedemption>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Ping> Pings => Set<Ping>();

@@ -51,6 +51,14 @@ public static class WearTiers
 
     /// <summary>A random float with four decimals, in the range 0 to just under 1. Every float is equally likely.</summary>
     public static double Roll(Random random) => Math.Min(0.9999, Math.Floor(random.NextDouble() * 10000) / 10000);
+
+    /// <summary>Several tries and the cleanest (lowest) float counts, which is what a hot drop gives.</summary>
+    public static double Roll(Random random, int tries)
+    {
+        var best = 1.0;
+        for (var i = 0; i < Math.Max(1, tries); i++) best = Math.Min(best, Roll(random));
+        return best;
+    }
 }
 
 /// <summary>A kind of thing a bar can have lying around, like a beer mat or a cue chalk.</summary>
@@ -74,7 +82,12 @@ public static class BarItems
         new("kork", "🍾", "Ölkork"), new("underlagg", "🟠", "Underlägg"), new("glas", "🍺", "Ölglas"), new("skylt", "🪧", "Barskylt"),
         new("krita", "🖍️", "Biljardkrita"), new("dart", "🎯", "Dartpil"), new("fat", "🛢️", "Ölfat"), new("nota", "🧾", "Nota"),
         new("kapsyl", "🔘", "Kapsyl"), new("tallrik", "🍽️", "Tallrik"), new("nyckel", "🔑", "Toalettnyckel"), new("hatt", "🎩", "Hatt"),
+        new(CueKey, "🏒", "Biljardkö"), new(FeltKey, "🟩", "Bordsduk"),
     ];
+
+    /// <summary>The two kinds that can be used in the pool game: a cue and a cloth for the table.</summary>
+    public const string CueKey = "ko", FeltKey = "duk";
+    public static bool IsCosmetic(string kindKey) => kindKey is CueKey or FeltKey;
 
     public static ItemKind? Find(string key) => Kinds.FirstOrDefault(k => k.Key == key);
 
@@ -88,6 +101,12 @@ public static class BarItems
         var picked = new List<ItemKind>();
         var available = Kinds.ToList();
         var state = seed;
+
+        // every bar has at least one thing for the pool table, so cues and cloths are never out of reach
+        state = state * 1664525u + 1013904223u;
+        var cosmetic = Find((state >> 8) % 2 == 0 ? CueKey : FeltKey)!;
+        picked.Add(cosmetic);
+        available.Remove(cosmetic);
         while (picked.Count < ItemsPerBar)
         {
             state = state * 1664525u + 1013904223u;
@@ -122,6 +141,10 @@ public sealed class InventoryItem : AggregateRoot<Guid>
     public DateTimeOffset FoundAt { get; private set; }
     public DateTimeOffset? OpenedAt { get; private set; }
 
+    /// <summary>The game this item is put up in. A locked item cannot be sold, traded or put up again until the game is over.</summary>
+    public Guid? LockedInGameId { get; private set; }
+
+    public bool IsLocked => LockedInGameId is not null;
     public bool IsOpen => OpenedAt is not null;
     public Wear Wear => WearTiers.FromFloat(Float);
     public int Value => WearTiers.Value(Wear);
@@ -135,6 +158,22 @@ public sealed class InventoryItem : AggregateRoot<Guid>
     }
 
     public void Open(DateTimeOffset now) => OpenedAt ??= now;
+
+    public void LockFor(Guid gameId)
+    {
+        if (IsLocked) throw new DomainException("Föremålet är redan i ett spel.");
+        if (!IsOpen) throw new DomainException("Öppna föremålet först.");
+        LockedInGameId = gameId;
+    }
+
+    public void Unlock() => LockedInGameId = null;
+
+    /// <summary>The item changes hands (a trade, or the winner of a game takes it). It is unlocked in the new owner's hands.</summary>
+    public void GiveTo(UserId newOwner)
+    {
+        OwnerId = newOwner;
+        LockedInGameId = null;
+    }
 }
 
 public interface IInventoryRepository

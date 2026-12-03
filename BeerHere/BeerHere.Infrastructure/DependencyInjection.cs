@@ -86,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IChessRepository, ChessRepository>();
         services.AddScoped<IPoolRepository, PoolRepository>();
         services.AddScoped<IInventoryRepository, InventoryRepository>();
+        services.AddScoped<IItemTradeRepository, ItemTradeRepository>();
         services.AddSingleton<IGameEvents, InProcessGameEvents>();
         services.AddHostedService<ChessClockService>();
         services.AddHostedService<StampAwardService>();

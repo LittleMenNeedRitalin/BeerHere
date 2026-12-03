@@ -44,7 +44,7 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     private PoolGame() { }
 
-    private PoolGame(UserId breaker, UserId other, UserId challenger, ShotClock clock, PoolVariant variant, int stake, DateTimeOffset now) : base(Guid.NewGuid())
+    private PoolGame(UserId breaker, UserId other, UserId challenger, ShotClock clock, PoolVariant variant, int stake, DateTimeOffset now, Guid? stakeItemId) : base(Guid.NewGuid())
     {
         PlayerOneId = breaker;
         PlayerTwoId = other;
@@ -53,6 +53,7 @@ public sealed class PoolGame : AggregateRoot<Guid>
         Status = PoolStatus.Invited;
         Variant = variant;
         Stake = stake;
+        ChallengerItemId = stakeItemId;
         Balls = PoolBalls.Rack(variant).Serialize();
         CreatedAt = UpdatedAt = TurnStartedAt = now;
     }
@@ -70,6 +71,16 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     /// <summary>What each player puts up, in coins. The winner takes both stakes. Zero means a game for fun.</summary>
     public int Stake { get; private set; }
+
+    /// <summary>An item each player puts up (ids of inventory items). The winner takes both. The friend picks theirs when they accept.</summary>
+    public Guid? ChallengerItemId { get; private set; }
+    public Guid? InviteeItemId { get; private set; }
+
+    /// <summary>True once the items have gone to the winner (or back, if the game never started).</summary>
+    public bool ItemsSettled { get; private set; }
+
+    /// <summary>The item put up by the given player, if any.</summary>
+    public Guid? ItemOf(UserId user) => user == ChallengerId ? ChallengerItemId : user == InviteeId ? InviteeItemId : null;
 
     /// <summary>True once the stakes have been taken from both players when the game started.</summary>
     public bool StakesTaken { get; private set; }
@@ -113,23 +124,26 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     public const int MaxStake = 100_000;
 
-    public static PoolGame Challenge(UserId challenger, UserId opponent, bool challengerBreaks, ShotClock clock, PoolVariant variant, int stake, DateTimeOffset now)
+    public static PoolGame Challenge(UserId challenger, UserId opponent, bool challengerBreaks, ShotClock clock, PoolVariant variant, int stake, DateTimeOffset now, Guid? stakeItemId = null)
     {
         if (challenger == opponent) throw new DomainException("Du kan inte utmana dig själv.");
         ShotClock.Validate(clock);
         if (stake is < 0 or > MaxStake) throw new DomainException($"Insatsen ska vara mellan 0 och {MaxStake} mynt.");
         return challengerBreaks
-            ? new PoolGame(challenger, opponent, challenger, clock, variant, stake, now)
-            : new PoolGame(opponent, challenger, challenger, clock, variant, stake, now);
+            ? new PoolGame(challenger, opponent, challenger, clock, variant, stake, now, stakeItemId)
+            : new PoolGame(opponent, challenger, challenger, clock, variant, stake, now, stakeItemId);
     }
 
     // ---- The invitation ----
 
-    public void Accept(UserId user, DateTimeOffset now)
+    public void Accept(UserId user, DateTimeOffset now, Guid? stakeItemId = null)
     {
         if (Status != PoolStatus.Invited) throw new DomainException("Inbjudan finns inte längre.");
         if (user != InviteeId) throw new DomainException("Bara den som blev utmanad kan tacka ja.");
         if (now > InviteExpiresAt) throw new DomainException("Inbjudan har gått ut.");
+        if (ChallengerItemId is not null && stakeItemId is null) throw new DomainException("Välj ett föremål att sätta som insats.");
+        if (ChallengerItemId is null && stakeItemId is not null) throw new DomainException("Utmaningen har ingen föremålsinsats.");
+        InviteeItemId = stakeItemId;
         Status = PoolStatus.Active;
         TurnId = PlayerOneId;
         BallInHand = BallInHand.Behind;   // the breaker may place the cue ball behind the line
@@ -268,6 +282,8 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     /// <summary>Called when both stakes have been taken from the players.</summary>
     public void MarkStakesTaken() => StakesTaken = true;
+
+    public void MarkItemsSettled() => ItemsSettled = true;
 
     /// <summary>Called when the winner has been paid.</summary>
     public void MarkSettled() => Settled = true;
