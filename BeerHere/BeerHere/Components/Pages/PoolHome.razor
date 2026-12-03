@@ -1,0 +1,309 @@
+@page "/pool"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Application.Friends
+@using BeerHere.Application.Notifications
+@using BeerHere.Application.Pool
+@using BeerHere.Domain.Pool
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IRealtimeHub Hub
+@inject NavigationManager Nav
+
+<PageTitle>Biljard</PageTitle>
+
+<div class="card__title"><h2>🎱 Biljard</h2>@if (overview is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @overview.Coins mynt</span> }</div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (overview is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else
+{
+    @if (overview.Invitations.Count > 0)
+    {
+        <div class="sect"><span>Utmaningar till dig</span></div>
+        @foreach (var g in overview.Invitations)
+        {
+            <div class="cgame cgame--hot">
+                <a class="cgame__who" href="/pool/@g.Id"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @Summary(g)</span></span></a>
+                <button class="sm" @onclick="() => AnswerAsync(g.Id, true)" disabled="@(busy || g.Stake > overview.Coins)">Spela</button>
+                <button class="secondary sm" @onclick="() => AnswerAsync(g.Id, false)" disabled="@busy">Nej</button>
+            </div>
+        }
+    }
+
+    @if (overview.Playing.Count > 0)
+    {
+        <div class="sect"><span>Pågående</span></div>
+        @foreach (var g in overview.Playing)
+        {
+            <a class="cgame @(g.MyTurn ? "cgame--hot" : "")" href="/pool/@g.Id">
+                <span class="cgame__who"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @Summary(g)</span></span></span>
+                <span class="chip @(g.MyTurn ? "chip--hl" : "")">@(g.MyTurn ? "Din tur" : "Väntar")</span>
+            </a>
+        }
+    }
+
+    @if (overview.Sent.Count > 0)
+    {
+        <div class="sect"><span>Skickade</span></div>
+        @foreach (var g in overview.Sent)
+        {
+            <div class="cgame">
+                <a class="cgame__who" href="/pool/@g.Id"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @Summary(g)</span></span></a>
+                <button class="secondary sm" @onclick="() => CancelAsync(g.Id)" disabled="@busy">Dra tillbaka</button>
+            </div>
+        }
+    }
+
+    <section class="card cnew">
+        <div class="card__title"><h2>Ny match</h2></div>
+        @if (friends.Count == 0)
+        {
+            <p class="muted">Du behöver en vän att spela mot. <a href="/friends">Hitta vänner</a>.</p>
+        }
+        else
+        {
+            <label class="field-label" for="pool-friend">Vem?</label>
+            <select id="pool-friend" @bind="friendId" @bind:after="OnFriendChanged">
+                <option value="">Välj vän…</option>
+                @foreach (var (f, online, coins) in friends)
+                {
+                    <option value="@f.Id.Value">@(online ? "🟢 " : "") @f.DisplayName · @coins mynt</option>
+                }
+            </select>
+
+            <label class="field-label">Spel</label>
+            <div class="cchips" role="group" aria-label="Spel">
+                <button type="button" class="quickchip @(variant == PoolVariant.EightBall ? "on" : "")" @onclick="() => variant = PoolVariant.EightBall">8-ball</button>
+                <button type="button" class="quickchip @(variant == PoolVariant.NineBall ? "on" : "")" @onclick="() => variant = PoolVariant.NineBall">9-ball</button>
+            </div>
+            <p class="muted small">@(variant == PoolVariant.EightBall
+                ? "Hela mot halva. Lägg alla dina och sist åttan."
+                : "Träffa alltid lägsta bollen först. Lägg nian för att vinna.")</p>
+
+            <label class="field-label">Tid per skott</label>
+            <div class="cchips" role="group" aria-label="Tid för live-parti">
+                @foreach (var c in LivePresets)
+                {
+                    var clock = c;
+                    <button type="button" class="quickchip @(clock == shotClock ? "on" : "")" disabled="@(!FriendOnline)" @onclick="() => Pick(clock)">@(clock.Seconds) sek</button>
+                }
+            </div>
+            @if (selectedFriend is not null && !FriendOnline)
+            {
+                <p class="muted small">@selectedFriend.DisplayName är inte online, så live går inte. Välj dagsbiljard.</p>
+            }
+            <div class="cchips" role="group" aria-label="Tid för dagsbiljard">
+                @foreach (var c in DailyPresets)
+                {
+                    var clock = c;
+                    <button type="button" class="quickchip @(clock == shotClock ? "on" : "")" @onclick="() => Pick(clock)">@clock.Label</button>
+                }
+            </div>
+            <div class="ccustom">
+                <button type="button" class="linkbtn small" @onclick="() => custom = !custom">Egen tid @(custom ? "▴" : "▾")</button>
+                @if (custom)
+                {
+                    <div class="ccustom__row">
+                        <label>Live: sekunder <input type="number" min="15" max="180" @bind="customSeconds" @bind:after="PickCustomLive" /></label>
+                        <label>Dagsbiljard: timmar <input type="number" min="1" max="168" @bind="customHours" @bind:after="PickCustomDaily" /></label>
+                    </div>
+                }
+            </div>
+
+            <label class="field-label">Insats <span class="muted">(vinnaren tar båda insatserna)</span></label>
+            <div class="cchips" role="group" aria-label="Insats">
+                @foreach (var s in StakePresets)
+                {
+                    var amount = s;
+                    <button type="button" class="quickchip @(stake == amount ? "on" : "")" disabled="@(overview.Coins < amount)" @onclick="() => stake = amount">@(amount == 0 ? "Ingen" : $"🪙 {amount}")</button>
+                }
+            </div>
+            <div class="ccustom__row">
+                <label>Egen insats (mynt) <input type="number" min="0" max="@MaxStake" @bind="stake" /></label>
+            </div>
+            @if (selectedFriend is not null && StakeTooHigh is { } why)
+            {
+                <p class="error small">@why</p>
+            }
+
+            <label class="field-label">Vem bryter?</label>
+            <div class="cchips" role="group" aria-label="Vem bryter">
+                <button type="button" class="quickchip @(breaks == BreakChoice.Me ? "on" : "")" @onclick="() => breaks = BreakChoice.Me">Jag</button>
+                <button type="button" class="quickchip @(breaks == BreakChoice.Friend ? "on" : "")" @onclick="() => breaks = BreakChoice.Friend">Vännen</button>
+                <button type="button" class="quickchip @(breaks == BreakChoice.Random ? "on" : "")" @onclick="() => breaks = BreakChoice.Random">🎲 Slump</button>
+            </div>
+
+            <p class="muted small">Mynt är bara till för skojs skull och går inte att köpa eller ta ut.</p>
+            <div class="actions">
+                <button @onclick="ChallengeAsync" disabled="@(busy || selectedFriend is null || (shotClock.IsLive && !FriendOnline) || StakeTooHigh is not null)">
+                    Utmana @(selectedFriend?.DisplayName)@(stake > 0 ? $" · 🪙 {stake}" : "")
+                </button>
+            </div>
+        }
+    </section>
+
+    @if (overview.Finished.Count > 0)
+    {
+        <div class="sect"><span>Avslutade</span></div>
+        @foreach (var g in overview.Finished)
+        {
+            <a class="cgame" href="/pool/@g.Id">
+                <span class="cgame__who"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
+                    <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.ResultText</span></span></span>
+                <span class="muted small">@PoolService.VariantName(g.Variant)@(g.Stake > 0 ? $" · 🪙 {g.Stake}" : "")</span>
+            </a>
+        }
+    }
+}
+
+@code {
+    private static readonly ShotClock[] LivePresets = [ShotClock.Live(30), ShotClock.Live(45), ShotClock.Live(60), ShotClock.Live(90)];
+    private static readonly ShotClock[] DailyPresets = [ShotClock.Daily(12), ShotClock.Daily(24), ShotClock.Daily(72)];
+    private static readonly int[] StakePresets = [0, 5, 10, 25, 50, 100];
+    private const int MaxStake = PoolGame.MaxStake;
+
+    [SupplyParameterFromQuery(Name = "friend")] public Guid? FriendQuery { get; set; }
+
+    private PoolOverview? overview;
+    private IReadOnlyList<(UserSummary Friend, bool Online, int Coins)> friends = [];
+    private string friendId = "";
+    private UserSummary? selectedFriend;
+    private ShotClock shotClock = ShotClock.Live(60);
+    private PoolVariant variant = PoolVariant.EightBall;
+    private BreakChoice breaks = BreakChoice.Random;
+    private int stake;
+    private bool custom;
+    private int customSeconds = 75, customHours = 48;
+    private string? error;
+    private bool busy;
+    private IDisposable? subscription;
+
+    private bool FriendOnline => selectedFriend is not null && friends.Any(x => x.Friend.Id == selectedFriend.Id && x.Online);
+
+    private string? StakeTooHigh
+    {
+        get
+        {
+            if (overview is null || selectedFriend is null) return null;
+            if (stake < 0 || stake > MaxStake) return $"Insatsen ska vara mellan 0 och {MaxStake} mynt.";
+            if (stake > overview.Coins) return $"Du har bara {overview.Coins} mynt.";
+            var theirs = friends.FirstOrDefault(x => x.Friend.Id == selectedFriend.Id).Coins;
+            return stake > theirs ? $"{selectedFriend.DisplayName} har bara {theirs} mynt." : null;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        if (FriendQuery is { } f && friends.Any(x => x.Friend.Id.Value == f))
+        {
+            friendId = f.ToString();
+            OnFriendChanged();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || await CurrentUser.GetIdAsync() is not { } me) return;
+        // a new challenge, or an answer to yours, shows up at once
+        subscription = Hub.Subscribe(me, n => n.Link.StartsWith("/pool")
+            ? InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); })
+            : Task.CompletedTask);
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            overview = await Run.UseAsync<PoolService, PoolOverview>(s => s.ListAsync(me));
+            friends = await Run.UseAsync<PoolService, IReadOnlyList<(UserSummary, bool, int)>>(s => s.ListFriendsAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private void OnFriendChanged()
+    {
+        selectedFriend = friends.Select(x => x.Friend).FirstOrDefault(f => f.Id.Value.ToString() == friendId);
+        if (selectedFriend is not null && shotClock.IsLive && !FriendOnline) shotClock = ShotClock.Daily(24);   // a friend who is away gets a daily game
+    }
+
+    private static string Summary(PoolListItem g) =>
+        $"{PoolService.VariantName(g.Variant)} · {g.ShotClockLabel}{(g.Stake > 0 ? $" · 🪙 {g.Stake}" : "")}";
+
+    private void Pick(ShotClock clock) { shotClock = clock; custom = false; }
+    private void PickCustomLive() => Try(() => shotClock = ShotClock.Live(customSeconds));
+    private void PickCustomDaily() => Try(() => shotClock = ShotClock.Daily(customHours));
+
+    private void Try(Action action)
+    {
+        try { error = null; action(); }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task ChallengeAsync()
+    {
+        if (busy || selectedFriend is null) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var friend = selectedFriend.Id;
+            var (clock, v, s, b) = (shotClock, variant, stake, breaks);
+            var id = await Run.UseAsync<PoolService, Guid>(svc => svc.ChallengeAsync(me, friend, clock, v, s, b));
+            Nav.NavigateTo($"/pool/{id}");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private async Task AnswerAsync(Guid id, bool accept)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            if (accept)
+            {
+                await Run.UseAsync<PoolService>(s => s.AcceptAsync(me, id));
+                Nav.NavigateTo($"/pool/{id}");
+            }
+            else await Run.UseAsync<PoolService>(s => s.DeclineAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task CancelAsync(Guid id)
+    {
+        busy = true;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<PoolService>(s => s.CancelAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}

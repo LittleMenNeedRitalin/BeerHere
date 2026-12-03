@@ -39,6 +39,24 @@ public sealed class User : AggregateRoot<UserId>
     public int? AnnouncedRank { get; private set; }
     public void SetAnnouncedRank(int rank) => AnnouncedRank = rank;
 
+    /// <summary>Coins for betting on games between friends. They have no value outside the app and cannot be bought or paid out.</summary>
+    public const int StartingCoins = 100;
+    public int Coins { get; private set; } = StartingCoins;
+
+    public bool CanAfford(int coins) => coins <= Coins;
+
+    public void TakeCoins(int coins)
+    {
+        if (coins < 0 || coins > Coins) throw new DomainException("Du har inte tillräckligt med mynt.");
+        Coins -= coins;
+    }
+
+    public void GiveCoins(int coins)
+    {
+        if (coins < 0) throw new DomainException("Ogiltigt belopp.");
+        Coins += coins;
+    }
+
     public bool IsSuperAdmin { get; private set; }
     public void MakeSuperAdmin() => IsSuperAdmin = true;
 

@@ -1,5 +1,6 @@
 using BeerHere.Domain.Badges;
 using BeerHere.Domain.Chess;
+using BeerHere.Domain.Pool;
 using BeerHere.Domain.Chat;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Notifications;
@@ -33,6 +34,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<FriendGroup> FriendGroups => Set<FriendGroup>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<ChessGame> ChessGames => Set<ChessGame>();
+    public DbSet<PoolGame> PoolGames => Set<PoolGame>();
     public DbSet<InviteRedemption> InviteRedemptions => Set<InviteRedemption>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Ping> Pings => Set<Ping>();

@@ -1,6 +1,7 @@
 using BeerHere.Domain.Badges;
 using BeerHere.Domain.Chat;
 using BeerHere.Domain.Chess;
+using BeerHere.Domain.Pool;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -24,6 +25,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(u => u.Status).HasConversion<string>().HasMaxLength(20).HasDefaultValue(UserStatus.None);
         b.Ignore(u => u.AvatarVersion);
         b.Property(u => u.IsSuperAdmin).HasDefaultValue(false);
+        b.Property(u => u.Coins).HasDefaultValue(User.StartingCoins);
     }
 }
 
@@ -105,6 +107,34 @@ internal sealed class ChessGameConfiguration : IEntityTypeConfiguration<ChessGam
         b.Ignore(g => g.Turn);
         b.HasIndex(g => g.WhiteId);
         b.HasIndex(g => g.BlackId);
+        b.HasIndex(g => g.Status);
+    }
+}
+
+internal sealed class PoolGameConfiguration : IEntityTypeConfiguration<PoolGame>
+{
+    public void Configure(EntityTypeBuilder<PoolGame> b)
+    {
+        b.ToTable("PoolGames");
+        b.HasKey(g => g.Id);
+        b.Property(g => g.Id).ValueGeneratedNever();
+        b.Property(g => g.Status).HasConversion<string>().HasMaxLength(20);
+        b.Property(g => g.End).HasConversion<string>().HasMaxLength(24);
+        b.Property(g => g.Variant).HasConversion<string>().HasMaxLength(16);
+        b.Property(g => g.PlayerOneGroup).HasConversion<string>().HasMaxLength(16);
+        b.Property(g => g.BallInHand).HasConversion<string>().HasMaxLength(16);
+        b.Property(g => g.Balls).HasMaxLength(600).IsRequired();
+        b.Property(g => g.LastShotPotted).HasMaxLength(60).IsRequired();
+        b.Property(g => g.LastShotFoul).HasMaxLength(120);
+        b.Ignore(g => g.DomainEvents);
+        b.Ignore(g => g.ShotClock);
+        b.Ignore(g => g.IsFinished);
+        b.Ignore(g => g.InviteeId);
+        b.Ignore(g => g.CurrentBalls);
+        b.Ignore(g => g.InviteExpiresAt);
+        b.Ignore(g => g.TurnEndsAt);
+        b.HasIndex(g => g.PlayerOneId);
+        b.HasIndex(g => g.PlayerTwoId);
         b.HasIndex(g => g.Status);
     }
 }

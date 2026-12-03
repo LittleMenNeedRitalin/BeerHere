@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace BeerHere.Infrastructure.Chess;
 
-/// <summary>Every 15 seconds: ends chess games where a clock has run out and clears old invitations, also when nobody is watching.</summary>
+/// <summary>Every 15 seconds: ends chess games and passes pool turns where a clock has run out and clears old invitations, also when nobody is watching.</summary>
 internal sealed class ChessClockService(IServiceScopeFactory scopes, ILogger<ChessClockService> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
@@ -19,6 +19,7 @@ internal sealed class ChessClockService(IServiceScopeFactory scopes, ILogger<Che
             {
                 using var scope = scopes.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<ChessService>().SweepAsync(stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<BeerHere.Application.Pool.PoolService>().SweepAsync(stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

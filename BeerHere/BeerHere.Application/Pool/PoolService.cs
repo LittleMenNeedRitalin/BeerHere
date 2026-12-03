@@ -1,0 +1,302 @@
+using BeerHere.Application.Chess;
+using BeerHere.Application.Friends;
+using BeerHere.Application.Notifications;
+using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Notifications;
+using BeerHere.Domain.Pool;
+using BeerHere.Domain.Safety;
+using BeerHere.Domain.SharedKernel;
+using BeerHere.Domain.Users;
+
+namespace BeerHere.Application.Pool;
+
+public enum BreakChoice { Me, Friend, Random }
+
+public sealed record PoolPlayer(UserSummary User, bool IsMe, bool Online, PoolGroup Group, IReadOnlyList<int> BallsLeft, int Coins);
+
+/// <summary>One game as one of the two players sees it.</summary>
+public sealed record PoolGameView(
+    Guid Id,
+    PoolStatus Status,
+    PoolVariant Variant,
+    int Stake,
+    bool StakesTaken,
+    string ShotClockLabel,
+    bool IsLive,
+    bool IAmChallenger,
+    DateTimeOffset InviteExpiresAt,
+    IReadOnlyList<double> BallX,
+    IReadOnlyList<double> BallY,
+    IReadOnlyList<bool> BallPotted,
+    int ShotCount,
+    string LastShot,
+    UserId? LastShotBy,
+    IReadOnlyList<int> LastShotPotted,
+    string? LastShotFoul,
+    bool MyTurn,
+    BallInHand BallInHand,
+    DateTimeOffset? TurnEndsAt,
+    DateTimeOffset ServerNow,
+    PoolPlayer Me,
+    PoolPlayer Opponent,
+    bool TableBroken,
+    string? ResultText);
+
+public sealed record PoolListItem(
+    Guid Id, UserSummary Opponent, bool Online, PoolVariant Variant, PoolStatus Status, string ShotClockLabel, bool IsLive, int Stake,
+    bool MyTurn, bool IAmChallenger, string? ResultText, DateTimeOffset UpdatedAt);
+
+public sealed record PoolOverview(
+    int Coins,
+    IReadOnlyList<PoolListItem> Invitations,
+    IReadOnlyList<PoolListItem> Sent,
+    IReadOnlyList<PoolListItem> Playing,
+    IReadOnlyList<PoolListItem> Finished);
+
+public sealed class PoolService(
+    IPoolRepository games,
+    IUserRepository users,
+    IFriendshipRepository friendships,
+    ISafetyRepository safety,
+    NotificationService notifications,
+    IRealtimeHub hub,
+    IGameEvents events,
+    IUnitOfWork unitOfWork,
+    TimeProvider clock)
+{
+    public const int MaxOpenGames = 20;
+    public const int FinishedShown = 15;
+
+    // ---- Challenge ----
+
+    /// <summary>
+    /// Challenges a friend. A live game needs the friend to be online now. The stake is in coins; both players must have that many,
+    /// and the winner takes both stakes.
+    /// </summary>
+    public async Task<Guid> ChallengeAsync(UserId me, UserId friend, ShotClock shotClock, PoolVariant variant, int stake, BreakChoice breaks, CancellationToken ct = default)
+    {
+        ShotClock.Validate(shotClock);
+        if (me == friend) throw new DomainException("Du kan inte utmana dig själv.");
+        if (await friendships.FindActiveBetweenAsync(me, friend, ct) is not { Status: FriendshipStatus.Accepted }
+            || await safety.IsBlockedEitherWayAsync(me, friend, ct))
+            throw new DomainException("Du kan bara utmana dina vänner.");
+        if (shotClock.IsLive && !hub.IsOnline(friend))
+            throw new DomainException("Vännen är inte online. Välj dagsbiljard, så kan de svara när de vill.");
+        if (await games.FindOpenBetweenAsync(me, friend, ct) is not null)
+            throw new DomainException("Ni har redan ett parti eller en inbjudan på gång.");
+        if (await games.CountOpenForUserAsync(me, ct) >= MaxOpenGames || await games.CountOpenForUserAsync(friend, ct) >= MaxOpenGames)
+            throw new DomainException("Det finns för många pågående partier.");
+
+        var challenger = await users.GetAsync(me, ct) ?? throw new DomainException("Användaren finns inte.");
+        var invitee = await users.GetAsync(friend, ct) ?? throw new DomainException("Vännen finns inte.");
+        if (!challenger.CanAfford(stake)) throw new DomainException($"Du har bara {challenger.Coins} mynt.");
+        if (!invitee.CanAfford(stake)) throw new DomainException($"{invitee.DisplayName} har bara {invitee.Coins} mynt.");
+
+        var iBreak = breaks switch { BreakChoice.Me => true, BreakChoice.Friend => false, _ => Random.Shared.Next(2) == 0 };
+        var game = PoolGame.Challenge(me, friend, iBreak, shotClock, variant, stake, clock.GetUtcNow());
+        await games.AddAsync(game, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        await notifications.NotifyAsync(friend, NotificationKind.System, $"{challenger.DisplayName} utmanar dig på biljard 🎱",
+            $"{VariantName(variant)}, {shotClock.Label}{(stake > 0 ? $", insats {stake} mynt" : "")}.", $"/pool/{game.Id}", ct);
+        return game.Id;
+    }
+
+    public async Task AcceptAsync(UserId me, Guid gameId, CancellationToken ct = default)
+    {
+        var game = await LoadAsync(me, gameId, ct);
+        var now = clock.GetUtcNow();
+        if (game.ExpireInviteIfOld(now))
+        {
+            await unitOfWork.SaveChangesAsync(ct);
+            events.Publish(game.Id);
+            throw new DomainException("Inbjudan har gått ut.");
+        }
+
+        var challenger = await users.GetAsync(game.ChallengerId, ct) ?? throw new DomainException("Användaren finns inte.");
+        var invitee = await users.GetAsync(game.InviteeId, ct) ?? throw new DomainException("Användaren finns inte.");
+        if (!challenger.CanAfford(game.Stake)) throw new DomainException($"{challenger.DisplayName} har inte tillräckligt med mynt längre.");
+        if (!invitee.CanAfford(game.Stake)) throw new DomainException($"Du har inte tillräckligt med mynt ({invitee.Coins}).");
+
+        game.Accept(me, now);
+        // both stakes are held until the game is over
+        challenger.TakeCoins(game.Stake);
+        invitee.TakeCoins(game.Stake);
+        game.MarkStakesTaken();
+        await unitOfWork.SaveChangesAsync(ct);
+        events.Publish(game.Id);
+
+        await notifications.NotifyAsync(game.ChallengerId, NotificationKind.System, $"{invitee.DisplayName} tackade ja 🎱",
+            game.TurnId == game.ChallengerId ? "Du bryter." : "Din vän bryter.", $"/pool/{game.Id}", ct);
+    }
+
+    public async Task DeclineAsync(UserId me, Guid gameId, CancellationToken ct = default)
+    {
+        var game = await LoadAsync(me, gameId, ct);
+        game.Decline(me, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(ct);
+        events.Publish(game.Id);
+    }
+
+    public async Task CancelAsync(UserId me, Guid gameId, CancellationToken ct = default)
+    {
+        var game = await LoadAsync(me, gameId, ct);
+        game.Cancel(me, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(ct);
+        events.Publish(game.Id);
+    }
+
+    // ---- Playing ----
+
+    /// <summary>Takes a shot. The angle is in radians and the power from 0 to 1; the cue ball position is only used when it is in hand.</summary>
+    public async Task ShootAsync(UserId me, Guid gameId, double angle, double power, double? cueX, double? cueY, CancellationToken ct = default)
+    {
+        var game = await LoadAsync(me, gameId, ct);
+        var now = clock.GetUtcNow();
+        if (game.PassTurnIfLate(now))
+        {
+            await ChangedAsync(game, ct);
+            throw new DomainException("Din tid tog slut. Skottet gick till din vän.");
+        }
+
+        
+        game.Shoot(me, angle, power, cueX, cueY, now);
+        await ChangedAsync(game, ct);
+
+        if (!game.IsFinished && game.TurnId is { } next && next != me && (!game.ShotClock.IsLive || !hub.IsOnline(next)))
+            await notifications.NotifyAsync(next, NotificationKind.System, "Din tur på biljard 🎱",
+                game.LastShotFoul is { } foul ? $"Foul: {foul}. Du har vita bollen i hand." : "Det är din tur att skjuta.", $"/pool/{game.Id}", ct);
+    }
+
+    public async Task ResignAsync(UserId me, Guid gameId, CancellationToken ct = default)
+    {
+        var game = await LoadAsync(me, gameId, ct);
+        game.Resign(me, clock.GetUtcNow());
+        await ChangedAsync(game, ct);
+    }
+
+    // ---- Reading ----
+
+    /// <summary>The game as the viewer sees it. Looking at it also settles a turn clock that has run out.</summary>
+    public async Task<PoolGameView> GetAsync(UserId viewer, Guid gameId, CancellationToken ct = default)
+    {
+        var game = await LoadAsync(viewer, gameId, ct);
+        var now = clock.GetUtcNow();
+        if (game.ExpireInviteIfOld(now) || game.PassTurnIfLate(now)) await ChangedAsync(game, ct);
+        return await ViewAsync(game, viewer, now, ct);
+    }
+
+    public async Task<PoolOverview> ListAsync(UserId me, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var all = await games.ListForUserAsync(me, FinishedShown, ct);
+        foreach (var g in all)
+            if (g.ExpireInviteIfOld(now) || g.PassTurnIfLate(now)) await ChangedAsync(g, ct);
+
+        var opponents = (await users.GetManyAsync(all.Select(g => g.OpponentOf(me)).Distinct().ToList(), ct)).ToDictionary(u => u.Id);
+        PoolListItem Item(PoolGame g) => new(g.Id, UserSummary.From(opponents[g.OpponentOf(me)], now), hub.IsOnline(g.OpponentOf(me)),
+            g.Variant, g.Status, g.ShotClock.Label, g.ShotClock.IsLive, g.Stake, g.TurnId == me, g.ChallengerId == me,
+            g.IsFinished ? ResultText(g, me) : null, g.UpdatedAt);
+
+        var visible = all.Where(g => opponents.ContainsKey(g.OpponentOf(me))).ToList();
+        var coins = (await users.GetAsync(me, ct))?.Coins ?? 0;
+        return new PoolOverview(coins,
+            visible.Where(g => g.Status == PoolStatus.Invited && g.ChallengerId != me).Select(Item).ToList(),
+            visible.Where(g => g.Status == PoolStatus.Invited && g.ChallengerId == me).Select(Item).ToList(),
+            visible.Where(g => g.Status == PoolStatus.Active).Select(Item).OrderByDescending(i => i.MyTurn).ThenByDescending(i => i.UpdatedAt).ToList(),
+            visible.Where(g => g.Status == PoolStatus.Finished).Select(Item).OrderByDescending(i => i.UpdatedAt).ToList());
+    }
+
+    /// <summary>The user's friends who can be challenged (not blocked), with whoever is online first, and how many coins each has.</summary>
+    public async Task<IReadOnlyList<(UserSummary Friend, bool Online, int Coins)>> ListFriendsAsync(UserId me, CancellationToken ct = default)
+    {
+        var blocked = (await safety.ListBlockedEitherWayAsync(me, ct)).ToHashSet();
+        var ids = (await friendships.ListFriendIdsAsync(me, ct)).Where(f => !blocked.Contains(f)).ToList();
+        var now = clock.GetUtcNow();
+        return (await users.GetManyAsync(ids, ct))
+            .Select(u => (Friend: UserSummary.From(u, now), Online: hub.IsOnline(u.Id), u.Coins))
+            .OrderByDescending(x => x.Online).ThenBy(x => x.Friend.DisplayName).ToList();
+    }
+
+    // ---- Background sweep ----
+
+    /// <summary>Called every few seconds: passes the turn when time has run out and clears old invitations, also when nobody is watching.</summary>
+    public async Task SweepAsync(CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        foreach (var game in await games.ListOpenAsync(ct))
+            if (game.ExpireInviteIfOld(now) || game.PassTurnIfLate(now)) await ChangedAsync(game, ct);
+    }
+
+    // ---- Helpers ----
+
+    private async Task<PoolGame> LoadAsync(UserId me, Guid gameId, CancellationToken ct)
+    {
+        var game = await games.GetAsync(gameId, ct) ?? throw new DomainException("Partiet finns inte.");
+        if (!game.Involves(me)) throw new DomainException("Du är inte med i det här partiet.");
+        return game;
+    }
+
+    /// <summary>Saves a change, pays the winner if the game just ended, tells the open pages, and tells the players about a result.</summary>
+    private async Task ChangedAsync(PoolGame game, CancellationToken ct)
+    {
+        var justFinished = game.IsFinished && !game.Settled;
+        if (justFinished) await SettleAsync(game, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        events.Publish(game.Id);
+        if (justFinished) await NotifyFinishedAsync(game, ct);
+    }
+
+    /// <summary>The winner takes both stakes. Only ever paid once.</summary>
+    private async Task SettleAsync(PoolGame game, CancellationToken ct)
+    {
+        if (game.Stake > 0 && game.StakesTaken && game.WinnerId is { } winner && await users.GetAsync(winner, ct) is { } account)
+            account.GiveCoins(game.Stake * 2);
+        game.MarkSettled();
+    }
+
+    private async Task NotifyFinishedAsync(PoolGame game, CancellationToken ct)
+    {
+        foreach (var player in new[] { game.PlayerOneId, game.PlayerTwoId })
+        {
+            var other = (await users.GetAsync(game.OpponentOf(player), ct))?.DisplayName ?? "Någon";
+            await notifications.NotifyAsync(player, NotificationKind.System, $"Biljard mot {other}: {ResultText(game, player)}",
+                game.Stake > 0 ? (game.WinnerId == player ? $"Du vann {game.Stake * 2} mynt." : $"Du förlorade {game.Stake} mynt.") : "",
+                $"/pool/{game.Id}", ct);
+        }
+    }
+
+    public static string VariantName(PoolVariant variant) => variant == PoolVariant.NineBall ? "9-ball" : "8-ball";
+
+    /// <summary>For example "du vann (åttan)" or "du förlorade (tiden tog slut)".</summary>
+    public static string ResultText(PoolGame game, UserId viewer)
+    {
+        var how = game.End switch
+        {
+            PoolEnd.EightBall => "åttan",
+            PoolEnd.EightBallFoul => "åttan lades fel",
+            PoolEnd.NineBall => "nian",
+            PoolEnd.Forfeit => "tiden tog slut",
+            PoolEnd.Resignation => "uppgivet",
+            _ => "",
+        };
+        var what = game.WinnerId == viewer ? "du vann" : "du förlorade";
+        return how.Length == 0 ? what : $"{what} ({how})";
+    }
+
+    private async Task<PoolGameView> ViewAsync(PoolGame game, UserId viewer, DateTimeOffset now, CancellationToken ct)
+    {
+        var people = (await users.GetManyAsync([game.PlayerOneId, game.PlayerTwoId], ct)).ToDictionary(u => u.Id);
+        PoolPlayer Player(UserId id) => new(
+            people.TryGetValue(id, out var u) ? UserSummary.From(u, now) : new UserSummary(id, "Okänd"),
+            id == viewer, id == viewer || hub.IsOnline(id), game.GroupOf(id), game.RemainingFor(id), people.TryGetValue(id, out var p) ? p.Coins : 0);
+
+        var balls = game.CurrentBalls;
+        var myTurn = game.TurnId == viewer;
+        return new PoolGameView(game.Id, game.Status, game.Variant, game.Stake, game.StakesTaken, game.ShotClock.Label, game.ShotClock.IsLive,
+            game.ChallengerId == viewer, game.InviteExpiresAt, balls.X, balls.Y, balls.Potted, game.ShotCount, game.LastShot, game.LastShotBy,
+            game.LastShotPotted.Length == 0 ? [] : game.LastShotPotted.Split(',').Select(int.Parse).ToList(), game.LastShotFoul,
+            myTurn, myTurn ? game.BallInHand : BallInHand.None, game.TurnEndsAt, now,
+            Player(viewer), Player(game.OpponentOf(viewer)), game.TableBroken, game.IsFinished ? ResultText(game, viewer) : null);
+    }
+}

@@ -1,0 +1,402 @@
+@page "/pool/{GameId:guid}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Notifications
+@using BeerHere.Application.Pool
+@using BeerHere.Domain.Pool
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IGameEvents Events
+@inject UnreadState UnreadState
+@inject IJSRuntime JS
+
+<PageTitle>Biljard</PageTitle>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    <p><a href="/pool">← Biljard</a></p>
+    @if (loaded) { <p class="muted">Partiet finns inte.</p> } else { <p class="muted">Laddar…</p> }
+}
+else
+{
+    var opp = view.Opponent;
+    <header class="thread-head">
+        <a class="thread-head__back" href="/pool" aria-label="Tillbaka till biljard">‹</a>
+        <a class="thread-head__who" href="/u/@opp.User.Id.Value">
+            <span class="avatar-wrap">
+                <Avatar Name="@opp.User.DisplayName" Small="true" Id="@opp.User.Id" Version="@opp.User.AvatarVersion" />
+                @if (opp.Online) { <span class="presence presence--on" title="Online"></span> }
+            </span>
+            <span><strong>@opp.User.DisplayName</strong> <span class="muted small">· @PoolService.VariantName(view.Variant)</span></span>
+        </a>
+        <button type="button" class="thread-head__profile csound" aria-label="@(soundOn ? "Stäng av ljud" : "Slå på ljud")" title="Ljud" @onclick="ToggleSoundAsync">@(soundOn ? "🔊" : "🔇")</button>
+    </header>
+
+    @if (view.Status == PoolStatus.Invited)
+    {
+        <section class="card cinvite">
+            @if (view.IAmChallenger)
+            {
+                <h2>Väntar på svar 🎱</h2>
+                <p class="muted">@opp.User.DisplayName har fått din utmaning. @Terms()</p>
+                <button class="secondary" @onclick="CancelAsync" disabled="@busy">Dra tillbaka</button>
+            }
+            else
+            {
+                <h2>@opp.User.DisplayName utmanar dig 🎱</h2>
+                <p class="muted">@Terms()</p>
+                @if (view.Stake > view.Me.Coins) { <p class="error">Du har bara @view.Me.Coins mynt, så du kan inte tacka ja.</p> }
+                <div class="actions">
+                    <button @onclick="AcceptAsync" disabled="@(busy || view.Stake > view.Me.Coins)">Spela</button>
+                    <button class="secondary" @onclick="DeclineAsync" disabled="@busy">Nej tack</button>
+                </div>
+            }
+        </section>
+    }
+    else if (view.Status is PoolStatus.Declined or PoolStatus.Cancelled)
+    {
+        <section class="card cinvite">
+            <h2>@(view.Status == PoolStatus.Declined ? "Utmaningen avböjdes" : "Utmaningen gick ut")</h2>
+            <a class="btn" href="/pool?friend=@opp.User.Id.Value">Utmana igen</a>
+        </section>
+    }
+    else
+    {
+        @PlayerBar(view.Opponent)
+
+        <div class="pool-wrap"><canvas id="pool-canvas" class="pool-canvas" aria-label="Biljardbord"></canvas></div>
+
+        @PlayerBar(view.Me)
+
+        <div class="cstatus @(view.Status == PoolStatus.Finished ? "cstatus--done" : view.MyTurn ? "cstatus--me" : "")" role="status">
+            @if (view.Status == PoolStatus.Finished)
+            {
+                <strong>@Capitalize(view.ResultText)</strong>
+                @if (view.Stake > 0) { <span class="small">@(view.ResultText!.StartsWith("du vann") ? $" · +{view.Stake * 2} mynt" : $" · −{view.Stake} mynt")</span> }
+            }
+            else if (animating)
+            {
+                <strong>Skottet rullar…</strong>
+            }
+            else if (view.MyTurn)
+            {
+                <strong>@(view.BallInHand == BallInHand.Anywhere ? "Din tur · vita bollen i hand" : view.BallInHand == BallInHand.Behind ? "Din tur · bryt" : "Din tur")</strong>
+                <span class="small"> · @TimeLeft()</span>
+            }
+            else
+            {
+                <strong>@opp.User.DisplayName@("s tur")</strong>
+                <span class="small"> · @TimeLeft()</span>
+            }
+        </div>
+
+        @if (LastShotText() is { } note)
+        {
+            <p class="pool-note @(view.LastShotFoul is not null ? "pool-note--foul" : "")">@note</p>
+        }
+
+        @if (view.Status == PoolStatus.Active && view.MyTurn)
+        {
+            <div class="pool-controls">
+                <div class="pool-aim">
+                    <button type="button" class="secondary sm" @onclick="() => NudgeAsync(-0.01)" aria-label="Sikta lite åt vänster" disabled="@animating">⟲</button>
+                    <button type="button" class="secondary sm" @onclick="() => NudgeAsync(0.01)" aria-label="Sikta lite åt höger" disabled="@animating">⟳</button>
+                    @if (view.BallInHand != BallInHand.None)
+                    {
+                        <button type="button" class="secondary sm" @onclick="PlaceAsync" disabled="@animating">Flytta vita</button>
+                    }
+                </div>
+                <label class="pool-power">
+                    <span>Kraft <b>@power</b></span>
+                    <input type="range" min="5" max="100" step="1" value="@power" @oninput="OnPowerAsync" disabled="@animating" aria-label="Kraft" />
+                </label>
+                <button class="pool-shoot" @onclick="ShootAsync" disabled="@(busy || animating)">Skjut</button>
+            </div>
+            <p class="muted small pool-hint">Dra på bordet för att sikta, välj kraft och skjut.</p>
+        }
+        else if (view.Status == PoolStatus.Active && !view.MyTurn)
+        {
+            <p class="muted small pool-hint">Du ser skottet så fort @opp.User.DisplayName skjuter.</p>
+        }
+
+        @if (view.Status == PoolStatus.Active)
+        {
+            <div class="cactions">
+                @if (confirmResign)
+                {
+                    <button class="danger sm" @onclick="ResignAsync" disabled="@busy">Ja, ge upp</button>
+                    <button class="secondary sm" @onclick="() => confirmResign = false">Avbryt</button>
+                }
+                else
+                {
+                    <button class="secondary sm" @onclick="() => confirmResign = true">Ge upp</button>
+                }
+            </div>
+        }
+        else if (view.Status == PoolStatus.Finished)
+        {
+            <div class="cactions">
+                <a class="btn sm" href="/pool?friend=@opp.User.Id.Value">Spela igen</a>
+                <a class="btn--ghost btn sm" href="/pool">Alla partier</a>
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid GameId { get; set; }
+
+    private PoolGameView? view;
+    private bool loaded;
+    private string? error;
+    private bool busy;
+    private bool animating;
+    private bool confirmResign;
+    private bool soundOn = true;
+    private int power = 55;
+    private int shownShot = -1;
+    private bool tableReady;
+    private bool initialising;
+    private PoolGameView? waiting;
+    private IDisposable? subscription;
+    private Timer? ticker;
+
+    protected override async Task OnParametersSetAsync() => await ReloadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            subscription = Events.Subscribe(GameId, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
+            ticker = new Timer(_ => InvokeAsync(StateHasChanged), null, 1000, 1000);
+            try { soundOn = await JS.InvokeAsync<bool>("beerChessSoundOn"); } catch (JSException) { } catch (InvalidOperationException) { }
+        }
+        // the canvas only exists once the page has drawn the running game
+        if (view is { Status: PoolStatus.Active or PoolStatus.Finished } && !tableReady && !initialising)
+        {
+            initialising = true;
+            try
+            {
+                await JS.InvokeVoidAsync("beerPool.init", "pool-canvas");
+                tableReady = true;
+                if (waiting is not null) { var v = waiting; waiting = null; await ShowAsync(v, animate: false); }
+            }
+            catch (JSException) { }
+            catch (InvalidOperationException) { }
+            initialising = false;
+        }
+    }
+
+    private bool reloading, reloadAgain;
+
+    /// <summary>Reloads the game. Updates that arrive while a reload (or a shot being played) is running are folded into one more reload.</summary>
+    private async Task ReloadAsync()
+    {
+        if (reloading) { reloadAgain = true; return; }
+        reloading = true;
+        try
+        {
+            do { reloadAgain = false; await ReloadCoreAsync(); } while (reloadAgain);
+        }
+        finally { reloading = false; }
+    }
+
+    private async Task ReloadCoreAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var fresh = await Run.UseAsync<PoolService, PoolGameView>(s => s.GetAsync(me, GameId));
+            var first = view is null;
+            view = fresh;
+            error = null;
+            await Run.UseAsync<NotificationService>(s => s.MarkReadForLinkAsync(me, $"/pool/{GameId}"));
+            UnreadState.Raise();
+            loaded = true;
+            if (fresh.Status is PoolStatus.Active or PoolStatus.Finished)
+            {
+                if (!tableReady) waiting = fresh;
+                else await ShowAsync(fresh, animate: !first);
+            }
+        }
+        catch (DomainException ex)
+        {
+            view = null;
+            error = ex.Message;
+            loaded = true;
+        }
+    }
+
+    /// <summary>Puts the balls on the table. A shot that has not been seen yet is played first.</summary>
+    private async Task ShowAsync(PoolGameView v, bool animate)
+    {
+        var state = new
+        {
+            ballX = v.BallX, ballY = v.BallY, ballPotted = v.BallPotted,
+            interactive = v.Status == PoolStatus.Active && v.MyTurn,
+            ballInHand = v.BallInHand.ToString(), variant = v.Variant.ToString(),
+            startPlacing = v.Status == PoolStatus.Active && v.MyTurn && v.BallInHand != BallInHand.None && v.BallPotted[0],
+        };
+        try
+        {
+            if (animate && v.ShotCount > shownShot && shownShot >= 0 && v.LastShot.Length > 0)
+            {
+                animating = true;
+                StateHasChanged();
+                await JS.InvokeVoidAsync("beerPool.play", v.LastShot, state);
+                animating = false;
+            }
+            else await JS.InvokeVoidAsync("beerPool.setState", state);
+        }
+        catch (JSException) { animating = false; }
+        catch (InvalidOperationException) { animating = false; }
+        shownShot = v.ShotCount;
+    }
+
+    // ---- Texts ----
+
+    private string Terms() => $"{PoolService.VariantName(view!.Variant)}, {view.ShotClockLabel}{(view.Stake > 0 ? $", insats {view.Stake} mynt" : ", för skojs skull")}. {InviteLeft()}";
+
+    private string InviteLeft()
+    {
+        var left = view!.InviteExpiresAt - DateTimeOffset.UtcNow;
+        if (left <= TimeSpan.Zero) return "Inbjudan har gått ut.";
+        return left.TotalHours >= 1 ? $"Gäller i {(int)left.TotalHours} tim till." : $"Gäller i {Math.Max(1, (int)left.TotalMinutes)} min till.";
+    }
+
+    private string TimeLeft()
+    {
+        if (view?.TurnEndsAt is not { } end) return "";
+        var left = end - DateTimeOffset.UtcNow;
+        if (left <= TimeSpan.Zero) return "tiden är slut";
+        if (left.TotalDays >= 1) return $"{(int)left.TotalDays} d {left.Hours} tim kvar";
+        if (left.TotalHours >= 1) return $"{(int)left.TotalHours}:{left.Minutes:00}:{left.Seconds:00} kvar";
+        return $"{left.Minutes}:{left.Seconds:00} kvar";
+    }
+
+    private string? LastShotText()
+    {
+        if (view is null || view.ShotCount == 0 || view.LastShotBy is not { } by) return null;
+        var who = by == view.Me.User.Id ? "Du" : view.Opponent.User.DisplayName;
+        var potted = view.LastShotPotted.Where(b => b != 0).ToList();
+        var pottedText = potted.Count == 0 ? "" : $" la ner {string.Join(", ", potted)}";
+        if (view.LastShotFoul is { } foul) return $"{who}{pottedText}. Foul: {foul}.";
+        return potted.Count == 0 ? $"{who} missade." : $"{who}{pottedText}.";
+    }
+
+    private static string Capitalize(string? s) => string.IsNullOrEmpty(s) ? "" : char.ToUpper(s[0]) + s[1..];
+
+    private static readonly string[] BallColours = ["#f4f1e6", "#f2c200", "#1f5fd1", "#d62b2b", "#6b2fa0", "#f07a14", "#1c8a3c", "#8b1d1d", "#151515"];
+
+    private static string BallStyle(int n)
+    {
+        var colour = BallColours[n <= 8 ? n : n - 8];
+        return n > 8
+            ? $"background:linear-gradient(#f4f1e6 22%,{colour} 22% 78%,#f4f1e6 78%)"
+            : $"background:{colour}";
+    }
+
+    private RenderFragment PlayerBar(PoolPlayer p) => __builder =>
+    {
+        var turn = view is { Status: PoolStatus.Active } && view.MyTurn == p.IsMe;
+        <div class="cplayer @(turn ? "cplayer--turn" : "")">
+            <span class="cplayer__name">@(p.IsMe ? "Du" : p.User.DisplayName)
+                @if (view!.Variant == PoolVariant.EightBall && p.Group != PoolGroup.None)
+                {
+                    <span class="cplayer__elo">@(p.Group == PoolGroup.Solids ? "hela" : "halva")</span>
+                }
+            </span>
+            <span class="pool-balls" aria-label="Bollar kvar">
+                @foreach (var n in p.BallsLeft)
+                {
+                    <i class="pball" style="@BallStyle(n)"><b>@n</b></i>
+                }
+            </span>
+            @if (view!.Stake > 0)
+            {
+                <span class="cplayer__clock pool-coins" title="Mynt">🪙 @p.Coins</span>
+            }
+        </div>
+    };
+
+    // ---- Actions ----
+
+    private async Task OnPowerAsync(ChangeEventArgs e)
+    {
+        power = int.TryParse(e.Value?.ToString(), out var p) ? Math.Clamp(p, 5, 100) : power;
+        try { await JS.InvokeVoidAsync("beerPool.setPower", power / 100.0); } catch (JSException) { }
+    }
+
+    private async Task NudgeAsync(double delta)
+    {
+        try { await JS.InvokeVoidAsync("beerPool.nudge", delta); } catch (JSException) { }
+    }
+
+    private async Task PlaceAsync()
+    {
+        try { await JS.InvokeVoidAsync("beerPool.startPlacing"); } catch (JSException) { }
+    }
+
+    private async Task ShootAsync()
+    {
+        if (busy || animating || view is null) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var aim = await JS.InvokeAsync<AimResult>("beerPool.aim");
+            if (aim.NeedsPlacement) { error = "Placera vita bollen först: tryck på bordet."; busy = false; return; }
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<PoolService>(s => s.ShootAsync(me, GameId, aim.Angle, power / 100.0, aim.CueX, aim.CueY));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        confirmResign = false;
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task DoAsync(Func<UserId, PoolService, Task> action)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<PoolService>(s => action(me, s));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        confirmResign = false;
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private Task AcceptAsync() => DoAsync((me, s) => s.AcceptAsync(me, GameId));
+    private Task DeclineAsync() => DoAsync((me, s) => s.DeclineAsync(me, GameId));
+    private Task CancelAsync() => DoAsync((me, s) => s.CancelAsync(me, GameId));
+    private Task ResignAsync() => DoAsync((me, s) => s.ResignAsync(me, GameId));
+
+    private async Task ToggleSoundAsync()
+    {
+        soundOn = !soundOn;
+        try { await JS.InvokeVoidAsync("beerChessSoundSet", soundOn); } catch (JSException) { }
+    }
+
+    private sealed record AimResult(double Angle, double? CueX, double? CueY, bool NeedsPlacement);
+
+    public async ValueTask DisposeAsync()
+    {
+        subscription?.Dispose();
+        ticker?.Dispose();
+        try { await JS.InvokeVoidAsync("beerPool.dispose"); } catch (Exception) { }
+    }
+}

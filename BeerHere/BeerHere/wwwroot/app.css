@@ -2186,3 +2186,19 @@ svg.cpiece--b .e { fill: #e9e6dc; stroke: none; }
 .ladder__step { gap: .1rem; }
 .ladder__name { font-size: .68rem; font-weight: 750; }
 .ladder__icon .rankicon { width: 1.5rem; height: 1.5rem; }
+
+/* ---- Pool ---- */
+.pool-wrap { margin: .4rem auto; width: 100%; max-width: 46rem; }
+.pool-canvas { display: block; width: 100%; border-radius: 1rem; box-shadow: 0 10px 30px rgb(0 0 0 / .4); touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.pool-controls { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .5rem 0 .2rem; padding: .6rem .7rem; border-radius: 1rem; background: var(--bg-elev); border: 1px solid var(--line); }
+.pool-aim { display: flex; gap: .4rem; flex-wrap: wrap; }
+.pool-power { flex: 1; min-width: 9rem; display: flex; flex-direction: column; gap: .15rem; font-size: .8rem; color: var(--ink-soft); }
+.pool-power input { width: 100%; }
+.pool-shoot { min-width: 6rem; font-weight: 800; }
+.pool-hint { text-align: center; margin: .2rem 0 .4rem; }
+.pool-note { text-align: center; margin: .3rem 0; font-size: .9rem; color: var(--ink-soft); }
+.pool-note--foul { color: #e0564a; font-weight: 700; }
+.pool-balls { display: inline-flex; flex-wrap: wrap; gap: 2px; justify-content: flex-end; max-width: 12rem; }
+.pball { position: relative; display: inline-grid; place-items: center; width: 1.25rem; height: 1.25rem; border-radius: 50%; box-shadow: inset -2px -2px 3px rgb(0 0 0 / .35), inset 1px 1px 2px rgb(255 255 255 / .4); font-style: normal; }
+.pball b { display: grid; place-items: center; width: .8rem; height: .8rem; border-radius: 50%; background: #f4f1e6; color: #111; font-size: .5rem; font-weight: 800; line-height: 1; }
+.pool-coins { font-size: .9rem; }

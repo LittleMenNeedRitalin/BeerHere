@@ -1,3 +1,4 @@
+﻿
 using BeerHere.Application.Friends;
 using BeerHere.Application.Notifications;
 using BeerHere.Domain.Chat;

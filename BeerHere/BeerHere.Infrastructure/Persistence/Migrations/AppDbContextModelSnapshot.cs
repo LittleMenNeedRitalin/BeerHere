@@ -382,6 +382,113 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("PingResponses", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Pool.PoolGame", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BallInHand")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Balls")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ChallengerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("End")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastShot")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("LastShotBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastShotFoul")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastShotPotted")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MissedTurnsInARow")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PlayerOneGroup")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PlayerOneId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PlayerTwoId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Settled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ShotCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ShotSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Stake")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("StakesTaken")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("TableBroken")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("TurnId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("TurnStartedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Variant")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("WinnerId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerOneId");
+
+                    b.HasIndex("PlayerTwoId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("PoolGames", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Push.PushSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -590,6 +697,11 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
 
                     b.Property<long?>("AvatarUpdatedAt")
                         .HasColumnType("INTEGER");
+
+                    b.Property<int>("Coins")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(100);
 
                     b.Property<DateOnly>("DateOfBirth")
                         .HasColumnType("TEXT");
