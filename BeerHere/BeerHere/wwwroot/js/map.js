@@ -73,11 +73,12 @@ function el(tag, text, className) {
 }
 
 function createPin(bar, onClick) {
-    const pin = el('button', null, 'pin' + (bar.beer ? ' pin--beer' : ''));
+    const pin = el('button', null, 'pin' + (bar.beer ? ' pin--beer' : '') + (bar.drop ? ' pin--drop' + bar.drop : ''));
     pin.type = 'button';
-    pin.title = bar.name;
+    pin.title = bar.drop ? bar.name + (bar.drop === 2 ? ' – het dropp den här veckan' : ' – varmt dropp den här veckan') : bar.name;
     const icon = bar.beer || !isChristmas() ? '🍺' : '🎄';
     pin.append(el('span', icon, 'pin__icon'), el('span', bar.name, 'pin__label'));
+    if (bar.drop) pin.firstChild.append(el('span', bar.drop === 2 ? '🔥' : '✨', 'pin__drop'));
     pin.addEventListener('click', e => { e.stopPropagation(); onClick(bar.id); });
     return pin;
 }

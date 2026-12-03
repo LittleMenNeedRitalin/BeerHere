@@ -1,4 +1,6 @@
 @using BeerHere.Application.Bars
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
 @using BeerHere.Application.Pings
 @using BeerHere.Application.Friends
 @using BeerHere.Application.Notifications
@@ -88,8 +90,23 @@
             </div>
             @if (bar.Address is not null) { <div class="muted small">📍 @bar.Address</div> }
             @if (bar.Website is not null) { <div class="small"><a href="@bar.Website" target="_blank" rel="noopener noreferrer">Webbplats ↗</a></div> }
+            @{ var dropLevel = BarDrops.LevelFor(bar.ExternalId, Clock.GetUtcNow()); }
+            @if (dropLevel > 0)
+            {
+                <div class="dropbanner dropbanner--@dropLevel">@(dropLevel == 2 ? "🔥" : "✨") <b>@BarDrops.Label(dropLevel)</b> hela veckan: det du hittar här är oftare renare.</div>
+            }
+            <div class="baritems">
+                <span class="small muted">Föremål här</span>
+                @foreach (var item in BarItems.ForBar(bar.ExternalId, bar.Name))
+                {
+                    var found = foundHere.Contains(item.Kind.Key);
+                    <span class="baritem @(found ? "baritem--found" : "")" title="@item.Name">@item.Kind.Emoji @item.Name@(found ? " ✓" : "")@(BarItems.IsCosmetic(item.Kind.Key) ? " · biljard" : "")</span>
+                }
+                <p class="muted small">Checka in här för att hitta ett av dem. Hur slitet det är avgör hur sällsynt det är.@(unopenedHere > 0 ? "" : "")</p>
+                @if (unopenedHere > 0) { <a class="small" href="/inventory">📦 @unopenedHere oöppnade från den här baren väntar</a> }
+            </div>
             <div class="sheet__acts">
-                <button type="button" class="sheet__send" @onclick="() => showPingForm = !showPingForm">🍻 @(showPingForm ? "Dölj formuläret" : "Pinga hit")</button>
+                <button type="button" class="sheet__send" @onclick="() => TogglePingForm(dropLevel)">🍻 @(showPingForm ? "Dölj formuläret" : "Pinga hit")</button>
                 <a class="btn secondary sheet__checkin" href="/checkin">📍 Checka in</a>
             </div>
             @if (showPingForm)
@@ -293,11 +310,38 @@
         await LoadViewportAsync();
     }
 
+    private HashSet<string> foundHere = [];
+    private int unopenedHere;
+
+    /// <summary>Opens or closes the ping form. At a bar with a hot drop the message starts out saying so.</summary>
+    private void TogglePingForm(int dropLevel)
+    {
+        showPingForm = !showPingForm;
+        if (showPingForm && dropLevel > 0 && string.IsNullOrWhiteSpace(form.Message))
+            form.Message = dropLevel == 2 ? "Het dropp här den här veckan! 🔥" : "Varmt dropp här den här veckan ✨";
+    }
+
+    /// <summary>What the user has already found at the selected bar, so the sheet can tick those off.</summary>
+    private async Task LoadFoundAsync(string barId)
+    {
+        foundHere = [];
+        unopenedHere = 0;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var inventory = await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me));
+            foundHere = inventory.Items.Where(i => i.BarId == barId && i.IsOpen).Select(i => i.KindKey).ToHashSet();
+            unopenedHere = inventory.Items.Count(i => i.BarId == barId && !i.IsOpen);
+        }
+        catch (Exception) { /* the sheet works without the ticks */ }
+    }
+
     [JSInvokable]
     public async Task OnBarClicked(string id)
     {
         if (bars.FirstOrDefault(b => b.ExternalId == id) is not { } bar) return;
         selected = bar;
+        await LoadFoundAsync(bar.ExternalId);
         showPingForm = false;
         selectedPing = null;
         formError = null;
@@ -360,7 +404,7 @@
         // Keep the selected bar visible even if it scrolled out of the loaded set.
         var list = bars.ToList();
         if (selected is not null && list.All(b => b.ExternalId != selected.ExternalId)) list.Add(selected);
-        var points = list.Select(b => new { id = b.ExternalId, name = b.Name, lat = b.Position.Latitude, lon = b.Position.Longitude, beer = b.BeerFocused });
+        var points = list.Select(b => new { id = b.ExternalId, name = b.Name, lat = b.Position.Latitude, lon = b.Position.Longitude, beer = b.BeerFocused, drop = BarDrops.LevelFor(b.ExternalId, Clock.GetUtcNow()) });
         await module.InvokeVoidAsync("setBars", MapId, points, selected?.ExternalId);
     }
 

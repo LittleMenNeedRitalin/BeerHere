@@ -10,7 +10,7 @@
 
 <PageTitle>Förråd</PageTitle>
 
-<div class="card__title"><h2>📦 Förråd</h2>@if (view is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @view.Coins mynt</span> }</div>
+<div class="card__title"><h2>📦 Förråd</h2><a class="linkbtn small" href="/trades">🔁 Byten</a>@if (view is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @view.Coins mynt</span> }</div>
 
 @if (error is not null)
 {
@@ -61,7 +61,12 @@ else
                     <span class="wearchip">@WearTiers.Name(i.Wear!.Value)</span>
                     <span class="invitem__float">@Fmt(i.Float!.Value, "0.0000")</span>
                     <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
-                    <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@busy">Sälj · 🪙 @i.Value</button>
+                    @if (i.IsLocked) { <span class="small muted">Med i ett spel</span> }
+                    @if (i.KindKey is "ko" or "duk")
+                    {
+                        <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Använd i biljard")</button>
+                    }
+                    <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@(busy || i.IsLocked)">Sälj · 🪙 @i.Value</button>
                 </div>
             }
         </div>
@@ -106,6 +111,22 @@ else
             var me = await CurrentUser.RequireIdAsync();
             await Run.UseAsync<InventoryService, InventoryEntry>(s => s.OpenAsync(me, id));
             justOpened = id;
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task ToggleEquipAsync(InventoryEntry item)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            if (item.IsEquipped) await Run.UseAsync<InventoryService>(s => s.UnequipAsync(me, item.KindKey));
+            else await Run.UseAsync<InventoryService>(s => s.EquipAsync(me, item.Id));
         }
         catch (DomainException ex) { error = ex.Message; }
         await ReloadAsync();

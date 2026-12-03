@@ -2,6 +2,8 @@
 @attribute [Authorize]
 @implements IDisposable
 @using BeerHere.Application.Friends
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
 @using BeerHere.Application.Notifications
 @using BeerHere.Application.Pool
 @using BeerHere.Domain.Pool
@@ -36,7 +38,14 @@ else
             <div class="cgame cgame--hot">
                 <a class="cgame__who" href="/pool/@g.Id"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
                     <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @Summary(g)</span></span></a>
-                <button class="sm" @onclick="() => AnswerAsync(g.Id, true)" disabled="@(busy || g.Stake > overview.Coins)">Spela</button>
+                @if (g.ItemStake)
+                {
+                    <a class="btn sm" href="/pool/@g.Id">Se</a>
+                }
+                else
+                {
+                    <button class="sm" @onclick="() => AnswerAsync(g.Id, true)" disabled="@(busy || g.Stake > overview.Coins)">Spela</button>
+                }
                 <button class="secondary sm" @onclick="() => AnswerAsync(g.Id, false)" disabled="@busy">Nej</button>
             </div>
         }
@@ -67,6 +76,39 @@ else
             </div>
         }
     }
+
+    <section class="card">
+        <div class="card__title"><h2>🎒 Din utrustning</h2><a class="linkbtn small" href="/inventory">Förråd →</a></div>
+        @if (Cues.Count == 0 && Felts.Count == 0)
+        {
+            <p class="muted small">Du har ingen kö eller duk än. Checka in på barer och öppna det du hittar i förrådet. Fina köer syns för din motståndare.</p>
+        }
+        else
+        {
+            <label class="field-label">Kö</label>
+            <div class="cchips" role="group" aria-label="Kö">
+                <button type="button" class="quickchip @(!Cues.Any(c => c.IsEquipped) ? "on" : "")" @onclick="() => UnequipAsync(BarItems.CueKey)">Vanlig</button>
+                @foreach (var c in Cues)
+                {
+                    var item = c;
+                    <button type="button" class="quickchip gearchip @(item.IsEquipped ? "on" : "")" data-wear="@item.Wear" @onclick="() => EquipAsync(item.Id)" disabled="@item.IsLocked">
+                        <span class="swatch" style="background:linear-gradient(90deg, @item.Cue!.Body 68%, @item.Cue!.Accent 68%)"></span>@item.Name · @WearTiers.Name(item.Wear!.Value)
+                    </button>
+                }
+            </div>
+            <label class="field-label">Bordsduk</label>
+            <div class="cchips" role="group" aria-label="Bordsduk">
+                <button type="button" class="quickchip @(!Felts.Any(c => c.IsEquipped) ? "on" : "")" @onclick="() => UnequipAsync(BarItems.FeltKey)">Vanlig</button>
+                @foreach (var c in Felts)
+                {
+                    var item = c;
+                    <button type="button" class="quickchip gearchip @(item.IsEquipped ? "on" : "")" data-wear="@item.Wear" @onclick="() => EquipAsync(item.Id)" disabled="@item.IsLocked">
+                        <span class="swatch swatch--round" style="background:radial-gradient(circle, @item.Felt!.Centre, @item.Felt!.Edge)"></span>@item.Name · @WearTiers.Name(item.Wear!.Value)
+                    </button>
+                }
+            </div>
+        }
+    </section>
 
     <section class="card cnew">
         <div class="card__title"><h2>Ny match</h2></div>
@@ -140,6 +182,19 @@ else
                 <p class="error small">@why</p>
             }
 
+            @if (stakeCandidates.Count > 0)
+            {
+                <label class="field-label">Föremål som insats <span class="muted">(vännen sätter ett emot, vinnaren tar båda)</span></label>
+                <div class="cchips" role="group" aria-label="Föremål som insats">
+                    <button type="button" class="quickchip @(stakeItem is null ? "on" : "")" @onclick="() => stakeItem = null">Inget</button>
+                    @foreach (var c in stakeCandidates)
+                    {
+                        var item = c;
+                        <button type="button" class="quickchip gearchip @(stakeItem == item.Id ? "on" : "")" data-wear="@item.Wear" @onclick="() => stakeItem = item.Id">@item.Emoji @item.Name · @WearTiers.Name(item.Wear!.Value)</button>
+                    }
+                </div>
+            }
+
             <label class="field-label">Vem bryter?</label>
             <div class="cchips" role="group" aria-label="Vem bryter">
                 <button type="button" class="quickchip @(breaks == BreakChoice.Me ? "on" : "")" @onclick="() => breaks = BreakChoice.Me">Jag</button>
@@ -186,6 +241,11 @@ else
     private PoolVariant variant = PoolVariant.EightBall;
     private BreakChoice breaks = BreakChoice.Random;
     private int stake;
+    private Guid? stakeItem;
+    private InventoryView? inventory;
+    private IReadOnlyList<InventoryEntry> stakeCandidates = [];
+    private IReadOnlyList<InventoryEntry> Cues => inventory?.Items.Where(i => i.IsOpen && i.KindKey == BarItems.CueKey).ToList() ?? [];
+    private IReadOnlyList<InventoryEntry> Felts => inventory?.Items.Where(i => i.IsOpen && i.KindKey == BarItems.FeltKey).ToList() ?? [];
     private bool custom;
     private int customSeconds = 75, customHours = 48;
     private string? error;
@@ -232,6 +292,9 @@ else
             var me = await CurrentUser.RequireIdAsync();
             overview = await Run.UseAsync<PoolService, PoolOverview>(s => s.ListAsync(me));
             friends = await Run.UseAsync<PoolService, IReadOnlyList<(UserSummary, bool, int)>>(s => s.ListFriendsAsync(me));
+            inventory = await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me));
+            stakeCandidates = await Run.UseAsync<InventoryService, IReadOnlyList<InventoryEntry>>(s => s.StakeCandidatesAsync(me));
+            if (stakeItem is { } chosen && stakeCandidates.All(c => c.Id != chosen)) stakeItem = null;
         }
         catch (DomainException ex) { error = ex.Message; }
     }
@@ -264,12 +327,34 @@ else
         {
             var me = await CurrentUser.RequireIdAsync();
             var friend = selectedFriend.Id;
-            var (clock, v, s, b) = (shotClock, variant, stake, breaks);
-            var id = await Run.UseAsync<PoolService, Guid>(svc => svc.ChallengeAsync(me, friend, clock, v, s, b));
+            var (clock, v, s, b, item) = (shotClock, variant, stake, breaks, stakeItem);
+            var id = await Run.UseAsync<PoolService, Guid>(svc => svc.ChallengeAsync(me, friend, clock, v, s, b, item));
             Nav.NavigateTo($"/pool/{id}");
         }
         catch (DomainException ex) { error = ex.Message; }
         busy = false;
+    }
+
+    private async Task EquipAsync(Guid itemId)
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<InventoryService>(s => s.EquipAsync(me, itemId));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+    }
+
+    private async Task UnequipAsync(string kind)
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<InventoryService>(s => s.UnequipAsync(me, kind));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
     }
 
     private async Task AnswerAsync(Guid id, bool accept)

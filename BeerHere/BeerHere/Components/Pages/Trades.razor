@@ -1,0 +1,234 @@
+@page "/trades"
+@attribute [Authorize]
+@using System.Globalization
+@using BeerHere.Application.Friends
+@using BeerHere.Application.Items
+@using BeerHere.Application.Pool
+@using BeerHere.Domain.Items
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Byten</PageTitle>
+
+<div class="card__title"><h2>🔁 Byten</h2><a class="linkbtn small" href="/inventory">← Förråd</a></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+@if (message is not null)
+{
+    <div class="toast toast--ok" role="status">@message</div>
+}
+
+@if (overview is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else
+{
+    @if (overview.Incoming.Count > 0)
+    {
+        <div class="sect"><span>Erbjudanden till dig</span></div>
+        @foreach (var t in overview.Incoming)
+        {
+            <section class="card trade">
+                <p><b>@t.Other.DisplayName</b> @(t.IsGift ? "vill ge dig:" : "vill byta.")</p>
+                @TradeLine("Du får", t.Receive)
+                @if (!t.IsGift) { @TradeLine("Du ger", t.Give) }
+                <div class="actions">
+                    <button class="sm" @onclick="() => AnswerAsync(t.Id, true)" disabled="@busy">@(t.IsGift ? "Ta emot" : "Byt")</button>
+                    <button class="secondary sm" @onclick="() => AnswerAsync(t.Id, false)" disabled="@busy">Nej tack</button>
+                </div>
+            </section>
+        }
+    }
+
+    @if (overview.Outgoing.Count > 0)
+    {
+        <div class="sect"><span>Skickade</span></div>
+        @foreach (var t in overview.Outgoing)
+        {
+            <section class="card trade">
+                <p>Till <b>@t.Other.DisplayName</b> @(t.IsGift ? "(present)" : "")</p>
+                @TradeLine("Du ger", t.Give)
+                @if (!t.IsGift) { @TradeLine("Du vill ha", t.Receive) }
+                <button class="secondary sm" @onclick="() => CancelAsync(t.Id)" disabled="@busy">Dra tillbaka</button>
+            </section>
+        }
+    }
+
+    <section class="card">
+        <div class="card__title"><h2>Nytt erbjudande</h2></div>
+        @if (friends.Count == 0)
+        {
+            <p class="muted">Du behöver en vän att byta med. <a href="/friends">Hitta vänner</a>.</p>
+        }
+        else
+        {
+            <label class="field-label" for="trade-friend">Vem?</label>
+            <select id="trade-friend" @bind="friendId" @bind:after="OnFriendChangedAsync">
+                <option value="">Välj vän…</option>
+                @foreach (var (f, online, _) in friends)
+                {
+                    <option value="@f.Id.Value">@(online ? "🟢 " : "") @f.DisplayName</option>
+                }
+            </select>
+
+            @if (friend is not null)
+            {
+                <label class="field-label">Du ger <span class="muted">(välj upp till @ItemTrade.MaxItemsEachWay)</span></label>
+                @if (mine.Count == 0) { <p class="muted small">Du har inga öppnade föremål som är lediga.</p> }
+                <div class="cchips" role="group" aria-label="Du ger">
+                    @foreach (var i in mine)
+                    {
+                        var item = i;
+                        <button type="button" class="quickchip gearchip @(give.Contains(item.Id) ? "on" : "")" data-wear="@item.Wear" @onclick="() => Toggle(give, item.Id)">@item.Emoji @item.Name · @WearTiers.Name(item.Wear!.Value) @Fmt(item.Float)</button>
+                    }
+                </div>
+
+                <label class="field-label">Du vill ha <span class="muted">(inget val är en present)</span></label>
+                @if (theirs.Count == 0) { <p class="muted small">@friend.DisplayName har inga lediga öppnade föremål.</p> }
+                <div class="cchips" role="group" aria-label="Du vill ha">
+                    @foreach (var i in theirs)
+                    {
+                        var item = i;
+                        <button type="button" class="quickchip gearchip @(want.Contains(item.Id) ? "on" : "")" data-wear="@item.Wear" @onclick="() => Toggle(want, item.Id)">@item.Emoji @item.Name · @WearTiers.Name(item.Wear!.Value) @Fmt(item.Float)</button>
+                    }
+                </div>
+
+                <div class="actions">
+                    <button @onclick="OfferAsync" disabled="@(busy || give.Count == 0)">@(want.Count == 0 ? "Skicka som present" : "Skicka erbjudande")</button>
+                </div>
+                <p class="muted small">Inget flyttas förrän @friend.DisplayName säger ja. Bara öppnade föremål som inte är med i ett spel kan bytas.</p>
+            }
+        }
+    </section>
+
+    @if (overview.Finished.Count > 0)
+    {
+        <div class="sect"><span>Avslutade</span></div>
+        @foreach (var t in overview.Finished)
+        {
+            <div class="cgame">
+                <span class="cgame__who"><span>@(t.Status == TradeStatus.Accepted ? "✅" : "✖️")</span>
+                    <span><b>@t.Other.DisplayName</b><span class="small muted"> · @(t.Status switch { TradeStatus.Accepted => "klart", TradeStatus.Declined => "avböjt", _ => "inte genomfört" })</span></span></span>
+                <span class="muted small">@t.Give.Count ↔ @t.Receive.Count</span>
+            </div>
+        }
+    }
+}
+
+@code {
+    private TradeOverview? overview;
+    private IReadOnlyList<(UserSummary Friend, bool Online, int Coins)> friends = [];
+    private IReadOnlyList<InventoryEntry> mine = [];
+    private IReadOnlyList<InventoryEntry> theirs = [];
+    private readonly HashSet<Guid> give = [];
+    private readonly HashSet<Guid> want = [];
+    private string friendId = "";
+    private UserSummary? friend;
+    private string? error, message;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private static string Fmt(double? value) => value is { } v ? v.ToString("0.0000", CultureInfo.InvariantCulture) : "";
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            overview = await Run.UseAsync<ItemTradeService, TradeOverview>(s => s.ListAsync(me));
+            friends = await Run.UseAsync<PoolService, IReadOnlyList<(UserSummary, bool, int)>>(s => s.ListFriendsAsync(me));
+            mine = await Run.UseAsync<InventoryService, IReadOnlyList<InventoryEntry>>(s => s.StakeCandidatesAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task OnFriendChangedAsync()
+    {
+        give.Clear();
+        want.Clear();
+        friend = friends.Select(x => x.Friend).FirstOrDefault(f => f.Id.Value.ToString() == friendId);
+        theirs = [];
+        if (friend is null) return;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var id = friend.Id;
+            theirs = await Run.UseAsync<ItemTradeService, IReadOnlyList<InventoryEntry>>(s => s.FriendItemsAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private static void Toggle(HashSet<Guid> set, Guid id)
+    {
+        if (!set.Remove(id)) set.Add(id);
+    }
+
+    private RenderFragment TradeLine(string label, IReadOnlyList<TradeItem> items) => __builder =>
+    {
+        <div class="tradeline">
+            <span class="small muted">@label</span>
+            @foreach (var i in items)
+            {
+                <span class="stakechip" data-wear="@i.Wear" title="@WearTiers.Name(i.Wear)">@i.Emoji @i.Name · @WearTiers.Name(i.Wear) @Fmt(i.Float)@(i.Available ? "" : " (borta)")</span>
+            }
+        </div>
+    };
+
+    private async Task OfferAsync()
+    {
+        if (busy || friend is null) return;
+        busy = true;
+        error = message = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var to = friend.Id;
+            var (g, w) = (give.ToList(), want.ToList());
+            await Run.UseAsync<ItemTradeService, Guid>(s => s.OfferAsync(me, to, g, w));
+            message = "Erbjudandet är skickat.";
+            give.Clear();
+            want.Clear();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task AnswerAsync(Guid id, bool accept)
+    {
+        if (busy) return;
+        busy = true;
+        error = message = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            if (accept) { await Run.UseAsync<ItemTradeService>(s => s.AcceptAsync(me, id)); message = "Klart! Titta i förrådet."; }
+            else await Run.UseAsync<ItemTradeService>(s => s.DeclineAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task CancelAsync(Guid id)
+    {
+        busy = true;
+        error = message = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<ItemTradeService>(s => s.CancelAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+}

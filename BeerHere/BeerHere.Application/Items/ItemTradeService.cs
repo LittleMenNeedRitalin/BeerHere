@@ -54,6 +54,16 @@ public sealed class ItemTradeService(
         return trade.Id;
     }
 
+    /// <summary>The items a friend has that could be traded: opened and not in a game. Only friends can look.</summary>
+    public async Task<IReadOnlyList<InventoryEntry>> FriendItemsAsync(UserId me, UserId friend, CancellationToken ct = default)
+    {
+        if (await friendships.FindActiveBetweenAsync(me, friend, ct) is not { Status: FriendshipStatus.Accepted }
+            || await safety.IsBlockedEitherWayAsync(me, friend, ct))
+            throw new DomainException("Du kan bara se dina vänners föremål.");
+        return (await items.ListForUserAsync(friend, ct)).Where(i => i.IsOpen && !i.IsLocked)
+            .OrderBy(i => i.Float).Select(i => InventoryService.Entry(i)).ToList();
+    }
+
     public async Task AcceptAsync(UserId me, Guid tradeId, CancellationToken ct = default)
     {
         var trade = await LoadAsync(me, tradeId, ct);

@@ -2,6 +2,8 @@
 @attribute [Authorize]
 @implements IAsyncDisposable
 @using BeerHere.Application.Chess
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
 @using BeerHere.Application.Notifications
 @using BeerHere.Application.Pool
 @using BeerHere.Domain.Pool
@@ -55,8 +57,24 @@ else
                 <h2>@opp.User.DisplayName utmanar dig 🎱</h2>
                 <p class="muted">@Terms()</p>
                 @if (view.Stake > view.Me.Coins) { <p class="error">Du har bara @view.Me.Coins mynt, så du kan inte tacka ja.</p> }
+                @if (view.TheirStakeItem is { } theirs)
+                {
+                    <p class="small">@opp.User.DisplayName sätter <b>@theirs.Emoji @theirs.Name</b> (@WearTiers.Name(theirs.Wear), @theirs.Float.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)) som insats.</p>
+                    @if (candidates.Count == 0) { <p class="error small">Du har inget öppnat föremål att sätta emot.</p> }
+                    else
+                    {
+                        <p class="small muted">Välj ett föremål att sätta emot. Vinnaren tar båda.</p>
+                        <div class="cchips">
+                            @foreach (var c in candidates)
+                            {
+                                var item = c;
+                                <button type="button" class="quickchip @(stakeItem == item.Id ? "on" : "")" @onclick="() => stakeItem = item.Id">@item.Emoji @item.Name · @(item.Wear is { } w ? WearTiers.Name(w) : "")</button>
+                            }
+                        </div>
+                    }
+                }
                 <div class="actions">
-                    <button @onclick="AcceptAsync" disabled="@(busy || view.Stake > view.Me.Coins)">Spela</button>
+                    <button @onclick="AcceptAsync" disabled="@(busy || view.Stake > view.Me.Coins || (view.WantsStakeItem && stakeItem is null))">Spela</button>
                     <button class="secondary" @onclick="DeclineAsync" disabled="@busy">Nej tack</button>
                 </div>
             }
@@ -71,6 +89,17 @@ else
     }
     else
     {
+        @if (view.MyStakeItem is not null || view.TheirStakeItem is not null)
+        {
+            <div class="pool-stake" aria-label="På spel">
+                <span class="small muted">På spel</span>
+                @foreach (var si in new[] { view.MyStakeItem, view.TheirStakeItem }.OfType<PoolStakeItem>())
+                {
+                    <span class="stakechip" data-wear="@si.Wear" title="@si.Name, @WearTiers.Name(si.Wear)">@si.Emoji @si.Name</span>
+                }
+            </div>
+        }
+
         @PlayerBar(view.Opponent)
 
         <div class="pool-wrap"><canvas id="pool-canvas" class="pool-canvas" aria-label="Biljardbord"></canvas></div>
@@ -170,6 +199,8 @@ else
     private IDisposable? subscription;
     private Timer? ticker;
     private DotNetObjectReference<PoolMatch>? self;
+    private IReadOnlyList<InventoryEntry> candidates = [];
+    private Guid? stakeItem;
 
     protected override async Task OnParametersSetAsync() => await ReloadAsync();
 
@@ -218,6 +249,8 @@ else
         {
             var me = await CurrentUser.RequireIdAsync();
             var fresh = await Run.UseAsync<PoolService, PoolGameView>(s => s.GetAsync(me, GameId));
+            if (fresh.WantsStakeItem && candidates.Count == 0)
+                candidates = await Run.UseAsync<InventoryService, IReadOnlyList<InventoryEntry>>(s => s.StakeCandidatesAsync(me));
             var first = view is null;
             view = fresh;
             error = null;
@@ -247,14 +280,19 @@ else
             interactive = v.Status == PoolStatus.Active && v.MyTurn,
             ballInHand = v.BallInHand.ToString(), variant = v.Variant.ToString(),
             startPlacing = v.Status == PoolStatus.Active && v.MyTurn && v.BallInHand != BallInHand.None && v.BallPotted[0],
+            felt = v.MyFelt is { } f ? new { centre = f.Centre, edge = f.Edge, tier = f.Tier, f = f.Float } : null,
+            cue = v.Me.Cue is { } c ? new { body = c.Body, accent = c.Accent, tier = c.Tier, f = c.Float } : null,
         };
+        // the cue of whoever took the shot is the one that hits the ball
+        var shooter = v.LastShotBy == v.Me.User.Id ? v.Me.Cue : v.Opponent.Cue;
+        var shooterCue = shooter is { } sc ? new { body = sc.Body, accent = sc.Accent, tier = sc.Tier, f = sc.Float } : null;
         try
         {
             if (animate && v.ShotCount > shownShot && shownShot >= 0 && v.LastShot.Length > 0)
             {
                 animating = true;
                 StateHasChanged();
-                await JS.InvokeVoidAsync("beerPool.play", v.LastShot, state);
+                await JS.InvokeVoidAsync("beerPool.play", v.LastShot, state, shooterCue);
                 animating = false;
             }
             else await JS.InvokeVoidAsync("beerPool.setState", state);
@@ -395,7 +433,7 @@ else
         busy = false;
     }
 
-    private Task AcceptAsync() => DoAsync((me, s) => s.AcceptAsync(me, GameId));
+    private Task AcceptAsync() => DoAsync((me, s) => s.AcceptAsync(me, GameId, stakeItem));
     private Task DeclineAsync() => DoAsync((me, s) => s.DeclineAsync(me, GameId));
     private Task CancelAsync() => DoAsync((me, s) => s.CancelAsync(me, GameId));
     private Task ResignAsync() => DoAsync((me, s) => s.ResignAsync(me, GameId));

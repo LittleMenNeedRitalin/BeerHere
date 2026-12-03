@@ -11,6 +11,10 @@
     let balls = { x: [], y: [], potted: [] };
     let interactive = false, inHand = "None", variant = "EightBall";
     let aimAngle = 0, power = 0, placement = null, placing = false, dragging = false;
+    // the cloth and the cue the player has chosen (the server sends them with the state)
+    let feltLook = { centre: "#2f9a62", edge: "#1d7248", tier: 4, f: 0.9 };
+    let cueLook = { body: "#c9955a", accent: "#2b1a10", tier: 4, f: 0.9 };
+    const STRIKE_MS = 320;
     let pulling = false, pullCancel = false, savedPower = 0, host = null, lastSent = -1;
     let anim = null, pending = null, falling = {}, hover = null;
 
@@ -113,8 +117,9 @@
         // the cloth
         const [fx, fy] = toScreen(0, 0), [fx2, fy2] = toScreen(W, H);
         const felt = ctx.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.6);
-        felt.addColorStop(0, "#2f9a62"); felt.addColorStop(1, "#1d7248");
+        felt.addColorStop(0, feltLook.centre); felt.addColorStop(1, feltLook.edge);
         ctx.fillStyle = felt; ctx.fillRect(fx, fy, fx2 - fx, fy2 - fy);
+        drawFeltWear(fx, fy, fx2, fy2);
         // cushions
         ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(fx, fy, fx2 - fx, fy2 - fy);
         // diamonds
@@ -135,6 +140,27 @@
             const [lx, ly] = toScreen(KITCHEN, 0), [, ly2] = toScreen(KITCHEN, H);
             ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1.5 * dpr;
             ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly2); ctx.stroke(); ctx.setLineDash([]);
+        }
+    }
+
+    // a clean cloth shines a little, a worn one has darker patches. The patches are always in the same places for the same cloth.
+    function drawFeltWear(fx, fy, fx2, fy2) {
+        const t = feltLook.tier;
+        if (t <= 1) {
+            const g = ctx.createLinearGradient(fx, fy, fx2, fy2);
+            g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255," + (t === 0 ? 0.13 : 0.07) + ")"); g.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = g; ctx.fillRect(fx, fy, fx2 - fx, fy2 - fy);
+            return;
+        }
+        if (t < 3) return;
+        let seed = Math.floor((feltLook.f || 0.5) * 10000) + 17;
+        const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+        const n = t === 3 ? 7 : 16;
+        for (let i = 0; i < n; i++) {
+            const x = fx + rnd() * (fx2 - fx), y = fy + rnd() * (fy2 - fy), r = (6 + rnd() * 16) * scale * 0.5;
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, "rgba(0,0,0," + (t === 3 ? 0.10 : 0.17) + ")"); g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
         }
     }
 
@@ -180,6 +206,44 @@
         if (host && pct !== lastSent) { lastSent = pct; host.invokeMethodAsync("OnPower", pct).catch(() => { }); }
     }
 
+    // a cue: the colours come from the bar it was found at, the finish from how worn it is
+    function drawCueStick(a, b, c, d, look) {
+        const w = scale * 0.55, tier = look.tier;
+        ctx.save();
+        ctx.lineCap = "round";
+        if (tier === 0) { ctx.shadowColor = "rgba(255,210,90,.95)"; ctx.shadowBlur = 14 * dpr; }
+        else if (tier === 1) { ctx.shadowColor = "rgba(120,230,200,.7)"; ctx.shadowBlur = 8 * dpr; }
+        ctx.strokeStyle = look.accent; ctx.lineWidth = 4.4 * w; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = look.body; ctx.lineWidth = 3.1 * w; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + (c - a) * 0.78, b + (d - b) * 0.78); ctx.stroke();
+        ctx.strokeStyle = look.accent; ctx.lineWidth = 3.6 * w; ctx.beginPath(); ctx.moveTo(a + (c - a) * 0.78, b + (d - b) * 0.78); ctx.lineTo(c, d); ctx.stroke();   // the butt
+        if (tier <= 1) { ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 0.9 * w; ctx.beginPath(); ctx.moveTo(a + (c - a) * 0.05, b + (d - b) * 0.05 - w * 0.6); ctx.lineTo(a + (c - a) * 0.7, b + (d - b) * 0.7 - w * 0.6); ctx.stroke(); }
+        if (tier === 0) { ctx.strokeStyle = "#ffd25a"; ctx.lineWidth = 3.4 * w; ctx.beginPath(); ctx.moveTo(a + (c - a) * 0.3, b + (d - b) * 0.3); ctx.lineTo(a + (c - a) * 0.34, b + (d - b) * 0.34); ctx.stroke(); }
+        if (tier >= 3) {   // scratches
+            let seed = Math.floor((look.f || 0.5) * 10000) + 5;
+            const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+            ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 0.7 * w;
+            for (let i = 0, n = tier === 3 ? 3 : 7; i < n; i++) {
+                const t = 0.1 + rnd() * 0.65, x = a + (c - a) * t, y = b + (d - b) * t;
+                ctx.beginPath(); ctx.moveTo(x - w, y - w * 1.4); ctx.lineTo(x + w, y + w * 1.4); ctx.stroke();
+            }
+        }
+        ctx.strokeStyle = "#8fc6ff"; ctx.lineWidth = 3.4 * w; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + (c - a) * 0.035, b + (d - b) * 0.035); ctx.stroke();   // the tip
+        ctx.restore();
+    }
+
+    // the cue of whoever shot slides forward and hits the ball, then the shot rolls
+    function drawStrike() {
+        if (!anim || !anim.strike) return;
+        const t = (performance.now() - (anim.start - STRIKE_MS)) / STRIKE_MS;
+        if (t < 0 || t >= 1) return;
+        const f0 = anim.frames[0], cx = f0[0] / 10, cy = f0[1] / 10, ang = anim.strike.angle, ux = Math.cos(ang), uy = Math.sin(ang);
+        const pull = t < 0.55 ? R + 3 + 14 * (t / 0.55) : (R + 0.6) + (R + 3 + 14 - R - 0.6) * Math.pow(1 - (t - 0.55) / 0.45, 2);
+        const tip = [cx - ux * pull, cy - uy * pull], butt = [tip[0] - ux * 70, tip[1] - uy * 70];
+        const [a, b] = toScreen(tip[0], tip[1]), [c, d] = toScreen(butt[0], butt[1]);
+        drawCueStick(a, b, c, d, anim.strike.look);
+    }
+
     function drawAim() {
         const pos = cuePos();
         if (!interactive || anim || !pos) return;
@@ -199,10 +263,7 @@
         // the cue, pulled back more the harder the shot
         const { bx0, by0, bx1, by1 } = cueGeometry(cx, cy);
         const [a, b] = toScreen(bx0, by0), [c, d] = toScreen(bx1, by1);
-        ctx.lineCap = "round";
-        ctx.strokeStyle = "#2b1a10"; ctx.lineWidth = 4.2 * scale * 0.55; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
-        ctx.strokeStyle = "#d9b27c"; ctx.lineWidth = 3 * scale * 0.55; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + (c - a) * 0.8, b + (d - b) * 0.8); ctx.stroke();
-        ctx.strokeStyle = "#6fb8ff"; ctx.lineWidth = 3.2 * scale * 0.55; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + (c - a) * 0.04, b + (d - b) * 0.04); ctx.stroke();
+        drawCueStick(a, b, c, d, cueLook);
         // the grip: pull it back with a finger and let go to shoot
         ctx.beginPath(); ctx.arc(c, d, 4.5 * scale, 0, 7);
         ctx.fillStyle = pulling ? (pullCancel ? "rgba(255,90,90,.9)" : "rgba(255,255,255,.95)") : "rgba(255,255,255,.35)"; ctx.fill();
@@ -245,13 +306,15 @@
         }
         drawAim();
         drawPlacement();
+        drawStrike();
     }
 
     // ---- playing back a shot ----
     function frame(now) {
         raf = 0;
         if (anim) {
-            const f = (now - anim.start) / 1000 * FPS, i = Math.min(Math.floor(f), anim.frames.length - 1), j = Math.min(i + 1, anim.frames.length - 1), k = f - i;
+            if (now >= anim.start && !anim.hit) { anim.hit = true; sound(3, 60); }
+            const f = Math.max(0, (now - anim.start) / 1000 * FPS), i = Math.min(Math.floor(f), anim.frames.length - 1), j = Math.min(i + 1, anim.frames.length - 1), k = f - i;
             const a = anim.frames[i], b = anim.frames[j];
             for (let n = 0; n < 16; n++) {
                 if (a[n * 2] < 0) { balls.potted[n] = true; continue; }
@@ -283,6 +346,8 @@
         if (!s) return;
         balls = { x: s.ballX.slice(), y: s.ballY.slice(), potted: s.ballPotted.slice() };
         interactive = !!s.interactive; inHand = s.ballInHand || "None"; variant = s.variant || "EightBall";
+        if (s.felt) feltLook = s.felt;
+        if (s.cue) cueLook = s.cue;
         if (!interactive || inHand === "None") placing = false;
         if (interactive && inHand !== "None" && s.startPlacing) { placing = true; placement = null; }
         if (!interactive) placement = null;
@@ -351,16 +416,19 @@
         },
 
         /** Plays a shot (json from the server), then shows the final state. Resolves when it is over. */
-        play(json, finalState) {
+        play(json, finalState, shooterCue) {
             return new Promise(resolve => {
                 try {
                     const data = JSON.parse(json);
                     if (!data.f || data.f.length < 2) { applyState(finalState); draw(); resolve(); return; }
                     placement = null; placing = false; hover = null;
                     anim_final = finalState;
-                    sound(3, 60);
+                    // which way the cue ball was hit, from how it moved first
+                    const f0 = data.f[0]; let angle = 0;
+                    for (const fr of data.f) { const dx = fr[0] - f0[0], dy = fr[1] - f0[1]; if (Math.hypot(dx, dy) > 5) { angle = Math.atan2(dy, dx); break; } }
                     anim = {
-                        frames: data.f, events: data.e || [], next: 0, start: performance.now(),
+                        frames: data.f, events: data.e || [], next: 0, start: performance.now() + STRIKE_MS, hit: false,
+                        strike: { angle, look: shooterCue || cueLook },
                         done: () => { if (pending) { applyState(pending); pending = null; } resolve(); },
                     };
                     cancelAnimationFrame(raf);
