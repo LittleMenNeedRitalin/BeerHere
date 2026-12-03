@@ -71,6 +71,7 @@ public sealed class StampService(
     ISafetyRepository safety,
     IBarFinder barFinder,
     NotificationService notifications,
+    Items.InventoryService inventory,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -358,6 +359,7 @@ public sealed class StampService(
         var after = await StatsAsync(user, ct);
 
         await AnnounceAsync(user, barName, day, before, after, ct);
+        await inventory.FindAtCheckInAsync(user, barId, barName, ct);   // every check-in finds something, closed
         account.SetAnnouncedRank(Ranking.RankFor(after.RatingAt(now)).Number);   // so the rank announcer does not say it twice
         await unitOfWork.SaveChangesAsync(ct);
         return stamp;

@@ -1,6 +1,7 @@
 using BeerHere.Domain.Badges;
 using BeerHere.Domain.Chat;
 using BeerHere.Domain.Chess;
+using BeerHere.Domain.Items;
 using BeerHere.Domain.Pool;
 using BeerHere.Domain.Users;
 using Microsoft.EntityFrameworkCore;
@@ -136,5 +137,25 @@ internal sealed class PoolGameConfiguration : IEntityTypeConfiguration<PoolGame>
         b.HasIndex(g => g.PlayerOneId);
         b.HasIndex(g => g.PlayerTwoId);
         b.HasIndex(g => g.Status);
+    }
+}
+
+internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<InventoryItem>
+{
+    public void Configure(EntityTypeBuilder<InventoryItem> b)
+    {
+        b.ToTable("InventoryItems");
+        b.HasKey(i => i.Id);
+        b.Property(i => i.Id).ValueGeneratedNever();
+        b.Property(i => i.BarId).HasMaxLength(BarStamp.BarIdMaxLength).IsRequired();
+        b.Property(i => i.BarName).HasMaxLength(BarStamp.BarNameMaxLength).IsRequired();
+        b.Property(i => i.KindKey).HasMaxLength(30).IsRequired();
+        b.Ignore(i => i.DomainEvents);
+        b.Ignore(i => i.IsOpen);
+        b.Ignore(i => i.Wear);
+        b.Ignore(i => i.Value);
+        b.Ignore(i => i.Kind);
+        b.Ignore(i => i.Name);
+        b.HasIndex(i => i.OwnerId);
     }
 }

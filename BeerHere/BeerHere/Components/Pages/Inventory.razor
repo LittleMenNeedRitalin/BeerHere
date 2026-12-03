@@ -1,0 +1,129 @@
+@page "/inventory"
+@attribute [Authorize]
+@using System.Globalization
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Förråd</PageTitle>
+
+<div class="card__title"><h2>📦 Förråd</h2>@if (view is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @view.Coins mynt</span> }</div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (view.Items.Count == 0)
+{
+    <section class="card">
+        <p>Förrådet är tomt. Varje gång du checkar in på en bar hittar du något, och först när du öppnar det ser du hur slitet det är.</p>
+        <a class="btn" href="/checkin">Checka in</a>
+    </section>
+}
+else
+{
+    @if (view.Unopened > 0)
+    {
+        <div class="sect"><span>Oöppnade (@view.Unopened)</span></div>
+        <div class="invgrid">
+            @foreach (var i in view.Items.Where(i => !i.IsOpen))
+            {
+                <button type="button" class="invitem invitem--closed" @onclick="() => OpenAsync(i.Id)" disabled="@busy" aria-label="Öppna föremål från @i.BarName">
+                    <span class="invitem__emoji">📦</span>
+                    <b>@i.BarName</b>
+                    <span class="small">Tryck för att öppna</span>
+                </button>
+            }
+        </div>
+    }
+
+    @if (view.Items.Any(i => i.IsOpen))
+    {
+        <div class="sect">
+            <span>Dina föremål (@view.Items.Count(i => i.IsOpen))</span>
+            <span class="small muted">@BestText()</span>
+        </div>
+        <div class="invgrid">
+            @foreach (var i in view.Items.Where(i => i.IsOpen))
+            {
+                <div class="invitem @(justOpened == i.Id ? "invitem--new" : "")" data-wear="@i.Wear">
+                    <span class="invitem__emoji">@i.Emoji</span>
+                    <b>@i.Name</b>
+                    <span class="small muted">@i.BarName</span>
+                    <span class="wearchip">@WearTiers.Name(i.Wear!.Value)</span>
+                    <span class="invitem__float">@Fmt(i.Float!.Value, "0.0000")</span>
+                    <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
+                    <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@busy">Sälj · 🪙 @i.Value</button>
+                </div>
+            }
+        </div>
+    }
+
+    <p class="muted small">Ju lägre tal, desto renare föremål och desto sällsyntare. Mynt är bara till för skojs skull och går inte att köpa eller ta ut.</p>
+}
+
+@code {
+    private InventoryView? view;
+    private string? error;
+    private bool busy;
+    private Guid? justOpened;
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private static string Fmt(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            view = await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private string BestText()
+    {
+        var best = view!.Items.Where(i => i.IsOpen).MinBy(i => i.Float);
+        return best is null ? "" : $"Renast: {Fmt(best.Float!.Value, "0.0000")}";
+    }
+
+    private async Task OpenAsync(Guid id)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<InventoryService, InventoryEntry>(s => s.OpenAsync(me, id));
+            justOpened = id;
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task SellAsync(Guid id)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<InventoryService, int>(s => s.SellAsync(me, id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+}

@@ -1,0 +1,31 @@
+@using BeerHere.Application.Items
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+@* A short line on the profile: how much is in the inventory and whether something is waiting to be opened. *@
+@if (view is not null)
+{
+    <a class="card invteaser @(view.Unopened > 0 ? "invteaser--new" : "")" href="/inventory">
+        <span class="invteaser__icon">📦</span>
+        <span class="invteaser__text">
+            <b>Förråd</b>
+            <span class="small muted">@(view.Unopened > 0 ? $"{view.Unopened} oöppnade väntar" : $"{view.Items.Count} föremål")</span>
+        </span>
+        <span class="muted">→</span>
+    </a>
+}
+
+@code {
+    private InventoryView? view;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            view = await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me));
+        }
+        catch (Exception) { /* the teaser is optional: the profile works without it */ }
+    }
+}

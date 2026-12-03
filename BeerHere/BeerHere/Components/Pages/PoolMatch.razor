@@ -121,7 +121,7 @@ else
                 </label>
                 <button class="pool-shoot" @onclick="ShootAsync" disabled="@(busy || animating)">Skjut</button>
             </div>
-            <p class="muted small pool-hint">Dra på bordet för att sikta, välj kraft och skjut.</p>
+            <p class="muted small pool-hint">Dra på bordet för att sikta. Ta tag i kön och dra den bakåt för kraft, släpp för att skjuta.</p>
         }
         else if (view.Status == PoolStatus.Active && !view.MyTurn)
         {
@@ -169,6 +169,7 @@ else
     private PoolGameView? waiting;
     private IDisposable? subscription;
     private Timer? ticker;
+    private DotNetObjectReference<PoolMatch>? self;
 
     protected override async Task OnParametersSetAsync() => await ReloadAsync();
 
@@ -186,7 +187,8 @@ else
             initialising = true;
             try
             {
-                await JS.InvokeVoidAsync("beerPool.init", "pool-canvas");
+                self ??= DotNetObjectReference.Create(this);
+                await JS.InvokeVoidAsync("beerPool.init", "pool-canvas", self);
                 tableReady = true;
                 if (waiting is not null) { var v = waiting; waiting = null; await ShowAsync(v, animate: false); }
             }
@@ -336,6 +338,19 @@ else
         try { await JS.InvokeVoidAsync("beerPool.setPower", power / 100.0); } catch (JSException) { }
     }
 
+    /// <summary>Called from the table while the cue is pulled back with a finger, so the slider follows.</summary>
+    [JSInvokable]
+    public Task OnPower(int percent) => InvokeAsync(() => { power = Math.Clamp(percent, 5, 100); StateHasChanged(); });
+
+    /// <summary>Called from the table when the cue is let go: take the shot with the power that was pulled.</summary>
+    [JSInvokable]
+    public Task OnPullShoot(double fraction) => InvokeAsync(async () =>
+    {
+        power = Math.Clamp((int)Math.Round(fraction * 100), 5, 100);
+        await ShootAsync();
+        StateHasChanged();
+    });
+
     private async Task NudgeAsync(double delta)
     {
         try { await JS.InvokeVoidAsync("beerPool.nudge", delta); } catch (JSException) { }
@@ -397,6 +412,7 @@ else
     {
         subscription?.Dispose();
         ticker?.Dispose();
+        self?.Dispose();
         try { await JS.InvokeVoidAsync("beerPool.dispose"); } catch (Exception) { }
     }
 }

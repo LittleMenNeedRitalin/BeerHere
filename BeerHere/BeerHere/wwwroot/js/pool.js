@@ -11,6 +11,7 @@
     let balls = { x: [], y: [], potted: [] };
     let interactive = false, inHand = "None", variant = "EightBall";
     let aimAngle = 0, power = 0, placement = null, placing = false, dragging = false;
+    let pulling = false, pullCancel = false, savedPower = 0, host = null, lastSent = -1;
     let anim = null, pending = null, falling = {}, hover = null;
 
     // ---- sound (the browser's own audio, no files) ----
@@ -162,6 +163,23 @@
         return best;
     }
 
+    // the cue: tip next to the cue ball (pulled back with the power) and the butt behind it
+    function cueGeometry(cx, cy) {
+        const back = R + 3 + power * 30, len = 70, ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
+        const bx0 = cx - ux * back, by0 = cy - uy * back;
+        return { bx0, by0, bx1: bx0 - ux * len, by1: by0 - uy * len };
+    }
+    function nearCue(x, y) {
+        const c = cuePos(); if (!c) return false;
+        const g = cueGeometry(c[0], c[1]);
+        const vx = g.bx1 - g.bx0, vy = g.by1 - g.by0, t = Math.max(0, Math.min(1, ((x - g.bx0) * vx + (y - g.by0) * vy) / (vx * vx + vy * vy)));
+        return Math.hypot(x - (g.bx0 + vx * t), y - (g.by0 + vy * t)) < 9;   // generous, it is a finger
+    }
+    function tellPower() {
+        const pct = Math.round(power * 100);
+        if (host && pct !== lastSent) { lastSent = pct; host.invokeMethodAsync("OnPower", pct).catch(() => { }); }
+    }
+
     function drawAim() {
         const pos = cuePos();
         if (!interactive || anim || !pos) return;
@@ -179,14 +197,21 @@
             ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + nx / len * 22 * scale, by + ny / len * 22 * scale); ctx.stroke();
         }
         // the cue, pulled back more the harder the shot
-        const back = (R + 3 + power * 14), len = 70;
-        const bx0 = cx - Math.cos(aimAngle) * back, by0 = cy - Math.sin(aimAngle) * back;
-        const bx1 = bx0 - Math.cos(aimAngle) * len, by1 = by0 - Math.sin(aimAngle) * len;
+        const { bx0, by0, bx1, by1 } = cueGeometry(cx, cy);
         const [a, b] = toScreen(bx0, by0), [c, d] = toScreen(bx1, by1);
         ctx.lineCap = "round";
         ctx.strokeStyle = "#2b1a10"; ctx.lineWidth = 4.2 * scale * 0.55; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke();
         ctx.strokeStyle = "#d9b27c"; ctx.lineWidth = 3 * scale * 0.55; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + (c - a) * 0.8, b + (d - b) * 0.8); ctx.stroke();
         ctx.strokeStyle = "#6fb8ff"; ctx.lineWidth = 3.2 * scale * 0.55; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(a + (c - a) * 0.04, b + (d - b) * 0.04); ctx.stroke();
+        // the grip: pull it back with a finger and let go to shoot
+        ctx.beginPath(); ctx.arc(c, d, 4.5 * scale, 0, 7);
+        ctx.fillStyle = pulling ? (pullCancel ? "rgba(255,90,90,.9)" : "rgba(255,255,255,.95)") : "rgba(255,255,255,.35)"; ctx.fill();
+        if (pulling) {
+            const label = pullCancel ? "Släpp för att avbryta" : Math.round(power * 100) + "%";
+            const hue = 120 - power * 120;
+            ctx.font = "800 " + Math.round(3.6 * scale) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "bottom";
+            ctx.fillStyle = pullCancel ? "#ff7a7a" : "hsl(" + hue + ",90%,62%)"; ctx.fillText(label, (a + c) / 2, Math.min(b, d) - 3 * scale);
+        }
         ctx.restore();
     }
 
@@ -266,7 +291,8 @@
 
     // ---- the page talks to the table through this ----
     window.beerPool = {
-        init(id) {
+        init(id, dotnet) {
+            host = dotnet || null;
             cv = document.getElementById(id);
             if (!cv) return;
             ctx = cv.getContext("2d");
@@ -281,6 +307,7 @@
                 dragging = true;
                 const [x, y] = point(ev);
                 if (placing) { hover = [Math.min(Math.max(x, R), W - R), Math.min(Math.max(y, R), H - R)]; draw(); return; }
+                if (nearCue(x, y)) { pulling = true; pullCancel = false; savedPower = power; draw(); return; }
                 const c = cuePos(); if (c) aimAngle = Math.atan2(y - c[1], x - c[0]);
                 draw();
             };
@@ -288,15 +315,31 @@
                 if (!interactive || anim || !dragging) return;
                 const [x, y] = point(ev);
                 if (placing) { hover = [Math.min(Math.max(x, R), W - R), Math.min(Math.max(y, R), H - R)]; draw(); return; }
-                const c = cuePos(); if (c) aimAngle = Math.atan2(y - c[1], x - c[0]);
+                const c = cuePos();
+                if (pulling && c) {
+                    const vx = x - c[0], vy = y - c[1], ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
+                    const along = -(vx * ux + vy * uy), lateral = Math.abs(-vx * uy + vy * ux);
+                    pullCancel = lateral > along * 0.8 + 14;   // moved sideways instead of back: let go to cancel
+                    power = Math.max(0, Math.min(1, (along - (R + 3)) / 60));
+                    tellPower(); draw(); return;
+                }
+                if (c) aimAngle = Math.atan2(y - c[1], x - c[0]);
                 draw();
             };
             cv.onpointerup = ev => {
                 dragging = false;
+                if (pulling) {
+                    pulling = false;
+                    const shoot = !pullCancel && power >= 0.06 && interactive && !anim;
+                    if (shoot && host) host.invokeMethodAsync("OnPullShoot", power).catch(() => { });
+                    else { power = savedPower; tellPower(); }
+                    draw(); return;
+                }
                 if (!interactive || anim || !placing || !hover) return;
                 if (spotFree(hover[0], hover[1])) { placement = hover; placing = false; }
                 hover = null; draw();
             };
+            cv.onpointercancel = () => { dragging = false; if (pulling) { pulling = false; power = savedPower; tellPower(); draw(); } };
             cv.style.touchAction = "none";
         },
 
@@ -338,6 +381,7 @@
         isPlacing() { return placing; },
         isBusy() { return !!anim; },
         dispose() {
+            host = null;
             window.removeEventListener("resize", resize);
             cancelAnimationFrame(raf);
             anim = null; cv = null; ctx = null;

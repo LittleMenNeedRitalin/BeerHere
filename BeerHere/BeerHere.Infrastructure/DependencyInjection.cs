@@ -13,6 +13,7 @@ using Microsoft.Extensions.Options;
 using BeerHere.Domain.Badges;
 using BeerHere.Application.Chess;
 using BeerHere.Domain.Chess;
+using BeerHere.Domain.Items;
 using BeerHere.Domain.Pool;
 using BeerHere.Infrastructure.Chess;
 using BeerHere.Domain.Chat;
@@ -84,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<IChessRepository, ChessRepository>();
         services.AddScoped<IPoolRepository, PoolRepository>();
+        services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddSingleton<IGameEvents, InProcessGameEvents>();
         services.AddHostedService<ChessClockService>();
         services.AddHostedService<StampAwardService>();

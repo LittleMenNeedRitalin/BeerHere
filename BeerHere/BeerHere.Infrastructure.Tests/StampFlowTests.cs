@@ -288,4 +288,40 @@ public class StampFlowTests : IAsyncLifetime
         await _app.RunAsync(sp => sp.GetRequiredService<StampService>().AnnounceRankChangesAsync());
         Assert.Single(await _app.InboxAsync(anna), n => n.Title.StartsWith("Ny rank"));                  // not twice
     }
+
+    [Fact]
+    public async Task A_check_in_finds_a_closed_item_that_can_be_opened_and_sold()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await CheckIn(bosse, ping);
+
+        Task<T> Inv<T>(Func<Application.Items.InventoryService, Task<T>> f) => _app.RunAsync(sp => f(sp.GetRequiredService<Application.Items.InventoryService>()));
+        var inventory = await Inv(s => s.GetAsync(bosse));
+
+        var item = Assert.Single(inventory.Items);
+        Assert.False(item.IsOpen);
+        Assert.Null(item.Float);                            // nothing is given away before it is opened
+        Assert.Null(item.Wear);
+        Assert.Equal("Okänt föremål", item.Name);
+        Assert.Equal(1, inventory.Unopened);
+        Assert.Contains(await _app.InboxAsync(bosse), n => n.Link == "/inventory");
+        Assert.Empty((await Inv(s => s.GetAsync(anna))).Items);   // only the one who checked in found something
+
+        await Assert.ThrowsAsync<DomainException>(() => Inv(s => s.SellAsync(bosse, item.Id)));     // not before it is opened
+        await Assert.ThrowsAsync<DomainException>(() => Inv(s => s.OpenAsync(anna, item.Id)));      // and not someone else's
+
+        var opened = await Inv(s => s.OpenAsync(bosse, item.Id));
+        Assert.True(opened.IsOpen);
+        Assert.InRange(opened.Float!.Value, 0, 0.9999);
+        Assert.Equal(Domain.Items.WearTiers.FromFloat(opened.Float!.Value), opened.Wear);
+        Assert.Contains(Domain.Items.BarItems.Kinds, k => opened.Name.EndsWith(k.Name.ToLowerInvariant()));
+
+        var before = (await Inv(s => s.GetAsync(bosse))).Coins;
+        var price = await Inv(s => s.SellAsync(bosse, item.Id));
+        var after = await Inv(s => s.GetAsync(bosse));
+        Assert.Equal(Domain.Items.WearTiers.Value(opened.Wear!.Value), price);
+        Assert.Equal(before + price, after.Coins);
+        Assert.Empty(after.Items);
+    }
 }
