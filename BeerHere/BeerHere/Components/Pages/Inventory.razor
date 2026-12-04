@@ -24,7 +24,7 @@
 else if (view.Items.Count == 0)
 {
     <section class="card">
-        <p>Förrådet är tomt. Varje gång du checkar in på en bar hittar du något, och först när du öppnar det ser du hur slitet det är.</p>
+        <p>Förrådet är tomt. Varje gång du checkar in på en bar hittar du något, och först när du öppnar det ser du vad det är och hur slitet det är.</p>
         <a class="btn" href="/checkin">Checka in</a>
     </section>
 }
@@ -54,19 +54,32 @@ else
         <div class="invgrid">
             @foreach (var i in view.Items.Where(i => i.IsOpen))
             {
-                <div class="invitem @(justOpened == i.Id ? "invitem--new" : "")" data-wear="@i.Wear">
-                    <span class="invitem__emoji">@i.Emoji</span>
-                    <b>@i.Name</b>
-                    <span class="small muted">@i.BarName</span>
-                    <span class="wearchip">@WearTiers.Name(i.Wear!.Value)</span>
-                    <span class="invitem__float">@Fmt(i.Float!.Value, "0.0000")</span>
-                    <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
-                    @if (i.IsLocked) { <span class="small muted">Med i ett spel</span> }
-                    @if (i.KindKey is "ko" or "duk")
+                <div class="invitem @(justOpened == i.Id ? "invitem--new" : "") @(i.IsSkin ? "invitem--skin" : "")" data-wear="@i.Wear" style="@(i.Color is { } c ? $"--grade:{c}" : "")">
+                    @if (i.ImageUrl is { } picture)
                     {
-                        <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Använd i biljard")</button>
+                        <button type="button" class="invimg" @onclick="() => Inspect(i)" aria-label="Inspektera @i.Name">
+                            <img src="@picture" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
+                        </button>
                     }
-                    <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@(busy || i.IsLocked)">Sälj · 🪙 @i.Value</button>
+                    else
+                    {
+                        <button type="button" class="invimg invimg--emoji" @onclick="() => Inspect(i)" aria-label="Inspektera @i.Name"><span class="invitem__emoji">@i.Emoji</span></button>
+                    }
+                    <b>@i.Name</b>
+                    <span class="small muted">@(i.GradeName ?? i.BarName)</span>
+                    <span class="wearchip">@WearTiers.Name(i.Wear!.Value)</span>
+                    <span class="invitem__float">@Fmt(i.Float!.Value, i.IsSkin ? "0.000000" : "0.0000")</span>
+                    <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
+                    @if (i.PatternSeed is { } seed) { <span class="small muted">Mönster #@seed</span> }
+                    @if (i.IsLocked) { <span class="small muted">Med i ett spel</span> }
+                    <div class="invitem__acts">
+                        <button type="button" class="secondary sm" @onclick="() => Inspect(i)">🔍 Inspektera</button>
+                        @if (i.KindKey is "ko" or "duk")
+                        {
+                            <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Använd i biljard")</button>
+                        }
+                        <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@(busy || i.IsLocked)">Sälj · 🪙 @i.Value</button>
+                    </div>
                 </div>
             }
         </div>
@@ -75,15 +88,68 @@ else
     <p class="muted small">Ju lägre tal, desto renare föremål och desto sällsyntare. Mynt är bara till för skojs skull och går inte att köpa eller ta ut.</p>
 }
 
+@if (reel is not null)
+{
+    <div class="reel" role="dialog" aria-modal="true" aria-label="Öppnar föremål">
+        <div class="reel__viewport">
+            <span class="reel__marker" aria-hidden="true"></span>
+            <div class="reel__strip @(reel.Go ? "reel__strip--go" : "")" style="--n:@ReelWinnerIndex">
+                @foreach (var card in reel.Cards)
+                {
+                    <div class="reelcard" style="--c:@card.Color">
+                        @if (card.ImageUrl is { } url) { <img src="@url" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" /> }
+                        else { <span class="reelcard__emoji">@card.Emoji</span> }
+                        <span class="reelcard__name">@card.Name</span>
+                    </div>
+                }
+            </div>
+        </div>
+        @if (reel.Done)
+        {
+            <div class="reel__result" style="--c:@(reel.Result.Color ?? "#b0c3d9")">
+                <h2>@reel.Result.Name</h2>
+                <p class="muted">@(reel.Result.GradeName ?? reel.Result.BarName) · @WearTiers.Name(reel.Result.Wear!.Value) · @Fmt(reel.Result.Float!.Value, reel.Result.IsSkin ? "0.000000" : "0.0000")</p>
+                <div class="actions">
+                    <button type="button" class="secondary" @onclick="() => { Inspect(reel.Result); reel = null; }">🔍 Inspektera</button>
+                    <button type="button" @onclick="() => reel = null">Fortsätt</button>
+                </div>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="secondary sm reel__skip" @onclick="SkipReel">Hoppa över</button>
+        }
+    </div>
+}
+
+@if (inspecting is not null)
+{
+    <ItemInspect Model="inspecting" OnClose="() => inspecting = null" />
+}
+
 @code {
+    private const int ReelLength = 34;
+    private const int ReelWinnerIndex = 26;
+
+    private sealed class ReelState
+    {
+        public required List<ReelCard> Cards { get; init; }
+        public required InventoryEntry Result { get; init; }
+        public bool Go, Done;
+    }
+
     private InventoryView? view;
     private string? error;
     private bool busy;
     private Guid? justOpened;
+    private ReelState? reel;
+    private InspectModel? inspecting;
 
     protected override async Task OnInitializedAsync() => await ReloadAsync();
 
     private static string Fmt(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
+
+    private void Inspect(InventoryEntry entry) => inspecting = InspectModel.From(entry);
 
     private async Task ReloadAsync()
     {
@@ -98,9 +164,10 @@ else
     private string BestText()
     {
         var best = view!.Items.Where(i => i.IsOpen).MinBy(i => i.Float);
-        return best is null ? "" : $"Renast: {Fmt(best.Float!.Value, "0.0000")}";
+        return best is null ? "" : $"Renast: {Fmt(best.Float!.Value, "0.000000")}";
     }
 
+    /// <summary>Opens an item with a spinning reel that slows down on what it is, like opening a case.</summary>
     private async Task OpenAsync(Guid id)
     {
         if (busy) return;
@@ -109,12 +176,33 @@ else
         try
         {
             var me = await CurrentUser.RequireIdAsync();
-            await Run.UseAsync<InventoryService, InventoryEntry>(s => s.OpenAsync(me, id));
+            var result = await Run.UseAsync<InventoryService, InventoryEntry>(s => s.OpenAsync(me, id));
+            var fillers = (await Run.UseAsync<InventoryService, IReadOnlyList<ReelCard>>(s => s.ReelAsync(ReelLength - 1))).ToList();
+            if (fillers.Count == 0)   // no skin list: the reel spins on the bars' own things
+                fillers = Enumerable.Range(0, ReelLength - 1).Select(_ => BarItems.Kinds[Random.Shared.Next(BarItems.Kinds.Count)])
+                    .Select(k => new ReelCard(k.Name, null, "#b0c3d9", k.Emoji)).ToList();
+
+            var winner = new ReelCard(result.Name, result.ImageUrl, result.Color ?? InspectModel.WearColor(result.Wear!.Value), result.Emoji);
+            fillers.Insert(ReelWinnerIndex, winner);
+            reel = new ReelState { Cards = fillers, Result = result };
             justOpened = id;
+            await ReloadAsync();
+            StateHasChanged();
+
+            await Task.Delay(120);                 // let the reel appear at the start before it spins
+            if (reel is not null) { reel.Go = true; StateHasChanged(); }
+            await Task.Delay(4900);
+            if (reel is not null) { reel.Done = true; StateHasChanged(); }
         }
         catch (DomainException ex) { error = ex.Message; }
-        await ReloadAsync();
         busy = false;
+    }
+
+    private void SkipReel()
+    {
+        if (reel is null) return;
+        reel.Go = true;
+        reel.Done = true;
     }
 
     private async Task ToggleEquipAsync(InventoryEntry item)

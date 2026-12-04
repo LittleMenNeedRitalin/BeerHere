@@ -1,0 +1,94 @@
+@using System.Globalization
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@* Looks at an item up close, like in the game: turn it with a finger, tap to flip it over, and read its float, grade, pattern and value. *@
+
+<div class="inspect" role="dialog" aria-modal="true" aria-label="Inspektera @Model.Name" style="--rarity:@Model.Color" @onclick="CloseAsync">
+    <div class="inspect__panel" @onclick:stopPropagation="true">
+        <button type="button" class="inspect__close" @onclick="CloseAsync" aria-label="Stäng">✕</button>
+
+        <div class="inspect__stage" id="inspect-stage" @key="Model.Name">
+            <div class="inspect__card" id="inspect-card">
+                @foreach (var side in new[] { "front", "back" })
+                {
+                    <div class="inspect__face inspect__face--@side">
+                        @if (Model.ImageUrl is { } url)
+                        {
+                            <img src="@url" alt="" draggable="false" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
+                            <span class="inspect__sheen" style="--img:url(@url)"></span>
+                        }
+                        else
+                        {
+                            <span class="inspect__emoji">@Model.Emoji</span>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="inspect__shadow" aria-hidden="true"></div>
+        </div>
+        <p class="inspect__hint">Dra för att vrida · tryck för att flippa</p>
+
+        <div class="inspect__info" data-wear="@Model.Wear">
+            <h2 class="inspect__name">@Model.Name</h2>
+            <div class="inspect__chips">
+                <span class="wearchip">@WearTiers.Name(Model.Wear)</span>
+                @if (Model.GradeName is { } grade) { <span class="gradechip">@grade</span> }
+                <span class="chip">@Model.KindLabel</span>
+            </div>
+
+            <div class="inspect__float">
+                <span class="inspect__label">Float</span>
+                <b class="inspect__floatvalue">@Float()</b>
+            </div>
+            <div class="floatbar floatbar--big" aria-hidden="true"><i style="left:@(Pct())%"></i></div>
+            <div class="floatscale small muted" aria-hidden="true"><span>FN</span><span>MW</span><span>FT</span><span>WW</span><span>BS</span></div>
+
+            <dl class="inspect__facts">
+                @if (Model.PatternSeed is { } seed) { <div><dt>Mönster</dt><dd>#@seed</dd></div> }
+                <div><dt>Värde</dt><dd>🪙 @Model.Value</dd></div>
+                <div><dt>Hittad</dt><dd>@Model.BarName</dd></div>
+                <div><dt>Datum</dt><dd>@Model.FoundAt.ToLocalTime().ToString("d MMM yyyy", new CultureInfo("sv-SE"))</dd></div>
+            </dl>
+            <div class="inspect__acts">
+                <button type="button" class="secondary sm" @onclick="FlipAsync">↻ Flippa</button>
+                <button type="button" class="sm" @onclick="CloseAsync">Klar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public InspectModel Model { get; set; } = null!;
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool started;
+
+    private string Float() => Model.Float.ToString(Model.IsSkin ? "0.000000" : "0.0000", CultureInfo.InvariantCulture);
+
+    /// <summary>Where the marker sits on the bar: the same scale as the tiers (0 to 1).</summary>
+    private string Pct() => (Math.Clamp(Model.Float, 0, 1) * 100).ToString("0.##", CultureInfo.InvariantCulture);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (started) return;
+        started = true;
+        try { await JS.InvokeVoidAsync("beerInspect.init", "inspect-stage", "inspect-card"); }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task FlipAsync()
+    {
+        try { await JS.InvokeVoidAsync("beerInspect.flip"); } catch (JSException) { }
+    }
+
+    private async Task CloseAsync() => await OnClose.InvokeAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("beerInspect.dispose"); } catch (Exception) { }
+    }
+}

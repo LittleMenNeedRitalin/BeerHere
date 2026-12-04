@@ -19,6 +19,10 @@
 {
     <div class="toast toast--err" role="alert">@error</div>
 }
+@if (inspecting is not null)
+{
+    <ItemInspect Model="inspecting" OnClose="() => inspecting = null" />
+}
 @if (message is not null)
 {
     <div class="toast toast--ok" role="status">@message</div>
@@ -133,6 +137,7 @@ else
     private UserSummary? friend;
     private string? error, message;
     private bool busy;
+    private InspectModel? inspecting;
 
     protected override async Task OnInitializedAsync() => await ReloadAsync();
 
@@ -177,7 +182,7 @@ else
             <span class="small muted">@label</span>
             @foreach (var i in items)
             {
-                <span class="stakechip" data-wear="@i.Wear" title="@WearTiers.Name(i.Wear)">@i.Emoji @i.Name · @WearTiers.Name(i.Wear) @Fmt(i.Float)@(i.Available ? "" : " (borta)")</span>
+                <button type="button" class="stakechip" data-wear="@i.Wear" title="Inspektera" disabled="@(i.Model is null)" @onclick="() => inspecting = i.Model">@i.Emoji @i.Name · @WearTiers.Name(i.Wear) @Fmt(i.Float)@(i.Available ? " 🔍" : " (borta)")</button>
             }
         </div>
     };

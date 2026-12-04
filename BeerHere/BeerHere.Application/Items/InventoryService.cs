@@ -13,7 +13,14 @@ namespace BeerHere.Application.Items;
 public sealed record InventoryEntry(
     Guid Id, string Name, string Emoji, string BarId, string BarName, DateTimeOffset FoundAt,
     bool IsOpen, double? Float, Wear? Wear, int? Value,
-    string KindKey = "", bool IsLocked = false, bool IsEquipped = false, CueLook? Cue = null, FeltLook? Felt = null);
+    string KindKey = "", bool IsLocked = false, bool IsEquipped = false, CueLook? Cue = null, FeltLook? Felt = null,
+    string? ImageUrl = null, string? Color = null, int? PatternSeed = null, string? GradeName = null, bool IsSkin = false);
+
+/// <summary>A card in the spinning reel when something is opened.</summary>
+public sealed record ReelCard(string Name, string? ImageUrl, string Color, string Emoji);
+
+/// <summary>The skin a bar has, for the bar sheet: what it is, how rare, and the chance to find it this week.</summary>
+public sealed record BarSkinView(string Name, string ImageUrl, string GradeName, string Color, double ChancePercent);
 
 public sealed record InventoryView(IReadOnlyList<InventoryEntry> Items, int Unopened, int Coins);
 
@@ -26,6 +33,7 @@ public sealed record Loadout(CueLook Cue, FeltLook Felt, string? CueName, string
 public sealed class InventoryService(
     IInventoryRepository items,
     IUserRepository users,
+    ISkinCatalog skins,
     NotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
@@ -47,7 +55,49 @@ public sealed class InventoryService(
         await notifications.NotifyAsync(user, NotificationKind.System, $"Du hittade något på {barName} {found.Kind.Emoji}",
             level > 0 ? $"{BarDrops.Label(level)} här den här veckan. Öppna det i förrådet." : "Öppna det i förrådet för att se hur slitet det är.",
             "/inventory", ct);
+
+        // and perhaps the skin this bar has (a rarer one is found less often, and a hot week helps)
+        var random = Random.Shared;
+        await FindSkinAsync(user, barId, barName, random.NextDouble() * 100, WearTiers.Roll(random, BarDrops.TriesFor(level)), random.Next(1000), ct);
         return item;
+    }
+
+    /// <summary>
+    /// Finds the bar's skin if the chance roll (0 to 100) is under the chance for that skin. The float roll (0 to 1, lower is cleaner)
+    /// is spread over the skin's own float range. Rolls are passed in so that it can be tested.
+    /// </summary>
+    public async Task<InventoryItem?> FindSkinAsync(UserId user, string barId, string barName, double chanceRoll, double floatRoll, int patternSeed, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        if (BarSkins.For(await skins.ListAsync(ct), barId) is not { } skin) return null;
+        var level = BarDrops.LevelFor(barId, now);
+        if (chanceRoll >= SkinGrades.FindChance(skin.Grade, level)) return null;
+
+        var value = skin.MinFloat + Math.Clamp(floatRoll, 0, 1) * (skin.MaxFloat - skin.MinFloat);
+        var item = InventoryItem.FindSkin(user, barId, barName, skin.ToData(), value, patternSeed, now);
+        await items.AddAsync(item, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        await notifications.NotifyAsync(user, NotificationKind.System, $"Du hittade ett skin på {barName} 🎁",
+            $"{SkinGrades.Name(skin.Grade)}. Öppna det i förrådet.", "/inventory", ct);
+        return item;
+    }
+
+    /// <summary>The skin the bar has and the chance to find it right now. Null if there is no catalog.</summary>
+    public async Task<BarSkinView?> BarSkinAsync(string barId, CancellationToken ct = default)
+    {
+        if (BarSkins.For(await skins.ListAsync(ct), barId) is not { } skin) return null;
+        var level = BarDrops.LevelFor(barId, clock.GetUtcNow());
+        return new BarSkinView(skin.Name, SkinInfo.PictureUrl(skin.Id), SkinGrades.Name(skin.Grade), skin.Color, Math.Round(SkinGrades.FindChance(skin.Grade, level), 1));
+    }
+
+    /// <summary>Random cards to fill the reel that spins when something is opened. Empty if there is no catalog.</summary>
+    public async Task<IReadOnlyList<ReelCard>> ReelAsync(int count, CancellationToken ct = default)
+    {
+        var all = await skins.ListAsync(ct);
+        if (all.Count == 0) return [];
+        return Enumerable.Range(0, count).Select(_ => all[Random.Shared.Next(all.Count)])
+            .Select(k => new ReelCard(k.Name, SkinInfo.PictureUrl(k.Id), k.Color, "🔫")).ToList();
     }
 
     public async Task<InventoryView> GetAsync(UserId user, CancellationToken ct = default)
@@ -155,5 +205,7 @@ public sealed class InventoryService(
         i.IsOpen ? i.Float : null, i.IsOpen ? i.Wear : null, i.IsOpen ? i.Value : null,
         i.IsOpen ? i.KindKey : "", i.IsLocked, owner is not null && (owner.CueItemId == i.Id || owner.FeltItemId == i.Id),
         i.IsOpen && i.KindKey == BarItems.CueKey ? ItemLooks.Cue(i.BarId, i.Float) : null,
-        i.IsOpen && i.KindKey == BarItems.FeltKey ? ItemLooks.Felt(i.BarId, i.Float) : null);
+        i.IsOpen && i.KindKey == BarItems.FeltKey ? ItemLooks.Felt(i.BarId, i.Float) : null,
+        i.IsOpen && i.IsSkin ? SkinInfo.PictureUrl(i.SkinId!) : null, i.IsOpen && i.IsSkin ? i.SkinColor : null,
+        i.IsOpen && i.IsSkin ? i.PatternSeed : null, i.IsOpen && i.IsSkin ? SkinGrades.Name(i.SkinGradeValue) : null, i.IsSkin);
 }

@@ -120,6 +120,7 @@ app.MapPost("/logout", async ([FromServices] SignInManager<ApplicationUser> sign
 });
 
 app.MapAccountEndpoints();
+app.MapSkinEndpoints();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()

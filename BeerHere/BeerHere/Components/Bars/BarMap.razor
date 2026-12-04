@@ -102,6 +102,16 @@
                     var found = foundHere.Contains(item.Kind.Key);
                     <span class="baritem @(found ? "baritem--found" : "")" title="@item.Name">@item.Kind.Emoji @item.Name@(found ? " ✓" : "")@(BarItems.IsCosmetic(item.Kind.Key) ? " · biljard" : "")</span>
                 }
+                @if (barSkin is { } sk)
+                {
+                    <div class="barskin" style="--c:@sk.Color">
+                        <img src="@sk.ImageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
+                        <div>
+                            <b>@sk.Name</b>
+                            <span class="small muted">@sk.GradeName · @sk.ChancePercent.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) % chans att hitta det här</span>
+                        </div>
+                    </div>
+                }
                 <p class="muted small">Checka in här för att hitta ett av dem. Hur slitet det är avgör hur sällsynt det är.@(unopenedHere > 0 ? "" : "")</p>
                 @if (unopenedHere > 0) { <a class="small" href="/inventory">📦 @unopenedHere oöppnade från den här baren väntar</a> }
             </div>
@@ -311,6 +321,7 @@
     }
 
     private HashSet<string> foundHere = [];
+    private BarSkinView? barSkin;
     private int unopenedHere;
 
     /// <summary>Opens or closes the ping form. At a bar with a hot drop the message starts out saying so.</summary>
@@ -326,9 +337,11 @@
     {
         foundHere = [];
         unopenedHere = 0;
+        barSkin = null;
         try
         {
             var me = await CurrentUser.RequireIdAsync();
+            barSkin = await Run.UseAsync<InventoryService, BarSkinView?>(s => s.BarSkinAsync(barId));
             var inventory = await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me));
             foundHere = inventory.Items.Where(i => i.BarId == barId && i.IsOpen).Select(i => i.KindKey).ToHashSet();
             unopenedHere = inventory.Items.Count(i => i.BarId == barId && !i.IsOpen);

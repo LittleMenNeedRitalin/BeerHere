@@ -23,6 +23,11 @@
     <div class="toast toast--err" role="alert">@error</div>
 }
 
+@if (inspecting is not null)
+{
+    <ItemInspect Model="inspecting" OnClose="() => inspecting = null" />
+}
+
 @if (view is null)
 {
     <p><a href="/pool">← Biljard</a></p>
@@ -95,7 +100,7 @@ else
                 <span class="small muted">På spel</span>
                 @foreach (var si in new[] { view.MyStakeItem, view.TheirStakeItem }.OfType<PoolStakeItem>())
                 {
-                    <span class="stakechip" data-wear="@si.Wear" title="@si.Name, @WearTiers.Name(si.Wear)">@si.Emoji @si.Name</span>
+                    <button type="button" class="stakechip" data-wear="@si.Wear" title="Inspektera @si.Name" @onclick="() => inspecting = si.Model">@si.Emoji @si.Name 🔍</button>
                 }
             </div>
         }
@@ -201,6 +206,7 @@ else
     private DotNetObjectReference<PoolMatch>? self;
     private IReadOnlyList<InventoryEntry> candidates = [];
     private Guid? stakeItem;
+    private InspectModel? inspecting;
 
     protected override async Task OnParametersSetAsync() => await ReloadAsync();
 

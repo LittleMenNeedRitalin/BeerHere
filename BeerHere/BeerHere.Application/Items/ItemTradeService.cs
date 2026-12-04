@@ -10,7 +10,7 @@ using BeerHere.Domain.Users;
 namespace BeerHere.Application.Items;
 
 /// <summary>An item in a trade. Null details mean it is no longer there (sold, or traded away elsewhere).</summary>
-public sealed record TradeItem(Guid Id, string Name, string Emoji, string BarName, Wear Wear, double Float, int Value, bool Available);
+public sealed record TradeItem(Guid Id, string Name, string Emoji, string BarName, Wear Wear, double Float, int Value, bool Available, InspectModel? Model = null);
 
 public sealed record TradeView(
     Guid Id, UserSummary Other, bool Incoming, TradeStatus Status, DateTimeOffset CreatedAt, bool IsGift,
@@ -157,7 +157,7 @@ public sealed class ItemTradeService(
             var item = await items.GetAsync(id, ct);
             result.Add(item is null
                 ? new TradeItem(id, "Föremålet finns inte längre", "❔", "", Wear.BattleScarred, 1, 0, false)
-                : new TradeItem(id, item.Name, item.Kind.Emoji, item.BarName, item.Wear, item.Float, item.Value, true));
+                : new TradeItem(id, item.Name, item.Kind.Emoji, item.BarName, item.Wear, item.Float, item.Value, true, InspectModel.From(item)));
         }
         return result;
     }

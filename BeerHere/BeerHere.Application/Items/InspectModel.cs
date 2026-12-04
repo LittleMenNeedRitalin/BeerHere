@@ -1,0 +1,27 @@
+using BeerHere.Domain.Items;
+
+namespace BeerHere.Application.Items;
+
+/// <summary>Everything the inspect view shows about one item: the picture, the float, the grade, the pattern, the value and where it was found.</summary>
+public sealed record InspectModel(
+    string Name, string Emoji, string? ImageUrl, string Color, string? GradeName, Wear Wear, double Float, int Value,
+    int? PatternSeed, string BarName, DateTimeOffset FoundAt, bool IsSkin, string KindLabel)
+{
+    /// <summary>The colour of a wear tier, for items that have no colour of their own.</summary>
+    public static string WearColor(Wear wear) => wear switch
+    {
+        Wear.FactoryNew => "#ffcd46", Wear.MinimalWear => "#46c8aa", Wear.FieldTested => "#5a96f0", Wear.WellWorn => "#f08c3c", _ => "#968e84",
+    };
+
+    public static InspectModel From(InventoryItem i) => new(
+        i.Name, i.Kind.Emoji, i.IsSkin ? SkinInfo.PictureUrl(i.SkinId!) : null,
+        i.IsSkin ? i.SkinColor ?? WearColor(i.Wear) : WearColor(i.Wear), i.IsSkin ? SkinGrades.Name(i.SkinGradeValue) : null,
+        i.Wear, i.Float, i.Value, i.PatternSeed, i.BarName, i.FoundAt, i.IsSkin,
+        i.IsSkin ? "Skin" : i.KindKey switch { BarItems.CueKey => "Biljardkö", BarItems.FeltKey => "Bordsduk", _ => i.Kind.Name });
+
+    /// <summary>From an item the owner has opened (the entry carries nothing for closed items).</summary>
+    public static InspectModel? From(InventoryEntry e) => e is { IsOpen: true, Float: { } f, Wear: { } w, Value: { } v }
+        ? new InspectModel(e.Name, e.Emoji, e.ImageUrl, e.Color ?? WearColor(w), e.GradeName, w, f, v, e.PatternSeed, e.BarName, e.FoundAt, e.IsSkin,
+            e.IsSkin ? "Skin" : e.KindKey switch { BarItems.CueKey => "Biljardkö", BarItems.FeltKey => "Bordsduk", _ => "Föremål" })
+        : null;
+}

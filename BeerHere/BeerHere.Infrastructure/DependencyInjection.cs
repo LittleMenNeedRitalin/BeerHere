@@ -14,6 +14,8 @@ using BeerHere.Domain.Badges;
 using BeerHere.Application.Chess;
 using BeerHere.Domain.Chess;
 using BeerHere.Domain.Items;
+using BeerHere.Application.Items;
+using BeerHere.Infrastructure.Items;
 using BeerHere.Domain.Pool;
 using BeerHere.Infrastructure.Chess;
 using BeerHere.Domain.Chat;
@@ -61,6 +63,17 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.UserAgent.ParseAdd(sp.GetRequiredService<IOptions<OsmOptions>>().Value.UserAgent);
         });
 
+        // Weapon skins from an open list. Switch off with Skins:Enabled=false (then only the bars' own things are found).
+        services.Configure<SkinOptions>(configuration.GetSection(SkinOptions.SectionName));
+        services.PostConfigure<SkinOptions>(o => o.CacheDirectory ??= Path.Combine(SqliteDirectory(connectionString), "skins"));
+        services.AddHttpClient(nameof(CsSkinCatalog));
+        if (configuration.GetValue("Skins:Enabled", true))
+        {
+            services.AddSingleton<ISkinCatalog, CsSkinCatalog>();
+            services.AddHostedService<SkinCatalogWarmup>();
+        }
+        else services.AddSingleton<ISkinCatalog, NoSkinCatalog>();
+
         services.AddSingleton<BarTileCache>();
         services.AddScoped<IBarFinder, CachedBarFinder>();
         services.AddHostedService<BarSeedService>();
@@ -96,6 +109,14 @@ public static class DependencyInjection
         services.AddHostedService<SuperAdminSeeder>();
         services.AddScoped<IAccountService, AccountService>();
         return services;
+    }
+
+    private static string SqliteDirectory(string connectionString)
+    {
+        var dataSource = new SqliteConnectionStringBuilder(connectionString).DataSource;
+        return string.IsNullOrWhiteSpace(dataSource) || dataSource.StartsWith(':') || dataSource.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+            ? AppContext.BaseDirectory
+            : Path.GetDirectoryName(Path.GetFullPath(dataSource)) ?? AppContext.BaseDirectory;
     }
 
     /// <summary>SQLite creates the file but not its folder, e.g. /home/data on the hosting server.</summary>

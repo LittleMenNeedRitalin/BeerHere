@@ -61,6 +61,57 @@ public static class WearTiers
     }
 }
 
+/// <summary>How rare a weapon skin is, from the common Consumer Grade up to the knives and gloves.</summary>
+public enum SkinGrade { Consumer, Industrial, MilSpec, Restricted, Classified, Covert, RareSpecial, Contraband }
+
+public static class SkinGrades
+{
+    public static string Name(SkinGrade grade) => grade switch
+    {
+        SkinGrade.Consumer => "Consumer Grade",
+        SkinGrade.Industrial => "Industrial Grade",
+        SkinGrade.MilSpec => "Mil-Spec",
+        SkinGrade.Restricted => "Restricted",
+        SkinGrade.Classified => "Classified",
+        SkinGrade.Covert => "Covert",
+        SkinGrade.RareSpecial => "Rare Special ★",
+        _ => "Contraband",
+    };
+
+    /// <summary>How much of all bars have a skin of this grade, in per cent. The rarer the grade, the fewer the bars.</summary>
+    public static double BarShare(SkinGrade grade) => grade switch
+    {
+        SkinGrade.Consumer => 36, SkinGrade.Industrial => 24, SkinGrade.MilSpec => 18, SkinGrade.Restricted => 11,
+        SkinGrade.Classified => 6, SkinGrade.Covert => 3, SkinGrade.RareSpecial => 1.9, _ => 0.1,
+    };
+
+    /// <summary>The chance, in per cent, to find the bar's skin at a check-in on a normal week. A hot drop raises it.</summary>
+    public static double FindChance(SkinGrade grade) => grade switch
+    {
+        SkinGrade.Consumer => 55, SkinGrade.Industrial => 45, SkinGrade.MilSpec => 35, SkinGrade.Restricted => 25,
+        SkinGrade.Classified => 15, SkinGrade.Covert => 9, SkinGrade.RareSpecial => 5, _ => 2,
+    };
+
+    /// <summary>How the drop level of the bar multiplies the chance (1, warm 1.6, hot 2.5), never above 95 %.</summary>
+    public static double FindChance(SkinGrade grade, int dropLevel) =>
+        Math.Min(95, FindChance(grade) * dropLevel switch { 2 => 2.5, 1 => 1.6, _ => 1.0 });
+
+    /// <summary>What the skin is worth in coins: the grade sets the base and a cleaner float multiplies it.</summary>
+    public static int Value(SkinGrade grade, Wear wear)
+    {
+        var baseValue = grade switch
+        {
+            SkinGrade.Consumer => 4, SkinGrade.Industrial => 8, SkinGrade.MilSpec => 16, SkinGrade.Restricted => 40,
+            SkinGrade.Classified => 110, SkinGrade.Covert => 280, SkinGrade.RareSpecial => 1200, _ => 4000,
+        };
+        var factor = wear switch { Wear.FactoryNew => 3.0, Wear.MinimalWear => 1.8, Wear.FieldTested => 1.0, Wear.WellWorn => 0.7, _ => 0.5 };
+        return Math.Max(1, (int)Math.Round(baseValue * factor));
+    }
+}
+
+/// <summary>What the inventory needs to remember about a skin, so it can be shown even if the catalog is not there.</summary>
+public sealed record SkinData(string Id, string Name, string ImageUrl, SkinGrade Grade, string Color, string Category);
+
 /// <summary>A kind of thing a bar can have lying around, like a beer mat or a cue chalk.</summary>
 public sealed record ItemKind(string Key, string Emoji, string Name);
 
@@ -133,6 +184,17 @@ public sealed class InventoryItem : AggregateRoot<Guid>
         FoundAt = now;
     }
 
+    /// <summary>For a weapon skin: which one, how it is called, its picture and rarity, and the pattern number. Empty for the bars' own things.</summary>
+    public string? SkinId { get; private set; }
+    public string? SkinName { get; private set; }
+    public string? SkinImage { get; private set; }
+    public string? SkinColor { get; private set; }
+    public string? SkinCategory { get; private set; }
+    public SkinGrade SkinGradeValue { get; private set; }
+    public int? PatternSeed { get; private set; }
+
+    public bool IsSkin => SkinId is not null;
+
     public UserId OwnerId { get; private set; }
     public string BarId { get; private set; } = "";
     public string BarName { get; private set; } = "";
@@ -147,14 +209,28 @@ public sealed class InventoryItem : AggregateRoot<Guid>
     public bool IsLocked => LockedInGameId is not null;
     public bool IsOpen => OpenedAt is not null;
     public Wear Wear => WearTiers.FromFloat(Float);
-    public int Value => WearTiers.Value(Wear);
-    public ItemKind Kind => BarItems.Find(KindKey) ?? new ItemKind(KindKey, "📦", KindKey);
-    public string Name => new BarItem(BarId, BarName, Kind).Name;
+    public int Value => IsSkin ? SkinGrades.Value(SkinGradeValue, Wear) : WearTiers.Value(Wear);
+    public ItemKind Kind => IsSkin ? new ItemKind("skin", SkinEmoji(SkinCategory), "Skin") : BarItems.Find(KindKey) ?? new ItemKind(KindKey, "📦", KindKey);
+
+    private static string SkinEmoji(string? category) => category switch { "Knives" => "🔪", "Gloves" => "🧤", "Pistols" => "🔫", "SMGs" => "🔫", "Rifles" => "🔫", "Heavy" => "💥", _ => "🔫" };
+    public string Name => IsSkin ? SkinName! : new BarItem(BarId, BarName, Kind).Name;
 
     public static InventoryItem Find(UserId owner, BarItem item, double value, DateTimeOffset now)
     {
         if (value is < 0 or >= 1 || double.IsNaN(value)) throw new DomainException("Ogiltigt slitage.");
         return new InventoryItem(owner, item.BarId, item.BarName, item.Kind.Key, value, now);
+    }
+
+    /// <summary>A weapon skin found at a bar. The float is the real float of the skin, within its own range.</summary>
+    public static InventoryItem FindSkin(UserId owner, string barId, string barName, SkinData skin, double value, int patternSeed, DateTimeOffset now)
+    {
+        if (value is < 0 or > 1 || double.IsNaN(value)) throw new DomainException("Ogiltigt slitage.");
+        var item = new InventoryItem(owner, barId, barName, "skin", Math.Round(value, 6), now)
+        {
+            SkinId = skin.Id, SkinName = skin.Name, SkinImage = skin.ImageUrl, SkinColor = skin.Color, SkinCategory = skin.Category,
+            SkinGradeValue = skin.Grade, PatternSeed = Math.Clamp(patternSeed, 0, 999),
+        };
+        return item;
     }
 
     public void Open(DateTimeOffset now) => OpenedAt ??= now;

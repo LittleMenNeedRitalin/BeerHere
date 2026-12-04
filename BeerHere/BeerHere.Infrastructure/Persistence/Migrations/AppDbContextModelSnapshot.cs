@@ -259,6 +259,32 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("PatternSeed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SkinCategory")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SkinColor")
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SkinGradeValue")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SkinId")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SkinImage")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SkinName")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId");

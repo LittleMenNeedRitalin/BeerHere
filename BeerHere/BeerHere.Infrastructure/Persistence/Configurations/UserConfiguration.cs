@@ -150,6 +150,12 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
         b.Property(i => i.BarId).HasMaxLength(BarStamp.BarIdMaxLength).IsRequired();
         b.Property(i => i.BarName).HasMaxLength(BarStamp.BarNameMaxLength).IsRequired();
         b.Property(i => i.KindKey).HasMaxLength(30).IsRequired();
+        b.Property(i => i.SkinId).HasMaxLength(80);
+        b.Property(i => i.SkinName).HasMaxLength(160);
+        b.Property(i => i.SkinImage).HasMaxLength(500);
+        b.Property(i => i.SkinColor).HasMaxLength(12);
+        b.Property(i => i.SkinCategory).HasMaxLength(40);
+        b.Ignore(i => i.IsSkin);
         b.Ignore(i => i.DomainEvents);
         b.Ignore(i => i.IsOpen);
         b.Ignore(i => i.IsLocked);

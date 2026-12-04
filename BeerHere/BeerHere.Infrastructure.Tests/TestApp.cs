@@ -59,12 +59,13 @@ public sealed class TestApp : IAsyncDisposable
     public ManualTimeProvider Clock { get; } = new(Start);
     public FakePushSender Push { get; } = new();
 
-    public static async Task<TestApp> CreateAsync()
+    public static async Task<TestApp> CreateAsync(Action<IServiceCollection>? configure = null)
     {
         var app = new TestApp();
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Default"] = $"Data Source={app._dbPath};Pooling=False",
+            ["Skins:Enabled"] = "false",   // tests never go to the network for skins
         }).Build();
 
         var services = new ServiceCollection();
@@ -75,6 +76,7 @@ public sealed class TestApp : IAsyncDisposable
         services.AddInfrastructure(config);
         services.AddSingleton<TimeProvider>(app.Clock);   // replaces the system clock
         services.AddSingleton<IPushSender>(app.Push);     // no real push messages
+        configure?.Invoke(services);
         app._root = services.BuildServiceProvider();
 
         using var scope = app._root.CreateScope();

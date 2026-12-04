@@ -17,7 +17,7 @@ public enum BreakChoice { Me, Friend, Random }
 public sealed record PoolPlayer(UserSummary User, bool IsMe, bool Online, PoolGroup Group, IReadOnlyList<int> BallsLeft, int Coins, CueLook? Cue = null);
 
 /// <summary>An item put up as a stake, as both players see it.</summary>
-public sealed record PoolStakeItem(string Name, string Emoji, string BarName, Wear Wear, double Float, int Value, bool Mine);
+public sealed record PoolStakeItem(string Name, string Emoji, string BarName, Wear Wear, double Float, int Value, bool Mine, InspectModel? Model = null);
 
 /// <summary>One game as one of the two players sees it.</summary>
 public sealed record PoolGameView(
@@ -337,7 +337,7 @@ public sealed class PoolService(
 
         var loadouts = await inventory.LoadoutsAsync([game.PlayerOneId, game.PlayerTwoId], ct);
         async Task<PoolStakeItem?> Stake(Guid? id, bool mine) => id is { } i && await items.GetAsync(i, ct) is { IsOpen: true } item
-            ? new PoolStakeItem(item.Name, item.Kind.Emoji, item.BarName, item.Wear, item.Float, item.Value, mine) : null;
+            ? new PoolStakeItem(item.Name, item.Kind.Emoji, item.BarName, item.Wear, item.Float, item.Value, mine, InspectModel.From(item)) : null;
         var myItem = await Stake(game.ItemOf(viewer), true);
         var theirItem = await Stake(game.ItemOf(game.OpponentOf(viewer)), false);
         var balls = game.CurrentBalls;
