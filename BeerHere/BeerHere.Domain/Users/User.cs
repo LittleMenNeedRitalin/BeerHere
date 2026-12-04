@@ -57,6 +57,18 @@ public sealed class User : AggregateRoot<UserId>
     public void EquipCue(Guid? itemId) => CueItemId = itemId;
     public void EquipFelt(Guid? itemId) => FeltItemId = itemId;
 
+    /// <summary>Up to three items the user shows off on their profile (ids separated by commas).</summary>
+    public const int MaxShowcase = 3;
+    public string Showcase { get; private set; } = "";
+    public IReadOnlyList<Guid> ShowcaseIds => Showcase.Length == 0 ? [] : Showcase.Split(',').Select(Guid.Parse).ToList();
+
+    public void SetShowcase(IEnumerable<Guid> ids)
+    {
+        var list = ids.Distinct().ToList();
+        if (list.Count > MaxShowcase) throw new DomainException($"Vitrinen rymmer högst {MaxShowcase} föremål.");
+        Showcase = string.Join(',', list);
+    }
+
     public void GiveCoins(int coins)
     {
         if (coins < 0) throw new DomainException("Ogiltigt belopp.");

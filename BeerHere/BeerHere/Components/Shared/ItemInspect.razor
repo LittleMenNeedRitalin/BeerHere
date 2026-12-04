@@ -37,6 +37,8 @@
                 <span class="wearchip">@WearTiers.Name(Model.Wear)</span>
                 @if (Model.GradeName is { } grade) { <span class="gradechip">@grade</span> }
                 <span class="chip">@Model.KindLabel</span>
+                @if (Model.PatternLabel is { } pattern) { <span class="gradechip gradechip--gem">@pattern</span> }
+                @if (Model.StatTrak is { } wins) { <span class="stattrak" title="Partier vunna med den här kön">StatTrak™ @wins</span> }
             </div>
 
             <div class="inspect__float">

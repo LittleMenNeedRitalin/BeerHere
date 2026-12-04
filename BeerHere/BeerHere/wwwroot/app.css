@@ -2347,3 +2347,18 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .giftskin.on { background: color-mix(in srgb, var(--c) 18%, var(--bg-sunken)); border-color: var(--c); }
 .giftskin img { width: 3.4rem; height: 2.6rem; object-fit: contain; flex: none; }
 .giftskin span { display: flex; flex-direction: column; line-height: 1.2; }
+
+/* ---- Blue gems, StatTrak and the showcase ---- */
+.gradechip--gem { --rarity: #5ab8ff; background: linear-gradient(90deg, rgb(90 184 255 / .22), rgb(160 120 255 / .22)); border-color: rgb(120 190 255 / .8); color: #9fd6ff; text-shadow: 0 0 10px rgb(90 184 255 / .7); }
+.stattrak { font-size: .68rem; font-weight: 800; padding: .1rem .55rem; border-radius: 99px; color: #ff9a3c; background: rgb(255 154 60 / .14); border: 1px solid rgb(255 154 60 / .6); font-variant-numeric: tabular-nums; }
+.showcase__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .5rem; }
+.showcase__item { --c: #b0c3d9; display: flex; flex-direction: column; align-items: center; gap: .2rem; padding: .5rem .4rem; text-align: center; border-radius: 1rem; color: inherit; box-shadow: none;
+    background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--c) 22%, transparent), var(--bg-sunken) 75%); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.showcase__item:hover { transform: translateY(-2px); }
+.showcase__item img { width: 100%; height: 4.4rem; object-fit: contain; filter: drop-shadow(0 4px 6px rgb(0 0 0 / .5)); }
+.showcase__emoji { font-size: 2.6rem; line-height: 4.4rem; }
+.showcase__name { font-size: .72rem; font-weight: 700; line-height: 1.15; }
+.showcase__float { font-size: .78rem; font-variant-numeric: tabular-nums; }
+.flt { width: auto; min-height: 0; padding: 0; text-align: left; }
+.pick { cursor: pointer; font: inherit; }
+.pick--on { outline: 3px solid rgb(var(--brand-rgb)); outline-offset: -3px; background: rgb(var(--brand-rgb) / .12); }

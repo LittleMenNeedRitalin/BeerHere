@@ -263,7 +263,15 @@ public sealed class PoolService(
     {
         if (game.Stake > 0 && game.StakesTaken && game.WinnerId is { } winner && await users.GetAsync(winner, ct) is { } account)
             account.GiveCoins(game.Stake * 2);
+        await CountStatTrakAsync(game, ct);
         game.MarkSettled();
+    }
+
+    /// <summary>The cue the winner played with counts one more win, like the counter on a StatTrak.</summary>
+    private async Task CountStatTrakAsync(PoolGame game, CancellationToken ct)
+    {
+        if (game.WinnerId is not { } winner || await users.GetAsync(winner, ct) is not { CueItemId: { } cueId }) return;
+        if (await items.GetAsync(cueId, ct) is { } cue && cue.OwnerId == winner) cue.CountWin();
     }
 
     /// <summary>A finished game gives both stake items to the winner. A game that never started gives them back (unlocked).</summary>

@@ -22,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<Items.InventoryService>();
         services.AddScoped<Items.ItemTradeService>();
         services.AddScoped<Items.AdminGiftService>();
+        services.AddScoped<Items.ShowcaseService>();
+        services.AddScoped<Items.TradeUpService>();
 
         // Register every IDomainEventHandler<T> in this assembly.
         foreach (var type in typeof(DependencyInjection).Assembly.GetTypes().Where(t => t is { IsClass: true, IsAbstract: false }))

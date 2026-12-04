@@ -1,0 +1,59 @@
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+@* Up to three items a person shows off. Tap one to look at it up close. *@
+@if (view is not null && (view.Items.Count > 0 || view.Mine))
+{
+    <section class="card showcase">
+        <div class="card__title"><h2>📌 Vitrin</h2>@if (view.Mine) { <a class="linkbtn small" href="/inventory">Välj i förrådet →</a> }</div>
+        @if (view.Items.Count == 0)
+        {
+            <p class="muted small">Fäst dina bästa föremål här så att vännerna kan se dem. Du gör det i förrådet.</p>
+        }
+        <div class="showcase__row">
+            @foreach (var item in view.Items)
+            {
+                var model = item;
+                <button type="button" class="showcase__item" style="--c:@model.Color" @onclick="() => inspecting = model" aria-label="Inspektera @model.Name">
+                    @if (model.ImageUrl is { } url) { <img src="@url" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /> }
+                    else { <span class="showcase__emoji">@model.Emoji</span> }
+                    <span class="showcase__name">@model.Name</span>
+                    <span class="wearchip" data-wear="@model.Wear">@WearTiers.Name(model.Wear)</span>
+                    <b class="showcase__float">@model.Float.ToString(model.IsSkin ? "0.000000" : "0.0000", System.Globalization.CultureInfo.InvariantCulture)</b>
+                    @if (model.PatternLabel is { } gem) { <span class="gradechip gradechip--gem">@gem</span> }
+                </button>
+            }
+        </div>
+    </section>
+}
+
+@if (inspecting is not null)
+{
+    <ItemInspect Model="inspecting" OnClose="() => inspecting = null" />
+}
+
+@code {
+    [Parameter, EditorRequired] public UserId Owner { get; set; }
+
+    private ShowcaseView? view;
+    private InspectModel? inspecting;
+    private UserId? loadedFor;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedFor == Owner && view is not null) return;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var owner = Owner;
+            view = await Run.UseAsync<ShowcaseService, ShowcaseView>(s => s.GetAsync(me, owner));
+            loadedFor = owner;
+        }
+        catch (DomainException) { view = null; }
+    }
+}

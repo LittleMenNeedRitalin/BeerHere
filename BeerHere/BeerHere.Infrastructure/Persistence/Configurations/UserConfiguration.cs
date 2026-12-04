@@ -27,6 +27,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Ignore(u => u.AvatarVersion);
         b.Property(u => u.IsSuperAdmin).HasDefaultValue(false);
         b.Property(u => u.Coins).HasDefaultValue(User.StartingCoins);
+        b.Property(u => u.Showcase).HasMaxLength(200).HasDefaultValue("");
+        b.Ignore(u => u.ShowcaseIds);
     }
 }
 
@@ -156,6 +158,7 @@ internal sealed class InventoryItemConfiguration : IEntityTypeConfiguration<Inve
         b.Property(i => i.SkinColor).HasMaxLength(12);
         b.Property(i => i.SkinCategory).HasMaxLength(40);
         b.Ignore(i => i.IsSkin);
+        b.Ignore(i => i.PatternTier);
         b.Ignore(i => i.DomainEvents);
         b.Ignore(i => i.IsOpen);
         b.Ignore(i => i.IsLocked);

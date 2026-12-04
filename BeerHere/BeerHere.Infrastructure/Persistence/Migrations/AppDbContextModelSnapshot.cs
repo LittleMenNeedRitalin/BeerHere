@@ -285,6 +285,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("StatTrakWins")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
                     b.HasIndex("OwnerId");
@@ -858,6 +861,13 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("RandomRadiusKm")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Showcase")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
 
                     b.Property<string>("Status")
                         .IsRequired()

@@ -10,7 +10,7 @@
 
 <PageTitle>Förråd</PageTitle>
 
-<div class="card__title"><h2>📦 Förråd</h2><a class="linkbtn small" href="/trades">🔁 Byten</a>@if (view is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @view.Coins mynt</span> }</div>
+<div class="card__title"><h2>📦 Förråd</h2><a class="linkbtn small" href="/trades">🔁 Byten</a><a class="linkbtn small" href="/tradeup">♻️ Trade-up</a>@if (view is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @view.Coins mynt</span> }</div>
 
 @if (error is not null)
 {
@@ -68,12 +68,15 @@ else
                     <b>@i.Name</b>
                     <span class="small muted">@(i.GradeName ?? i.BarName)</span>
                     <span class="wearchip">@WearTiers.Name(i.Wear!.Value)</span>
+                    @if (i.PatternLabel is { } gem) { <span class="gradechip gradechip--gem">@gem</span> }
+                    @if (i.StatTrak is { } wins) { <span class="stattrak" title="Partier vunna med den här kön">StatTrak™ @wins</span> }
                     <span class="invitem__float">@Fmt(i.Float!.Value, i.IsSkin ? "0.000000" : "0.0000")</span>
                     <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
                     @if (i.PatternSeed is { } seed) { <span class="small muted">Mönster #@seed</span> }
                     @if (i.IsLocked) { <span class="small muted">Med i ett spel</span> }
                     <div class="invitem__acts">
                         <button type="button" class="secondary sm" @onclick="() => Inspect(i)">🔍 Inspektera</button>
+                        <button type="button" class="@(i.IsPinned ? "" : "secondary") sm" @onclick="() => TogglePinAsync(i)" disabled="@busy" title="Visa i vitrinen på din profil">📌 @(i.IsPinned ? "I vitrinen" : "Fäst")</button>
                         @if (i.KindKey is "ko" or "duk")
                         {
                             <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Använd i biljard")</button>
@@ -83,6 +86,25 @@ else
                 </div>
             }
         </div>
+    }
+
+    @if (floatList.Count > 0)
+    {
+        <div class="sect"><span>🏅 Renaste föremålen bland vänner</span><span class="small muted">lägst float</span></div>
+        <ol class="board">
+            @foreach (var (r, i) in floatList.Select((r, i) => (r, i)))
+            {
+                <li class="board__row @(r.IsMe ? "board__row--me" : "")" style="--rank-rgb: 150 142 132">
+                    <span class="board__pos">@(i + 1)</span>
+                    <span class="avatar-wrap"><Avatar Name="@r.Person.DisplayName" Small="true" Id="@r.Person.Id" Version="@r.Person.AvatarVersion" /></span>
+                    <span class="board__who">
+                        <b>@(r.IsMe ? "Du" : r.Person.DisplayName)</b>
+                        <button type="button" class="linkbtn small flt" @onclick="() => inspecting = r.Best">@r.Best.Emoji @r.Best.Name</button>
+                    </span>
+                    <b class="board__elo" style="font-size:.95rem">@Fmt(r.Best.Float, r.Best.IsSkin ? "0.000000" : "0.0000")</b>
+                </li>
+            }
+        </ol>
     }
 
     <p class="muted small">Ju lägre tal, desto renare föremål och desto sällsyntare. Mynt är bara till för skojs skull och går inte att köpa eller ta ut.</p>
@@ -144,6 +166,7 @@ else
     private Guid? justOpened;
     private ReelState? reel;
     private InspectModel? inspecting;
+    private IReadOnlyList<FloatRow> floatList = [];
 
     protected override async Task OnInitializedAsync() => await ReloadAsync();
 
@@ -157,6 +180,7 @@ else
         {
             var me = await CurrentUser.RequireIdAsync();
             view = await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me));
+            floatList = await Run.UseAsync<ShowcaseService, IReadOnlyList<FloatRow>>(s => s.FloatListAsync(me));
         }
         catch (DomainException ex) { error = ex.Message; }
     }
@@ -215,6 +239,22 @@ else
             var me = await CurrentUser.RequireIdAsync();
             if (item.IsEquipped) await Run.UseAsync<InventoryService>(s => s.UnequipAsync(me, item.KindKey));
             else await Run.UseAsync<InventoryService>(s => s.EquipAsync(me, item.Id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await ReloadAsync();
+        busy = false;
+    }
+
+    private async Task TogglePinAsync(InventoryEntry item)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            if (item.IsPinned) await Run.UseAsync<ShowcaseService>(s => s.UnpinAsync(me, item.Id));
+            else await Run.UseAsync<ShowcaseService>(s => s.PinAsync(me, item.Id));
         }
         catch (DomainException ex) { error = ex.Message; }
         await ReloadAsync();

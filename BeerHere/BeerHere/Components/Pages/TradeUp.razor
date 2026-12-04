@@ -1,0 +1,118 @@
+@page "/tradeup"
+@attribute [Authorize]
+@using System.Globalization
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject NavigationManager Nav
+
+<PageTitle>Trade-up</PageTitle>
+
+<div class="card__title"><h2>♻️ Trade-up</h2><a class="linkbtn small" href="/inventory">← Förråd</a></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (options is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else
+{
+    <section class="card">
+        <p class="small">Skicka in skins av samma nivå och få ett nytt skin av nästa nivå. Floaten på det nya följer floaten på dem du skickar in, så rena skins ger ett rent skin. Det nya kommer stängt, så du öppnar det med rullen.</p>
+        <div class="cchips" role="group" aria-label="Nivå">
+            @foreach (var o in options)
+            {
+                var option = o;
+                <button type="button" class="quickchip @(grade == option.Grade ? "on" : "")" disabled="@(option.Have == 0)" @onclick="() => Pick(option)">
+                    @option.GradeName <span class="muted">@option.Have/@option.Need</span>
+                </button>
+            }
+        </div>
+    </section>
+
+    @if (current is not null)
+    {
+        <div class="sect">
+            <span>Välj @current.Need skins av @current.GradeName</span>
+            <span class="small muted">@selected.Count av @current.Need · ger @current.ResultName</span>
+        </div>
+        <div class="invgrid">
+            @foreach (var c in candidates)
+            {
+                var item = c;
+                var on = selected.Contains(item.Id);
+                <button type="button" class="invitem invitem--skin pick @(on ? "pick--on" : "")" data-wear="@item.Wear" style="--grade:@item.Color" @onclick="() => Toggle(item.Id)" aria-pressed="@on">
+                    <span class="invimg"><img src="@item.ImageUrl" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" /></span>
+                    <b>@item.Name</b>
+                    <span class="wearchip">@WearTiers.Name(item.Wear!.Value)</span>
+                    <span class="invitem__float">@item.Float!.Value.ToString("0.000000", CultureInfo.InvariantCulture)</span>
+                    @if (item.IsPinned) { <span class="small muted">📌 i vitrinen</span> }
+                </button>
+            }
+        </div>
+        <div class="actions">
+            <button @onclick="ContractAsync" disabled="@(busy || selected.Count != current.Need)">Skicka in kontraktet</button>
+            @if (selected.Count > 0) { <button type="button" class="secondary" @onclick="() => selected.Clear()">Rensa</button> }
+        </div>
+        <p class="muted small">Skinsen du skickar in försvinner. Du får tillbaka ett.</p>
+    }
+}
+
+@code {
+    private IReadOnlyList<TradeUpOption>? options;
+    private IReadOnlyList<InventoryEntry> all = [];
+    private SkinGrade? grade;
+    private readonly HashSet<Guid> selected = [];
+    private string? error;
+    private bool busy;
+
+    private TradeUpOption? current => options?.FirstOrDefault(o => o.Grade == grade);
+    private IEnumerable<InventoryEntry> candidates => all.Where(a => a.GradeName == current?.GradeName);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            options = await Run.UseAsync<TradeUpService, IReadOnlyList<TradeUpOption>>(s => s.OptionsAsync(me));
+            all = await Run.UseAsync<TradeUpService, IReadOnlyList<InventoryEntry>>(s => s.CandidatesAsync(me));
+            grade ??= options.Where(o => o.Have > 0).OrderByDescending(o => o.Have >= o.Need).ThenBy(o => o.Grade).Select(o => (SkinGrade?)o.Grade).FirstOrDefault();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private void Pick(TradeUpOption option)
+    {
+        grade = option.Grade;
+        selected.Clear();
+    }
+
+    private void Toggle(Guid id)
+    {
+        if (current is null) return;
+        if (!selected.Remove(id) && selected.Count < current.Need) selected.Add(id);
+    }
+
+    private async Task ContractAsync()
+    {
+        if (busy || current is null) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var ids = selected.ToList();
+            await Run.UseAsync<TradeUpService, Guid>(s => s.ContractAsync(me, ids));
+            Nav.NavigateTo("/inventory");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+}

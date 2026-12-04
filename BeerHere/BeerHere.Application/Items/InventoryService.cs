@@ -14,7 +14,8 @@ public sealed record InventoryEntry(
     Guid Id, string Name, string Emoji, string BarId, string BarName, DateTimeOffset FoundAt,
     bool IsOpen, double? Float, Wear? Wear, int? Value,
     string KindKey = "", bool IsLocked = false, bool IsEquipped = false, CueLook? Cue = null, FeltLook? Felt = null,
-    string? ImageUrl = null, string? Color = null, int? PatternSeed = null, string? GradeName = null, bool IsSkin = false);
+    string? ImageUrl = null, string? Color = null, int? PatternSeed = null, string? GradeName = null, bool IsSkin = false,
+    string? PatternLabel = null, int? StatTrak = null, bool IsPinned = false);
 
 /// <summary>A card in the spinning reel when something is opened.</summary>
 public sealed record ReelCard(string Name, string? ImageUrl, string Color, string Emoji);
@@ -189,6 +190,7 @@ public sealed class InventoryService(
 
     internal static void ClearEquipped(User account, Guid itemId)
     {
+        if (account.ShowcaseIds.Contains(itemId)) account.SetShowcase(account.ShowcaseIds.Where(id => id != itemId));
         if (account.CueItemId == itemId) account.EquipCue(null);
         if (account.FeltItemId == itemId) account.EquipFelt(null);
     }
@@ -207,5 +209,7 @@ public sealed class InventoryService(
         i.IsOpen && i.KindKey == BarItems.CueKey ? ItemLooks.Cue(i.BarId, i.Float) : null,
         i.IsOpen && i.KindKey == BarItems.FeltKey ? ItemLooks.Felt(i.BarId, i.Float) : null,
         i.IsOpen && i.IsSkin ? SkinInfo.PictureUrl(i.SkinId!) : null, i.IsOpen && i.IsSkin ? i.SkinColor : null,
-        i.IsOpen && i.IsSkin ? i.PatternSeed : null, i.IsOpen && i.IsSkin ? SkinGrades.Name(i.SkinGradeValue) : null, i.IsSkin);
+        i.IsOpen && i.IsSkin ? i.PatternSeed : null, i.IsOpen && i.IsSkin ? SkinGrades.Name(i.SkinGradeValue) : null, i.IsSkin,
+        i.IsOpen ? PatternTiers.Label(i.PatternTier) : null, i.IsOpen && i.KindKey == BarItems.CueKey ? i.StatTrakWins ?? 0 : null,
+        owner is not null && owner.ShowcaseIds.Contains(i.Id));
 }

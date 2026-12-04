@@ -112,6 +112,34 @@ public static class SkinGrades
 /// <summary>What the inventory needs to remember about a skin, so it can be shown even if the catalog is not there.</summary>
 public sealed record SkinData(string Id, string Name, string ImageUrl, SkinGrade Grade, string Color, string Category);
 
+/// <summary>Some patterns are worth far more than others. On a Case Hardened the blue ones are the famous "blue gems".</summary>
+public enum PatternTier { None, BlueGem }
+
+public static class PatternTiers
+{
+    // The well-known blue patterns. This is a hand-made list, good enough for the fun of it.
+    private static readonly int[] AkBlueGems = [661, 670, 955, 151, 168, 387];
+    private static readonly int[] KnifeBlueGems = [387, 442, 269, 853, 463, 888, 321, 151];
+
+    public static PatternTier For(string? skinName, int? seed)
+    {
+        if (skinName is null || seed is not { } s || !skinName.EndsWith("| Case Hardened", StringComparison.Ordinal)) return PatternTier.None;
+        if (skinName.StartsWith('★')) return KnifeBlueGems.Contains(s) ? PatternTier.BlueGem : PatternTier.None;
+        return skinName.StartsWith("AK-47", StringComparison.Ordinal) && AkBlueGems.Contains(s) ? PatternTier.BlueGem : PatternTier.None;
+    }
+
+    public static string? Label(PatternTier tier) => tier == PatternTier.BlueGem ? "Blue Gem 💎" : null;
+
+    /// <summary>A blue gem is worth eight times as much as the same skin with a plain pattern.</summary>
+    public static int ValueFactor(PatternTier tier) => tier == PatternTier.BlueGem ? 8 : 1;
+
+    /// <summary>The nicest pattern numbers of a skin, if it has any (for hints in the gift page).</summary>
+    public static IReadOnlyList<int> BlueGemsOf(string skinName) =>
+        skinName.EndsWith("| Case Hardened", StringComparison.Ordinal)
+            ? skinName.StartsWith('★') ? KnifeBlueGems : skinName.StartsWith("AK-47", StringComparison.Ordinal) ? AkBlueGems : []
+            : [];
+}
+
 /// <summary>A kind of thing a bar can have lying around, like a beer mat or a cue chalk.</summary>
 public sealed record ItemKind(string Key, string Emoji, string Name);
 
@@ -209,7 +237,12 @@ public sealed class InventoryItem : AggregateRoot<Guid>
     public bool IsLocked => LockedInGameId is not null;
     public bool IsOpen => OpenedAt is not null;
     public Wear Wear => WearTiers.FromFloat(Float);
-    public int Value => IsSkin ? SkinGrades.Value(SkinGradeValue, Wear) : WearTiers.Value(Wear);
+    public PatternTier PatternTier => IsSkin ? PatternTiers.For(SkinName, PatternSeed) : PatternTier.None;
+
+    /// <summary>How many games the cue has won, like the counter on a StatTrak. Only cues count; everything else has none.</summary>
+    public int? StatTrakWins { get; private set; }
+
+    public int Value => IsSkin ? SkinGrades.Value(SkinGradeValue, Wear) * PatternTiers.ValueFactor(PatternTier) : WearTiers.Value(Wear);
     public ItemKind Kind => IsSkin ? new ItemKind("skin", SkinEmoji(SkinCategory), "Skin") : BarItems.Find(KindKey) ?? new ItemKind(KindKey, "📦", KindKey);
 
     private static string SkinEmoji(string? category) => category switch { "Knives" => "🔪", "Gloves" => "🧤", "Pistols" => "🔫", "SMGs" => "🔫", "Rifles" => "🔫", "Heavy" => "💥", _ => "🔫" };
@@ -234,6 +267,12 @@ public sealed class InventoryItem : AggregateRoot<Guid>
     }
 
     public void Open(DateTimeOffset now) => OpenedAt ??= now;
+
+    /// <summary>One more game won with this cue. Does nothing for other things.</summary>
+    public void CountWin()
+    {
+        if (KindKey == BarItems.CueKey) StatTrakWins = (StatTrakWins ?? 0) + 1;
+    }
 
     public void LockFor(Guid gameId)
     {
