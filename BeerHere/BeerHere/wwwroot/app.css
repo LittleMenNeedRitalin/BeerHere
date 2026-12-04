@@ -2326,3 +2326,6 @@ svg.cpiece--b .e { fill: #e9e6dc; stroke: none; }
 .barskin div { display: flex; flex-direction: column; line-height: 1.2; }
 button.stakechip { cursor: pointer; color: inherit; box-shadow: none; }
 button.stakechip:disabled { cursor: default; opacity: .6; }
+.invimg { display: block; height: 6.2rem; overflow: hidden; }
+.invimg img { display: block; width: 100%; height: 100%; max-width: none; max-height: none; object-fit: contain; }
+.invimg--emoji { display: grid; place-items: center; }
