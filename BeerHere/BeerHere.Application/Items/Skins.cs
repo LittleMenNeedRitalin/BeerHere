@@ -33,11 +33,11 @@ public sealed class NoSkinCatalog : ISkinCatalog
     public Task<SkinPicture?> GetPictureAsync(string id, CancellationToken ct = default) => Task.FromResult<SkinPicture?>(null);
 }
 
-/// <summary>Which skin a bar has. It is the same for the same bar every time, and the rarer grades are on fewer bars.</summary>
+/// <summary>Which skin a bar has. It is the same for the same bar every time. Red (Covert) and gold (knives and gloves) are on about a third of the bars.</summary>
 public static class BarSkins
 {
     /// <summary>
-    /// The famous knives. Almost half of the bars that have a ★ item have one of these, so the ones everybody knows
+    /// The famous knives. More than a third of the bars that have a ★ knife have one of these, so the ones everybody knows
     /// (like the Karambit | Case Hardened) can actually be found, instead of being lost among hundreds of others.
     /// </summary>
     public static readonly IReadOnlyList<string> Iconic =
@@ -46,8 +46,11 @@ public static class BarSkins
         "★ M9 Bayonet | Doppler", "★ Butterfly Knife | Fade", "★ Butterfly Knife | Case Hardened",
     ];
 
-    /// <summary>Of the bars with a ★ item, this share (per cent) get one of the famous knives.</summary>
-    public const int IconicShare = 45;
+    /// <summary>Of the bars with a ★ knife, this share (per cent) get one of the famous knives.</summary>
+    public const int IconicShare = 35;
+
+    /// <summary>Of the bars with a ★ item, this share (per cent) have gloves and the rest have a knife.</summary>
+    public const int GloveShare = 25;
 
     public static SkinInfo? For(IReadOnlyList<SkinInfo> catalog, string barId)
     {
@@ -72,10 +75,17 @@ public static class BarSkins
             candidates = catalog.Where(s => (int)s.Grade == --g).OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
         if (candidates.Count == 0) candidates = catalog.OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
 
-        if (picked == SkinGrade.RareSpecial && Hash(barId + "|iconic") % 100 < IconicShare)
+        if (picked == SkinGrade.RareSpecial)
         {
-            var famous = candidates.Where(c => Iconic.Contains(c.Name)).ToList();
-            if (famous.Count > 0) candidates = famous;
+            // gold: first gloves or a knife, and then, among the knives, perhaps one of the famous ones
+            var wantGloves = Hash(barId + "|gloves") % 100 < GloveShare;
+            var ofKind = candidates.Where(c => (c.Category == "Gloves") == wantGloves).ToList();
+            if (ofKind.Count > 0) candidates = ofKind;
+            if (!wantGloves && Hash(barId + "|iconic") % 100 < IconicShare)
+            {
+                var famous = candidates.Where(c => Iconic.Contains(c.Name)).ToList();
+                if (famous.Count > 0) candidates = famous;
+            }
         }
         return candidates[(int)(Hash(barId + "|pick") % (uint)candidates.Count)];
     }

@@ -191,15 +191,15 @@ public class BarSkinTests
     }
 
     [Fact]
-    public void The_rarer_the_grade_the_fewer_bars_have_it_and_a_few_bars_have_the_knives()
+    public void About_a_third_of_the_bars_have_a_red_or_gold_skin_and_the_rest_have_the_commoner_ones()
     {
         var counts = Enumerable.Range(0, 20_000).Select(i => BarSkins.For(Catalog, $"osm:node/{i}")!.Grade).GroupBy(g => g).ToDictionary(g => g.Key, g => g.Count() / 20_000.0 * 100);
 
-        Assert.InRange(counts[SkinGrade.Consumer], 32, 40);          // 36 %
-        Assert.InRange(counts[SkinGrade.Restricted], 9, 13);         // 11 %
-        Assert.InRange(counts[SkinGrade.RareSpecial], 1.3, 2.6);     // 1.9 %
+        Assert.InRange(counts[SkinGrade.RareSpecial], 17.5, 22);     // gold: knives and gloves, about 20 %
+        Assert.InRange(counts[SkinGrade.Covert], 14, 18);            // red, about 16 %
+        Assert.InRange(counts[SkinGrade.Consumer], 16, 20);          // the plainest, about 18 %
+        Assert.InRange(counts[SkinGrade.RareSpecial] + counts[SkinGrade.Covert], 32, 40);   // a third or more are red or gold
         Assert.True(counts.GetValueOrDefault(SkinGrade.Contraband) < 0.5);
-        Assert.True(counts[SkinGrade.Consumer] > counts[SkinGrade.Industrial] && counts[SkinGrade.Industrial] > counts[SkinGrade.MilSpec]);
     }
 
     [Fact]
@@ -212,10 +212,22 @@ public class BarSkinTests
         var picked = Enumerable.Range(0, 30_000).Select(i => BarSkins.For(catalog, $"osm:node/{i}")!).ToList();
         var starBars = picked.Where(p => p.Grade == SkinGrade.RareSpecial).ToList();
 
-        Assert.InRange(picked.Count(p => p.Id == "karambit-ch"), 25, 400);                              // it exists, so it can be found
-        Assert.InRange(starBars.Count(p => p.Id == "karambit-ch") / (double)starBars.Count, 0.35, 0.55);  // and it is the famous knife of this catalog
-        Assert.InRange(starBars.Count / 30_000.0 * 100, 1.4, 2.6);                                      // the share of ★ bars is the same as before
+        Assert.True(picked.Count(p => p.Id == "karambit-ch") > 500);                                      // it exists, so it can be found
+        Assert.InRange(starBars.Count(p => p.Id == "karambit-ch") / (double)starBars.Count, 0.20, 0.33);  // about a quarter of the gold bars (a third of the knife bars) have the famous knife
+        Assert.InRange(starBars.Count / 30_000.0 * 100, 17.5, 22);                                      // and the share of gold bars is about 20 %
         Assert.Equal(BarSkins.For(catalog, "osm:node/77"), BarSkins.For(catalog, "osm:node/77"));
+    }
+
+    [Fact]
+    public void A_quarter_of_the_other_gold_items_are_gloves_and_the_rest_are_knives()
+    {
+        var knives = Enumerable.Range(0, 120).Select(i => Skin($"knife-{i}", SkinGrade.RareSpecial) with { Category = "Knives" });
+        var gloves = Enumerable.Range(0, 30).Select(i => Skin($"glove-{i}", SkinGrade.RareSpecial) with { Category = "Gloves" });
+        var catalog = Catalog.Where(s => s.Grade != SkinGrade.RareSpecial).Concat(knives).Concat(gloves).ToList();
+
+        var gold = Enumerable.Range(0, 40_000).Select(i => BarSkins.For(catalog, $"osm:node/{i}")!).Where(s => s.Grade == SkinGrade.RareSpecial).ToList();
+        Assert.InRange(gold.Count(s => s.Category == "Gloves") / (double)gold.Count, 0.20, 0.30);
+        Assert.InRange(gold.Count(s => s.Category == "Knives") / (double)gold.Count, 0.70, 0.80);
     }
 
     [Fact]
@@ -230,8 +242,8 @@ public class BarSkinTests
     {
         Assert.True(SkinGrades.FindChance(SkinGrade.Consumer) > SkinGrades.FindChance(SkinGrade.Covert));
         Assert.True(SkinGrades.FindChance(SkinGrade.Covert) > SkinGrades.FindChance(SkinGrade.RareSpecial));
-        Assert.Equal(5, SkinGrades.FindChance(SkinGrade.RareSpecial));
-        Assert.Equal(12.5, SkinGrades.FindChance(SkinGrade.RareSpecial, 2));
+        Assert.Equal(14, SkinGrades.FindChance(SkinGrade.RareSpecial));
+        Assert.Equal(35, SkinGrades.FindChance(SkinGrade.RareSpecial, 2));
         Assert.True(SkinGrades.FindChance(SkinGrade.Consumer, 2) <= 95);
     }
 
@@ -314,16 +326,16 @@ public sealed class SkinFlowTests : IAsyncLifetime
     public async Task A_chance_roll_above_the_chance_finds_nothing_and_a_hot_bar_has_better_odds()
     {
         var anna = await _app.AddUserAsync("Anna");
-        Assert.Null(await Inv(s => s.FindSkinAsync(anna, "osm:node/1", "Bar", chanceRoll: 99.9, floatRoll: 0.5, patternSeed: 1)));    // a ★ is found 5 % of the time
+        Assert.Null(await Inv(s => s.FindSkinAsync(anna, "osm:node/1", "Bar", chanceRoll: 99.9, floatRoll: 0.5, patternSeed: 1)));    // a ★ is found 14 % of the time
 
         var now = _app.Clock.GetUtcNow();
         var normal = Enumerable.Range(0, 5000).Select(i => $"osm:node/{i}").First(b => BarDrops.LevelFor(b, now) == 0);
         var hot = Enumerable.Range(0, 5000).Select(i => $"osm:node/{i}").First(b => BarDrops.LevelFor(b, now) == 2);
-        Assert.Equal(5, (await Inv(s => s.BarSkinAsync(normal)))!.ChancePercent);
-        Assert.Equal(12.5, (await Inv(s => s.BarSkinAsync(hot)))!.ChancePercent);
+        Assert.Equal(14, (await Inv(s => s.BarSkinAsync(normal)))!.ChancePercent);
+        Assert.Equal(35, (await Inv(s => s.BarSkinAsync(hot)))!.ChancePercent);
 
-        Assert.Null(await Inv(s => s.FindSkinAsync(anna, normal, "Bar", chanceRoll: 6, floatRoll: 0.5, patternSeed: 1)));            // 6 is over 5
-        Assert.NotNull(await Inv(s => s.FindSkinAsync(anna, hot, "Bar", chanceRoll: 6, floatRoll: 0.5, patternSeed: 1)));            // but under 12.5
+        Assert.Null(await Inv(s => s.FindSkinAsync(anna, normal, "Bar", chanceRoll: 20, floatRoll: 0.5, patternSeed: 1)));           // 20 is over 14
+        Assert.NotNull(await Inv(s => s.FindSkinAsync(anna, hot, "Bar", chanceRoll: 20, floatRoll: 0.5, patternSeed: 1)));           // but under 35
     }
 
     [Fact]

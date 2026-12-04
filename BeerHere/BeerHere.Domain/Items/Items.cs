@@ -81,15 +81,15 @@ public static class SkinGrades
     /// <summary>How much of all bars have a skin of this grade, in per cent. The rarer the grade, the fewer the bars.</summary>
     public static double BarShare(SkinGrade grade) => grade switch
     {
-        SkinGrade.Consumer => 36, SkinGrade.Industrial => 24, SkinGrade.MilSpec => 18, SkinGrade.Restricted => 11,
-        SkinGrade.Classified => 6, SkinGrade.Covert => 3, SkinGrade.RareSpecial => 1.9, _ => 0.1,
+        SkinGrade.Consumer => 18, SkinGrade.Industrial => 12, SkinGrade.MilSpec => 12, SkinGrade.Restricted => 10,
+        SkinGrade.Classified => 12, SkinGrade.Covert => 16, SkinGrade.RareSpecial => 19.9, _ => 0.1,
     };
 
     /// <summary>The chance, in per cent, to find the bar's skin at a check-in on a normal week. A hot drop raises it.</summary>
     public static double FindChance(SkinGrade grade) => grade switch
     {
-        SkinGrade.Consumer => 55, SkinGrade.Industrial => 45, SkinGrade.MilSpec => 35, SkinGrade.Restricted => 25,
-        SkinGrade.Classified => 15, SkinGrade.Covert => 9, SkinGrade.RareSpecial => 5, _ => 2,
+        SkinGrade.Consumer => 45, SkinGrade.Industrial => 40, SkinGrade.MilSpec => 35, SkinGrade.Restricted => 30,
+        SkinGrade.Classified => 25, SkinGrade.Covert => 20, SkinGrade.RareSpecial => 14, _ => 5,
     };
 
     /// <summary>How the drop level of the bar multiplies the chance (1, warm 1.6, hot 2.5), never above 95 %.</summary>

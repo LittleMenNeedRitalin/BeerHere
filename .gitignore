@@ -6,3 +6,6 @@ obj/
 *.db-wal
 *.user
 App_Data/
+
+# skin list and pictures fetched at run time
+skins/

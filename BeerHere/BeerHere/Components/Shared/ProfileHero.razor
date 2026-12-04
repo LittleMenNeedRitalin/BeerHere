@@ -5,8 +5,11 @@
 @* Top of a profile: the picture with a ring that shows how far it is to the next rank, the name and the chips. *@
 
 <section class="phero">
-    <div class="phero__ring" style="--pct:@(Pct)%" role="img" aria-label="@RingLabel">
-        <Avatar Name="@Name" Id="@Id" Version="@AvatarVersion" Zoom="true" />
+    <div class="phero__avatar">
+        <div class="phero__ring" style="--pct:@(Pct)%" role="img" aria-label="@RingLabel">
+            <Avatar Name="@Name" Id="@Id" Version="@AvatarVersion" Zoom="true" />
+        </div>
+        @AvatarAction
     </div>
     <h2 class="phero__name">@Name</h2>
     <div class="phero__chips">
@@ -26,6 +29,9 @@
     [Parameter] public long? AvatarVersion { get; set; }
     [Parameter] public UserStatus Status { get; set; }
     [Parameter] public CollectorProfile? Data { get; set; }
+
+    /// <summary>A button on the picture itself (the owner's "change picture").</summary>
+    [Parameter] public RenderFragment? AvatarAction { get; set; }
 
     private int Pct
     {
