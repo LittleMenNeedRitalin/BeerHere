@@ -431,3 +431,141 @@ public class PoolGameTests
         Assert.Empty(Started().RemainingFor(_anna));   // eight-ball: no group yet
     }
 }
+
+public class PoolSpinTests
+{
+    private static PoolBalls Table(params (int Ball, double X, double Y)[] balls)
+    {
+        var table = new PoolBalls();
+        for (var i = 0; i < PoolBalls.Count; i++) table.Potted[i] = true;
+        foreach (var (ball, x, y) in balls)
+        {
+            table.Potted[ball] = false;
+            table.X[ball] = x;
+            table.Y[ball] = y;
+        }
+        return table;
+    }
+
+    [Fact]
+    public void Topspin_makes_the_cue_ball_follow_on_and_backspin_pulls_it_back()
+    {
+        var table = Table((0, 40, 50), (1, 90, 50));
+        var plain = PoolSimulator.Simulate(table, 0, 0.5);
+        var follow = PoolSimulator.Simulate(table, 0, 0.5, 0, 1);
+        var draw = PoolSimulator.Simulate(table, 0, 0.5, 0, -1);
+
+        Assert.True(follow.Final.X[0] > plain.Final.X[0] + 5, $"follow {follow.Final.X[0]} vs plain {plain.Final.X[0]}");
+        Assert.True(draw.Final.X[0] < plain.Final.X[0] - 5, $"draw {draw.Final.X[0]} vs plain {plain.Final.X[0]}");
+        Assert.True(draw.Final.X[0] < 80, "backspin should bring the cue ball back from the contact point");
+        Assert.Equal(1, follow.FirstContact);
+    }
+
+    [Fact]
+    public void The_spin_only_matters_after_the_cue_ball_hits_something()
+    {
+        var alone = Table((0, 40, 50));
+        var with = PoolSimulator.Simulate(alone, 0, 0.3, 0, 1);
+        var without = PoolSimulator.Simulate(alone, 0, 0.3);
+        Assert.Equal(without.Final.X[0], with.Final.X[0], 3);   // nothing to hit: topspin changes nothing
+    }
+
+    [Fact]
+    public void Sidespin_changes_where_the_cue_ball_goes_after_a_cushion_and_the_two_sides_differ()
+    {
+        var table = Table((0, 50, 50));
+        var plain = PoolSimulator.Simulate(table, 0.35, 0.6);
+        var right = PoolSimulator.Simulate(table, 0.35, 0.6, 1, 0);
+        var left = PoolSimulator.Simulate(table, 0.35, 0.6, -1, 0);
+
+        Assert.NotEqual(plain.Final.Serialize(), right.Final.Serialize());
+        Assert.NotEqual(right.Final.Serialize(), left.Final.Serialize());
+        Assert.True(Math.Abs(right.Final.Y[0] - left.Final.Y[0]) > 1, $"{right.Final.Y[0]} vs {left.Final.Y[0]}");
+    }
+
+    [Fact]
+    public void Spin_is_limited_to_the_edge_of_the_ball_and_bad_numbers_mean_no_spin()
+    {
+        var table = Table((0, 40, 50), (1, 90, 50));
+        Assert.Equal(PoolSimulator.Simulate(table, 0, 0.5, 0, 1).Final.Serialize(), PoolSimulator.Simulate(table, 0, 0.5, 0, 5).Final.Serialize());
+        Assert.Equal(PoolSimulator.Simulate(table, 0, 0.5).Final.Serialize(), PoolSimulator.Simulate(table, 0, 0.5, double.NaN, double.PositiveInfinity).Final.Serialize());
+    }
+
+    [Fact]
+    public void A_shot_with_spin_is_still_the_same_every_time()
+    {
+        var a = PoolSimulator.Simulate(PoolBalls.Rack(), 0.02, 0.9, 0.4, -0.7);
+        var b = PoolSimulator.Simulate(PoolBalls.Rack(), 0.02, 0.9, 0.4, -0.7);
+        Assert.Equal(a.Final.Serialize(), b.Final.Serialize());
+        Assert.Equal(a.Frames.Count, b.Frames.Count);
+    }
+
+    [Fact]
+    public void A_game_shot_with_spin_is_accepted()
+    {
+        var anna = UserId.New();
+        var bosse = UserId.New();
+        var game = PoolGame.Challenge(anna, bosse, true, ShotClock.Live(60), PoolVariant.EightBall, 0, DateTimeOffset.UnixEpoch);
+        game.Accept(bosse, DateTimeOffset.UnixEpoch);
+        game.Shoot(anna, 0, 0.9, null, null, DateTimeOffset.UnixEpoch.AddSeconds(3), spinSide: 0.5, spinFollow: -0.5);
+        Assert.Equal(1, game.ShotCount);
+        Assert.Throws<DomainException>(() => PoolGame.Challenge(anna, bosse, true, ShotClock.Live(60), PoolVariant.EightBall, 0, DateTimeOffset.UnixEpoch)
+            .Shoot(anna, 0, 0.9, null, null, DateTimeOffset.UnixEpoch, spinSide: double.NaN));
+    }
+}
+
+public class PoolCalledPocketTests
+{
+    private static ShotSimulation EightInPocket(int pocket, params int[] alsoPotted) => new()
+    {
+        Final = new PoolBalls(), Frames = [],
+        Events = [new ShotEvent(5, 2, 8, pocket, 60)],
+        FirstContact = 8, Potted = [8, .. alsoPotted], ReachedCushionAfterContact = true,
+    };
+
+    private static PoolBalls SolidsGone()
+    {
+        var balls = PoolBalls.Rack();
+        foreach (var id in PoolRules.BallsOf(PoolGroup.Solids)) balls.Potted[id] = true;
+        return balls;
+    }
+
+    [Fact]
+    public void The_eight_in_the_called_pocket_wins_and_in_another_pocket_loses()
+    {
+        var onEight = SolidsGone();
+
+        Assert.Equal(ShotVerdict.ShooterWins, PoolRules.JudgeEightBall(onEight, PoolGroup.Solids, true, EightInPocket(2), calledPocket: 2).Verdict);
+
+        var wrong = PoolRules.JudgeEightBall(onEight, PoolGroup.Solids, true, EightInPocket(4), calledPocket: 2);
+        Assert.Equal(ShotVerdict.ShooterLoses, wrong.Verdict);
+        Assert.Equal("Åttan lades i fel hål", wrong.FoulText);
+        Assert.True(wrong.Foul);
+    }
+
+    [Fact]
+    public void Without_a_called_pocket_the_old_rule_holds()
+    {
+        Assert.Equal(ShotVerdict.ShooterWins, PoolRules.JudgeEightBall(SolidsGone(), PoolGroup.Solids, true, EightInPocket(3)).Verdict);
+    }
+
+    [Fact]
+    public void A_player_has_to_call_the_pocket_only_when_the_whole_group_is_gone_and_the_eight_is_still_there()
+    {
+        var table = SolidsGone();
+        Assert.True(PoolRules.MustCallPocket(PoolVariant.EightBall, table, PoolGroup.Solids, tableBroken: true));
+        Assert.False(PoolRules.MustCallPocket(PoolVariant.EightBall, table, PoolGroup.Stripes, true));         // stripes are still on the table
+        Assert.False(PoolRules.MustCallPocket(PoolVariant.EightBall, table, PoolGroup.None, true));            // open table
+        Assert.False(PoolRules.MustCallPocket(PoolVariant.EightBall, PoolBalls.Rack(), PoolGroup.Solids, true));
+        Assert.False(PoolRules.MustCallPocket(PoolVariant.NineBall, table, PoolGroup.Solids, true));           // nine-ball has no calling
+        Assert.False(PoolRules.MustCallPocket(PoolVariant.EightBall, table, PoolGroup.Solids, tableBroken: false));
+    }
+
+    [Fact]
+    public void The_pocket_of_a_ball_is_read_from_the_shot()
+    {
+        var shot = EightInPocket(5);
+        Assert.Equal(5, shot.PocketOf(8));
+        Assert.Null(shot.PocketOf(3));
+    }
+}

@@ -50,10 +50,14 @@ public static class PoolRules
     /// Judges a shot. <paramref name="before"/> is how the balls stood before it, <paramref name="shooterGroup"/> the group of the
     /// player who took it (None while the table is still open) and <paramref name="tableBroken"/> whether the opening shot is done.
     /// </summary>
-    public static ShotJudgement Judge(PoolVariant variant, PoolBalls before, PoolGroup shooterGroup, bool tableBroken, ShotSimulation shot) =>
-        variant == PoolVariant.NineBall ? JudgeNineBall(before, shot) : JudgeEightBall(before, shooterGroup, tableBroken, shot);
+    public static ShotJudgement Judge(PoolVariant variant, PoolBalls before, PoolGroup shooterGroup, bool tableBroken, ShotSimulation shot, int? calledPocket = null) =>
+        variant == PoolVariant.NineBall ? JudgeNineBall(before, shot) : JudgeEightBall(before, shooterGroup, tableBroken, shot, calledPocket);
 
-    public static ShotJudgement JudgeEightBall(PoolBalls before, PoolGroup shooterGroup, bool tableBroken, ShotSimulation shot)
+    /// <summary>In eight-ball the player who is on the eight must say which pocket it goes in. A player is on the eight when the table is taken and their group is gone.</summary>
+    public static bool MustCallPocket(PoolVariant variant, PoolBalls balls, PoolGroup group, bool tableBroken) =>
+        variant == PoolVariant.EightBall && tableBroken && group != PoolGroup.None && balls.AllPotted(BallsOf(group)) && !balls.Potted[EightBall];
+
+    public static ShotJudgement JudgeEightBall(PoolBalls before, PoolGroup shooterGroup, bool tableBroken, ShotSimulation shot, int? calledPocket = null)
     {
         var open = shooterGroup == PoolGroup.None;
         var onTheEight = !open && before.AllPotted(BallsOf(shooterGroup));
@@ -74,6 +78,8 @@ public static class PoolRules
         {
             if (!tableBroken)
                 return new ShotJudgement(false, null, ShotVerdict.Continue, PoolGroup.None, KeepsTurn: true, Rerack: true);
+            if (onTheEight && foul is null && calledPocket is { } called && shot.PocketOf(EightBall) != called)
+                return new ShotJudgement(true, "Åttan lades i fel hål", ShotVerdict.ShooterLoses, PoolGroup.None, false, false);
             var wins = onTheEight && foul is null;
             return new ShotJudgement(foul is not null, foul, wins ? ShotVerdict.ShooterWins : ShotVerdict.ShooterLoses,
                 PoolGroup.None, false, false);

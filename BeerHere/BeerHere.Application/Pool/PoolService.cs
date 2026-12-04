@@ -49,7 +49,9 @@ public sealed record PoolGameView(
     FeltLook? MyFelt = null,
     PoolStakeItem? MyStakeItem = null,
     PoolStakeItem? TheirStakeItem = null,
-    bool WantsStakeItem = false);
+    bool WantsStakeItem = false,
+    bool MustCallPocket = false,
+    int ShotSeconds = 0);
 
 public sealed record PoolListItem(
     Guid Id, UserSummary Opponent, bool Online, PoolVariant Variant, PoolStatus Status, string ShotClockLabel, bool IsLive, int Stake,
@@ -159,7 +161,8 @@ public sealed class PoolService(
     // ---- Playing ----
 
     /// <summary>Takes a shot. The angle is in radians and the power from 0 to 1; the cue ball position is only used when it is in hand.</summary>
-    public async Task ShootAsync(UserId me, Guid gameId, double angle, double power, double? cueX, double? cueY, CancellationToken ct = default)
+    public async Task ShootAsync(UserId me, Guid gameId, double angle, double power, double? cueX, double? cueY,
+        double spinSide = 0, double spinFollow = 0, int? calledPocket = null, CancellationToken ct = default)
     {
         var game = await LoadAsync(me, gameId, ct);
         var now = clock.GetUtcNow();
@@ -170,7 +173,7 @@ public sealed class PoolService(
         }
 
         
-        game.Shoot(me, angle, power, cueX, cueY, now);
+        game.Shoot(me, angle, power, cueX, cueY, now, spinSide, spinFollow, calledPocket);
         await ChangedAsync(game, ct);
 
         if (!game.IsFinished && game.TurnId is { } next && next != me && (!game.ShotClock.IsLive || !hub.IsOnline(next)))
@@ -358,6 +361,7 @@ public sealed class PoolService(
             Player(game.OpponentOf(viewer)) with { Cue = loadouts.GetValueOrDefault(game.OpponentOf(viewer), Loadout.Plain).Cue },
             game.TableBroken, game.IsFinished ? ResultText(game, viewer) : null,
             loadouts.GetValueOrDefault(viewer, Loadout.Plain).Felt, myItem, theirItem,
-            WantsStakeItem: game.Status == PoolStatus.Invited && game.ChallengerItemId is not null && game.ChallengerId != viewer);
+            WantsStakeItem: game.Status == PoolStatus.Invited && game.ChallengerItemId is not null && game.ChallengerId != viewer,
+            MustCallPocket: myTurn && game.MustCallPocket(viewer), ShotSeconds: game.ShotSeconds);
     }
 }

@@ -120,6 +120,9 @@ public sealed class PoolGame : AggregateRoot<Guid>
     public DateTimeOffset InviteExpiresAt => CreatedAt + (ShotClock.IsLive ? LiveInviteLifetime : DailyInviteLifetime);
     public DateTimeOffset? TurnEndsAt => Status == PoolStatus.Active ? TurnStartedAt.AddSeconds(ShotSeconds) : null;
 
+    /// <summary>Whether the player has to say which pocket the eight goes in on their next shot.</summary>
+    public bool MustCallPocket(UserId user) => Status == PoolStatus.Active && PoolRules.MustCallPocket(Variant, CurrentBalls, GroupOf(user), TableBroken);
+
     public PoolGroup GroupOf(UserId user) => user == PlayerOneId ? PlayerOneGroup : PoolRules.Opposite(PlayerOneGroup);
 
     public const int MaxStake = 100_000;
@@ -208,7 +211,7 @@ public sealed class PoolGame : AggregateRoot<Guid>
     /// Takes a shot. The angle is in radians (0 = towards the right edge) and the power from 0 to 1. When the cue ball is in hand
     /// the player may place it first (x and y, in centimetres).
     /// </summary>
-    public void Shoot(UserId user, double angle, double power, double? cueX, double? cueY, DateTimeOffset now)
+    public void Shoot(UserId user, double angle, double power, double? cueX, double? cueY, DateTimeOffset now, double spinSide = 0, double spinFollow = 0, int? calledPocket = null)
     {
         if (Status != PoolStatus.Active) throw new DomainException("Partiet pågår inte.");
         if (!Involves(user)) throw new DomainException("Du är inte med i det här partiet.");
@@ -228,8 +231,11 @@ public sealed class PoolGame : AggregateRoot<Guid>
         }
         else if (table.Potted[0]) throw new DomainException("Placera vita bollen först.");
 
-        var shot = PoolSimulator.Simulate(table, angle, power);
-        var judgement = PoolRules.Judge(Variant, table, GroupOf(user), TableBroken, shot);
+        if (!double.IsFinite(spinSide) || !double.IsFinite(spinFollow)) throw new DomainException("Ogiltig spin.");
+        var mustCall = PoolRules.MustCallPocket(Variant, table, GroupOf(user), TableBroken);
+        if (mustCall && calledPocket is not (>= 0 and < 6)) throw new DomainException("Välj i vilket hål åttan ska läggas.");
+        var shot = PoolSimulator.Simulate(table, angle, power, spinSide, spinFollow);
+        var judgement = PoolRules.Judge(Variant, table, GroupOf(user), TableBroken, shot, mustCall ? calledPocket : null);
 
         ShotCount++;
         UpdatedAt = now;

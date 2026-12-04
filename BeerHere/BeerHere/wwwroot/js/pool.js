@@ -12,9 +12,12 @@
     let interactive = false, inHand = "None", variant = "EightBall";
     let aimAngle = 0, power = 0, placement = null, placing = false, dragging = false;
     // the cloth and the cue the player has chosen (the server sends them with the state)
-    let feltLook = { centre: "#2f9a62", edge: "#1d7248", tier: 4, f: 0.9 };
-    let cueLook = { body: "#c9955a", accent: "#2b1a10", tier: 4, f: 0.9 };
+    let feltLook = { centre: "#3d8ccf", edge: "#1f5a96", tier: 2, f: 0.5 };
+    let cueLook = { body: "#c9955a", accent: "#2b1a10", tier: 2, f: 0.5 };
     const STRIKE_MS = 320;
+    let mustCall = false, calledPocket = null;
+    const roll = Array.from({ length: 16 }, (_, n) => [(n * 2.3) % 6.28, (n * 1.7) % 6.28]);   // how far each ball has rolled, so the numbers turn
+    let powerBar = null;
     let pulling = false, pullCancel = false, savedPower = 0, host = null, lastSent = -1;
     let anim = null, pending = null, falling = {}, hover = null;
 
@@ -86,7 +89,7 @@
     // ---- drawing ----
     function ballColour(n) { return COLOURS[n <= 8 ? n : n - 8]; }
 
-    function drawBall(x, y, n, r, alpha) {
+    function drawBall(x, y, n, r, alpha, turned) {
         const [sx, sy] = toScreen(x, y), pr = r * scale;
         if (!isFinite(sx) || !isFinite(sy) || !isFinite(pr)) return;
         ctx.save();
@@ -97,9 +100,13 @@
         ctx.fillRect(sx - pr, sy - pr, pr * 2, pr * 2);
         if (n > 8) { ctx.fillStyle = ballColour(n); ctx.fillRect(sx - pr, sy - pr * 0.58, pr * 2, pr * 1.16); }
         if (n > 0) {
-            ctx.beginPath(); ctx.arc(sx, sy, pr * 0.46, 0, 7); ctx.fillStyle = "#f4f1e6"; ctx.fill();
-            ctx.fillStyle = "#151515"; ctx.font = "800 " + Math.round(pr * 0.62) + "px system-ui, sans-serif";
-            ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(n), sx, sy + pr * 0.04);
+            const [rx, ry] = turned || [0, 0], depth = Math.cos(rx) * Math.cos(ry);
+            if (depth > 0.12) {
+                const bx = sx + Math.sin(rx) * pr * 0.62, by = sy + Math.sin(ry) * pr * 0.62, k = 0.55 + 0.45 * depth;
+                ctx.beginPath(); ctx.ellipse(bx, by, pr * 0.46 * k, pr * 0.46 * k * (0.7 + 0.3 * depth), 0, 0, 7); ctx.fillStyle = "#f4f1e6"; ctx.fill();
+                ctx.fillStyle = "#151515"; ctx.font = "800 " + Math.round(pr * 0.62 * k) + "px system-ui, sans-serif";
+                ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(n), bx, by + pr * 0.04);
+            }
         }
         const g = ctx.createRadialGradient(sx - pr * 0.35, sy - pr * 0.4, pr * 0.05, sx, sy, pr);
         g.addColorStop(0, "rgba(255,255,255,.65)"); g.addColorStop(0.3, "rgba(255,255,255,.08)"); g.addColorStop(1, "rgba(0,0,0,.35)");
@@ -112,7 +119,7 @@
         ctx.clearRect(0, 0, w, h);
         // the wooden frame
         const wood = ctx.createLinearGradient(0, 0, 0, h);
-        wood.addColorStop(0, "#7b5232"); wood.addColorStop(0.5, "#5d3a21"); wood.addColorStop(1, "#47291a");
+        wood.addColorStop(0, "#9a3040"); wood.addColorStop(0.5, "#70202e"); wood.addColorStop(1, "#4d1520");
         ctx.fillStyle = wood; roundRect(0, 0, w, h, RAIL * 0.9 * scale); ctx.fill();
         // the cloth
         const [fx, fy] = toScreen(0, 0), [fx2, fy2] = toScreen(W, H);
@@ -254,11 +261,25 @@
         ctx.setLineDash([8 * dpr, 7 * dpr]); ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = 2 * dpr;
         ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
         ctx.beginPath(); ctx.arc(tx, ty, R * scale, 0, 7); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.stroke();
-        if (hit.ball > 0) {   // where the object ball will go
+        const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+        if (hit.ball > 0) {   // where the object ball will go, and where the cue ball goes on to
             const nx = balls.x[hit.ball] - ex, ny = balls.y[hit.ball] - ey, len = Math.hypot(nx, ny) || 1;
             const [bx, by] = toScreen(balls.x[hit.ball], balls.y[hit.ball]);
-            ctx.strokeStyle = "rgba(255,230,120,.9)";
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + nx / len * 22 * scale, by + ny / len * 22 * scale); ctx.stroke();
+            ctx.strokeStyle = "rgba(255,230,120,.95)";
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + nx / len * 30 * scale, by + ny / len * 30 * scale); ctx.stroke();
+            const ux = nx / len, uy = ny / len, along = dx * ux + dy * uy, tx2 = dx - along * ux, ty2 = dy - along * uy, tl = Math.hypot(tx2, ty2);
+            if (tl > 0.08) {
+                ctx.strokeStyle = "rgba(255,255,255,.7)";
+                ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + tx2 / tl * 18 * scale * (tl), ty + ty2 / tl * 18 * scale * (tl)); ctx.stroke();
+            }
+        } else if (hit.t < 1e8) {   // off a cushion
+            let rdx = dx, rdy = dy;
+            if (Math.abs(ex - R) < 0.6 || Math.abs(ex - (W - R)) < 0.6) rdx = -rdx;
+            if (Math.abs(ey - R) < 0.6 || Math.abs(ey - (H - R)) < 0.6) rdy = -rdy;
+            const next = rayCast(ex, ey, Math.atan2(rdy, rdx)), seg = Math.min(next.t, 60);
+            const [ex2, ey2] = toScreen(ex + rdx * seg, ey + rdy * seg);
+            ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.setLineDash([6 * dpr, 6 * dpr]);
+            ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(ex2, ey2); ctx.stroke(); ctx.setLineDash([]);
         }
         // the cue, pulled back more the harder the shot
         const { bx0, by0, bx1, by1 } = cueGeometry(cx, cy);
@@ -274,6 +295,26 @@
             ctx.fillStyle = pullCancel ? "#ff7a7a" : "hsl(" + hue + ",90%,62%)"; ctx.fillText(label, (a + c) / 2, Math.min(b, d) - 3 * scale);
         }
         ctx.restore();
+    }
+
+    // when the eight is next, the player taps the pocket it will go in
+    function drawCall() {
+        if (!interactive || anim || !mustCall) return;
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+        POCKETS.forEach(([px, py, cap], i) => {
+            const [sx, sy] = toScreen(px, py), chosen = calledPocket === i;
+            ctx.beginPath(); ctx.arc(sx, sy, (cap + (chosen ? 2.5 : 1.5 + pulse)) * scale, 0, 7);
+            ctx.lineWidth = (chosen ? 3.2 : 2) * dpr; ctx.strokeStyle = chosen ? "#ffd25a" : "rgba(255,255,255," + (0.35 + pulse * 0.35) + ")"; ctx.stroke();
+            if (chosen) { ctx.fillStyle = "rgba(255,210,90,.28)"; ctx.fill(); ctx.fillStyle = "#ffd25a"; ctx.font = "800 " + Math.round(5 * scale) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("8", sx, sy); }
+        });
+        if (calledPocket === null) {
+            ctx.font = "800 " + Math.round(4.2 * scale) + "px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#ffd25a";
+            const [mx, my] = toScreen(W / 2, H * 0.18); ctx.fillText("Tryck på hålet där åttan ska ner", mx, my);
+        }
+    }
+    function pocketAt(x, y) {
+        for (let i = 0; i < POCKETS.length; i++) if (Math.hypot(x - POCKETS[i][0], y - POCKETS[i][1]) < POCKETS[i][2] + 5) return i;
+        return -1;
     }
 
     function drawPlacement() {
@@ -302,11 +343,12 @@
         for (let i = 15; i >= 0; i--) {
             if (balls.potted[i] && !(i === 0 && placement)) continue;
             if (i === 0) { if (cue && !(anim === null && placing && hover)) drawBall(cue[0], cue[1], 0, R); continue; }
-            drawBall(balls.x[i], balls.y[i], i, R);
+            drawBall(balls.x[i], balls.y[i], i, R, 1, roll[i]);
         }
         drawAim();
         drawPlacement();
         drawStrike();
+        drawCall();
     }
 
     // ---- playing back a shot ----
@@ -319,8 +361,10 @@
             for (let n = 0; n < 16; n++) {
                 if (a[n * 2] < 0) { balls.potted[n] = true; continue; }
                 balls.potted[n] = false;
+                const ox = balls.x[n], oy = balls.y[n];
                 balls.x[n] = (a[n * 2] + ((b[n * 2] < 0 ? a[n * 2] : b[n * 2]) - a[n * 2]) * k) / 10;
                 balls.y[n] = (a[n * 2 + 1] + ((b[n * 2 + 1] < 0 ? a[n * 2 + 1] : b[n * 2 + 1]) - a[n * 2 + 1]) * k) / 10;
+                if (isFinite(ox) && isFinite(oy) && Math.abs(balls.x[n] - ox) < 30 && Math.abs(balls.y[n] - oy) < 30) { roll[n][0] += (balls.x[n] - ox) / R; roll[n][1] += (balls.y[n] - oy) / R; }
             }
             while (anim.next < anim.events.length && anim.events[anim.next][0] <= f) {
                 const [, type, ball, other, strength] = anim.events[anim.next++];
@@ -346,6 +390,7 @@
         if (!s) return;
         balls = { x: s.ballX.slice(), y: s.ballY.slice(), potted: s.ballPotted.slice() };
         interactive = !!s.interactive; inHand = s.ballInHand || "None"; variant = s.variant || "EightBall";
+        mustCall = interactive && !!s.mustCall; if (!mustCall) calledPocket = null;
         if (s.felt) feltLook = s.felt;
         if (s.cue) cueLook = s.cue;
         if (!interactive || inHand === "None") placing = false;
@@ -356,8 +401,22 @@
 
     // ---- the page talks to the table through this ----
     window.beerPool = {
-        init(id, dotnet) {
+        init(id, dotnet, powerId) {
             host = dotnet || null;
+            if (powerId && document.getElementById(powerId)) {
+                powerBar = document.getElementById(powerId);
+                powerBar.style.touchAction = "none";
+                const set = ev => {
+                    if (!interactive || anim) return;
+                    const r = powerBar.getBoundingClientRect();
+                    power = Math.max(0.05, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+                    tellPower(); draw();
+                };
+                powerBar.onpointerdown = ev => { powerBar.setPointerCapture(ev.pointerId); powerBar._drag = true; set(ev); };
+                powerBar.onpointermove = ev => { if (powerBar._drag) set(ev); };
+                powerBar.onpointerup = () => { powerBar._drag = false; };
+                powerBar.onpointercancel = () => { powerBar._drag = false; };
+            }
             cv = document.getElementById(id);
             if (!cv) return;
             ctx = cv.getContext("2d");
@@ -372,6 +431,7 @@
                 dragging = true;
                 const [x, y] = point(ev);
                 if (placing) { hover = [Math.min(Math.max(x, R), W - R), Math.min(Math.max(y, R), H - R)]; draw(); return; }
+                if (mustCall) { const pk = pocketAt(x, y); if (pk >= 0) { calledPocket = pk; dragging = false; draw(); return; } }
                 if (nearCue(x, y)) { pulling = true; pullCancel = false; savedPower = power; draw(); return; }
                 const c = cuePos(); if (c) aimAngle = Math.atan2(y - c[1], x - c[0]);
                 draw();
@@ -421,7 +481,7 @@
                 try {
                     const data = JSON.parse(json);
                     if (!data.f || data.f.length < 2) { applyState(finalState); draw(); resolve(); return; }
-                    placement = null; placing = false; hover = null;
+                    placement = null; placing = false; hover = null; calledPocket = null;
                     anim_final = finalState;
                     // which way the cue ball was hit, from how it moved first
                     const f0 = data.f[0]; let angle = 0;
@@ -440,7 +500,7 @@
         /** The shot to take: angle, where the cue ball goes (when it is in hand) and whether that is needed. */
         aim() {
             const c = cuePos();
-            return { angle: aimAngle, cueX: placement ? placement[0] : null, cueY: placement ? placement[1] : null, needsPlacement: !c };
+            return { angle: aimAngle, cueX: placement ? placement[0] : null, cueY: placement ? placement[1] : null, needsPlacement: !c, calledPocket: mustCall ? calledPocket : null, mustCall };
         },
 
         setPower(p) { power = Math.max(0, Math.min(1, p)); if (!anim) draw(); },

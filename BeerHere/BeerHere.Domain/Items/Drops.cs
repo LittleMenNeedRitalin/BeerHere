@@ -82,8 +82,8 @@ public static class ItemLooks
         return new FeltLook(centre, edge, (int)WearTiers.FromFloat(value), value);
     }
 
-    public static readonly CueLook DefaultCue = new("#c9955a", "#2b1a10", (int)Wear.BattleScarred, 0.9);
-    public static readonly FeltLook DefaultFelt = new("#2f9a62", "#1d7248", (int)Wear.BattleScarred, 0.9);
+    public static readonly CueLook DefaultCue = new("#c9955a", "#2b1a10", (int)Wear.FieldTested, 0.5);
+    public static readonly FeltLook DefaultFelt = new("#3d8ccf", "#1f5a96", (int)Wear.FieldTested, 0.5);
 
     private static uint Hash(string text)
     {

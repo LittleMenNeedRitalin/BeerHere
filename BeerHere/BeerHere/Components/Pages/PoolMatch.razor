@@ -105,11 +105,76 @@ else
             </div>
         }
 
-        @PlayerBar(view.Opponent)
+        <div class="pgame">
+            <div class="phud">
+                <button type="button" class="phud__btn" @onclick="() => showMenu = !showMenu" aria-label="Meny" aria-expanded="@showMenu">☰</button>
+                @Side(view.Me, false)
+                <div class="phud__pot">
+                    @if (view.Stake > 0) { <b class="phud__coins">🪙 @(view.Stake * 2)</b> } else { <b class="phud__coins">🎱</b> }
+                    <span class="phud__variant">@PoolService.VariantName(view.Variant)</span>
+                    @if (view.Variant == PoolVariant.NineBall)
+                    {
+                        <span class="ptray ptray--nine" aria-label="Bollar kvar">
+                            @for (var n = 1; n <= 9; n++)
+                            {
+                                var ball = n;
+                                <i class="pball @(view.BallPotted[ball] ? "pball--out" : "")" style="@BallStyle(ball)"><b>@ball</b></i>
+                            }
+                        </span>
+                    }
+                </div>
+                @Side(view.Opponent, true)
+                <button type="button" class="phud__spin" @onclick="() => showSpin = !showSpin" aria-label="Spin" aria-expanded="@showSpin" title="Spin">
+                    <span class="spinball"><i style="left:@(SpinDot(spinSide))%;top:@(SpinDot(-spinFollow))%"></i></span>
+                </button>
+            </div>
 
-        <div class="pool-wrap"><canvas id="pool-canvas" class="pool-canvas" aria-label="Biljardbord"></canvas></div>
+            @if (showMenu)
+            {
+                <div class="pmenu" role="menu">
+                    <button type="button" class="secondary sm" @onclick="ToggleSoundAsync">@(soundOn ? "🔊 Ljud på" : "🔇 Ljud av")</button>
+                    @if (view.Status == PoolStatus.Active)
+                    {
+                        @if (confirmResign)
+                        {
+                            <button type="button" class="danger sm" @onclick="ResignAsync" disabled="@busy">Ja, ge upp</button>
+                            <button type="button" class="secondary sm" @onclick="() => confirmResign = false">Avbryt</button>
+                        }
+                        else { <button type="button" class="secondary sm" @onclick="() => confirmResign = true">🏳 Ge upp</button> }
+                    }
+                    <a class="btn--ghost btn sm" href="/pool">Alla partier</a>
+                </div>
+            }
 
-        @PlayerBar(view.Me)
+            @if (showSpin)
+            {
+                <div class="pspin" role="dialog" aria-label="Vilken del av vita bollen du slår">
+                    <div class="pspin__ball" @onclick="OnSpinClick" @onclick:stopPropagation="true">
+                        <span class="pspin__dot" style="left:@(SpinDot(spinSide))%;top:@(SpinDot(-spinFollow))%"></span>
+                        <span class="pspin__l pspin__l--t">Följ</span><span class="pspin__l pspin__l--b">Back</span>
+                        <span class="pspin__l pspin__l--l">Vänster</span><span class="pspin__l pspin__l--r">Höger</span>
+                    </div>
+                    <p class="small muted">@SpinText()</p>
+                    <div class="actions"><button type="button" class="secondary sm" @onclick="ResetSpin">Mitten</button><button type="button" class="sm" @onclick="() => showSpin = false">Klar</button></div>
+                </div>
+            }
+
+            <div class="pgame__row">
+                <div id="pool-power" class="ppower @(view.Status == PoolStatus.Active && view.MyTurn ? "" : "ppower--off")" aria-label="Kraft" role="slider" aria-valuemin="5" aria-valuemax="100" aria-valuenow="@power">
+                    <i class="ppower__fill" style="height:@(power)%"></i>
+                    <span class="ppower__label">@power</span>
+                </div>
+                <div class="pool-wrap"><canvas id="pool-canvas" class="pool-canvas" aria-label="Biljardbord"></canvas></div>
+                <aside class="preturn" aria-label="Nedlagda bollar">
+                    @for (var n = 1; n <= 15; n++)
+                    {
+                        var ball = n;
+                        if (view.Variant == PoolVariant.NineBall && ball > 9) { continue; }
+                        if (view.BallPotted[ball]) { <i class="pball" style="@BallStyle(ball)"><b>@ball</b></i> }
+                    }
+                </aside>
+            </div>
+        </div>
 
         <div class="cstatus @(view.Status == PoolStatus.Finished ? "cstatus--done" : view.MyTurn ? "cstatus--me" : "")" role="status">
             @if (view.Status == PoolStatus.Finished)
@@ -141,42 +206,25 @@ else
         @if (view.Status == PoolStatus.Active && view.MyTurn)
         {
             <div class="pool-controls">
-                <div class="pool-aim">
-                    <button type="button" class="secondary sm" @onclick="() => NudgeAsync(-0.01)" aria-label="Sikta lite åt vänster" disabled="@animating">⟲</button>
-                    <button type="button" class="secondary sm" @onclick="() => NudgeAsync(0.01)" aria-label="Sikta lite åt höger" disabled="@animating">⟳</button>
-                    @if (view.BallInHand != BallInHand.None)
-                    {
-                        <button type="button" class="secondary sm" @onclick="PlaceAsync" disabled="@animating">Flytta vita</button>
-                    }
-                </div>
-                <label class="pool-power">
-                    <span>Kraft <b>@power</b></span>
-                    <input type="range" min="5" max="100" step="1" value="@power" @oninput="OnPowerAsync" disabled="@animating" aria-label="Kraft" />
+                <label class="pfine" aria-label="Finjustera siktet">
+                    <span class="small muted">⟲</span>
+                    <input type="range" min="-100" max="100" step="1" value="@fine" @oninput="OnFineAsync" @onchange="ResetFine" disabled="@animating" />
+                    <span class="small muted">⟳</span>
                 </label>
+                @if (view.BallInHand != BallInHand.None)
+                {
+                    <button type="button" class="secondary sm" @onclick="PlaceAsync" disabled="@animating">Flytta vita</button>
+                }
                 <button class="pool-shoot" @onclick="ShootAsync" disabled="@(busy || animating)">Skjut</button>
             </div>
-            <p class="muted small pool-hint">Dra på bordet för att sikta. Ta tag i kön och dra den bakåt för kraft, släpp för att skjuta.</p>
+            <p class="muted small pool-hint">@(view.MustCallPocket ? "Tryck på det hål där åttan ska ner. " : "")Dra på bordet för att sikta. Dra kön bakåt eller reglaget vid sidan för kraft.</p>
         }
         else if (view.Status == PoolStatus.Active && !view.MyTurn)
         {
             <p class="muted small pool-hint">Du ser skottet så fort @opp.User.DisplayName skjuter.</p>
         }
 
-        @if (view.Status == PoolStatus.Active)
-        {
-            <div class="cactions">
-                @if (confirmResign)
-                {
-                    <button class="danger sm" @onclick="ResignAsync" disabled="@busy">Ja, ge upp</button>
-                    <button class="secondary sm" @onclick="() => confirmResign = false">Avbryt</button>
-                }
-                else
-                {
-                    <button class="secondary sm" @onclick="() => confirmResign = true">Ge upp</button>
-                }
-            </div>
-        }
-        else if (view.Status == PoolStatus.Finished)
+        @if (view.Status == PoolStatus.Finished)
         {
             <div class="cactions">
                 <a class="btn sm" href="/pool?friend=@opp.User.Id.Value">Spela igen</a>
@@ -197,6 +245,9 @@ else
     private bool confirmResign;
     private bool soundOn = true;
     private int power = 55;
+    private bool showMenu, showSpin;
+    private double spinSide, spinFollow;
+    private int fine;
     private int shownShot = -1;
     private bool tableReady;
     private bool initialising;
@@ -225,7 +276,7 @@ else
             try
             {
                 self ??= DotNetObjectReference.Create(this);
-                await JS.InvokeVoidAsync("beerPool.init", "pool-canvas", self);
+                await JS.InvokeVoidAsync("beerPool.init", "pool-canvas", self, "pool-power");
                 tableReady = true;
                 if (waiting is not null) { var v = waiting; waiting = null; await ShowAsync(v, animate: false); }
             }
@@ -286,6 +337,7 @@ else
             interactive = v.Status == PoolStatus.Active && v.MyTurn,
             ballInHand = v.BallInHand.ToString(), variant = v.Variant.ToString(),
             startPlacing = v.Status == PoolStatus.Active && v.MyTurn && v.BallInHand != BallInHand.None && v.BallPotted[0],
+            mustCall = v.MustCallPocket,
             felt = v.MyFelt is { } f ? new { centre = f.Centre, edge = f.Edge, tier = f.Tier, f = f.Float } : null,
             cue = v.Me.Cue is { } c ? new { body = c.Body, accent = c.Accent, tier = c.Tier, f = c.Float } : null,
         };
@@ -395,6 +447,80 @@ else
         StateHasChanged();
     });
 
+    // ---- Aim fine-tuning, spin and the new top bar ----
+
+    private async Task OnFineAsync(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var value)) return;
+        var delta = value - fine;
+        fine = value;
+        try { await JS.InvokeVoidAsync("beerPool.nudge", delta * 0.0012); } catch (JSException) { }
+    }
+
+    private void ResetFine() => fine = 0;
+
+    /// <summary>A tap on the big cue ball: where it hits is the spin. Right and up are positive.</summary>
+    private void OnSpinClick(MouseEventArgs e)
+    {
+        const double size = 128;
+        var x = (e.OffsetX / size - 0.5) * 2;
+        var y = (e.OffsetY / size - 0.5) * 2;
+        var length = Math.Sqrt(x * x + y * y);
+        if (length > 1) { x /= length; y /= length; }
+        spinSide = Math.Round(x, 2);
+        spinFollow = Math.Round(-y, 2);
+    }
+
+    private void ResetSpin() { spinSide = 0; spinFollow = 0; }
+
+    /// <summary>The dot's place on the ball in per cent (50 is the middle).</summary>
+    private static string SpinDot(double value) => (50 + Math.Clamp(value, -1, 1) * 38).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string SpinText()
+    {
+        if (spinSide == 0 && spinFollow == 0) return "Mitten: ingen spin.";
+        var parts = new List<string>();
+        if (Math.Abs(spinFollow) >= 0.1) parts.Add(spinFollow > 0 ? "följ (toppspin)" : "back");
+        if (Math.Abs(spinSide) >= 0.1) parts.Add(spinSide > 0 ? "höger" : "vänster");
+        return parts.Count == 0 ? "Nästan mitten." : string.Join(" + ", parts) + ".";
+    }
+
+    /// <summary>How much of the time for this shot is left, in per cent, for the ring round the player whose turn it is.</summary>
+    private int TurnPct()
+    {
+        if (view?.TurnEndsAt is not { } end || view.ShotSeconds <= 0) return 100;
+        var left = (end - DateTimeOffset.UtcNow).TotalSeconds;
+        return (int)Math.Clamp(left / view.ShotSeconds * 100, 0, 100);
+    }
+
+    private RenderFragment Side(PoolPlayer p, bool right) => __builder =>
+    {
+        var turn = view is { Status: PoolStatus.Active } && view.MyTurn == p.IsMe;
+        var group = p.Group;
+        var mine = view!.Variant == PoolVariant.EightBall && group != PoolGroup.None ? PoolRules.BallsOf(group).ToList() : [];
+        <div class="pside @(right ? "pside--right" : "") @(turn ? "pside--turn" : "")" style="--t:@(turn ? TurnPct() : 100)">
+            <span class="pside__avatar">
+                <Avatar Name="@p.User.DisplayName" Small="true" Id="@p.User.Id" Version="@p.User.AvatarVersion" />
+            </span>
+            <span class="pside__info">
+                <span class="pside__name">@(p.IsMe ? "Du" : p.User.DisplayName)@(group != PoolGroup.None && view.Variant == PoolVariant.EightBall ? (group == PoolGroup.Solids ? " · hela" : " · halva") : "")</span>
+                @if (view.Variant == PoolVariant.EightBall)
+                {
+                    <span class="ptray" aria-label="Nedlagda bollar">
+                        @for (var i = 0; i < 7; i++)
+                        {
+                            var slot = i;
+                            var ballId = mine.Count > slot ? mine[slot] : 0;
+                            var down = ballId != 0 && !p.BallsLeft.Contains(ballId);
+                            if (down) { <i class="pball" style="@BallStyle(ballId)"><b>@ballId</b></i> }
+                            else { <i class="pslot"></i> }
+                        }
+                    </span>
+                }
+            </span>
+        </div>
+    };
+
     private async Task NudgeAsync(double delta)
     {
         try { await JS.InvokeVoidAsync("beerPool.nudge", delta); } catch (JSException) { }
@@ -414,8 +540,10 @@ else
         {
             var aim = await JS.InvokeAsync<AimResult>("beerPool.aim");
             if (aim.NeedsPlacement) { error = "Placera vita bollen först: tryck på bordet."; busy = false; return; }
+            if (aim.MustCall && aim.CalledPocket is null) { error = "Tryck på det hål där åttan ska ner."; busy = false; return; }
             var me = await CurrentUser.RequireIdAsync();
-            await Run.UseAsync<PoolService>(s => s.ShootAsync(me, GameId, aim.Angle, power / 100.0, aim.CueX, aim.CueY));
+            var (side, follow) = (spinSide, spinFollow);
+            await Run.UseAsync<PoolService>(s => s.ShootAsync(me, GameId, aim.Angle, power / 100.0, aim.CueX, aim.CueY, side, follow, aim.CalledPocket));
         }
         catch (DomainException ex) { error = ex.Message; }
         confirmResign = false;
@@ -450,7 +578,7 @@ else
         try { await JS.InvokeVoidAsync("beerChessSoundSet", soundOn); } catch (JSException) { }
     }
 
-    private sealed record AimResult(double Angle, double? CueX, double? CueY, bool NeedsPlacement);
+    private sealed record AimResult(double Angle, double? CueX, double? CueY, bool NeedsPlacement, int? CalledPocket = null, bool MustCall = false);
 
     public async ValueTask DisposeAsync()
     {

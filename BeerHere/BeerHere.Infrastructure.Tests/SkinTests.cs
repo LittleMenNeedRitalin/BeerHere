@@ -301,7 +301,7 @@ public sealed class SkinFlowTests : IAsyncLifetime
         Assert.Equal("#eb4b4b", opened.Color);
         Assert.Equal(0.0123, opened.Float);
         Assert.Equal(Wear.FactoryNew, opened.Wear);
-        Assert.Equal(3600, opened.Value);              // a ★ in Factory New
+        Assert.Equal(3600 * 8, opened.Value);          // a ★ in Factory New, and pattern 387 is the blue gem
         Assert.True(opened.IsSkin);
         Assert.Equal("🔪", opened.Emoji);
     }

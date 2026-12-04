@@ -83,7 +83,7 @@ public sealed class AdminGiftTests : IAsyncLifetime
         var item = Assert.Single((await Inv(s => s.GetAsync(_bantman))).Items);
         Assert.True(item.IsOpen);
         Assert.Equal("★ Karambit | Case Hardened", item.Name);
-        Assert.Equal(3600, item.Value);
+        Assert.Equal(3600 * 8, item.Value);            // pattern 387 on a Karambit Case Hardened is a blue gem
     }
 
     [Fact]

@@ -169,6 +169,9 @@ public sealed class ShotSimulation
 
     /// <summary>After the cue ball touched a ball, did any ball reach a cushion or fall in a pocket?</summary>
     public bool ReachedCushionAfterContact { get; init; }
+
+    /// <summary>Which pocket (0-5) a ball fell into, or null if it did not.</summary>
+    public int? PocketOf(int ball) => Events.Where(e => e.Type == 2 && e.A == ball).Select(e => (int?)e.B).FirstOrDefault();
 }
 
 /// <summary>
@@ -187,10 +190,23 @@ public static class PoolSimulator
     private const double RollingDrag = 45;     // cm/s^2, the cloth
     private const double SpeedDrag = 0.25;     // 1/s, the faster the ball the more it is slowed
     private const double StopSpeed = 3;
+    private const double FollowGain = 0.6;      // how much of the speed topspin or backspin adds after the cue ball hits a ball
+    private const double SideGain = 0.35;       // how much sidespin changes the way the cue ball leaves a cushion
+    private const double Squirt = 0.015;        // sidespin pushes the cue ball a little the other way (radians)
 
-    /// <summary>Hits the cue ball at the given angle (radians, 0 = towards the right) and power (0 to 1) and plays the shot out.</summary>
-    public static ShotSimulation Simulate(PoolBalls start, double angle, double power)
+    /// <summary>
+    /// Hits the cue ball at the given angle (radians, 0 = towards the right) and power (0 to 1) and plays the shot out.
+    /// Spin is where on the cue ball it is hit, from -1 to 1: <paramref name="spinFollow"/> is up (topspin, the cue ball follows on after
+    /// hitting a ball) or down (backspin, it comes back), and <paramref name="spinSide"/> is right (+) or left (-), which changes how it
+    /// leaves a cushion.
+    /// </summary>
+    public static ShotSimulation Simulate(PoolBalls start, double angle, double power, double spinSide = 0, double spinFollow = 0)
     {
+        spinSide = Math.Clamp(double.IsFinite(spinSide) ? spinSide : 0, -1, 1);
+        var follow = Math.Clamp(double.IsFinite(spinFollow) ? spinFollow : 0, -1, 1);
+        var side = spinSide;
+        angle -= spinSide * Squirt;
+
         var x = (double[])start.X.Clone();
         var y = (double[])start.Y.Clone();
         var potted = (bool[])start.Potted.Clone();
@@ -242,9 +258,17 @@ public static class PoolSimulator
 
                     var closing = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny;
                     if (closing <= 0) continue;
+                    double cueSpeed = Math.Sqrt(vx[0] * vx[0] + vy[0] * vy[0]), cueDx = cueSpeed > 0 ? vx[0] / cueSpeed : 0, cueDy = cueSpeed > 0 ? vy[0] / cueSpeed : 0;
                     var impulse = (1 + BallBounce) * closing / 2;
                     vx[i] -= impulse * nx; vy[i] -= impulse * ny;
                     vx[j] += impulse * nx; vy[j] += impulse * ny;
+                    if (i == 0 && follow != 0)
+                    {
+                        // topspin makes the cue ball roll on after the hit and backspin pulls it back, along the way it was going
+                        vx[0] += follow * FollowGain * closing * cueDx;
+                        vy[0] += follow * FollowGain * closing * cueDy;
+                        follow = 0;
+                    }
                     anyMoving = true;
                     events.Add(new ShotEvent(frames.Count, 0, i, j, Strength(closing)));
                     if (firstContact is null && (i == 0 || j == 0)) firstContact = i == 0 ? j : i;
@@ -269,10 +293,24 @@ public static class PoolSimulator
                 }
 
                 var hit = 0.0;
-                if (x[i] < PoolTable.Radius) { x[i] = PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vx[i], ref vy[i])); }
-                else if (x[i] > PoolTable.Width - PoolTable.Radius) { x[i] = PoolTable.Width - PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vx[i], ref vy[i])); }
-                if (y[i] < PoolTable.Radius) { y[i] = PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vy[i], ref vx[i])); }
-                else if (y[i] > PoolTable.Height - PoolTable.Radius) { y[i] = PoolTable.Height - PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vy[i], ref vx[i])); }
+                bool hitSideWall = false, hitEndWall = false;
+                double beforeX = vx[i], beforeY = vy[i];
+                if (x[i] < PoolTable.Radius) { x[i] = PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vx[i], ref vy[i])); hitSideWall = true; }
+                else if (x[i] > PoolTable.Width - PoolTable.Radius) { x[i] = PoolTable.Width - PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vx[i], ref vy[i])); hitSideWall = true; }
+                if (y[i] < PoolTable.Radius) { y[i] = PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vy[i], ref vx[i])); hitEndWall = true; }
+                else if (y[i] > PoolTable.Height - PoolTable.Radius) { y[i] = PoolTable.Height - PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vy[i], ref vx[i])); hitEndWall = true; }
+                if (hit > 0 && i == 0 && side != 0)
+                {
+                    // sidespin changes the way the cue ball leaves the cushion: it is kicked along the cushion, towards the side it is spinning
+                    var travel = Math.Sqrt(beforeX * beforeX + beforeY * beforeY);
+                    if (travel > 0)
+                    {
+                        double perpX = -beforeY / travel, perpY = beforeX / travel;    // to the right of the way it was going
+                        if (hitSideWall) vy[0] += side * SideGain * hit * Math.Sign(perpY);
+                        if (hitEndWall) vx[0] += side * SideGain * hit * Math.Sign(perpX);
+                    }
+                    side *= 0.5;
+                }
                 if (hit > 0)
                 {
                     if (hit > 8) events.Add(new ShotEvent(frames.Count, 1, i, -1, Strength(hit)));
