@@ -12,7 +12,7 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
         db.DomainUsers.FirstOrDefaultAsync(u => u.Id == id, ct);
 
     public async Task<IReadOnlyList<User>> ListAllAsync(CancellationToken ct = default) =>
-        await db.DomainUsers.ToListAsync(ct);
+        await db.DomainUsers.Where(u => u.Id != User.BotId).ToListAsync(ct);   // the computer opponent is not a person
 
     public async Task<IReadOnlyList<User>> GetManyAsync(IReadOnlyCollection<UserId> ids, CancellationToken ct = default) =>
         ids.Count == 0 ? [] : await db.DomainUsers.Where(u => ids.Contains(u.Id)).ToListAsync(ct);
@@ -24,7 +24,7 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
     {
         var pattern = $"%{term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
         return await db.DomainUsers
-            .Where(u => EF.Functions.Like(u.DisplayName, pattern, "\\"))
+            .Where(u => u.Id != User.BotId && EF.Functions.Like(u.DisplayName, pattern, "\\"))
             .OrderBy(u => u.DisplayName)
             .Take(take)
             .ToListAsync(ct);

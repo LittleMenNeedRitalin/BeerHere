@@ -111,6 +111,21 @@ else
     </section>
 
     <section class="card cnew">
+        <div class="card__title"><h2>🤖 Spela mot datorn</h2></div>
+        <p class="muted small">Öva ensam, när som helst. Ingen insats, ingen klocka.</p>
+        <div class="cchips" role="group" aria-label="Spel mot datorn">
+            <button type="button" class="quickchip @(variant == PoolVariant.EightBall ? "on" : "")" @onclick="() => variant = PoolVariant.EightBall">8-ball</button>
+            <button type="button" class="quickchip @(variant == PoolVariant.NineBall ? "on" : "")" @onclick="() => variant = PoolVariant.NineBall">9-ball</button>
+        </div>
+        <div class="cchips" role="group" aria-label="Nivå">
+            <button type="button" class="quickchip @(botLevel == BotLevel.Easy ? "on" : "")" @onclick="() => botLevel = BotLevel.Easy">Lätt</button>
+            <button type="button" class="quickchip @(botLevel == BotLevel.Medium ? "on" : "")" @onclick="() => botLevel = BotLevel.Medium">Medel</button>
+            <button type="button" class="quickchip @(botLevel == BotLevel.Hard ? "on" : "")" @onclick="() => botLevel = BotLevel.Hard">Svår</button>
+        </div>
+        <div class="actions"><button @onclick="StartBotAsync" disabled="@busy">Spela</button></div>
+    </section>
+
+    <section class="card cnew">
         <div class="card__title"><h2>Ny match</h2></div>
         @if (friends.Count == 0)
         {
@@ -239,6 +254,7 @@ else
     private UserSummary? selectedFriend;
     private ShotClock shotClock = ShotClock.Live(60);
     private PoolVariant variant = PoolVariant.EightBall;
+    private BotLevel botLevel = BotLevel.Medium;
     private BreakChoice breaks = BreakChoice.Random;
     private int stake;
     private Guid? stakeItem;
@@ -316,6 +332,22 @@ else
     {
         try { error = null; action(); }
         catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task StartBotAsync()
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var (v, l) = (variant, botLevel);
+            var id = await Run.UseAsync<PoolService, Guid>(svc => svc.StartBotGameAsync(me, v, l, BreakChoice.Random));
+            Nav.NavigateTo($"/pool/{id}");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
     }
 
     private async Task ChallengeAsync()

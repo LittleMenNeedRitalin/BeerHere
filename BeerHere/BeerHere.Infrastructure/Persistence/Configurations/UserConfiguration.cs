@@ -136,6 +136,8 @@ internal sealed class PoolGameConfiguration : IEntityTypeConfiguration<PoolGame>
         b.Ignore(g => g.CurrentBalls);
         b.Ignore(g => g.InviteExpiresAt);
         b.Ignore(g => g.TurnEndsAt);
+        b.Ignore(g => g.VersusBot);
+        b.Ignore(g => g.LastShotSeconds);
         b.HasIndex(g => g.PlayerOneId);
         b.HasIndex(g => g.PlayerTwoId);
         b.HasIndex(g => g.Status);

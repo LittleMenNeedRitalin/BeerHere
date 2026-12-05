@@ -2413,3 +2413,20 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .pfine { flex: 1; min-width: 8rem; display: flex; align-items: center; gap: .4rem; }
 .pfine input { flex: 1; }
 @media (max-width: 420px) { .pside__avatar { width: 2.4rem; height: 2.4rem; } .pside__avatar .avatar { width: 1.9rem; height: 1.9rem; } .ppower { width: 1.6rem; } .pside__name { font-size: .68rem; } }
+
+/* ---- Full screen: the game fills the screen in landscape (turned by CSS on a phone that is held upright) ---- */
+.phud__btn--ghost { background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .18); font-size: 1rem; }
+.ppower__fill, .ppower__label { pointer-events: none; }
+.pshell--full { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; gap: .3rem; padding: .35rem .5rem; background: #0d1320; overflow: hidden; }
+.pshell--full .pgame { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+.pshell--full .pgame__row { flex: 1; min-height: 0; margin-top: .3rem; }
+.pshell--full .pool-wrap { height: 100%; display: grid; place-items: center; }
+.pshell--full .pool-controls { margin: 0; padding: .3rem .5rem; }
+.pshell--full .pool-hint, .pshell--full .pool-note { display: none; }
+.pshell--full .cstatus { margin: 0; padding: .2rem; font-size: .85rem; }
+.pool-fs--rotate .pshell--full { inset: auto; top: 0; left: 0; width: 100vh; height: 100vw; width: 100dvh; height: 100dvw; transform-origin: top left; transform: translateX(100vw) rotate(90deg); transform: translateX(100dvw) rotate(90deg); }
+.pool-fs body { overflow: hidden; }
+/* in full screen the table is sized by the space it is given, so it can never push the top bar off the screen */
+.pshell--full .pool-wrap { position: relative; display: block; height: auto; align-self: stretch; min-height: 0; }
+.pshell--full .pool-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: auto; }
+.pshell--full .pgame__row > * { min-height: 0; }

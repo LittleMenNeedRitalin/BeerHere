@@ -98,6 +98,7 @@ public static class DependencyInjection
         services.AddScoped<IChatRepository, ChatRepository>();
         services.AddScoped<IChessRepository, ChessRepository>();
         services.AddScoped<IPoolRepository, PoolRepository>();
+        services.AddSingleton<BeerHere.Application.Pool.IBotScheduler, BeerHere.Infrastructure.Pool.BotScheduler>();
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<IItemTradeRepository, ItemTradeRepository>();
         services.AddSingleton<IGameEvents, InProcessGameEvents>();

@@ -509,6 +509,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .HasMaxLength(600)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("BotLevel")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid>("ChallengerId")
                         .HasColumnType("TEXT");
 

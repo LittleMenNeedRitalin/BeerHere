@@ -101,6 +101,22 @@ public sealed class PoolGame : AggregateRoot<Guid>
     public bool TableBroken { get; private set; }
     public BallInHand BallInHand { get; private set; }
 
+    /// <summary>How good the computer opponent is (0 easy, 1 medium, 2 hard). Only used when the computer is one of the players.</summary>
+    public int BotLevel { get; private set; }
+    public void SetBotLevel(int level) => BotLevel = Math.Clamp(level, 0, 2);
+    public bool VersusBot => PlayerOneId == User.BotId || PlayerTwoId == User.BotId;
+
+    /// <summary>How long the last shot takes to play, in seconds, read from the saved frames. Zero if there is none.</summary>
+    public double LastShotSeconds
+    {
+        get
+        {
+            if (LastShot.Length == 0) return 0;
+            using var doc = JsonDocument.Parse(LastShot);
+            return doc.RootElement.TryGetProperty("f", out var frames) ? frames.GetArrayLength() / (double)ShotSimulation.FramesPerSecond : 0;
+        }
+    }
+
     public int ShotCount { get; private set; }
     public UserId? LastShotBy { get; private set; }
 

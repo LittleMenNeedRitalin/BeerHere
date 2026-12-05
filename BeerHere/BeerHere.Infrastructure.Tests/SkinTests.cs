@@ -58,7 +58,7 @@ public sealed class SkinCatalogTests : IDisposable
 
     private sealed class TestClock : TimeProvider
     {
-        private DateTimeOffset _now = new(2026, 12, 3, 12, 0, 0, TimeSpan.Zero);
+        private DateTimeOffset _now = DateTimeOffset.UtcNow;   // the saved file is stamped with the real time, so the clock starts there
         public override DateTimeOffset GetUtcNow() => _now;
         public void Advance(TimeSpan by) => _now += by;
     }

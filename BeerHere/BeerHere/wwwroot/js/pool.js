@@ -11,6 +11,58 @@
     let balls = { x: [], y: [], potted: [] };
     let interactive = false, inHand = "None", variant = "EightBall";
     let aimAngle = 0, power = 0, placement = null, placing = false, dragging = false;
+    let aimTarget = 0, aimLoop = 0, drawQueued = 0, aimDrag = false, dragOffset = 0, dragMoved = 0, downAt = null, wasInteractive = false, onKey = null;
+
+    const normAngle = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+
+    // pointer events come far more often than the screen can show, so drawing waits for the next frame
+    function queueDraw() {
+        if (drawQueued) return;
+        drawQueued = requestAnimationFrame(() => { drawQueued = 0; draw(); });
+    }
+
+    /** Aims the cue. Instantly while a finger is dragging it, otherwise it glides there. */
+    function setAim(angle, instant) {
+        aimTarget = normAngle(angle);
+        if (instant) { aimAngle = aimTarget; queueDraw(); return; }
+        if (aimLoop) return;
+        const step = () => {
+            aimLoop = 0;
+            const d = normAngle(aimTarget - aimAngle);
+            if (Math.abs(d) < 0.0004) { aimAngle = aimTarget; draw(); return; }
+            aimAngle += d * 0.3;
+            draw();
+            aimLoop = requestAnimationFrame(step);
+        };
+        aimLoop = requestAnimationFrame(step);
+    }
+
+    /** A light pull towards the middle of a ball when the aim is within about a centimetre of it, so a straight hit is easy to get. */
+    function snapAim(angle, c) {
+        if (!c) return angle;
+        let best = angle, bestOff = 0.8;
+        for (let i = 1; i < 16; i++) {
+            if (balls.potted[i]) continue;
+            const dx = balls.x[i] - c[0], dy = balls.y[i] - c[1], dist = Math.hypot(dx, dy);
+            if (dist < 2 * R) continue;
+            const a = Math.atan2(dy, dx), off = Math.abs(normAngle(angle - a)) * dist;
+            if (off < bestOff) { bestOff = off; best = a; }
+        }
+        return best;
+    }
+
+    /** At the start of a turn the cue already points at the nearest ball, so there is less to do. */
+    function aimAtNearestBall() {
+        const c = cuePos();
+        if (!c) return;
+        let best = -1, bestD = 1e9;
+        for (let i = 1; i < 16; i++) {
+            if (balls.potted[i]) continue;
+            const d = Math.hypot(balls.x[i] - c[0], balls.y[i] - c[1]);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        if (best > 0) setAim(Math.atan2(balls.y[best] - c[1], balls.x[best] - c[0]), true);
+    }
     // the cloth and the cue the player has chosen (the server sends them with the state)
     let feltLook = { centre: "#3d8ccf", edge: "#1f5a96", tier: 2, f: 0.5 };
     let cueLook = { body: "#c9955a", accent: "#2b1a10", tier: 2, f: 0.5 };
@@ -58,14 +110,19 @@
     // ---- geometry ----
     const toScreen = (x, y) => [(x + RAIL) * scale, (y + RAIL) * scale];
     function toWorld(ev) {
-        const r = cv.getBoundingClientRect();
-        return [(ev.clientX - r.left) / r.width * (W + 2 * RAIL) - RAIL, (ev.clientY - r.top) / r.height * (H + 2 * RAIL) - RAIL];
+        let fx, fy;
+        if (ev.target === cv && cv.clientWidth > 0) { fx = ev.offsetX / cv.clientWidth; fy = ev.offsetY / cv.clientHeight; }   // right even when the table is rotated
+        else { const r = cv.getBoundingClientRect(); fx = (ev.clientX - r.left) / r.width; fy = (ev.clientY - r.top) / r.height; }
+        return [fx * (W + 2 * RAIL) - RAIL, fy * (H + 2 * RAIL) - RAIL];
     }
     function resize() {
         if (!cv) return;
         dpr = window.devicePixelRatio || 1;
-        const w = cv.parentElement.clientWidth;
-        const h = w * (H + 2 * RAIL) / (W + 2 * RAIL);
+        const aspect = (H + 2 * RAIL) / (W + 2 * RAIL);
+        const full = document.documentElement.classList.contains("pool-fs");
+        let w = cv.parentElement.clientWidth;
+        if (full && cv.parentElement.clientHeight > 50) w = Math.min(w, cv.parentElement.clientHeight / aspect);   // as large as fits, in either direction
+        const h = w * aspect;
         cv.style.width = w + "px"; cv.style.height = h + "px";
         cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
         scale = cv.width / (W + 2 * RAIL);
@@ -89,28 +146,53 @@
     // ---- drawing ----
     function ballColour(n) { return COLOURS[n <= 8 ? n : n - 8]; }
 
+    // colours: the sphere is lit from the top left
+    function rgb(hex) { const v = parseInt(hex.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; }
+    function mixHex(hex, to, amt) { const c = rgb(hex), t = to === "w" ? [255, 255, 255] : [0, 0, 0]; return "rgb(" + c.map((u, i) => Math.round(u + (t[i] - u) * amt)).join(",") + ")"; }
+    function sphere(sx, sy, pr, base) {
+        const g = ctx.createRadialGradient(sx - pr * 0.4, sy - pr * 0.45, pr * 0.05, sx + pr * 0.1, sy + pr * 0.1, pr * 1.15);
+        g.addColorStop(0, mixHex(base, "w", 0.5)); g.addColorStop(0.35, base); g.addColorStop(0.8, mixHex(base, "k", 0.45)); g.addColorStop(1, mixHex(base, "k", 0.7));
+        return g;
+    }
+
     function drawBall(x, y, n, r, alpha, turned) {
         const [sx, sy] = toScreen(x, y), pr = r * scale;
         if (!isFinite(sx) || !isFinite(sy) || !isFinite(pr)) return;
         ctx.save();
         ctx.globalAlpha = alpha === undefined ? 1 : alpha;
-        ctx.beginPath(); ctx.ellipse(sx + pr * 0.18, sy + pr * 0.25, pr, pr * 0.92, 0, 0, 7); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fill();
+        // a soft shadow on the cloth
+        const sh = ctx.createRadialGradient(sx + pr * 0.28, sy + pr * 0.4, pr * 0.2, sx + pr * 0.28, sy + pr * 0.4, pr * 1.35);
+        sh.addColorStop(0, "rgba(0,0,0,.5)"); sh.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = sh; ctx.fillRect(sx - pr * 1.5, sy - pr * 1.2, pr * 3.4, pr * 3.4);
+
         ctx.beginPath(); ctx.arc(sx, sy, pr, 0, 7); ctx.clip();
-        ctx.fillStyle = n === 0 ? "#f4f1e6" : (n > 8 ? "#f4f1e6" : ballColour(n));
-        ctx.fillRect(sx - pr, sy - pr, pr * 2, pr * 2);
-        if (n > 8) { ctx.fillStyle = ballColour(n); ctx.fillRect(sx - pr, sy - pr * 0.58, pr * 2, pr * 1.16); }
+        const plain = n === 0 || n > 8 ? "#f4f1e6" : ballColour(n);
+        ctx.fillStyle = sphere(sx, sy, pr, plain); ctx.fillRect(sx - pr, sy - pr, pr * 2, pr * 2);
+        if (n > 8) {   // a stripe round the middle
+            ctx.save();
+            ctx.beginPath(); ctx.rect(sx - pr, sy - pr * 0.56, pr * 2, pr * 1.12); ctx.clip();
+            ctx.fillStyle = sphere(sx, sy, pr, ballColour(n)); ctx.fillRect(sx - pr, sy - pr, pr * 2, pr * 2);
+            ctx.restore();
+        }
         if (n > 0) {
             const [rx, ry] = turned || [0, 0], depth = Math.cos(rx) * Math.cos(ry);
             if (depth > 0.12) {
                 const bx = sx + Math.sin(rx) * pr * 0.62, by = sy + Math.sin(ry) * pr * 0.62, k = 0.55 + 0.45 * depth;
-                ctx.beginPath(); ctx.ellipse(bx, by, pr * 0.46 * k, pr * 0.46 * k * (0.7 + 0.3 * depth), 0, 0, 7); ctx.fillStyle = "#f4f1e6"; ctx.fill();
+                const badge = ctx.createRadialGradient(bx - pr * 0.1, by - pr * 0.12, 0, bx, by, pr * 0.5 * k);
+                badge.addColorStop(0, "#ffffff"); badge.addColorStop(1, "#d9d5c6");
+                ctx.beginPath(); ctx.ellipse(bx, by, pr * 0.46 * k, pr * 0.46 * k * (0.7 + 0.3 * depth), 0, 0, 7); ctx.fillStyle = badge; ctx.fill();
                 ctx.fillStyle = "#151515"; ctx.font = "800 " + Math.round(pr * 0.62 * k) + "px system-ui, sans-serif";
                 ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(n), bx, by + pr * 0.04);
             }
         }
-        const g = ctx.createRadialGradient(sx - pr * 0.35, sy - pr * 0.4, pr * 0.05, sx, sy, pr);
-        g.addColorStop(0, "rgba(255,255,255,.65)"); g.addColorStop(0.3, "rgba(255,255,255,.08)"); g.addColorStop(1, "rgba(0,0,0,.35)");
-        ctx.fillStyle = g; ctx.fillRect(sx - pr, sy - pr, pr * 2, pr * 2);
+        // the shine, and a thin edge so the ball is lifted off the cloth
+        const gl = ctx.createRadialGradient(sx - pr * 0.4, sy - pr * 0.45, 0, sx - pr * 0.4, sy - pr * 0.45, pr * 0.38);
+        gl.addColorStop(0, "rgba(255,255,255,.9)"); gl.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = gl; ctx.fillRect(sx - pr, sy - pr, pr * 2, pr * 2);
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = (alpha === undefined ? 1 : alpha) * 0.35;
+        ctx.beginPath(); ctx.arc(sx, sy, pr - 0.3, 0, 7); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = Math.max(1, dpr * 0.8); ctx.stroke();
         ctx.restore();
     }
 
@@ -121,14 +203,32 @@
         const wood = ctx.createLinearGradient(0, 0, 0, h);
         wood.addColorStop(0, "#9a3040"); wood.addColorStop(0.5, "#70202e"); wood.addColorStop(1, "#4d1520");
         ctx.fillStyle = wood; roundRect(0, 0, w, h, RAIL * 0.9 * scale); ctx.fill();
+        // a lighter edge on top of the rail and a darker one below, so it looks rounded
+        ctx.save();
+        roundRect(1.5 * dpr, 1.5 * dpr, w - 3 * dpr, h - 3 * dpr, RAIL * 0.9 * scale); ctx.strokeStyle = "rgba(255,200,190,.28)"; ctx.lineWidth = 2 * dpr; ctx.stroke();
+        roundRect(RAIL * 0.35 * scale, RAIL * 0.35 * scale, w - RAIL * 0.7 * scale, h - RAIL * 0.7 * scale, RAIL * 0.5 * scale); ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.lineWidth = 1.5 * dpr; ctx.stroke();
+        ctx.restore();
         // the cloth
         const [fx, fy] = toScreen(0, 0), [fx2, fy2] = toScreen(W, H);
         const felt = ctx.createRadialGradient(w / 2, h / 2, h * 0.1, w / 2, h / 2, w * 0.6);
         felt.addColorStop(0, feltLook.centre); felt.addColorStop(1, feltLook.edge);
         ctx.fillStyle = felt; ctx.fillRect(fx, fy, fx2 - fx, fy2 - fy);
         drawFeltWear(fx, fy, fx2, fy2);
-        // cushions
-        ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(fx, fy, fx2 - fx, fy2 - fy);
+        drawFeltGrain(fx, fy, fx2, fy2);
+        // light from above, and darker towards the edges
+        const lamp = ctx.createRadialGradient(w * 0.45, h * 0.4, h * 0.1, w / 2, h / 2, w * 0.62);
+        lamp.addColorStop(0, "rgba(255,255,255,.10)"); lamp.addColorStop(1, "rgba(0,0,0,.30)");
+        ctx.fillStyle = lamp; ctx.fillRect(fx, fy, fx2 - fx, fy2 - fy);
+        // the cushions: a dark shadow just inside each rail and a thin bright edge
+        const band = 2.8 * scale;
+        for (const [x0, y0, x1, y1, vx, vy] of [[fx, fy, fx2, fy + band, 0, 1], [fx, fy2 - band, fx2, fy2, 0, -1], [fx, fy, fx + band, fy2, 1, 0], [fx2 - band, fy, fx2, fy2, -1, 0]]) {
+            const cx0 = vx > 0 ? x0 : vx < 0 ? x1 : x0, cy0 = vy > 0 ? y0 : vy < 0 ? y1 : y0;
+            const g = ctx.createLinearGradient(cx0, cy0, cx0 + vx * band, cy0 + vy * band);
+            g.addColorStop(0, "rgba(0,0,0,.42)"); g.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        }
+        ctx.strokeStyle = "rgba(255,255,255,.2)"; ctx.lineWidth = 1.2 * dpr; ctx.strokeRect(fx + 1.2 * dpr, fy + 1.2 * dpr, fx2 - fx - 2.4 * dpr, fy2 - fy - 2.4 * dpr);
+        ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 2 * dpr; ctx.strokeRect(fx, fy, fx2 - fx, fy2 - fy);
         // diamonds
         ctx.fillStyle = "rgba(240,230,200,.7)";
         for (let i = 1; i < 8; i++) {
@@ -140,7 +240,14 @@
         // pockets
         for (const [px, py, cap] of POCKETS) {
             const [sx, sy] = toScreen(px, py);
-            ctx.beginPath(); ctx.arc(sx, sy, (cap + 0.8) * scale, 0, 7); ctx.fillStyle = "#0b0b0b"; ctx.fill();
+            // a leather rim, then a deep hole
+            ctx.beginPath(); ctx.arc(sx, sy, (cap + 2.6) * scale, 0, 7);
+            const rim = ctx.createRadialGradient(sx, sy, cap * scale * 0.8, sx, sy, (cap + 2.6) * scale);
+            rim.addColorStop(0, "#1a0f0a"); rim.addColorStop(0.7, "#3a2418"); rim.addColorStop(1, "#24160e"); ctx.fillStyle = rim; ctx.fill();
+            ctx.beginPath(); ctx.arc(sx, sy, (cap + 0.8) * scale, 0, 7);
+            const hole = ctx.createRadialGradient(sx - cap * scale * 0.25, sy - cap * scale * 0.3, 0, sx, sy, (cap + 0.8) * scale);
+            hole.addColorStop(0, "#000"); hole.addColorStop(0.7, "#050505"); hole.addColorStop(1, "#16110d"); ctx.fillStyle = hole; ctx.fill();
+            ctx.beginPath(); ctx.arc(sx, sy, (cap + 0.8) * scale, Math.PI * 1.05, Math.PI * 1.6); ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
         }
         // the line behind which the opening shot is placed
         if (interactive && inHand === "Behind") {
@@ -148,6 +255,24 @@
             ctx.setLineDash([6 * dpr, 6 * dpr]); ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 1.5 * dpr;
             ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx, ly2); ctx.stroke(); ctx.setLineDash([]);
         }
+    }
+
+    // a very fine grain on the cloth, made once and repeated
+    let grain = null;
+    function drawFeltGrain(fx, fy, fx2, fy2) {
+        if (!grain) {
+            const t = document.createElement("canvas"); t.width = t.height = 96;
+            const c = t.getContext("2d"), img = c.createImageData(96, 96);
+            let seed = 12345;
+            for (let i = 0; i < img.data.length; i += 4) {
+                seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+                const v = (seed >> 8) & 255, light = v > 128;
+                img.data[i] = img.data[i + 1] = img.data[i + 2] = light ? 255 : 0; img.data[i + 3] = Math.abs(v - 128) < 40 ? 0 : 18;
+            }
+            c.putImageData(img, 0, 0);
+            grain = ctx.createPattern(t, "repeat");
+        }
+        ctx.fillStyle = grain; ctx.fillRect(fx, fy, fx2 - fx, fy2 - fy);
     }
 
     // a clean cloth shines a little, a worn one has darker patches. The patches are always in the same places for the same cloth.
@@ -206,7 +331,7 @@
         const c = cuePos(); if (!c) return false;
         const g = cueGeometry(c[0], c[1]);
         const vx = g.bx1 - g.bx0, vy = g.by1 - g.by0, t = Math.max(0, Math.min(1, ((x - g.bx0) * vx + (y - g.by0) * vy) / (vx * vx + vy * vy)));
-        return Math.hypot(x - (g.bx0 + vx * t), y - (g.by0 + vy * t)) < 9;   // generous, it is a finger
+        return Math.hypot(x - (g.bx0 + vx * t), y - (g.by0 + vy * t)) < 13;   // generous, it is a finger
     }
     function tellPower() {
         const pct = Math.round(power * 100);
@@ -391,12 +516,15 @@
         balls = { x: s.ballX.slice(), y: s.ballY.slice(), potted: s.ballPotted.slice() };
         interactive = !!s.interactive; inHand = s.ballInHand || "None"; variant = s.variant || "EightBall";
         mustCall = interactive && !!s.mustCall; if (!mustCall) calledPocket = null;
+        const startOfTurn = interactive && !wasInteractive;
+        wasInteractive = interactive;
         if (s.felt) feltLook = s.felt;
         if (s.cue) cueLook = s.cue;
         if (!interactive || inHand === "None") placing = false;
         if (interactive && inHand !== "None" && s.startPlacing) { placing = true; placement = null; }
         if (!interactive) placement = null;
         if (balls.potted[0] && !placement && interactive) placing = true;
+        if (startOfTurn) aimAtNearestBall();
     }
 
     // ---- the page talks to the table through this ----
@@ -408,8 +536,8 @@
                 powerBar.style.touchAction = "none";
                 const set = ev => {
                     if (!interactive || anim) return;
-                    const r = powerBar.getBoundingClientRect();
-                    power = Math.max(0.05, Math.min(1, 1 - (ev.clientY - r.top) / r.height));
+                    const along = ev.target === powerBar && powerBar.clientHeight > 0 ? ev.offsetY / powerBar.clientHeight : (ev.clientY - powerBar.getBoundingClientRect().top) / powerBar.getBoundingClientRect().height;
+                    power = Math.max(0.05, Math.min(1, 1 - along));
                     tellPower(); draw();
                 };
                 powerBar.onpointerdown = ev => { powerBar.setPointerCapture(ev.pointerId); powerBar._drag = true; set(ev); };
@@ -433,26 +561,35 @@
                 if (placing) { hover = [Math.min(Math.max(x, R), W - R), Math.min(Math.max(y, R), H - R)]; draw(); return; }
                 if (mustCall) { const pk = pocketAt(x, y); if (pk >= 0) { calledPocket = pk; dragging = false; draw(); return; } }
                 if (nearCue(x, y)) { pulling = true; pullCancel = false; savedPower = power; draw(); return; }
-                const c = cuePos(); if (c) aimAngle = Math.atan2(y - c[1], x - c[0]);
-                draw();
+                const c = cuePos();
+                if (c) { aimDrag = true; dragMoved = 0; downAt = [x, y]; dragOffset = normAngle(aimTarget - Math.atan2(y - c[1], x - c[0])); }
             };
             cv.onpointermove = ev => {
                 if (!interactive || anim || !dragging) return;
                 const [x, y] = point(ev);
-                if (placing) { hover = [Math.min(Math.max(x, R), W - R), Math.min(Math.max(y, R), H - R)]; draw(); return; }
+                if (placing) { hover = [Math.min(Math.max(x, R), W - R), Math.min(Math.max(y, R), H - R)]; queueDraw(); return; }
                 const c = cuePos();
                 if (pulling && c) {
                     const vx = x - c[0], vy = y - c[1], ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
                     const along = -(vx * ux + vy * uy), lateral = Math.abs(-vx * uy + vy * ux);
                     pullCancel = lateral > along * 0.8 + 14;   // moved sideways instead of back: let go to cancel
                     power = Math.max(0, Math.min(1, (along - (R + 3)) / 60));
-                    tellPower(); draw(); return;
+                    tellPower(); queueDraw(); return;
                 }
-                if (c) aimAngle = Math.atan2(y - c[1], x - c[0]);
-                draw();
+                if (c && aimDrag && downAt) {
+                    dragMoved = Math.max(dragMoved, Math.hypot(x - downAt[0], y - downAt[1]));
+                    setAim(snapAim(Math.atan2(y - c[1], x - c[0]) + dragOffset, c), true);   // follows the finger without jumping
+                }
             };
             cv.onpointerup = ev => {
                 dragging = false;
+                if (aimDrag) {
+                    aimDrag = false;
+                    const c = cuePos();
+                    if (c && downAt && dragMoved < 2) setAim(snapAim(Math.atan2(downAt[1] - c[1], downAt[0] - c[0]), c), false);   // a tap: glide to point at that spot
+                    downAt = null;
+                    return;
+                }
                 if (pulling) {
                     pulling = false;
                     const shoot = !pullCancel && power >= 0.06 && interactive && !anim;
@@ -464,7 +601,24 @@
                 if (spotFree(hover[0], hover[1])) { placement = hover; placing = false; }
                 hover = null; draw();
             };
-            cv.onpointercancel = () => { dragging = false; if (pulling) { pulling = false; power = savedPower; tellPower(); draw(); } };
+            cv.onpointercancel = () => { dragging = false; aimDrag = false; if (pulling) { pulling = false; power = savedPower; tellPower(); draw(); } };
+            cv.addEventListener("wheel", ev => {
+                if (!interactive || anim) return;
+                ev.preventDefault();
+                setAim(aimTarget + Math.sign(ev.deltaY) * (ev.shiftKey ? 0.0012 : 0.005), false);
+            }, { passive: false });
+
+            if (onKey) window.removeEventListener("keydown", onKey);
+            onKey = ev => {
+                if (!interactive || anim || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target?.tagName || "")) return;
+                const fine = ev.shiftKey ? 0.2 : 1;
+                if (ev.key === "ArrowLeft") { ev.preventDefault(); setAim(aimTarget - 0.01 * fine, false); }
+                else if (ev.key === "ArrowRight") { ev.preventDefault(); setAim(aimTarget + 0.01 * fine, false); }
+                else if (ev.key === "ArrowUp") { ev.preventDefault(); power = Math.min(1, power + 0.05); tellPower(); queueDraw(); }
+                else if (ev.key === "ArrowDown") { ev.preventDefault(); power = Math.max(0.05, power - 0.05); tellPower(); queueDraw(); }
+                else if ((ev.key === " " || ev.key === "Enter") && host && power >= 0.06) { ev.preventDefault(); host.invokeMethodAsync("OnPullShoot", power).catch(() => { }); }
+            };
+            window.addEventListener("keydown", onKey);
             cv.style.touchAction = "none";
         },
 
@@ -500,16 +654,44 @@
         /** The shot to take: angle, where the cue ball goes (when it is in hand) and whether that is needed. */
         aim() {
             const c = cuePos();
-            return { angle: aimAngle, cueX: placement ? placement[0] : null, cueY: placement ? placement[1] : null, needsPlacement: !c, calledPocket: mustCall ? calledPocket : null, mustCall };
+            return { angle: aimTarget, cueX: placement ? placement[0] : null, cueY: placement ? placement[1] : null, needsPlacement: !c, calledPocket: mustCall ? calledPocket : null, mustCall };
+        },
+
+        /** Full screen, in landscape. If the phone cannot be locked to landscape the whole game is turned with CSS instead. */
+        fullscreen(on) {
+            const root = document.documentElement;
+            const update = () => {
+                const portrait = window.matchMedia("(orientation: portrait)").matches;
+                root.classList.toggle("pool-fs--rotate", root.classList.contains("pool-fs") && portrait);
+                resize();
+            };
+            root.classList.toggle("pool-fs", !!on);
+            if (on) {
+                try { root.requestFullscreen?.()?.catch?.(() => { }); } catch { /* not allowed here */ }
+                try { screen.orientation?.lock?.("landscape")?.catch?.(() => { }); } catch { /* not supported */ }
+                window.addEventListener("resize", update);
+                window.addEventListener("orientationchange", update);
+                document.onfullscreenchange = () => { if (!document.fullscreenElement && root.classList.contains("pool-fs") && host) host.invokeMethodAsync("OnFullscreenEnded").catch(() => { }); };
+            } else {
+                window.removeEventListener("resize", update);
+                window.removeEventListener("orientationchange", update);
+                document.onfullscreenchange = null;
+                try { if (document.fullscreenElement) document.exitFullscreen(); screen.orientation?.unlock?.(); } catch { /* ignore */ }
+                root.classList.remove("pool-fs--rotate");
+            }
+            update();
+            setTimeout(update, 120); setTimeout(update, 500);
         },
 
         setPower(p) { power = Math.max(0, Math.min(1, p)); if (!anim) draw(); },
-        nudge(delta) { aimAngle += delta; if (!anim) draw(); },
+        nudge(delta) { if (!anim) setAim(aimTarget + delta, false); },
         startPlacing() { if (inHand !== "None") { placing = true; hover = null; draw(); } },
         isPlacing() { return placing; },
         isBusy() { return !!anim; },
         dispose() {
             host = null;
+            if (onKey) { window.removeEventListener("keydown", onKey); onKey = null; }
+            cancelAnimationFrame(aimLoop); aimLoop = 0;
             window.removeEventListener("resize", resize);
             cancelAnimationFrame(raf);
             anim = null; cv = null; ctx = null;

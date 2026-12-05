@@ -41,6 +41,9 @@ public sealed class User : AggregateRoot<UserId>
 
     /// <summary>Coins for betting on games between friends. They have no value outside the app and cannot be bought or paid out.</summary>
     public const int StartingCoins = 100;
+
+    /// <summary>The computer opponent in pool plays as this user. It is not a real person, cannot be found or befriended and has no login.</summary>
+    public static readonly UserId BotId = new(new Guid("b07b07b0-0000-4000-8000-00000000b07b"));
     public int Coins { get; private set; } = StartingCoins;
 
     public bool CanAfford(int coins) => coins <= Coins;

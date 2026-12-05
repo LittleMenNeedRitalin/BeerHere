@@ -51,11 +51,18 @@ public sealed record PoolGameView(
     PoolStakeItem? TheirStakeItem = null,
     bool WantsStakeItem = false,
     bool MustCallPocket = false,
-    int ShotSeconds = 0);
+    int ShotSeconds = 0,
+    bool VersusBot = false);
+
+/// <summary>Plays the computer's shot a little later, after the person has had time to see their own.</summary>
+public interface IBotScheduler
+{
+    void Schedule(Guid gameId, TimeSpan delay);
+}
 
 public sealed record PoolListItem(
     Guid Id, UserSummary Opponent, bool Online, PoolVariant Variant, PoolStatus Status, string ShotClockLabel, bool IsLive, int Stake,
-    bool MyTurn, bool IAmChallenger, string? ResultText, DateTimeOffset UpdatedAt, bool ItemStake = false);
+    bool MyTurn, bool IAmChallenger, string? ResultText, DateTimeOffset UpdatedAt, bool ItemStake = false, bool VersusBot = false);
 
 public sealed record PoolOverview(
     int Coins,
@@ -72,6 +79,7 @@ public sealed class PoolService(
     IFriendshipRepository friendships,
     ISafetyRepository safety,
     NotificationService notifications,
+    IBotScheduler bots,
     IRealtimeHub hub,
     IGameEvents events,
     IUnitOfWork unitOfWork,
@@ -172,13 +180,57 @@ public sealed class PoolService(
             throw new DomainException("Din tid tog slut. Skottet gick till din vän.");
         }
 
-        
-        game.Shoot(me, angle, power, cueX, cueY, now, spinSide, spinFollow, calledPocket);
+                game.Shoot(me, angle, power, cueX, cueY, now, spinSide, spinFollow, calledPocket);
         await ChangedAsync(game, ct);
+        if (!game.IsFinished && game.TurnId == PoolBot.BotId) bots.Schedule(game.Id, BotDelay(game));
 
-        if (!game.IsFinished && game.TurnId is { } next && next != me && (!game.ShotClock.IsLive || !hub.IsOnline(next)))
+        if (!game.IsFinished && game.TurnId is { } next && next != me && next != PoolBot.BotId && (!game.ShotClock.IsLive || !hub.IsOnline(next)))
             await notifications.NotifyAsync(next, NotificationKind.System, "Din tur på biljard 🎱",
                 game.LastShotFoul is { } foul ? $"Foul: {foul}. Du har vita bollen i hand." : "Det är din tur att skjuta.", $"/pool/{game.Id}", ct);
+    }
+
+    // ---- Playing against the computer ----
+
+    /// <summary>Starts a game against the computer. Nothing is at stake, and there is no clock to run out.</summary>
+    public async Task<Guid> StartBotGameAsync(UserId me, PoolVariant variant, BotLevel level, BreakChoice breaks, CancellationToken ct = default)
+    {
+        await EnsureBotAsync(ct);
+        if (await games.FindOpenBetweenAsync(me, PoolBot.BotId, ct) is not null) throw new DomainException("Du spelar redan mot datorn. Avsluta det partiet först.");
+        if (await games.CountOpenForUserAsync(me, ct) >= MaxOpenGames) throw new DomainException("Det finns för många pågående partier.");
+
+        var now = clock.GetUtcNow();
+        var iBreak = breaks switch { BreakChoice.Me => true, BreakChoice.Friend => false, _ => Random.Shared.Next(2) == 0 };
+        var game = PoolGame.Challenge(me, PoolBot.BotId, iBreak, ShotClock.Daily(48), variant, 0, now);
+        game.Accept(PoolBot.BotId, now);
+        game.SetBotLevel((int)level);
+        await games.AddAsync(game, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        events.Publish(game.Id);
+        if (game.TurnId == PoolBot.BotId) bots.Schedule(game.Id, TimeSpan.FromSeconds(1.5));
+        return game.Id;
+    }
+
+    /// <summary>The computer takes its shot, if it is its turn. Called after a short wait, and again by the sweep if that was ever lost.</summary>
+    public async Task BotMoveAsync(Guid gameId, CancellationToken ct = default)
+    {
+        var game = await games.GetAsync(gameId, ct);
+        if (game is not { Status: PoolStatus.Active } || game.TurnId != PoolBot.BotId) return;
+
+        var choice = PoolBot.Choose(game, PoolBot.BotId, (BotLevel)game.BotLevel, Random.Shared);
+        game.Shoot(PoolBot.BotId, choice.Angle, choice.Power, choice.CueX, choice.CueY, clock.GetUtcNow(), choice.SpinSide, choice.SpinFollow, choice.CalledPocket);
+        await ChangedAsync(game, ct);
+        if (!game.IsFinished && game.TurnId == PoolBot.BotId) bots.Schedule(game.Id, BotDelay(game));   // it potted a ball and shoots again
+    }
+
+    /// <summary>How long to wait before the computer shoots: the time the last shot takes to play and a moment to think.</summary>
+    private static TimeSpan BotDelay(PoolGame game) => TimeSpan.FromSeconds(Math.Clamp(game.LastShotSeconds + 1.8, 1.5, 14));
+
+    private async Task EnsureBotAsync(CancellationToken ct)
+    {
+        if (await users.GetAsync(PoolBot.BotId, ct) is not null) return;
+        var now = clock.GetUtcNow();
+        await users.AddAsync(User.Register(PoolBot.BotId, "Datorn", new DateOnly(1990, 1, 1), DateOnly.FromDateTime(now.UtcDateTime)), ct);
+        await unitOfWork.SaveChangesAsync(ct);
     }
 
     public async Task ResignAsync(UserId me, Guid gameId, CancellationToken ct = default)
@@ -209,7 +261,7 @@ public sealed class PoolService(
         var opponents = (await users.GetManyAsync(all.Select(g => g.OpponentOf(me)).Distinct().ToList(), ct)).ToDictionary(u => u.Id);
         PoolListItem Item(PoolGame g) => new(g.Id, UserSummary.From(opponents[g.OpponentOf(me)], now), hub.IsOnline(g.OpponentOf(me)),
             g.Variant, g.Status, g.ShotClock.Label, g.ShotClock.IsLive, g.Stake, g.TurnId == me, g.ChallengerId == me,
-            g.IsFinished ? ResultText(g, me) : null, g.UpdatedAt, g.ChallengerItemId is not null);
+            g.IsFinished ? ResultText(g, me) : null, g.UpdatedAt, g.ChallengerItemId is not null, g.VersusBot);
 
         var visible = all.Where(g => opponents.ContainsKey(g.OpponentOf(me))).ToList();
         var coins = (await users.GetAsync(me, ct))?.Coins ?? 0;
@@ -238,7 +290,11 @@ public sealed class PoolService(
     {
         var now = clock.GetUtcNow();
         foreach (var game in await games.ListOpenAsync(ct))
+        {
             if (game.ExpireInviteIfOld(now) || game.PassTurnIfLate(now)) await ChangedAsync(game, ct);
+            // a computer game that is waiting for the computer (the wait was lost, say in a restart) gets it going again
+            else if (game.Status == PoolStatus.Active && game.TurnId == PoolBot.BotId && now - game.UpdatedAt > TimeSpan.FromSeconds(8)) await BotMoveAsync(game.Id, ct);
+        }
     }
 
     // ---- Helpers ----
@@ -306,6 +362,7 @@ public sealed class PoolService(
     {
         foreach (var player in new[] { game.PlayerOneId, game.PlayerTwoId })
         {
+            if (player == PoolBot.BotId) continue;
             var other = (await users.GetAsync(game.OpponentOf(player), ct))?.DisplayName ?? "Någon";
             await notifications.NotifyAsync(player, NotificationKind.System, $"Biljard mot {other}: {ResultText(game, player)}",
                 StakeSummary(game, player),
@@ -362,6 +419,6 @@ public sealed class PoolService(
             game.TableBroken, game.IsFinished ? ResultText(game, viewer) : null,
             loadouts.GetValueOrDefault(viewer, Loadout.Plain).Felt, myItem, theirItem,
             WantsStakeItem: game.Status == PoolStatus.Invited && game.ChallengerItemId is not null && game.ChallengerId != viewer,
-            MustCallPocket: myTurn && game.MustCallPocket(viewer), ShotSeconds: game.ShotSeconds);
+            MustCallPocket: myTurn && game.MustCallPocket(viewer), ShotSeconds: game.ShotSeconds, VersusBot: game.VersusBot);
     }
 }

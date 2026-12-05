@@ -105,9 +105,11 @@ else
             </div>
         }
 
+        <div class="pshell @(full ? "pshell--full" : "")">
         <div class="pgame">
             <div class="phud">
                 <button type="button" class="phud__btn" @onclick="() => showMenu = !showMenu" aria-label="Meny" aria-expanded="@showMenu">☰</button>
+                <button type="button" class="phud__btn phud__btn--ghost" @onclick="ToggleFullAsync" aria-label="@(full ? "Avsluta helskärm" : "Helskärm")" title="@(full ? "Avsluta helskärm" : "Helskärm i liggande")">@(full ? "✕" : "⛶")</button>
                 @Side(view.Me, false)
                 <div class="phud__pot">
                     @if (view.Stake > 0) { <b class="phud__coins">🪙 @(view.Stake * 2)</b> } else { <b class="phud__coins">🎱</b> }
@@ -189,12 +191,12 @@ else
             else if (view.MyTurn)
             {
                 <strong>@(view.BallInHand == BallInHand.Anywhere ? "Din tur · vita bollen i hand" : view.BallInHand == BallInHand.Behind ? "Din tur · bryt" : "Din tur")</strong>
-                <span class="small"> · @TimeLeft()</span>
+                @if (!view.VersusBot) { <span class="small"> · @TimeLeft()</span> }
             }
             else
             {
-                <strong>@opp.User.DisplayName@("s tur")</strong>
-                <span class="small"> · @TimeLeft()</span>
+                <strong>@(view.VersusBot ? "Datorn tänker…" : opp.User.DisplayName + "s tur")</strong>
+                @if (!view.VersusBot) { <span class="small"> · @TimeLeft()</span> }
             }
         </div>
 
@@ -224,6 +226,8 @@ else
             <p class="muted small pool-hint">Du ser skottet så fort @opp.User.DisplayName skjuter.</p>
         }
 
+        </div>
+
         @if (view.Status == PoolStatus.Finished)
         {
             <div class="cactions">
@@ -245,7 +249,7 @@ else
     private bool confirmResign;
     private bool soundOn = true;
     private int power = 55;
-    private bool showMenu, showSpin;
+    private bool showMenu, showSpin, full;
     private double spinSide, spinFollow;
     private int fine;
     private int shownShot = -1;
@@ -459,6 +463,22 @@ else
 
     private void ResetFine() => fine = 0;
 
+    private async Task ToggleFullAsync()
+    {
+        full = !full;
+        showMenu = showSpin = false;
+        try { await JS.InvokeVoidAsync("beerPool.fullscreen", full); } catch (JSException) { }
+    }
+
+    /// <summary>Called from the page when the person leaves full screen with the browser's own button or the Esc key.</summary>
+    [JSInvokable]
+    public Task OnFullscreenEnded() => InvokeAsync(async () =>
+    {
+        full = false;
+        try { await JS.InvokeVoidAsync("beerPool.fullscreen", false); } catch (JSException) { }
+        StateHasChanged();
+    });
+
     /// <summary>A tap on the big cue ball: where it hits is the spin. Right and up are positive.</summary>
     private void OnSpinClick(MouseEventArgs e)
     {
@@ -585,6 +605,7 @@ else
         subscription?.Dispose();
         ticker?.Dispose();
         self?.Dispose();
+        try { await JS.InvokeVoidAsync("beerPool.fullscreen", false); } catch (Exception) { }
         try { await JS.InvokeVoidAsync("beerPool.dispose"); } catch (Exception) { }
     }
 }
