@@ -95,7 +95,7 @@ public static partial class MenuText
             var line = lines[i];
             // a row that names a beer, or a row that is only a price right after a row that names one
             var named = OrdinaryBeer().IsMatch(line) && !NotEveryday().IsMatch(line);
-            var priceOnly = !named && i > 0 && lines[i - 1].Length <= 60 && OrdinaryBeer().IsMatch(lines[i - 1]) && !NotEveryday().IsMatch(lines[i - 1]) && line.Length <= 24;
+            var priceOnly = !named && i > 0 && lines[i - 1].Length <= 60 && OrdinaryBeer().IsMatch(lines[i - 1]) && !NotEveryday().IsMatch(lines[i - 1]) && line.Length <= 24 && OnlyAPrice(line);
             if (!named && !priceOnly) continue;
 
             var size = SizeOf(line) ?? (i > 0 && priceOnly ? SizeOf(lines[i - 1]) : null);
@@ -117,6 +117,9 @@ public static partial class MenuText
         }
         return best;
     }
+
+    /// <summary>A row with nothing but a price (and perhaps a size): no other words.</summary>
+    private static bool OnlyAPrice(string line) => !Regex.IsMatch(Regex.Replace(line, @"\b(cl|ml|kr|sek|l)\b", "", RegexOptions.IgnoreCase), @"\p{L}");
 
     private static int? SizeOf(string line)
     {

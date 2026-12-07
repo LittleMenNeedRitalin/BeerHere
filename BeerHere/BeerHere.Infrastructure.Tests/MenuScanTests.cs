@@ -158,3 +158,62 @@ public class MenuScanTests
         Assert.Equal(2, (await Scan(app, (_, s) => s.StoutBarsAsync(["osm:node/1"])))["osm:node/1"]);
     }
 }
+
+public class BeerPriceTests
+{
+    [Theory]
+    [InlineData("Fatöl 40 cl 79 kr", 79)]
+    [InlineData("Pilsner 0,4 l ........ 89:-", 89)]
+    [InlineData("Stor stark 59", 59)]                                  // a price at the end of the row, without kr
+    [InlineData("Lager 50 cl 99 kr", 79)]                              // counted for 40 cl: 99 * 40 / 50
+    [InlineData("Carlsberg\n69 kr", 69)]                               // the price on the row after the name
+    [InlineData("Öl 4,5 % 40 cl 75 kr", 75)]                           // the strength is not the price
+    [InlineData("Fatöl 33 cl 65,00 kr", 79)]                           // 65 * 40 / 33
+    public void An_ordinary_beer_and_its_price_are_found(string text, int expected) =>
+        Assert.Equal(expected, MenuText.FindBeerPrice(text)?.Sek);
+
+    [Fact]
+    public void The_cheapest_ordinary_beer_is_the_price_and_craft_beer_bottles_and_drinks_do_not_count()
+    {
+        var menu = """
+            Pilsner 40 cl 95 kr
+            Fatöl 40 cl 79 kr
+            Stor stark 50 cl 89 kr
+            IPA 40 cl 69 kr
+            Guinness 0,4 l 85 kr
+            Flaska öl 33 cl 49 kr
+            Gin & Tonic 129 kr
+            """;
+        var found = MenuText.FindBeerPrice(menu)!;
+        Assert.True(found.Sek == 71, "got " + found.Sek + " from: " + found.Evidence);                                   // the 50 cl for 89 kr is the cheapest at 40 cl
+        Assert.Contains("Stor stark", found.Evidence);
+    }
+
+    [Theory]
+    [InlineData("Öppettider 11-23")]
+    [InlineData("Ring oss på 08 123 45 67")]
+    [InlineData("Vi serverar öl")]                                       // no price
+    [InlineData("Fatöl 40 cl 5 kr")]                                     // not a real price
+    [InlineData("Champagne 2019 980 kr")]
+    [InlineData("")]
+    public void Things_that_are_not_a_beer_price_give_nothing(string text) => Assert.Null(MenuText.FindBeerPrice(text));
+
+    [Theory]
+    [InlineData(39, PriceTier.Cheap)]
+    [InlineData(55, PriceTier.Cheap)]
+    [InlineData(69, PriceTier.Normal)]
+    [InlineData(80, PriceTier.Dear)]
+    [InlineData(95, PriceTier.Dear)]
+    public void How_dear_a_bar_is_follows_from_the_price(int sek, PriceTier tier) => Assert.Equal(tier, MenuText.TierOf(sek));
+
+    [Fact]
+    public void The_price_survives_a_scan_and_is_shown_for_the_bar_but_not_when_the_site_could_not_be_reached()
+    {
+        var scan = MenuScan.Create("b", "https://pub.se", MenuScanStatus.Found, "Guinness", DateTimeOffset.UnixEpoch, 79, "Fatöl 40 cl 79 kr");
+        Assert.Equal((79, "Fatöl 40 cl 79 kr"), (scan.BeerPrice, scan.PriceEvidence));
+
+        scan.Update("https://pub.se", MenuScanStatus.NotFound, null, DateTimeOffset.UnixEpoch, 400, "x");   // out of range: dropped
+        Assert.Null(scan.BeerPrice);
+        Assert.Null(scan.PriceEvidence);
+    }
+}
