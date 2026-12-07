@@ -57,6 +57,7 @@ public static class DependencyInjection
 
         services.Configure<OsmOptions>(configuration.GetSection(OsmOptions.SectionName));
         services.AddMemoryCache();
+        services.AddSingleton<BeerHere.Application.Common.IReadCache, BeerHere.Infrastructure.Caching.MemoryReadCache>();
         services.AddHttpClient<OsmBarFinder>((sp, client) =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan; // per-attempt timeouts are applied in OsmBarFinder

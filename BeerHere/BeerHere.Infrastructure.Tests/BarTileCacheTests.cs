@@ -31,6 +31,7 @@ public sealed class BarTileCacheTests : IAsyncLifetime
         public int Calls;
         public bool Fail;
         public TimeSpan Delay = TimeSpan.Zero;
+        public string Body = Overpass;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -38,7 +39,7 @@ public sealed class BarTileCacheTests : IAsyncLifetime
             if (Delay > TimeSpan.Zero) await Task.Delay(Delay, ct);
             return Fail
                 ? new HttpResponseMessage(HttpStatusCode.BadGateway)
-                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Overpass, Encoding.UTF8, "application/json") };
+                : new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Body, Encoding.UTF8, "application/json") };
         }
     }
 
@@ -83,6 +84,48 @@ public sealed class BarTileCacheTests : IAsyncLifetime
             if (File.Exists(f)) File.Delete(f);
     }
 
+
+    [Fact]
+    public async Task Near_me_is_answered_from_the_cache_and_asks_the_map_only_once_for_the_tile()
+    {
+        var finder = await BuildAsync();
+
+        var first = await finder.SearchNearbyAsync(new GeoPosition(59.32, 18.081), 500, new BarSearchOptions());
+        var second = await finder.SearchNearbyAsync(new GeoPosition(59.3205, 18.0805), 300, new BarSearchOptions());
+        var third = await finder.SearchNearbyAsync(new GeoPosition(59.335, 18.10), 400, new BarSearchOptions());
+
+        Assert.Equal(["Pub Anchor"], first.Select(b => b.Name));
+        Assert.Equal(["Pub Anchor"], second.Select(b => b.Name));
+        Assert.Equal(["Elsewhere In Tile"], third.Select(b => b.Name));
+        Assert.Equal(1, _handler.Calls);
+    }
+
+    [Fact]
+    public async Task A_stout_tag_from_the_map_survives_the_cache()
+    {
+        _handler.Body = """{"elements":[{"type":"node","id":7,"lat":59.32,"lon":18.08,"tags":{"amenity":"restaurant","name":"Southside","drink:guinness":"yes"}}]}""";
+        var finder = await BuildAsync();
+
+        var first = await finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions());
+        var again = await finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions());
+
+        Assert.True(Assert.Single(first).ServesStout);
+        Assert.True(Assert.Single(again).ServesStout);
+        Assert.True(first[0].BeerFocused);
+    }
+
+    [Fact]
+    public async Task Moving_the_map_over_a_tile_that_was_just_read_costs_no_database_query()
+    {
+        var finder = await BuildAsync();
+        Assert.Equal(1, (await finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions())).Count);
+
+        // wipe the stored places behind the cache's back: what is in memory is still served
+        using (var scope = _sp.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<AppDbContext>().CachedBars.ExecuteDeleteAsync();
+
+        Assert.Equal(1, (await finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions())).Count);
+    }
 
     [Fact]
     public async Task Hand_added_places_like_Lykke_are_shown_with_the_found_ones()

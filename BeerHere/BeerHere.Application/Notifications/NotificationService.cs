@@ -9,6 +9,7 @@ namespace BeerHere.Application.Notifications;
 public sealed class NotificationService(
     INotificationRepository notifications,
     INotificationPreferenceRepository preferences,
+    BeerHere.Application.Common.IReadCache cache,
     IPushSubscriptionRepository subscriptions,
     IUnitOfWork unitOfWork,
     IRealtimeHub hub,
@@ -35,7 +36,7 @@ public sealed class NotificationService(
         var now = clock.GetUtcNow();
         var category = NotificationCategories.For(kind, link);
         var wanted = recipients.Distinct().ToList();
-        var prefs = await preferences.GetManyAsync(wanted, ct);
+        var prefs = await PreferencesOfAsync(wanted, ct);
 
         var created = new List<(Notification Note, bool Push)>();
         foreach (var recipient in wanted)
@@ -63,6 +64,31 @@ public sealed class NotificationService(
         }
     }
 
+    private const string PrefGroup = "notification-prefs";
+    private sealed record PrefBox(NotificationPreference? Pref);
+
+    /// <summary>The saved choices of these people, from memory when they were read in the last few minutes (people with none saved are remembered too).</summary>
+    private async Task<IReadOnlyDictionary<UserId, NotificationPreference>> PreferencesOfAsync(IReadOnlyCollection<UserId> users, CancellationToken ct)
+    {
+        var found = new Dictionary<UserId, NotificationPreference>();
+        var missing = new List<UserId>();
+        foreach (var user in users)
+            if (cache.TryGet(PrefGroup, user.Value.ToString(), out PrefBox? box) && box is not null) { if (box.Pref is not null) found[user] = box.Pref; }
+            else missing.Add(user);
+
+        if (missing.Count > 0)
+        {
+            var read = await preferences.GetManyAsync(missing, ct);   // read without tracking, so they are safe to keep
+            foreach (var user in missing)
+            {
+                var pref = read.GetValueOrDefault(user);
+                cache.Set(PrefGroup, user.Value.ToString(), new PrefBox(pref), TimeSpan.FromMinutes(5));
+                if (pref is not null) found[user] = pref;
+            }
+        }
+        return found;
+    }
+
     // ---- What a person wants to hear about ----
 
     public async Task<NotificationPrefsView> GetPreferencesAsync(UserId user, CancellationToken ct = default)
@@ -77,11 +103,12 @@ public sealed class NotificationService(
         if (pref is null) { pref = NotificationPreference.Default(user); await preferences.AddAsync(pref, ct); }
         pref.Set(muted, quietFrom, quietTo, shareCheckIns);
         await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate(PrefGroup);
     }
 
     /// <summary>Which of these people have said that friends may be told when they check in.</summary>
     public async Task<IReadOnlySet<UserId>> SharingCheckInsAsync(IReadOnlyCollection<UserId> users, CancellationToken ct = default) =>
-        (await preferences.GetManyAsync(users, ct)).Where(x => x.Value.ShareCheckIns).Select(x => x.Key).ToHashSet();
+        (await PreferencesOfAsync(users, ct)).Where(x => x.Value.ShareCheckIns).Select(x => x.Key).ToHashSet();
 
     public async Task<IReadOnlyList<NotificationDto>> GetInboxAsync(UserId user, int take = 50, CancellationToken ct = default) =>
         (await notifications.ListForUserAsync(user, take, ct)).Select(ToDto).ToList();

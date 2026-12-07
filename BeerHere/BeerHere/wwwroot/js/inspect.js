@@ -2,7 +2,8 @@
 (function () {
     let stage = null, card = null, raf = 0;
     let ry = -18, rx = -6, vy = 0;          // angles in degrees and the speed of the turn
-    let rz = 0, ty = 0, tx = 0, sc = 1, trick = null, knife = null;   // knife: where the handle and blade are in the picture   // a trick lays its own turn, lift and size on top of the resting pose
+    let rz = 0, ty = 0, tx = 0, sc = 1, trick = null, knife = null;
+    let fl = 0, flTarget = null;   // the roll about the knife's own length, in degrees, and where it is heading   // knife: where the handle and blade are in the picture   // a trick lays its own turn, lift and size on top of the resting pose
     /**
      * Where the knife is in its picture: the picture shows it with the tip to the upper left and the handle to the lower right, so the
      * end of the outline that lies lower right is the handle. Gives the handle end and the tip as shares (0 to 1) of the picture.
@@ -82,7 +83,7 @@
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     function apply() {
-        card.style.transform = "translate(" + tx + "px, " + ty + "px) scale(" + sc + ") rotateZ(" + rz + "deg) rotateY(" + ry + "deg) rotateX(" + rx + "deg)";
+        card.style.transform = "translate(" + tx + "px, " + ty + "px) scale(" + sc + ") rotateZ(" + rz + "deg) rotateY(" + ry + "deg) rotateX(" + rx + "deg)" + (knife ? " rotate3d(" + knife.ax + ", " + knife.ay + ", 0, " + fl + "deg)" : "");
         stage.style.setProperty("--lift", String(Math.min(1, -ty / 150)));
         // the shine slides over the picture as it turns
         stage.style.setProperty("--sheen", (50 + Math.sin(ry * Math.PI / 180) * 60) + "%");
@@ -90,6 +91,10 @@
 
     function loop(now) {
         raf = requestAnimationFrame(loop);
+        if (flTarget !== null) {
+            fl += (flTarget - fl) * 0.11;
+            if (Math.abs(flTarget - fl) < 0.25) { fl = flTarget; flTarget = null; }
+        }
         if (trick) {
             const p = Math.min(1, (now - trick.start) / trick.spec.ms), d = trick.spec.at(p);
             ry = trick.ry0 + d.ry; rx = trick.rx0 + d.rx; rz = d.rz; ty = d.ty; tx = d.tx || 0; sc = d.sc;
@@ -160,7 +165,15 @@
         trick = { spec, start: performance.now(), ry0: ry, rx0: -6, centre: at && spec.center ? [card.clientWidth / 2 - at[0], card.clientHeight / 2 - at[1]] : null };
     }
 
-    function flip() { target = (Math.round(ry / 180) + 1) * 180; vy = 0; }
+    /**
+     * A tap turns the item over. A knife rolls about its own length, so its edge faces the viewer halfway and it comes out the other
+     * side the right way up, as a real knife does. Anything else turns about the upright axis.
+     */
+    function flip() {
+        vy = 0;
+        if (knife) { flTarget = (Math.round(fl / 180) + 1) * 180; return; }
+        target = (Math.round(ry / 180) + 1) * 180;
+    }
 
     window.beerInspect = {
         init(stageId, cardId) {
@@ -192,9 +205,22 @@
             stage.onpointerup = end;
             stage.onpointercancel = () => { dragging = false; stage.classList.remove("inspect__stage--grab"); };
 
-            ry = -18; rx = -6; vy = 0; target = null; trick = null; rz = 0; ty = 0; tx = 0; sc = 1; knife = null;
+            ry = -18; rx = -6; vy = 0; target = null; trick = null; rz = 0; ty = 0; tx = 0; sc = 1; knife = null; fl = 0; flTarget = null;
             const pic = card.querySelector("img");
-            if (pic) { const look = () => { knife = findKnife(pic); }; if (pic.complete && pic.naturalWidth) look(); else pic.addEventListener("load", look, { once: true }); }
+            if (pic) {
+                const look = () => {
+                    knife = findKnife(pic);
+                    const back = card.querySelector(".inspect__face--back");
+                    if (knife && back) {
+                        // rolling about the knife: the card turns about its length through its middle, and the back face is turned the same way
+                        const c = pointOnKnife(0.5);
+                        if (c) card.style.transformOrigin = c[0] + "px " + c[1] + "px";
+                        back.style.transformOrigin = c ? c[0] + "px " + c[1] + "px" : "";
+                        back.style.transform = "rotate3d(" + knife.ax + ", " + knife.ay + ", 0, 180deg)";
+                    }
+                };
+                if (pic.complete && pic.naturalWidth) look(); else pic.addEventListener("load", look, { once: true });
+            }
             cancelAnimationFrame(raf);
             raf = requestAnimationFrame(loop);
         },

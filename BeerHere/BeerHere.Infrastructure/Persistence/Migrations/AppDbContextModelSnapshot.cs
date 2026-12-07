@@ -1208,6 +1208,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("ServesStout")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("TileKey")
                         .IsRequired()
                         .HasMaxLength(30)

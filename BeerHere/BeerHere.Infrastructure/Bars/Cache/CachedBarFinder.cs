@@ -31,7 +31,21 @@ internal sealed class CachedBarFinder(OsmBarFinder remote, BarTileCache tiles, I
 
     public async Task<IReadOnlyList<BarInfo>> SearchNearbyAsync(GeoPosition center, int radiusMeters, BarSearchOptions searchOptions, CancellationToken ct = default)
     {
-        var found = await remote.SearchNearbyAsync(center, radiusMeters, searchOptions, ct);
+        // the tiles around the point already hold every place, so only a point the cache cannot answer goes to OpenStreetMap
+        IReadOnlyList<BarInfo> found;
+        try
+        {
+            var dLat = radiusMeters / 111_320.0;
+            var dLon = radiusMeters / (111_320.0 * Math.Max(0.05, Math.Cos(center.Latitude * Math.PI / 180)));
+            var area = new GeoBounds(Math.Max(-90, center.Latitude - dLat), Math.Max(-180, center.Longitude - dLon),
+                Math.Min(90, center.Latitude + dLat), Math.Min(180, center.Longitude + dLon));
+            found = (await tiles.GetAsync(area, ct)).Where(b => b.Position.DistanceKmTo(center) * 1000 <= radiusMeters)
+                .OrderBy(b => b.Position.DistanceKmTo(center)).Take(searchOptions.Limit).ToList();
+        }
+        catch (Exception ex) when (ex is BarSearchUnavailableException or DomainException)
+        {
+            found = await remote.SearchNearbyAsync(center, radiusMeters, searchOptions, ct);
+        }
         var extras = Extras().Where(b => b.Position.DistanceKmTo(center) <= radiusMeters / 1000.0);
         return Merge(found, extras, searchOptions);
     }

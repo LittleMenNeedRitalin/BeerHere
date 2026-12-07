@@ -17,6 +17,7 @@ public sealed class CachedBar
     public string? Website { get; set; }
     public string? ImageUrl { get; set; }
     public string? ImageSourceUrl { get; set; }
+    public bool ServesStout { get; set; }
 }
 
 /// <summary>Marks a map tile as downloaded, and when.</summary>

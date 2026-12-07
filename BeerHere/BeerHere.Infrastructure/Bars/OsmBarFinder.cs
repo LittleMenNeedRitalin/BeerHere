@@ -78,6 +78,8 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
         sb.Append($"nwr[\"microbrewery\"=\"yes\"]{scope};");
         sb.Append($"nwr[\"amenity\"=\"restaurant\"][\"brewery\"]{scope};");
         sb.Append($"nwr[\"amenity\"=\"restaurant\"][\"name\"~\"{BeerNamePattern}\",i]{scope};");
+        sb.Append($"nwr[\"amenity\"~\"^(restaurant|cafe|pub|bar|nightclub)$\"][\"drink:guinness\"~\"^(yes|draught)$\"]{scope};");
+        sb.Append($"nwr[\"amenity\"~\"^(restaurant|cafe|pub|bar|nightclub)$\"][\"drink:stout\"=\"yes\"]{scope};");
         sb.Append(CultureInfo.InvariantCulture, $");out center tags {limit};");
         return sb.ToString();
     }
@@ -184,7 +186,8 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
                 "restaurant" => isBrewery ? BarKind.Brewery : BarKind.Restaurant,
                 _ => isBrewery ? BarKind.Brewery : BarKind.Bar,
             };
-            var beerFocused = kind is BarKind.Pub or BarKind.Biergarten or BarKind.Brewery
+            var servesStout = Tag("drink:guinness") is "yes" or "draught" || Tag("drink:stout") is "yes" || (Tag("brewery")?.Contains("Guinness", StringComparison.OrdinalIgnoreCase) ?? false);
+            var beerFocused = servesStout || kind is BarKind.Pub or BarKind.Biergarten or BarKind.Brewery
                 || isBrewery
                 || Tag("brewery") is not null
                 || (amenity == "restaurant" && BeerName().IsMatch(name));
@@ -208,7 +211,7 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
                 Website: SafeWebsite(Tag("website") ?? Tag("contact:website")),
                 ImageUrl: picture.ImageUrl,
                 ImageSourceUrl: picture.SourceUrl,
-                ServesStout: Tag("drink:guinness") is "yes" or "draught" || Tag("drink:stout") is "yes" || (Tag("brewery")?.Contains("Guinness", StringComparison.OrdinalIgnoreCase) ?? false)));
+                ServesStout: servesStout));
         }
         return bars;
     }

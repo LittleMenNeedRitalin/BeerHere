@@ -28,7 +28,7 @@ public interface IMenuScanQueue
 }
 
 /// <summary>Looks at one bar's website for stout and keeps what it found.</summary>
-public sealed class MenuScanService(IMenuFetcher fetcher, IStoutRepository stout, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class MenuScanService(IMenuFetcher fetcher, IStoutRepository stout, IUnitOfWork unitOfWork, BeerHere.Application.Common.IReadCache cache, TimeProvider clock)
 {
     /// <summary>Returns false when the result from before is still fresh, so nothing was fetched.</summary>
     public async Task<bool> ScanAsync(MenuTarget target, CancellationToken ct = default)
@@ -44,6 +44,7 @@ public sealed class MenuScanService(IMenuFetcher fetcher, IStoutRepository stout
         if (previous is null) await stout.AddScanAsync(MenuScan.Create(target.BarId, target.Website, status, evidence, now), ct);
         else previous.Update(target.Website, status, evidence, now);
         await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate("stout-flags");
         return true;
     }
 }

@@ -40,6 +40,7 @@ public sealed record ChallengeView(
 public sealed class StoutService(
     IBarFinder finder,
     BeerHere.Application.Items.AdminGiftService prizes,
+    BeerHere.Application.Common.IReadCache cache,
     BeerHere.Application.Notifications.NotificationService notifications,
     IMenuScanQueue menuQueue,
     IStoutRepository stout,
@@ -55,6 +56,7 @@ public sealed class StoutService(
         Validate(barId, name);
         await EnsureBarAsync(barId, name, lat, lon, ct);
         await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate(FlagGroup);
     }
 
     /// <summary>Measures and saves a split. The three heights are shares (0 to 1) from the top of the photo.</summary>
@@ -65,7 +67,7 @@ public sealed class StoutService(
         CheckMarks(gTop, gBottom, beerLine);
 
         var now = clock.GetUtcNow();
-        var challenge = await stout.GetChallengeAsync(BarDrops.WeekKey(now), ct);
+        var challenge = await ThisWeeksChallengeAsync(now, ct);
         if (challenge is not null && challenge.BarId == barId.Trim())   // splits for the week's challenge only count if you are really there
         {
             if (userLat is null || userLon is null) throw new DomainException("Vi behöver din plats för att se att du är på baren. Tillåt platsåtkomst och testa igen.");
@@ -79,6 +81,7 @@ public sealed class StoutService(
         await stout.AddSplitAsync(split, ct);
         await EnsureBarAsync(barId, name, lat, lon, ct);   // someone poured a stout there, so they have it
         await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate(FlagGroup);
 
         if (challenge is not null && challenge.BarId == barId.Trim() && split.Score > bestThisWeek) await TellOvertakenAsync(me, challenge, split.Score, bestThisWeek, ct);
         return new SplitResult(split.Id, ratio, split.Score, SplitTheG.Off(ratio), SplitTheG.Verdict(ratio), split.Score > best);
@@ -104,19 +107,42 @@ public sealed class StoutService(
     }
 
     /// <summary>Which of these bars are known to pour stout, and how many have said so.</summary>
-    public async Task<IReadOnlyDictionary<string, int>> StoutBarsAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default)
+    private sealed record Flag(int Reports, string? Evidence);
+    private const string FlagGroup = "stout-flags";
+    private static readonly TimeSpan FlagTtl = TimeSpan.FromMinutes(2);
+
+    /// <summary>What is known about each bar, remembered per bar for a couple of minutes (also that nothing is known), and refreshed in one query for the ones not remembered.</summary>
+    private async Task<Dictionary<string, Flag>> FlagsAsync(IReadOnlyCollection<string> barIds, CancellationToken ct)
     {
-        if (barIds.Count == 0) return new Dictionary<string, int>();
-        var counts = (await stout.ListBarsAsync(barIds, ct)).ToDictionary(b => b.BarId, b => b.Reports);
-        foreach (var scan in await stout.ListScansAsync(barIds, ct))
-            if (scan.Status == MenuScanStatus.Found) counts[scan.BarId] = Math.Max(counts.GetValueOrDefault(scan.BarId), 1);   // the bar's own menu counts as one
-        return counts;
+        var result = new Dictionary<string, Flag>();
+        var missing = new List<string>();
+        foreach (var id in barIds.Distinct())
+            if (cache.TryGet(FlagGroup, id, out Flag? flag) && flag is not null) result[id] = flag; else missing.Add(id);
+
+        if (missing.Count > 0)
+        {
+            var reports = (await stout.ListBarsAsync(missing, ct)).ToDictionary(b => b.BarId, b => b.Reports);
+            var scans = (await stout.ListScansAsync(missing, ct)).ToDictionary(m => m.BarId);
+            foreach (var id in missing)
+            {
+                var found = scans.TryGetValue(id, out var scan) && scan.Status == MenuScanStatus.Found;
+                var flag = new Flag(Math.Max(reports.GetValueOrDefault(id), found ? 1 : 0), found ? scan!.Evidence : null);   // the bar's own menu counts as one
+                cache.Set(FlagGroup, id, flag, FlagTtl);
+                result[id] = flag;
+            }
+        }
+        return result;
     }
+
+    /// <summary>Which of these bars are known to pour stout, and how many have said so.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> StoutBarsAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
+        barIds.Count == 0 ? new Dictionary<string, int>()
+            : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Reports > 0).ToDictionary(x => x.Key, x => x.Value.Reports);
 
     /// <summary>For bars whose own website mentions stout: the words around it.</summary>
     public async Task<IReadOnlyDictionary<string, string>> MenuEvidenceAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
         barIds.Count == 0 ? new Dictionary<string, string>()
-            : (await stout.ListScansAsync(barIds, ct)).Where(m => m.Status == MenuScanStatus.Found && m.Evidence is not null).ToDictionary(m => m.BarId, m => m.Evidence!);
+            : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Evidence is not null).ToDictionary(x => x.Key, x => x.Value.Evidence!);
 
     /// <summary>How many bars are still waiting to have their menu looked at.</summary>
     public int MenuScansPending => menuQueue.Pending;
@@ -135,6 +161,20 @@ public sealed class StoutService(
     }
 
     // ---- The week's challenge ----
+
+    private sealed record ChallengeInfo(string WeekKey, string BarId, string BarName, double Latitude, double Longitude, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
+
+    /// <summary>This week's challenge as it is stored (it does not change during the week). Remembered for ten minutes, but only once there is one.</summary>
+    private async Task<ChallengeInfo?> ThisWeeksChallengeAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var key = BarDrops.WeekKey(now);
+        if (cache.TryGet("challenge", key, out ChallengeInfo? known) && known is not null) return known;
+        var found = await stout.GetChallengeAsync(key, ct);
+        if (found is null) return null;
+        var info = new ChallengeInfo(found.WeekKey, found.BarId, found.BarName, found.Latitude, found.Longitude, found.StartsAt, found.EndsAt);
+        cache.Set("challenge", key, info, TimeSpan.FromMinutes(10));
+        return info;
+    }
 
     /// <summary>The bar of the week (picked the first time anyone asks), or null while no bar is known to pour stout.</summary>
     public async Task<WeeklyChallenge?> EnsureChallengeAsync(DateTimeOffset now, CancellationToken ct = default)
@@ -179,7 +219,7 @@ public sealed class StoutService(
     }
 
     /// <summary>Friends who were ahead of this person before and are now behind are told they were overtaken.</summary>
-    private async Task TellOvertakenAsync(UserId me, WeeklyChallenge challenge, double newScore, double oldBest, CancellationToken ct)
+    private async Task TellOvertakenAsync(UserId me, ChallengeInfo challenge, double newScore, double oldBest, CancellationToken ct)
     {
         try
         {

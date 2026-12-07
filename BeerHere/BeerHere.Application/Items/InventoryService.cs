@@ -35,6 +35,7 @@ public sealed class InventoryService(
     IInventoryRepository items,
     IUserRepository users,
     ISkinCatalog skins,
+    BeerHere.Application.Common.IReadCache cache,
     NotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
@@ -70,7 +71,7 @@ public sealed class InventoryService(
     public async Task<InventoryItem?> FindSkinAsync(UserId user, string barId, string barName, double chanceRoll, double floatRoll, int patternSeed, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        if (BarSkins.For(await skins.ListAsync(ct), barId) is not { } skin) return null;
+        if (await SkinOfBarAsync(barId, ct) is not { } skin) return null;
         var level = BarDrops.LevelFor(barId, now);
         if (chanceRoll >= SkinGrades.FindChance(skin.Grade, level)) return null;
 
@@ -84,10 +85,16 @@ public sealed class InventoryService(
         return item;
     }
 
+    private sealed record BarSkinBox(SkinInfo? Skin);
+
+    /// <summary>The skin a bar has never changes while the list stays the same, so it is worked out once an hour per bar (also when there is none).</summary>
+    private async Task<SkinInfo?> SkinOfBarAsync(string barId, CancellationToken ct) =>
+        (await cache.GetOrAddAsync("bar-skin", barId, TimeSpan.FromHours(1), async () => new BarSkinBox(BarSkins.For(await skins.ListAsync(ct), barId)))).Skin;
+
     /// <summary>The skin the bar has and the chance to find it right now. Null if there is no catalog.</summary>
     public async Task<BarSkinView?> BarSkinAsync(string barId, CancellationToken ct = default)
     {
-        if (BarSkins.For(await skins.ListAsync(ct), barId) is not { } skin) return null;
+        if (await SkinOfBarAsync(barId, ct) is not { } skin) return null;
         var level = BarDrops.LevelFor(barId, clock.GetUtcNow());
         return new BarSkinView(skin.Name, SkinInfo.PictureUrl(skin.Id), SkinGrades.Name(skin.Grade), skin.Color, Math.Round(SkinGrades.FindChance(skin.Grade, level), 1));
     }

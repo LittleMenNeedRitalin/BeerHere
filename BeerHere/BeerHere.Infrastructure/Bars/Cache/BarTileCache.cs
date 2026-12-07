@@ -3,6 +3,7 @@ using BeerHere.Application.Bars;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -16,6 +17,7 @@ namespace BeerHere.Infrastructure.Bars.Cache;
 /// </summary>
 public sealed class BarTileCache(
     IServiceScopeFactory scopes,
+    Microsoft.Extensions.Caching.Memory.IMemoryCache memory,
     TimeProvider clock,
     IOptions<OsmOptions> options,
     ILogger<BarTileCache> logger)
@@ -25,6 +27,9 @@ public sealed class BarTileCache(
     public const int MaxTilesPerRequest = 12;
 
     private readonly OsmOptions _o = options.Value;
+    /// <summary>How long a tile read from the database is kept in memory. A tile that is downloaded again is dropped from memory at once.</summary>
+    public static readonly TimeSpan MemoryTtl = TimeSpan.FromMinutes(10);
+
     private readonly ConcurrentDictionary<string, Task> _inFlight = new();
     private readonly SemaphoreSlim _downloadSlots = new(2, 2); // be gentle with the public servers
 
@@ -104,6 +109,7 @@ public sealed class BarTileCache(
                 finally { _downloadSlots.Release(); }
 
                 await StoreAsync(db, tile, bars, now);
+                memory.Remove(MemoryKey(tile));   // the next read sees the new data
                 logger.LogInformation("Cached {Count} places for tile {Tile}", bars.Count, tile.Key);
             }
             catch (BarSearchUnavailableException) when (existing is not null)
@@ -130,7 +136,7 @@ public sealed class BarTileCache(
             {
                 ExternalId = b.ExternalId, TileKey = tile.Key, Name = b.Name, Kind = b.Kind, Address = b.Address,
                 Latitude = b.Position.Latitude, Longitude = b.Position.Longitude, BeerFocused = b.BeerFocused,
-                OpeningHours = b.OpeningHours, Website = b.Website, ImageUrl = b.ImageUrl, ImageSourceUrl = b.ImageSourceUrl,
+                OpeningHours = b.OpeningHours, Website = b.Website, ImageUrl = b.ImageUrl, ImageSourceUrl = b.ImageSourceUrl, ServesStout = b.ServesStout,
             }).ToList();
 
         // Drop rows with the same id stored under a neighbouring tile earlier.
@@ -158,16 +164,33 @@ public sealed class BarTileCache(
         return await db.CachedBarTiles.AnyAsync(t => keys.Contains(t.TileKey), ct);
     }
 
+    private static string MemoryKey(Tile tile) => "bartile:" + tile.Key;
+
+    /// <summary>The places in an area. Each tile is read from the database once and then kept in memory for a while, so moving the map costs no queries.</summary>
     private async Task<IReadOnlyList<BarInfo>> ReadAsync(GeoBounds b, CancellationToken ct)
+    {
+        var result = new List<BarInfo>();
+        foreach (var tile in TilesFor(b))
+        {
+            var bars = await memory.GetOrCreateAsync(MemoryKey(tile), async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = MemoryTtl;
+                return await ReadTileAsync(tile, ct);
+            }) ?? [];
+            result.AddRange(bars.Where(x => x.Position.Latitude >= b.South && x.Position.Latitude <= b.North
+                                            && x.Position.Longitude >= b.West && x.Position.Longitude <= b.East));
+        }
+        return result;
+    }
+
+    private async Task<IReadOnlyList<BarInfo>> ReadTileAsync(Tile tile, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var rows = await db.CachedBars.AsNoTracking()
-            .Where(x => x.Latitude >= b.South && x.Latitude <= b.North && x.Longitude >= b.West && x.Longitude <= b.East)
-            .ToListAsync(ct);
+        var rows = await db.CachedBars.AsNoTracking().Where(x => x.TileKey == tile.Key).ToListAsync(ct);
 
         return rows.Select(x => new BarInfo(
             x.ExternalId, x.Name, x.Kind, x.Address, new GeoPosition(x.Latitude, x.Longitude),
-            x.BeerFocused, x.OpeningHours, x.Website, x.ImageUrl, x.ImageSourceUrl)).ToList();
+            x.BeerFocused, x.OpeningHours, x.Website, x.ImageUrl, x.ImageSourceUrl, x.ServesStout)).ToList();
     }
 }
