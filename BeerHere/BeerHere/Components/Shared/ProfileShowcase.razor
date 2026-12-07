@@ -10,11 +10,7 @@
 @if (view is not null && (view.Items.Count > 0 || view.Mine))
 {
     <section class="card showcase">
-        <div class="card__title"><h2>📌 Vitrin</h2>@if (view.Mine) { <a class="linkbtn small" href="/inventory">Välj i förrådet →</a> }</div>
-        @if (view.Items.Count == 0)
-        {
-            <p class="muted small">Fäst föremål från förrådet.</p>
-        }
+        <div class="card__title"><h2>⭐ Favoriter</h2>@if (view.Mine) { <a class="linkbtn small" href="/inventory">Välj →</a> }</div>
         <div class="showcase__row">
             @foreach (var item in view.Items)
             {

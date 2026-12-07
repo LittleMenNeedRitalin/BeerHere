@@ -2,7 +2,9 @@
 @attribute [Authorize]
 @implements IAsyncDisposable
 @using BeerHere.Application.Friends
+@using BeerHere.Application.Notifications
 @using BeerHere.Application.Profile
+@using BeerHere.Domain.Notifications
 @using BeerHere.Application.Safety
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Domain.Users
@@ -107,6 +109,42 @@ else
         }
     </section>
 
+    @if (prefs is not null)
+    {
+        <section class="card">
+            <div class="card__title"><h2>🔔 Vad vill du få?</h2></div>
+            @foreach (var (category, label) in Categories)
+            {
+                var c = category;
+                <label class="switch">
+                    <input type="checkbox" checked="@(!prefs.Muted.HasFlag(c))" @onchange="e => ToggleCategory(c, e.Value is true)" disabled="@busy" />
+                    <span>@label</span>
+                </label>
+            }
+
+            <label class="field-label" for="quiet-from">Tyst på natten</label>
+            <div class="ccustom__row">
+                <label>Från
+                    <select id="quiet-from" @onchange="e => SetQuiet(e.Value?.ToString(), null)" disabled="@busy">
+                        <option value="" selected="@(prefs.QuietFromHour is null)">Av</option>
+                        @for (var h = 0; h < 24; h++) { var hour = h; <option value="@hour" selected="@(prefs.QuietFromHour == hour)">@SwedenTime.Label(hour)</option> }
+                    </select>
+                </label>
+                <label>Till
+                    <select @onchange="e => SetQuiet(null, e.Value?.ToString())" disabled="@(busy || prefs.QuietFromHour is null)">
+                        <option value="" selected="@(prefs.QuietToHour is null)">Välj</option>
+                        @for (var h = 0; h < 24; h++) { var hour = h; <option value="@hour" selected="@(prefs.QuietToHour == hour)">@SwedenTime.Label(hour)</option> }
+                    </select>
+                </label>
+            </div>
+
+            <label class="switch">
+                <input type="checkbox" checked="@prefs.ShareCheckIns" @onchange="e => SaveShare(e.Value is true)" disabled="@busy" />
+                <span>Låt vänner veta när jag checkar in</span>
+            </label>
+        </section>
+    }
+
     <section class="card">
         <div class="card__title"><h2>🤝 Pinga och bli pingad av okända</h2></div>
         <p class="muted">
@@ -165,6 +203,14 @@ else
 
 @code {
     private ProfileView? profile;
+    private NotificationPrefsView? prefs;
+
+    private static readonly (NotificationCategory Category, string Label)[] Categories =
+    [
+        (NotificationCategory.Friends, "Vänner"), (NotificationCategory.Pings, "Pingar"), (NotificationCategory.Games, "Spel"),
+        (NotificationCategory.Items, "Föremål"), (NotificationCategory.Chat, "Chatt"), (NotificationCategory.FriendsAtBars, "Vänner som är på bar"),
+        (NotificationCategory.Challenge, "Utmaningar"),
+    ];
     private IReadOnlyList<UserSummary> blocked = [];
     private string? pushKey;
     private PushState? push;
@@ -189,6 +235,7 @@ else
     {
         var me = await CurrentUser.RequireIdAsync();
         profile = await Run.UseAsync<ProfileService, ProfileView>(s => s.GetAsync(me));
+        prefs = await Run.UseAsync<NotificationService, NotificationPrefsView>(s => s.GetPreferencesAsync(me));
         pushKey = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
         deviceCount = await Run.UseAsync<ProfileService, int>(s => s.CountPushDevicesAsync(me));
         blocked = await Run.UseAsync<SafetyService, IReadOnlyList<UserSummary>>(s => s.ListBlockedAsync(me));
@@ -231,6 +278,25 @@ else
     private Task SendTestAsync() =>
         DoAsync(me => Run.UseAsync<ProfileService>(s => s.SendTestNotificationAsync(me)),
             "Testnotis skickad. Den borde dyka upp på den här enheten inom några sekunder.");
+
+    // ---- What to be told about ----
+
+    private Task SavePrefs(NotificationCategory muted, int? from, int? to, bool share) =>
+        DoAsync(me => Run.UseAsync<NotificationService>(s => s.SetPreferencesAsync(me, muted, from, to, share)), "Sparat.");
+
+    private Task ToggleCategory(NotificationCategory category, bool on) =>
+        SavePrefs(on ? prefs!.Muted & ~category : prefs!.Muted | category, prefs.QuietFromHour, prefs.QuietToHour, prefs.ShareCheckIns);
+
+    private Task SetQuiet(string? from, string? to)
+    {
+        int? Parse(string? v) => int.TryParse(v, out var h) ? h : null;
+        var f = from is null ? prefs!.QuietFromHour : Parse(from);
+        // turning the start off turns the whole thing off; picking a start with no end yet waits for the end
+        var t = from is not null ? (f is null ? null : prefs!.QuietToHour) : (to is null ? prefs!.QuietToHour : Parse(to));
+        return SavePrefs(prefs!.Muted, f, t, prefs.ShareCheckIns);
+    }
+
+    private Task SaveShare(bool on) => SavePrefs(prefs!.Muted, prefs.QuietFromHour, prefs.QuietToHour, on);
 
     // ---- Random pings ----
 

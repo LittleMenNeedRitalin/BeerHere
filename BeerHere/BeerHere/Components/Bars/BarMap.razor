@@ -34,7 +34,6 @@
             <button type="button" class="filterchip @(!beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(false)">Alla ställen</button>
             <button type="button" class="filterchip @(beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(true)">🍺 Bara öl</button>
             <button type="button" class="filterchip @(stoutOnly ? "on" : "")" @onclick="ToggleStoutAsync">🖤 Guinness@(stoutOnly ? $" ({bars.Count})" : "")</button>
-            @if (scanPending > 0) { <span class="small muted" role="status">Kollar menyer: @scanPending kvar</span> }
             @if (onlineFriends > 0)
             {
                 <a class="filterchip filterchip--live" href="/friends"><span class="dot"></span> @onlineFriends @(onlineFriends == 1 ? "vän" : "vänner") online</a>

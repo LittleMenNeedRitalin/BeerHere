@@ -68,7 +68,7 @@ public sealed class User : AggregateRoot<UserId>
     public void SetShowcase(IEnumerable<Guid> ids)
     {
         var list = ids.Distinct().ToList();
-        if (list.Count > MaxShowcase) throw new DomainException($"Vitrinen rymmer högst {MaxShowcase} föremål.");
+        if (list.Count > MaxShowcase) throw new DomainException($"Du kan ha högst {MaxShowcase} favoriter.");
         Showcase = string.Join(',', list);
     }
 

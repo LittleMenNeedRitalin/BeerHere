@@ -12,6 +12,8 @@ public sealed record NotificationDto(
     DateTimeOffset CreatedAt,
     bool IsRead);
 
+public sealed record NotificationPrefsView(NotificationCategory Muted, int? QuietFromHour, int? QuietToHour, bool ShareCheckIns);
+
 /// <summary>Delivers notifications instantly to users that are online right now (implemented in-process / SignalR).</summary>
 public interface IRealtimeHub
 {

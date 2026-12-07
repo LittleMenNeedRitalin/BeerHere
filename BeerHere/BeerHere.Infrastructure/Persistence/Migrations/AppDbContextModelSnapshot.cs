@@ -377,6 +377,28 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("Notifications", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Notifications.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Muted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("QuietFromHour")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("QuietToHour")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ShareCheckIns")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("NotificationPreferences", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Pings.Ping", b =>
                 {
                     b.Property<Guid>("Id")
@@ -985,6 +1007,9 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
 
                     b.Property<double>("Longitude")
                         .HasColumnType("REAL");
+
+                    b.Property<bool>("ReminderSent")
+                        .HasColumnType("INTEGER");
 
                     b.Property<bool>("Settled")
                         .HasColumnType("INTEGER");

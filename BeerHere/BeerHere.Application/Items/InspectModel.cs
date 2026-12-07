@@ -28,6 +28,9 @@ public sealed record InspectModel(
         }
     }
 
+    /// <summary>Whether the skin picture can be laid over a 3D model. The picture of gloves shows a pair, so it does not fit one model.</summary>
+    public bool CanProjectSkin => IsSkin && ModelSlug is { } slug && !slug.EndsWith("gloves", StringComparison.Ordinal) && slug != "hand-wraps";
+
     public static InspectModel From(InventoryItem i) => new(
         i.Name, i.Kind.Emoji, i.IsSkin ? SkinInfo.PictureUrl(i.SkinId!) : null,
         i.IsSkin ? i.SkinColor ?? WearColor(i.Wear) : WearColor(i.Wear), i.IsSkin ? SkinGrades.Name(i.SkinGradeValue) : null,

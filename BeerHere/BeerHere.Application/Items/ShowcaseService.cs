@@ -34,7 +34,7 @@ public sealed class ShowcaseService(
 
         var pinned = account.ShowcaseIds.ToList();
         if (pinned.Contains(itemId)) return;
-        if (pinned.Count >= User.MaxShowcase) throw new DomainException("Vitrinen är full. Plocka bort något först.");
+        if (pinned.Count >= User.MaxShowcase) throw new DomainException("Du har redan tre favoriter. Plocka bort en först.");
         pinned.Add(itemId);
         account.SetShowcase(pinned);
         await unitOfWork.SaveChangesAsync(ct);
@@ -54,7 +54,7 @@ public sealed class ShowcaseService(
         {
             if (await friendships.FindActiveBetweenAsync(viewer, owner, ct) is not { Status: FriendshipStatus.Accepted }
                 || await safety.IsBlockedEitherWayAsync(viewer, owner, ct))
-                throw new DomainException("Du kan titta i dina vänners vitriner.");
+                throw new DomainException("Du kan titta på dina vänners favoriter.");
         }
 
         var account = await users.GetAsync(owner, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");

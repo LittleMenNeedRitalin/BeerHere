@@ -64,6 +64,29 @@ public class StampFlowTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_check_in_is_told_to_the_friends_who_were_not_there_only_if_the_person_allows_it()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        var cilla = await _app.AddUserAsync("Cilla");
+        var dan = await _app.AddUserAsync("Dan");
+        await _app.BefriendAsync(bosse, cilla);
+        await _app.BefriendAsync(bosse, dan);
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+
+        await CheckIn(anna, ping);                                   // Bosse has not said yes, and Anna is the one checking in
+        Assert.DoesNotContain(await _app.InboxAsync(cilla), n => n.Kind == Domain.Notifications.NotificationKind.FriendAtBar);
+
+        await _app.RunAsync(sp => sp.GetRequiredService<Application.Notifications.NotificationService>()
+            .SetPreferencesAsync(bosse, Domain.Notifications.NotificationCategory.None, null, null, true));
+        await CheckIn(bosse, ping);
+
+        var told = Assert.Single(await _app.InboxAsync(cilla), n => n.Kind == Domain.Notifications.NotificationKind.FriendAtBar);
+        Assert.Contains("Bosse är på Pelikan", told.Title);
+        Assert.Single(await _app.InboxAsync(dan), n => n.Kind == Domain.Notifications.NotificationKind.FriendAtBar);
+        Assert.DoesNotContain(await _app.InboxAsync(anna), n => n.Kind == Domain.Notifications.NotificationKind.FriendAtBar);   // she was at the ping
+    }
+
+    [Fact]
     public async Task Checking_in_near_the_bar_gives_a_stamp_and_elo_once_per_day()
     {
         var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();

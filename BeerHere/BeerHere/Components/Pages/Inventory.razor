@@ -76,7 +76,7 @@ else
                     @if (i.IsLocked) { <span class="small muted">Med i ett spel</span> }
                     <div class="invitem__acts">
                         <button type="button" class="secondary sm" @onclick="() => Inspect(i)">🔍 Inspektera</button>
-                        <button type="button" class="@(i.IsPinned ? "" : "secondary") sm" @onclick="() => TogglePinAsync(i)" disabled="@busy" title="Visa i vitrinen på din profil">📌 @(i.IsPinned ? "I vitrinen" : "Fäst")</button>
+                        <button type="button" class="@(i.IsPinned ? "" : "secondary") sm" @onclick="() => TogglePinAsync(i)" disabled="@busy" title="Visa som favorit på din profil">@(i.IsPinned ? "⭐" : "☆") Favorit</button>
                         @if (i.KindKey is "ko" or "duk")
                         {
                             <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Använd i biljard")</button>

@@ -41,10 +41,11 @@
             <div class="inspect__shadow" aria-hidden="true"></div>
         </div>
         <div class="inspect__tricks" role="group" aria-label="Trick" hidden="@has3d">
-            <button type="button" class="trickbtn" @onclick='() => TrickAsync("inspect")' title="Inspektera">🔍 Inspect</button>
-            <button type="button" class="trickbtn" @onclick='() => TrickAsync("spin")' title="Snurra">🌀 Snurra</button>
-            <button type="button" class="trickbtn" @onclick='() => TrickAsync("toss")' title="Kasta">🤹 Kasta</button>
-            <button type="button" class="trickbtn" @onclick='() => TrickAsync("twirl")' title="Twirl">⚡ Twirl</button>
+            @foreach (var t in flatTricks)
+            {
+                var id = t.Id;
+                <button type="button" class="trickbtn" @onclick="() => TrickAsync(id)">@t.Label</button>
+            }
         </div>
 
         <div class="inspect__info" data-wear="@Model.Wear">
@@ -83,6 +84,8 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool started, has3d;
+    private sealed record Trick(string Id, string Label);
+    private IReadOnlyList<Trick> flatTricks = [new("inspect", "🔍 Inspect"), new("spin", "🌀 Snurra"), new("toss", "🤹 Kasta"), new("twirl", "⚡ Twirl")];
     private IReadOnlyList<string> clips = [];
     private IJSObjectReference? knife;
 
@@ -100,7 +103,11 @@
     {
         if (started) return;
         started = true;
-        try { await JS.InvokeVoidAsync("beerInspect.init", "inspect-stage", "inspect-card"); }
+        try
+        {
+            await JS.InvokeVoidAsync("beerInspect.init", "inspect-stage", "inspect-card");
+            flatTricks = await JS.InvokeAsync<Trick[]>("beerInspect.tricksFor", Model.ModelSlug ?? "");
+        }
         catch (JSException) { }
         catch (InvalidOperationException) { }
 
@@ -110,7 +117,7 @@
             try
             {
                 knife = await JS.InvokeAsync<IJSObjectReference>("import", "/js/knife3d.js");
-                var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color);
+                var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color, Model.ImageUrl, Model.CanProjectSkin);
                 if (result.Ok) { has3d = true; clips = result.Clips; StateHasChanged(); }
             }
             catch (JSException) { }

@@ -32,6 +32,18 @@ internal sealed class NotificationRepository(AppDbContext db) : INotificationRep
             .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAt, now), ct);
 }
 
+internal sealed class NotificationPreferenceRepository(AppDbContext db) : INotificationPreferenceRepository
+{
+    public Task<NotificationPreference?> GetAsync(UserId user, CancellationToken ct = default) =>
+        db.NotificationPreferences.FirstOrDefaultAsync(p => p.UserId == user, ct);
+
+    public async Task AddAsync(NotificationPreference preference, CancellationToken ct = default) =>
+        await db.NotificationPreferences.AddAsync(preference, ct);
+
+    public async Task<IReadOnlyDictionary<UserId, NotificationPreference>> GetManyAsync(IReadOnlyCollection<UserId> users, CancellationToken ct = default) =>
+        (await db.NotificationPreferences.AsNoTracking().Where(p => users.Contains(p.UserId)).ToListAsync(ct)).ToDictionary(p => p.UserId);
+}
+
 internal sealed class SafetyRepository(AppDbContext db) : ISafetyRepository
 {
     public Task<bool> IsBlockedEitherWayAsync(UserId a, UserId b, CancellationToken ct = default) =>

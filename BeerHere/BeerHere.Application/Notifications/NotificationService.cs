@@ -8,6 +8,7 @@ namespace BeerHere.Application.Notifications;
 
 public sealed class NotificationService(
     INotificationRepository notifications,
+    INotificationPreferenceRepository preferences,
     IPushSubscriptionRepository subscriptions,
     IUnitOfWork unitOfWork,
     IRealtimeHub hub,
@@ -15,29 +16,72 @@ public sealed class NotificationService(
     TimeProvider clock,
     ILogger<NotificationService> logger)
 {
-    public Task NotifyAsync(UserId recipient, NotificationKind kind, string title, string body, string link, CancellationToken ct = default) =>
-        NotifyManyAsync([recipient], kind, title, body, link, ct);
+    /// <summary>The most push messages one person gets in an hour. More than that still reach the inbox, just quietly.</summary>
+    public const int MaxPushesPerHour = 6;
 
-    /// <summary>Stores one notification per recipient, then delivers them in real time to open tabs (bell and toast) and always as web push.</summary>
-    public async Task NotifyManyAsync(IEnumerable<UserId> recipients, NotificationKind kind, string title, string body, string link, CancellationToken ct = default)
+    /// <summary>The same message to the same person within this time is not sent twice.</summary>
+    public static readonly TimeSpan DuplicateWindow = TimeSpan.FromMinutes(2);
+
+    public Task NotifyAsync(UserId recipient, NotificationKind kind, string title, string body, string link, CancellationToken ct = default, TimeSpan? dedupeFor = null) =>
+        NotifyManyAsync([recipient], kind, title, body, link, ct, dedupeFor);
+
+    /// <summary>
+    /// Sends a notification to each recipient, as they want it. A category they have turned off is not sent at all. A message they just got
+    /// is not repeated (for <paramref name="dedupeFor"/>, or two minutes if not said). It goes to the inbox and to open tabs; web push is left
+    /// out during their quiet hours, while they are looking at the app, and when they have already had too many pushes this hour.
+    /// </summary>
+    public async Task NotifyManyAsync(IEnumerable<UserId> recipients, NotificationKind kind, string title, string body, string link, CancellationToken ct = default, TimeSpan? dedupeFor = null)
     {
-        var created = new List<Notification>();
-        foreach (var recipient in recipients.Distinct())
+        var now = clock.GetUtcNow();
+        var category = NotificationCategories.For(kind, link);
+        var wanted = recipients.Distinct().ToList();
+        var prefs = await preferences.GetManyAsync(wanted, ct);
+
+        var created = new List<(Notification Note, bool Push)>();
+        foreach (var recipient in wanted)
         {
-            var n = Notification.Create(recipient, kind, title, body, link, clock.GetUtcNow());
+            var pref = prefs.GetValueOrDefault(recipient);
+            if (pref is not null && pref.IsMuted(category)) continue;
+
+            var recent = (await notifications.ListForUserAsync(recipient, 40, ct)).Where(x => now - x.CreatedAt < TimeSpan.FromHours(1)).ToList();
+            var window = dedupeFor ?? DuplicateWindow;
+            if (recent.Any(x => x.Title == title && x.Body == body && x.Link == link && now - x.CreatedAt < window)) continue;
+
+            var push = !(pref?.IsQuiet(now) ?? false) && !hub.IsViewing(recipient) && recent.Count < MaxPushesPerHour;
+            var n = Notification.Create(recipient, kind, title, body, link, now);
             await notifications.AddAsync(n, ct);
-            created.Add(n);
+            created.Add((n, push));
         }
         if (created.Count == 0) return;
 
         await unitOfWork.SaveChangesAsync(ct);
 
-        foreach (var n in created)
+        foreach (var (n, push) in created)
         {
             hub.Publish(n.RecipientId, ToDto(n));
-            await SendPushAsync(n, ct);
+            if (push) await SendPushAsync(n, ct);
         }
     }
+
+    // ---- What a person wants to hear about ----
+
+    public async Task<NotificationPrefsView> GetPreferencesAsync(UserId user, CancellationToken ct = default)
+    {
+        var pref = await preferences.GetAsync(user, ct) ?? NotificationPreference.Default(user);
+        return new NotificationPrefsView(pref.Muted, pref.QuietFromHour, pref.QuietToHour, pref.ShareCheckIns);
+    }
+
+    public async Task SetPreferencesAsync(UserId user, NotificationCategory muted, int? quietFrom, int? quietTo, bool shareCheckIns, CancellationToken ct = default)
+    {
+        var pref = await preferences.GetAsync(user, ct);
+        if (pref is null) { pref = NotificationPreference.Default(user); await preferences.AddAsync(pref, ct); }
+        pref.Set(muted, quietFrom, quietTo, shareCheckIns);
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Which of these people have said that friends may be told when they check in.</summary>
+    public async Task<IReadOnlySet<UserId>> SharingCheckInsAsync(IReadOnlyCollection<UserId> users, CancellationToken ct = default) =>
+        (await preferences.GetManyAsync(users, ct)).Where(x => x.Value.ShareCheckIns).Select(x => x.Key).ToHashSet();
 
     public async Task<IReadOnlyList<NotificationDto>> GetInboxAsync(UserId user, int take = 50, CancellationToken ct = default) =>
         (await notifications.ListForUserAsync(user, take, ct)).Select(ToDto).ToList();

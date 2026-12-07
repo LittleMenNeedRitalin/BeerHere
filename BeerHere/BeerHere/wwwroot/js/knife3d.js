@@ -43,8 +43,180 @@ function bind() {
     el.onpointerup = end; el.onpointercancel = end;
 }
 
+// ---- Putting the skin on the model ----
+// The picture of a skin is the weapon seen from the side. It is laid over the model like a slide projector: the model's outline from the
+// side is matched to the outline in the picture (turned, scaled and perhaps flipped until they overlap best), and every point of the
+// model then takes its colour from where it falls in the picture. It is the skin as seen from the side, not the game's own paint files.
+
+const MASK = 256;
+
+function loadImage(url) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+    });
+}
+
+/** Centre, direction of the long axis and the length along it, for the pixels in a mask (an array of 0/1). */
+function moments(mask, w, h) {
+    let n = 0, sx = 0, sy = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) { n++; sx += x; sy += y; }
+    if (n < 20) return null;
+    const cx = sx / n, cy = sy / n;
+    let mxx = 0, myy = 0, mxy = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) { const dx = x - cx, dy = y - cy; mxx += dx * dx; myy += dy * dy; mxy += dx * dy; }
+    const theta = 0.5 * Math.atan2(2 * mxy, mxx - myy);
+    const c = Math.cos(theta), sn = Math.sin(theta);
+    let lo = 1e9, hi = -1e9;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (mask[y * w + x]) { const u = (x - cx) * c + (y - cy) * sn; if (u < lo) lo = u; if (u > hi) hi = u; }
+    return { cx, cy, theta, length: hi - lo, area: n };
+}
+
+/** The meshes' points as the model stands now: [{ mesh, pos: Float32Array of x,y,z in the model's space }]. */
+function modelPoints(model) {
+    model.updateMatrixWorld(true);
+    const v = new THREE.Vector3(), out = [];
+    model.traverse(o => {
+        if (!o.isMesh || !o.geometry.attributes.position) return;
+        if (o.isSkinnedMesh) o.skeleton.update();
+        const attr = o.geometry.attributes.position, pos = new Float32Array(attr.count * 3);
+        for (let i = 0; i < attr.count; i++) {
+            v.fromBufferAttribute(attr, i);
+            if (o.isSkinnedMesh) o.applyBoneTransform(i, v);
+            v.applyMatrix4(o.matrixWorld);
+            pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
+        }
+        out.push({ mesh: o, pos });
+    });
+    return out;
+}
+
+/** The two coordinates that are left when looking along an axis (0 = x, 1 = y, 2 = z). */
+const DROP = [[1, 2], [0, 2], [0, 1]];
+
+function silhouette(points, axis) {
+    const [a, b] = DROP[axis];
+    let minA = 1e9, maxA = -1e9, minB = 1e9, maxB = -1e9;
+    for (const { pos } of points) for (let i = 0; i < pos.length; i += 3) {
+        minA = Math.min(minA, pos[i + a]); maxA = Math.max(maxA, pos[i + a]);
+        minB = Math.min(minB, pos[i + b]); maxB = Math.max(maxB, pos[i + b]);
+    }
+    const scale = (MASK - 16) / Math.max(maxA - minA, maxB - minB, 1e-6);
+    const ox = (MASK - (maxA - minA) * scale) / 2 - minA * scale, oy = (MASK - (maxB - minB) * scale) / 2 - minB * scale;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = MASK;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.fillStyle = "#fff";
+    for (const { mesh, pos } of points) {
+        const index = mesh.geometry.index, count = index ? index.count : pos.length / 3;
+        for (let t = 0; t + 2 < count; t += 3) {
+            const i0 = index ? index.getX(t) : t, i1 = index ? index.getX(t + 1) : t + 1, i2 = index ? index.getX(t + 2) : t + 2;
+            const x0 = pos[i0 * 3 + a] * scale + ox, y0 = pos[i0 * 3 + b] * scale + oy;
+            let x1 = pos[i1 * 3 + a] * scale + ox, y1 = pos[i1 * 3 + b] * scale + oy;
+            let x2 = pos[i2 * 3 + a] * scale + ox, y2 = pos[i2 * 3 + b] * scale + oy;
+            // every triangle the same way round, so front and back faces fill instead of cancelling out
+            if ((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0) < 0) { [x1, x2] = [x2, x1]; [y1, y2] = [y2, y1]; }
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.closePath(); ctx.fill();
+        }
+    }
+    const data = ctx.getImageData(0, 0, MASK, MASK).data, mask = new Uint8Array(MASK * MASK);
+    for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4] > 128 ? 1 : 0;
+    return { canvas, mask, axis, scale, ox, oy, m: moments(mask, MASK, MASK) };
+}
+
+/** Fills the see-through parts of the picture with the colours next to them, so the model has no holes where the outline does not reach. */
+function bleed(canvas, passes) {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true }), w = canvas.width, h = canvas.height;
+    const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    let filled = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) filled[i] = d[i * 4 + 3] > 40 ? 1 : 0;
+    for (let k = 0; k < passes; k++) {
+        const next = filled.slice();
+        for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+            const i = y * w + x;
+            if (filled[i]) continue;
+            let r = 0, g = 0, b = 0, c = 0;
+            for (const j of [i - 1, i + 1, i - w, i + w]) if (filled[j]) { r += d[j * 4]; g += d[j * 4 + 1]; b += d[j * 4 + 2]; c++; }
+            if (c) { d[i * 4] = r / c; d[i * 4 + 1] = g / c; d[i * 4 + 2] = b / c; d[i * 4 + 3] = 255; next[i] = 1; }
+        }
+        filled = next;
+    }
+    for (let i = 0; i < w * h; i++) d[i * 4 + 3] = 255;
+    ctx.putImageData(img, 0, 0);
+}
+
+/** Lays the skin picture over the model. Resolves to true when it fitted well enough to use. */
+async function applySkin(model, imageUrl) {
+    const img = await loadImage(imageUrl);
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const pic = document.createElement("canvas");
+    pic.width = iw; pic.height = ih;
+    const pctx = pic.getContext("2d", { willReadFrequently: true });
+    pctx.drawImage(img, 0, 0);
+    const alpha = pctx.getImageData(0, 0, iw, ih).data, picMask = new Uint8Array(iw * ih);
+    for (let i = 0; i < picMask.length; i++) picMask[i] = alpha[i * 4 + 3] > 40 ? 1 : 0;
+    const pm = moments(picMask, iw, ih);
+    if (!pm) return false;
+
+    const points = modelPoints(model);
+    if (points.length === 0) return false;
+
+    // try each side to look from, and each way of turning, and keep the one whose outline overlaps the picture best
+    const probe = document.createElement("canvas");
+    probe.width = iw; probe.height = ih;
+    const qctx = probe.getContext("2d", { willReadFrequently: true });
+    let best = null;
+    for (let axis = 0; axis < 3; axis++) {
+        const sil = silhouette(points, axis);
+        if (!sil.m) continue;
+        for (const k of [0, 1]) for (const mirror of [1, -1]) {
+            const sc = pm.length / sil.m.length;
+            const rot = (a) => [Math.cos(a), -Math.sin(a), Math.sin(a), Math.cos(a)];   // row-major 2x2
+            const mul = (A, B) => [A[0] * B[0] + A[1] * B[2], A[0] * B[1] + A[1] * B[3], A[2] * B[0] + A[3] * B[2], A[2] * B[1] + A[3] * B[3]];
+            let A = mul(rot(pm.theta + k * Math.PI), mul([1, 0, 0, mirror], rot(-sil.m.theta)));
+            A = A.map(x => x * sc);
+            const bx = pm.cx - (A[0] * sil.m.cx + A[1] * sil.m.cy), by = pm.cy - (A[2] * sil.m.cx + A[3] * sil.m.cy);
+            qctx.setTransform(1, 0, 0, 1, 0, 0);
+            qctx.clearRect(0, 0, iw, ih);
+            qctx.setTransform(A[0], A[2], A[1], A[3], bx, by);
+            qctx.drawImage(sil.canvas, 0, 0);
+            const d = qctx.getImageData(0, 0, iw, ih).data;
+            let inter = 0, union = 0;
+            for (let i = 0; i < picMask.length; i++) {
+                const a = d[i * 4] > 128 ? 1 : 0, b = picMask[i];
+                if (a & b) inter++;
+                if (a | b) union++;
+            }
+            const iou = union ? inter / union : 0;
+            if (!best || iou > best.iou) best = { iou, sil, A, bx, by };
+        }
+    }
+    if (!best || best.iou < 0.35) return false;   // the outlines do not look alike (gloves, say), so the skin is not forced on
+
+    bleed(pic, 14);
+    const tex = new THREE.CanvasTexture(pic);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const { sil, A, bx, by } = best, [a, b] = DROP[sil.axis];
+    for (const { mesh, pos } of points) {
+        const n = pos.length / 3, uv = new Float32Array(n * 2);
+        for (let i = 0; i < n; i++) {
+            const sx = pos[i * 3 + a] * sil.scale + sil.ox, sy = pos[i * 3 + b] * sil.scale + sil.oy;
+            const qx = A[0] * sx + A[1] * sy + bx, qy = A[2] * sx + A[3] * sy + by;
+            uv[i * 2] = Math.min(1, Math.max(0, qx / iw));
+            uv[i * 2 + 1] = 1 - Math.min(1, Math.max(0, qy / ih));
+        }
+        mesh.geometry = mesh.geometry.clone();
+        mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        mesh.material = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.5, roughness: 0.42, side: THREE.DoubleSide, flatShading: !mesh.geometry.attributes.normal });
+    }
+    return true;
+}
+
 /** Shows the model in the element. Resolves to { ok, clips } where clips are the names of the animations in the file. */
-export async function init(elementId, url, colorHex) {
+export async function init(elementId, url, colorHex, imageUrl, match) {
     dispose();
     el = document.getElementById(elementId);
     if (!el) return { ok: false, clips: [] };
@@ -80,13 +252,18 @@ export async function init(elementId, url, colorHex) {
     pivot.add(model);
     scene.add(pivot);
 
+    // the skin itself, when the picture can be matched to the model
+    let matched = false;
+    if (match && imageUrl) { try { matched = await applySkin(model, imageUrl); } catch { matched = false; } }
+    if (!renderer) return { ok: false, clips: [] };   // closed while the picture was being matched
+
     camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const radius = Math.max(extent.x, extent.y, extent.z) / 2;
     camera.position.set(0, 0, radius / Math.tan(THREE.MathUtils.degToRad(16)) * 1.25);
     camera.lookAt(0, 0, 0);
 
     // a faint glow of the rarity colour, since the paint of the skin itself is not part of the model
-    model.traverse(o => {
+    if (!matched) model.traverse(o => {
         if (!o.isMesh) return;
         const m = Array.isArray(o.material) ? o.material : [o.material];
         m.forEach(mat => { if (mat && "emissive" in mat) { mat.emissive = accent.clone(); mat.emissiveIntensity = 0.02; } });
@@ -103,7 +280,7 @@ export async function init(elementId, url, colorHex) {
     ro.observe(el);
     bind();
     raf = requestAnimationFrame(loop);
-    return { ok: true, clips: clips.filter(c => c !== idle).map(c => c.name) };
+    return { ok: true, matched, clips: clips.filter(c => c !== idle).map(c => c.name) };
 }
 
 /** Plays one animation once, then goes back to the idle one (or just stops). */

@@ -165,6 +165,32 @@ public sealed class StampService(
 
         var stamp = await StampAsync(user, ping.Venue.ExternalId!, ping.Venue.Name, DayOf(ping), now, ping.Id.Value, photo, ct);
         if (stamp is null) throw new DomainException("Du har redan checkat in här idag, snyggt!");
+
+        await AnnounceToFriendsAsync(user, ping, ct);
+    }
+
+    /// <summary>
+    /// Tells a person's friends that they are at the bar, but only if that person has turned it on. Those who were at the ping already know,
+    /// blocked people are left out, and the same friend is not told about the same bar again for three hours.
+    /// </summary>
+    private async Task AnnounceToFriendsAsync(UserId user, Ping ping, CancellationToken ct)
+    {
+        try
+        {
+            if (!(await notifications.SharingCheckInsAsync([user], ct)).Contains(user)) return;
+
+            var blocked = (await safety.ListBlockedEitherWayAsync(user, ct)).ToHashSet();
+            var there = ping.Participants().ToHashSet();
+            var friends = (await friendships.ListFriendIdsAsync(user, ct)).Where(f => !blocked.Contains(f) && !there.Contains(f)).ToList();
+            if (friends.Count == 0) return;
+
+            var name = (await users.GetAsync(user, ct))?.DisplayName ?? "En vän";
+            await notifications.NotifyManyAsync(friends, NotificationKind.FriendAtBar, $"{name} är på {ping.Venue.Name} 🍻", "Titta in?", "/pings", ct, TimeSpan.FromHours(3));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // telling friends is a bonus: it must never undo a check-in that went through
+        }
     }
 
     /// <summary>

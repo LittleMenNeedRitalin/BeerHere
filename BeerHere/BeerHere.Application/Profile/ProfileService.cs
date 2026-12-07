@@ -169,7 +169,7 @@ public sealed class ProfileService(
     /// <summary>Sends a notification to the user themselves, so they can check that notifications reach their phone.</summary>
     public Task SendTestNotificationAsync(UserId id, CancellationToken ct = default) =>
         notifications.NotifyAsync(id, NotificationKind.System, "Testnotis 🔔",
-            "Det här är ett test. Ser du den här fungerar notiserna!", "/settings", ct);
+            "Det här är ett test. Ser du den här fungerar notiserna!", "/settings", ct, TimeSpan.Zero);   // a test is meant to be repeated
 
     private async Task<User> GetUserAsync(UserId id, CancellationToken ct) =>
         await users.GetAsync(id, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");

@@ -2,6 +2,7 @@ using BeerHere.Application.Bars;
 using BeerHere.Application.Friends;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Items;
+using BeerHere.Domain.Notifications;
 using BeerHere.Domain.Safety;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Stout;
@@ -39,6 +40,7 @@ public sealed record ChallengeView(
 public sealed class StoutService(
     IBarFinder finder,
     BeerHere.Application.Items.AdminGiftService prizes,
+    BeerHere.Application.Notifications.NotificationService notifications,
     IMenuScanQueue menuQueue,
     IStoutRepository stout,
     IUserRepository users,
@@ -73,10 +75,12 @@ public sealed class StoutService(
         var split = GSplit.Create(me, barId, name, ratio, photo, now, gTop, gBottom, beerLine);
 
         var best = (await stout.BestPerUserAsync([me], 1, ct)).Select(r => r.Score).DefaultIfEmpty(-1).Max();
+        var bestThisWeek = challenge is null ? -1 : (await stout.ListSplitsAtBarAsync(challenge.BarId, challenge.StartsAt, challenge.EndsAt, ct)).Where(r => r.UserId == me).Select(r => r.Score).DefaultIfEmpty(-1).Max();
         await stout.AddSplitAsync(split, ct);
         await EnsureBarAsync(barId, name, lat, lon, ct);   // someone poured a stout there, so they have it
         await unitOfWork.SaveChangesAsync(ct);
 
+        if (challenge is not null && challenge.BarId == barId.Trim() && split.Score > bestThisWeek) await TellOvertakenAsync(me, challenge, split.Score, bestThisWeek, ct);
         return new SplitResult(split.Id, ratio, split.Score, SplitTheG.Off(ratio), SplitTheG.Verdict(ratio), split.Score > best);
     }
 
@@ -144,6 +148,14 @@ public sealed class StoutService(
         var made = WeeklyChallenge.Create(key, bar, BarDrops.WeekStarts(now), BarDrops.WeekEnds(now));
         await stout.AddChallengeAsync(made, ct);
         await unitOfWork.SaveChangesAsync(ct);
+
+        // the week's bar is announced to everyone, once (those who turned the category off are skipped by the notification itself)
+        try
+        {
+            var everyone = (await users.ListAllAsync(ct)).Select(u => u.Id).ToList();
+            await notifications.NotifyManyAsync(everyone, NotificationKind.System, "Veckans Guinness-utmaning 🏆", $"{made.BarName}. Närmast mitten av G:et vinner ett skin.", "/splitg", ct, TimeSpan.FromDays(6));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
         return made;
     }
 
@@ -164,6 +176,43 @@ public sealed class StoutService(
         var mine = rows.Where(r => r.UserId == me).Select(r => (double?)r.Score).DefaultIfEmpty(null).Max();
         return new ChallengeView(current.BarId, current.BarName, current.Latitude, current.Longitude, current.EndsAt, mine,
             best.Select(r => Entry(r, me, who)).ToList(), winner);
+    }
+
+    /// <summary>Friends who were ahead of this person before and are now behind are told they were overtaken.</summary>
+    private async Task TellOvertakenAsync(UserId me, WeeklyChallenge challenge, double newScore, double oldBest, CancellationToken ct)
+    {
+        try
+        {
+            var friends = (await VisibleAsync(me, ct)).Where(f => f != me).ToHashSet();
+            var rows = await stout.ListSplitsAtBarAsync(challenge.BarId, challenge.StartsAt, challenge.EndsAt, ct);
+            var passed = rows.Where(r => friends.Contains(r.UserId)).GroupBy(r => r.UserId).Select(g => (Who: g.Key, Best: g.Max(r => r.Score)))
+                .Where(x => x.Best >= oldBest && x.Best < newScore).Select(x => x.Who).ToList();
+            if (passed.Count == 0) return;
+
+            var name = (await NamesAsync([me], ct))[me].DisplayName;
+            await notifications.NotifyManyAsync(passed, NotificationKind.System, "Du blev omkörd i veckans utmaning", $"{name} har {newScore.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} på {challenge.BarName}.", "/splitg", ct, TimeSpan.FromHours(6));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+    }
+
+    /// <summary>A day before the week ends, everyone who has taken part is told where they stand. Once per week.</summary>
+    public async Task<bool> RemindAsync(CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var current = await stout.GetChallengeAsync(BarDrops.WeekKey(now), ct);
+        if (current is null || current.ReminderSent || current.EndsAt - now > TimeSpan.FromHours(24)) return false;
+
+        current.MarkReminded();   // first, so it can never be sent twice
+        await unitOfWork.SaveChangesAsync(ct);
+
+        var rows = await stout.ListSplitsAtBarAsync(current.BarId, current.StartsAt, current.EndsAt, ct);
+        var ranking = rows.GroupBy(r => r.UserId).Select(g => (Who: g.Key, Best: g.Max(r => r.Score))).OrderByDescending(x => x.Best).ToList();
+        for (var i = 0; i < ranking.Count; i++)
+        {
+            var place = i == 0 ? "Du leder" : $"Du ligger {i + 1}:a";
+            await notifications.NotifyAsync(ranking[i].Who, NotificationKind.System, "Utmaningen slutar snart ⏳", $"{place} på {current.BarName}. Imorgon är det över.", "/splitg", ct, TimeSpan.FromHours(20));
+        }
+        return ranking.Count > 0;
     }
 
     /// <summary>

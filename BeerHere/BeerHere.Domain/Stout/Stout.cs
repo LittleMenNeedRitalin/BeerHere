@@ -219,6 +219,10 @@ public sealed class WeeklyChallenge
     public UserId? WinnerId { get; private set; }
     public Guid? WinnerSplitId { get; private set; }
     public double? WinnerScore { get; private set; }
+    /// <summary>Set once the "ends soon" reminder has gone out.</summary>
+    public bool ReminderSent { get; private set; }
+
+    public void MarkReminded() => ReminderSent = true;
 
     public static WeeklyChallenge Create(string weekKey, StoutBar bar, DateTimeOffset starts, DateTimeOffset ends) =>
         new() { WeekKey = weekKey, BarId = bar.BarId, BarName = bar.Name, Latitude = bar.Latitude, Longitude = bar.Longitude, StartsAt = starts, EndsAt = ends };
