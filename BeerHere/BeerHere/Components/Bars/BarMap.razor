@@ -33,6 +33,7 @@
         <div class="chips-row">
             <button type="button" class="filterchip @(!beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(false)">Alla ställen</button>
             <button type="button" class="filterchip @(beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(true)">🍺 Bara öl</button>
+            <button type="button" class="filterchip @(stoutOnly ? "on" : "")" @onclick="ToggleStoutAsync">🖤 Guinness</button>
             @if (onlineFriends > 0)
             {
                 <a class="filterchip filterchip--live" href="/friends"><span class="dot"></span> @onlineFriends @(onlineFriends == 1 ? "vän" : "vänner") online</a>
@@ -86,6 +87,8 @@
             <div class="sheet__meta">
                 <span class="chip">@KindIcon(bar.Kind) @KindLabel(bar.Kind)</span>
                 @if (bar.BeerFocused) { <span class="chip chip--hl">Öl</span> }
+                @if (StoutReports(bar) > 0) { <span class="chip chip--hl" title="Här finns Guinness eller annan stout">🖤 Guinness@(StoutReports(bar) > 1 ? $" · {StoutReports(bar)} har bekräftat" : "")@(menuEvidence.ContainsKey(bar.ExternalId) ? " · står på menyn" : "")</span> }
+                @if (menuEvidence.GetValueOrDefault(bar.ExternalId) is { } menuWords) { <div class="muted small">Från menyn: ”@menuWords”</div> }
                 @if (bar.OpeningHours is not null) { <span class="chip">🕒 @bar.OpeningHours</span> }
             </div>
             @if (bar.Address is not null) { <div class="muted small">📍 @bar.Address</div> }
@@ -118,6 +121,7 @@
             <div class="sheet__acts">
                 <button type="button" class="sheet__send" @onclick="() => TogglePingForm(dropLevel)">🍻 @(showPingForm ? "Dölj formuläret" : "Pinga hit")</button>
                 <a class="btn secondary sheet__checkin" href="/checkin">📍 Checka in</a>
+                <a class="btn secondary sheet__checkin" href="@SplitLink(bar)">🍺 Split the G</a>
             </div>
             @if (showPingForm)
             {
@@ -177,6 +181,23 @@
 
     private string area = "";
     private bool beerOnly;
+    private bool stoutOnly;
+    private IReadOnlyDictionary<string, string> menuEvidence = new Dictionary<string, string>();
+    private IReadOnlyDictionary<string, int> stoutBars = new Dictionary<string, int>();
+
+    /// <summary>How many have said they pour stout at this bar (OpenStreetMap's own tag counts as one).</summary>
+    private int StoutReports(BarInfo b) => Math.Max(stoutBars.GetValueOrDefault(b.ExternalId), b.ServesStout ? 1 : 0);
+
+    private static string SplitLink(BarInfo b) =>
+        "/splitg?bar=" + Uri.EscapeDataString(b.ExternalId) + "&name=" + Uri.EscapeDataString(b.Name)
+        + "&lat=" + b.Position.Latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        + "&lon=" + b.Position.Longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private async Task ToggleStoutAsync()
+    {
+        stoutOnly = !stoutOnly;
+        await LoadViewportAsync();
+    }
     private bool searching;
     private string? status = "Laddar karta…";
     private bool error;
@@ -401,7 +422,11 @@
         {
             var found = await BarService.SearchInBoundsAsync(new GeoBounds(v.s, v.w, v.n, v.e), beerOnly, ct);
             if (ct.IsCancellationRequested) return;
-            bars = found;
+            stoutBars = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, int>>(s => s.StoutBarsAsync(found.Select(b => b.ExternalId).ToList()));
+            await Run.UseAsync<BeerHere.Application.Stout.StoutService>(s => { s.QueueMenuScans(found); return Task.CompletedTask; });
+            bars = stoutOnly ? found.Where(b => StoutReports(b) > 0).ToList() : found;
+            found = bars;
+            menuEvidence = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, string>>(s => s.MenuEvidenceAsync(found.Select(b => b.ExternalId).ToList()));
             await PushBarsAsync();
             status = found.Count == 0 ? "Inga barer här. Panorera eller zooma ut." : null;
         }

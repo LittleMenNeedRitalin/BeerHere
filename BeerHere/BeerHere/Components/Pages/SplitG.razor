@@ -1,0 +1,248 @@
+@page "/splitg"
+@attribute [Authorize]
+@using System.Globalization
+@using BeerHere.Application.Bars
+@using BeerHere.Application.Stout
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Stout
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject BarService BarService
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Split the G</PageTitle>
+
+<div class="page-head">
+    <h1>Split the G 🍺</h1>
+    <p>Drick din Guinness tills ölen står mitt i G:et. Fota glaset och markera, så mäter vi hur nära du kom. Eller utmana en kompis på samma bar: den som hamnar längst från mitten förlorar.</p>
+</div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (result is { } r)
+{
+    <section class="card gresult">
+        <div class="gresult__score @(r.Score >= 95 ? "gresult__score--top" : "")">@r.Score.ToString("0.#", CultureInfo.InvariantCulture)<small>/ 100</small></div>
+        <p><b>@r.Verdict</b></p>
+        <p class="muted small">@(r.Off.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten av G:et@(r.NewBest ? " · 🏆 nytt personbästa!" : "")</p>
+        <div class="actions">
+            <button @onclick="AgainAsync">Ny pint</button>
+            <a class="btn secondary" href="/splitg">Klar</a>
+        </div>
+    </section>
+}
+else if (bar is null)
+{
+    @if (duels.Count > 0)
+    {
+        <div class="sect"><span>Dueller</span><span class="muted small">@record?.Wins V · @record?.Losses F · @record?.Draws O</span></div>
+        @foreach (var d in duels)
+        {
+            <a class="cgame" href="/splitg/d/@d.Id">
+                <span class="cgame__who"><span><b>@d.BarName</b><span class="small muted"> · @(d.Other?.Who.DisplayName ?? "väntar på en kompis")</span></span></span>
+                <span class="muted small">@DuelLabel(d)</span>
+            </a>
+        }
+    }
+
+    <section class="card">
+        <div class="card__title"><h2>Var står du?</h2></div>
+        @if (locating)
+        {
+            <p class="muted">Letar efter barer nära dig…</p>
+        }
+        else if (nearby.Count == 0)
+        {
+            <p class="muted">@(locateNote ?? "Inga barer hittades nära dig.")</p>
+            <button @onclick="LocateAsync">Försök igen</button>
+        }
+        else
+        {
+            <p class="muted small">🍺 betyder att stället har Guinness eller stout. Välj baren du står på, så sparas det som ett ställe med stout.</p>
+            <div class="gbars">
+                @foreach (var (b, stoutReports) in nearby)
+                {
+                    var pick = b;
+                    <button type="button" class="gbar @(stoutReports > 0 ? "gbar--stout" : "")" @onclick="() => Pick(pick)">
+                        <b>@(stoutReports > 0 ? "🍺 " : "")@b.Name</b>
+                        <span class="small muted">@(stoutReports > 1 ? $"{stoutReports} har bekräftat stout" : stoutReports == 1 ? "Har stout" : "Har de stout?")</span>
+                    </button>
+                }
+            </div>
+        }
+    </section>
+}
+else if (capturing)
+{
+    <section class="card">
+        <div class="card__title"><h2>@bar.Name</h2></div>
+        <SplitCapture Url="/splitg" Extra="@Extra" OnSubmitted="SubmittedAsync" OnCancel="ChangeBar" />
+    </section>
+}
+else
+{
+    <section class="card">
+        <div class="card__title"><h2>@bar.Name</h2><button type="button" class="linkbtn small" @onclick="ChangeBar">Byt bar</button></div>
+        <div class="actions">
+            <button @onclick="() => capturing = true">📸 Mät mitt glas</button>
+            <button class="secondary" disabled="@busy" @onclick="DuelAsync">⚔️ Utmana en kompis</button>
+        </div>
+        <p class="muted small">Duellen visar en QR-kod som din kompis skannar med mobilkameran. Ni måste båda stå vid baren.</p>
+    </section>
+}
+
+@if (board is not null && bar is null)
+{
+    @if (board.Friends.Count > 0)
+    {
+        <div class="sect"><span>Bäst bland vänner</span></div>
+        @foreach (var (e, i) in board.Friends.Select((e, i) => (e, i)))
+        {
+            <a class="cgame" href="/splitg-photos/@e.Id" target="_blank" rel="noopener">
+                <span class="cgame__who"><span class="gplace">@(i + 1)</span><Avatar Name="@e.Who.DisplayName" Small="true" Id="@e.Who.Id" Version="@e.Who.AvatarVersion" />
+                    <span><b>@(e.Mine ? "Du" : e.Who.DisplayName)</b><span class="small muted"> · @e.BarName</span></span></span>
+                <b>@e.Score.ToString("0.#", CultureInfo.InvariantCulture)</b>
+            </a>
+        }
+    }
+    @if (board.Mine.Count > 0)
+    {
+        <div class="sect"><span>Dina senaste</span></div>
+        @foreach (var e in board.Mine)
+        {
+            <a class="cgame" href="/splitg-photos/@e.Id" target="_blank" rel="noopener">
+                <span class="cgame__who"><span><b>@e.BarName</b><span class="small muted"> · @e.At.ToLocalTime().ToString("d MMM", CultureInfo.GetCultureInfo("sv-SE"))</span></span></span>
+                <b>@e.Score.ToString("0.#", CultureInfo.InvariantCulture)</b>
+            </a>
+        }
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "bar")] public string? BarId { get; set; }
+    [SupplyParameterFromQuery(Name = "name")] public string? BarName { get; set; }
+    [SupplyParameterFromQuery(Name = "lat")] public double? Lat { get; set; }
+    [SupplyParameterFromQuery(Name = "lon")] public double? Lon { get; set; }
+
+    private sealed record Chosen(string Id, string Name, double Lat, double Lon);
+    private sealed record GeoPoint(double Lat, double Lon);
+
+    private Chosen? bar;
+    private List<(BarInfo Bar, int Stout)> nearby = [];
+    private IReadOnlyList<DuelView> duels = [];
+    private DuelRecord? record;
+    private SplitBoard? board;
+    private SplitResult? result;
+    private string? error;
+    private string? locateNote;
+    private bool locating, capturing, busy, started;
+    private GeoPoint? where;
+
+    private string Extra => bar is null ? "" : $"bar={Uri.EscapeDataString(bar.Id)}&name={Uri.EscapeDataString(bar.Name)}&lat={bar.Lat.ToString(CultureInfo.InvariantCulture)}&lon={bar.Lon.ToString(CultureInfo.InvariantCulture)}";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || started) return;
+        started = true;
+        if (!string.IsNullOrWhiteSpace(BarId) && !string.IsNullOrWhiteSpace(BarName))
+        {
+            bar = new Chosen(BarId, BarName, Lat ?? 0, Lon ?? 0);
+            StateHasChanged();
+        }
+        else await LocateAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        board = await Run.UseAsync<StoutService, SplitBoard>(s => s.BoardAsync(me));
+        duels = await Run.UseAsync<StoutService, IReadOnlyList<DuelView>>(s => s.ListDuelsAsync(me));
+        record = await Run.UseAsync<StoutService, DuelRecord>(s => s.RecordAsync(me));
+    }
+
+    private static string DuelLabel(DuelView d) => d.Status switch
+    {
+        DuelStatus.Open => "Väntar på kompis",
+        DuelStatus.Active => d.Me.Done ? "Väntar på kompisen" : "Din tur att fota",
+        DuelStatus.Finished => d.Draw ? "Oavgjort" : d.IWon ? "🏆 Vunnen" : "Förlorad",
+        _ => "",
+    };
+
+    private async Task LocateAsync()
+    {
+        locating = true;
+        locateNote = null;
+        nearby = [];
+        StateHasChanged();
+        try
+        {
+            var map = await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
+            where = await map.InvokeAsync<GeoPoint?>("getPosition");
+            if (where is null) { locateNote = "Vi fick ingen plats. Tillåt platsåtkomst i webbläsaren, eller öppna Split the G från en bar på kartan."; return; }
+
+            var found = await BarService.SearchNearbyAsync(new GeoPosition(where.Lat, where.Lon), 400, false);
+            var known = await Run.UseAsync<StoutService, IReadOnlyDictionary<string, int>>(s => s.StoutBarsAsync(found.Select(b => b.ExternalId).ToList()));
+            nearby = found
+                .Select(b => (Bar: b, Stout: Math.Max(known.GetValueOrDefault(b.ExternalId), b.ServesStout ? 1 : 0)))
+                .OrderByDescending(x => x.Stout > 0).ThenByDescending(x => x.Stout).ThenByDescending(x => x.Bar.BeerFocused).Take(15).ToList();
+        }
+        catch (BarSearchUnavailableException ex) { locateNote = ex.Message; }
+        catch (DomainException ex) { locateNote = ex.Message; }
+        finally { locating = false; }
+    }
+
+    private void Pick(BarInfo b)
+    {
+        bar = new Chosen(b.ExternalId, b.Name, b.Position.Latitude, b.Position.Longitude);
+        capturing = false;
+    }
+
+    private async Task DuelAsync()
+    {
+        if (busy || bar is null) return;
+        busy = true;
+        error = null;
+        try
+        {
+            // the position is taken now, so the check is against where the person really is, not against the bar
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
+            var pos = await module.InvokeAsync<GeoPoint?>("position");
+            if (pos is null) { error = "Vi fick ingen plats. Tillåt platsåtkomst så vi kan se att du är vid baren."; return; }
+
+            var me = await CurrentUser.RequireIdAsync();
+            var (id, name) = (bar.Id, bar.Name);
+            var duel = await Run.UseAsync<StoutService, DuelView>(s => s.StartDuelAsync(me, id, name, pos.Lat, pos.Lon));
+            Nav.NavigateTo($"/splitg/d/{duel.Id}");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    private async Task SubmittedAsync(SplitResult r)
+    {
+        result = r;
+        capturing = false;
+        await LoadAsync();
+    }
+
+    private void AgainAsync()
+    {
+        result = null;
+        capturing = true;
+    }
+
+    private void ChangeBar()
+    {
+        bar = null;
+        capturing = false;
+        error = null;
+        if (nearby.Count == 0) _ = LocateAsync();
+    }
+}

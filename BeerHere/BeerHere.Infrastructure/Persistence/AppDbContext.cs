@@ -38,6 +38,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PoolGame> PoolGames => Set<PoolGame>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<ItemTrade> ItemTrades => Set<ItemTrade>();
+    public DbSet<BeerHere.Domain.Stout.GSplit> GSplits => Set<BeerHere.Domain.Stout.GSplit>();
+    public DbSet<BeerHere.Domain.Stout.StoutBar> StoutBars => Set<BeerHere.Domain.Stout.StoutBar>();
+    public DbSet<BeerHere.Domain.Stout.MenuScan> MenuScans => Set<BeerHere.Domain.Stout.MenuScan>();
+    public DbSet<BeerHere.Domain.Stout.SplitDuel> SplitDuels => Set<BeerHere.Domain.Stout.SplitDuel>();
     public DbSet<InviteRedemption> InviteRedemptions => Set<InviteRedemption>();
     public DbSet<Friendship> Friendships => Set<Friendship>();
     public DbSet<Ping> Pings => Set<Ping>();

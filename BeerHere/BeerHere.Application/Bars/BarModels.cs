@@ -15,7 +15,9 @@ public sealed record BarInfo(
     string? Website,
     /// <summary>A picture of the place from OpenStreetMap / Wikimedia Commons (hotlinked, with the source page to credit).</summary>
     string? ImageUrl = null,
-    string? ImageSourceUrl = null);
+    string? ImageSourceUrl = null,
+    /// <summary>OpenStreetMap says it pours Guinness or another stout (drink:guinness, drink:stout, or a Guinness brewery tag).</summary>
+    bool ServesStout = false);
 
 public sealed record BarSearchOptions(bool BeerFocusedOnly = false, int Limit = 100);
 

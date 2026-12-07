@@ -166,6 +166,75 @@ public static class AccountEndpoints
                 return Results.BadRequest(new { error = ex.Message });
             }
         }).RequireAuthorization();
+
+        // "Split the G": a photo of the pint plus where the G and the beer line are (as shares of the photo's height).
+        app.MapPost("/splitg", async (ClaimsPrincipal user, HttpRequest request, BeerHere.Application.Stout.StoutService stout, CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            if (request.Headers["X-Requested-With"] != "beerhere") return Results.BadRequest(new { error = "Ogiltig förfrågan." });
+
+            var q = request.Query;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            bool Num(string key, out double v) => double.TryParse(q[key], System.Globalization.NumberStyles.Float, inv, out v);
+            if (!Num("top", out var top) || !Num("bottom", out var bottom) || !Num("line", out var line)) return Results.BadRequest(new { error = "Markera G:et och ölen först." });
+            Num("lat", out var lat);
+            Num("lon", out var lon);
+
+            const int limit = BeerHere.Domain.Stout.GSplit.MaxPhotoBytes + 1;
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16 * 1024];
+            int read;
+            while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Bilden är för stor. Försök igen." });
+            }
+
+            try
+            {
+                var result = await stout.SubmitAsync(new UserId(me), q["bar"].ToString(), q["name"].ToString(), lat, lon, buffer.ToArray(), top, bottom, line, ct);
+                return Results.Ok(result);
+            }
+            catch (BeerHere.Domain.SharedKernel.DomainException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }).RequireAuthorization();
+
+        app.MapPost("/splitg/duel/{id:guid}", async (Guid id, ClaimsPrincipal user, HttpRequest request, BeerHere.Application.Stout.StoutService stout, CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            if (request.Headers["X-Requested-With"] != "beerhere") return Results.BadRequest(new { error = "Ogiltig förfrågan." });
+
+            var q = request.Query;
+            bool Num(string key, out double v) => double.TryParse(q[key], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v);
+            if (!Num("top", out var top) || !Num("bottom", out var bottom) || !Num("line", out var line)) return Results.BadRequest(new { error = "Markera G:et och ölen först." });
+
+            const int limit = BeerHere.Domain.Stout.GSplit.MaxPhotoBytes + 1;
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16 * 1024];
+            int read;
+            while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Bilden är för stor. Försök igen." });
+            }
+
+            try { return Results.Ok(await stout.SubmitDuelAsync(new UserId(me), id, buffer.ToArray(), top, bottom, line, ct)); }
+            catch (BeerHere.Domain.SharedKernel.DomainException ex) { return Results.BadRequest(new { error = ex.Message }); }
+        }).RequireAuthorization();
+
+        app.MapGet("/splitg-photos/{id:guid}", async (Guid id, ClaimsPrincipal user, BeerHere.Application.Stout.StoutService stout, HttpContext http) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            var photo = await stout.GetPhotoAsync(new UserId(me), id);
+            if (photo is null) return Results.NotFound();
+
+            http.Response.Headers.CacheControl = "private, max-age=86400";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+            return Results.File(photo, "image/jpeg");
+        }).RequireAuthorization();
     }
 
     internal static string CalendarFile(BeerHere.Application.Pings.CalendarEntry e)

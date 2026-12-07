@@ -1,0 +1,132 @@
+@implements IAsyncDisposable
+@using System.Globalization
+@using BeerHere.Application.Stout
+@using BeerHere.Domain.Stout
+@inject IJSRuntime JS
+
+@* The camera, the three lines to drag, the live score, and sending it. Used for a normal split and for a duel. *@
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (!shotTaken)
+{
+    <div class="camera">
+        <div class="camera__stage">
+            <video id="gcam" class="camera__video" autoplay playsinline muted></video>
+            <span class="camera__caption">Ta hela glaset, med G:et väl synligt</span>
+        </div>
+        <div class="camera__acts">
+            <button type="button" class="sheet__send" disabled="@(!cameraOn || busy)" @onclick="TakeAsync">📸 Ta bild</button>
+            <button type="button" class="btn secondary" @onclick="OnCancel">Avbryt</button>
+        </div>
+    </div>
+}
+<canvas id="gmark" class="gmark @(shotTaken ? "" : "gmark--hidden")"></canvas>
+@if (shotTaken)
+{
+    <p class="muted small">Dra de gröna linjerna till G:ets topp och botten, och den orange till där ölen står. Den streckade linjen är mitten.</p>
+    <div class="gscore"><b>@Live.ToString("0.#", CultureInfo.InvariantCulture)</b><span class="muted small"> / 100 · @(LiveOff.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten</span></div>
+    <div class="actions">
+        <button disabled="@busy" @onclick="SubmitAsync">@SubmitText</button>
+        <button class="secondary" disabled="@busy" @onclick="OpenCameraAsync">Ta om</button>
+    </div>
+}
+
+@code {
+    /// <summary>Where the photo and marks are posted, for example /splitg or /splitg/duel/{id}.</summary>
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    /// <summary>Extra query text that goes along (the bar, for a normal split).</summary>
+    [Parameter] public string Extra { get; set; } = "";
+    [Parameter] public string SubmitText { get; set; } = "Spara min split";
+    [Parameter] public EventCallback<SplitResult> OnSubmitted { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    private sealed record CameraResult(bool Ok, string? Reason);
+    private sealed record Marks(double Top, double Bottom, double Line);
+    private sealed record Answer(Guid Id, double Ratio, double Score, double Off, string? Verdict, bool NewBest, string? Error);
+
+    private IJSObjectReference? module;
+    private DotNetObjectReference<SplitCapture>? self;
+    private bool cameraOn, shotTaken, busy, started;
+    private string? error;
+    private double top = 0.3, bottom = 0.62, line = 0.46;
+
+    private double Ratio => bottom - top < 0.02 ? 0.5 : (bottom - line) / (bottom - top);
+    private double Live => SplitTheG.Score(Math.Clamp(Ratio, -0.5, 1.5));
+    private double LiveOff => SplitTheG.Off(Math.Clamp(Ratio, -0.5, 1.5));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || started) return;
+        started = true;
+        await OpenCameraAsync();
+    }
+
+    private async Task<IJSObjectReference> ModuleAsync() => module ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
+
+    private async Task OpenCameraAsync()
+    {
+        error = null;
+        shotTaken = false;
+        cameraOn = false;
+        StateHasChanged();
+        await Task.Yield();   // let the video element appear first
+        var m = await ModuleAsync();
+        var res = await m.InvokeAsync<CameraResult>("startCamera", "gcam");
+        cameraOn = res.Ok;
+        if (!res.Ok)
+            error = res.Reason == "denied"
+                ? "Du behöver tillåta kameran i webbläsaren. Öppna webbplatsens inställningar och tillåt kameran."
+                : "Kameran gick inte att starta. Du behöver en kamera för att mäta en split.";
+        StateHasChanged();
+    }
+
+    private async Task TakeAsync()
+    {
+        var m = await ModuleAsync();
+        self ??= DotNetObjectReference.Create(this);
+        var marks = await m.InvokeAsync<Marks?>("capture", "gcam", "gmark", self);
+        if (marks is null) { error = "Kameran är inte redo än. Vänta en sekund och försök igen."; return; }
+        (top, bottom, line) = (marks.Top, marks.Bottom, marks.Line);
+        shotTaken = true;
+        await m.InvokeVoidAsync("stopCamera");
+        cameraOn = false;
+    }
+
+    [JSInvokable]
+    public void OnMarks(double t, double b, double l)
+    {
+        (top, bottom, line) = (t, b, l);
+        StateHasChanged();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var m = await ModuleAsync();
+            var a = await m.InvokeAsync<Answer>("submit", Url, Extra);
+            if (a.Error is not null) { error = a.Error; return; }
+            await m.InvokeVoidAsync("release");
+            shotTaken = false;
+            await OnSubmitted.InvokeAsync(new SplitResult(a.Id, a.Ratio, a.Score, a.Off, a.Verdict ?? "", a.NewBest));
+        }
+        finally { busy = false; }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (module is not null) { await module.InvokeVoidAsync("release"); await module.DisposeAsync(); }
+        }
+        catch (JSDisconnectedException) { }
+        self?.Dispose();
+    }
+}

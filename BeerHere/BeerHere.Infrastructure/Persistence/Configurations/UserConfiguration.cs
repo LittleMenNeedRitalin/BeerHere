@@ -190,3 +190,56 @@ internal sealed class ItemTradeConfiguration : IEntityTypeConfiguration<ItemTrad
         b.HasIndex(t => t.ToId);
     }
 }
+
+internal sealed class GSplitConfiguration : IEntityTypeConfiguration<BeerHere.Domain.Stout.GSplit>
+{
+    public void Configure(EntityTypeBuilder<BeerHere.Domain.Stout.GSplit> b)
+    {
+        b.ToTable("GSplits");
+        b.HasKey(s => s.Id);
+        b.Property(s => s.Id).ValueGeneratedNever();
+        b.Property(s => s.BarId).HasMaxLength(100).IsRequired();
+        b.Property(s => s.BarName).HasMaxLength(100).IsRequired();
+        b.HasIndex(s => s.UserId);
+        b.HasIndex(s => s.BarId);
+    }
+}
+
+internal sealed class StoutBarConfiguration : IEntityTypeConfiguration<BeerHere.Domain.Stout.StoutBar>
+{
+    public void Configure(EntityTypeBuilder<BeerHere.Domain.Stout.StoutBar> b)
+    {
+        b.ToTable("StoutBars");
+        b.HasKey(s => s.BarId);
+        b.Property(s => s.BarId).HasMaxLength(100).ValueGeneratedNever();
+        b.Property(s => s.Name).HasMaxLength(100).IsRequired();
+    }
+}
+
+internal sealed class SplitDuelConfiguration : IEntityTypeConfiguration<BeerHere.Domain.Stout.SplitDuel>
+{
+    public void Configure(EntityTypeBuilder<BeerHere.Domain.Stout.SplitDuel> b)
+    {
+        b.ToTable("SplitDuels");
+        b.HasKey(d => d.Id);
+        b.Property(d => d.Id).ValueGeneratedNever();
+        b.Property(d => d.BarId).HasMaxLength(100).IsRequired();
+        b.Property(d => d.BarName).HasMaxLength(100).IsRequired();
+        b.Property(d => d.Code).HasMaxLength(64).IsRequired();
+        b.HasIndex(d => d.Code).IsUnique();
+        b.HasIndex(d => d.ChallengerId);
+        b.HasIndex(d => d.OpponentId);
+    }
+}
+
+internal sealed class MenuScanConfiguration : IEntityTypeConfiguration<BeerHere.Domain.Stout.MenuScan>
+{
+    public void Configure(EntityTypeBuilder<BeerHere.Domain.Stout.MenuScan> b)
+    {
+        b.ToTable("MenuScans");
+        b.HasKey(m => m.BarId);
+        b.Property(m => m.BarId).HasMaxLength(100).ValueGeneratedNever();
+        b.Property(m => m.Website).HasMaxLength(300).IsRequired();
+        b.Property(m => m.Evidence).HasMaxLength(200);
+    }
+}

@@ -207,7 +207,8 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
                 OpeningHours: Truncate(Tag("opening_hours"), 200),
                 Website: SafeWebsite(Tag("website") ?? Tag("contact:website")),
                 ImageUrl: picture.ImageUrl,
-                ImageSourceUrl: picture.SourceUrl));
+                ImageSourceUrl: picture.SourceUrl,
+                ServesStout: Tag("drink:guinness") is "yes" or "draught" || Tag("drink:stout") is "yes" || (Tag("brewery")?.Contains("Guinness", StringComparison.OrdinalIgnoreCase) ?? false)));
         }
         return bars;
     }

@@ -1,0 +1,209 @@
+using BeerHere.Domain.SharedKernel;
+using BeerHere.Domain.Users;
+
+namespace BeerHere.Domain.Stout;
+
+/// <summary>
+/// "Split the G": drink a Guinness until the beer line sits in the middle of the G on the glass. Where the line sits is
+/// measured as a share of the G's height, counted from its foot: 0.5 is a perfect split.
+/// </summary>
+public static class SplitTheG
+{
+    /// <summary>Where the beer line is, as a share of the G's height from its bottom (0 = at the foot, 1 = at the top). Heights are measured downwards, as on a screen.</summary>
+    public static double Ratio(double gTop, double gBottom, double beerLine)
+    {
+        var height = gBottom - gTop;
+        if (height < 0.02) throw new DomainException("Markera G:ets topp och botten tydligare.");
+        return Math.Clamp((gBottom - beerLine) / height, -0.5, 1.5);
+    }
+
+    /// <summary>100 for a perfect split, and one point less for every half percent off.</summary>
+    public static double Score(double ratio) => Math.Round(Math.Max(0, 100 - Math.Abs(ratio - 0.5) * 200), 1);
+
+    /// <summary>How far from the middle, in percent of the G's height.</summary>
+    public static double Off(double ratio) => Math.Round(Math.Abs(ratio - 0.5) * 100, 1);
+
+    public static string Verdict(double ratio)
+    {
+        var off = Math.Abs(ratio - 0.5) * 100;
+        if (off <= 1) return "Perfekt split. Gå hem och vila, du har nått toppen.";
+        if (off <= 3) return "Nästan exakt. En hårsmån från perfekt.";
+        if (off <= 7) return "Riktigt fin split.";
+        if (off <= 15) return ratio > 0.5 ? "Du var lite snål, drick mer." : "Törsten tog över, du drack förbi mitten.";
+        return ratio > 0.5 ? "Knappt någon koll alls. G:et är nästan helt kvar." : "Det där är ingen split, det är en tömning.";
+    }
+}
+
+/// <summary>A pint photographed and measured. The photo is a small JPEG the browser made.</summary>
+public sealed class GSplit
+{
+    public const int MaxPhotoBytes = 400_000;
+
+    private GSplit() { }
+
+    public Guid Id { get; private set; }
+    public UserId UserId { get; private set; }
+    public string BarId { get; private set; } = "";
+    public string BarName { get; private set; } = "";
+    public double Ratio { get; private set; }
+    public double Score { get; private set; }
+    public byte[] Photo { get; private set; } = [];
+    public DateTimeOffset CreatedAt { get; private set; }
+    /// <summary>Set when the split was made in a duel against a friend.</summary>
+    public Guid? DuelId { get; private set; }
+
+    public static GSplit Create(UserId user, string barId, string barName, double ratio, byte[] photo, DateTimeOffset now, Guid? duelId = null)
+    {
+        if (string.IsNullOrWhiteSpace(barId) || barId.Length > 100) throw new DomainException("Välj vilken bar du står på.");
+        if (photo is null || photo.Length == 0) throw new DomainException("Du måste ta en bild på glaset.");
+        if (photo.Length > MaxPhotoBytes) throw new DomainException("Bilden är för stor. Försök igen.");
+        if (photo.Length < 4 || photo[0] != 0xFF || photo[1] != 0xD8 || photo[2] != 0xFF) throw new DomainException("Bilden måste komma från kameran.");
+        if (double.IsNaN(ratio)) throw new DomainException("Markera var ölen står.");
+
+        var name = barName.Trim();
+        return new GSplit
+        {
+            Id = Guid.NewGuid(), UserId = user, BarId = barId.Trim(), BarName = name.Length > 100 ? name[..100] : name,
+            Ratio = Math.Round(ratio, 4), Score = SplitTheG.Score(ratio), Photo = photo, CreatedAt = now, DuelId = duelId,
+        };
+    }
+}
+
+/// <summary>A bar where people say they get Guinness (or another stout). It keeps count, so a bar that many people confirm is trusted more.</summary>
+public sealed class StoutBar
+{
+    private StoutBar() { }
+
+    public string BarId { get; private set; } = "";
+    public string Name { get; private set; } = "";
+    public double Latitude { get; private set; }
+    public double Longitude { get; private set; }
+    public int Reports { get; private set; }
+    public DateTimeOffset LastReportedAt { get; private set; }
+
+    public static StoutBar Create(string barId, string name, double lat, double lon, DateTimeOffset now)
+    {
+        var n = name.Trim();
+        return new StoutBar { BarId = barId.Trim(), Name = n.Length > 100 ? n[..100] : n, Latitude = lat, Longitude = lon, Reports = 1, LastReportedAt = now };
+    }
+
+    public void Confirm(DateTimeOffset now) { Reports++; LastReportedAt = now; }
+}
+
+public enum DuelStatus { Open, Active, Finished, Cancelled }
+
+/// <summary>
+/// A Split the G duel between two friends at the same bar. One starts it while standing near the bar and shows a code; the
+/// other scans it while also near the bar. Then both photograph their glass, and whoever is farther from the middle of the G loses.
+/// </summary>
+public sealed class SplitDuel
+{
+    /// <summary>How long a shown code can be scanned.</summary>
+    public static readonly TimeSpan JoinWindow = TimeSpan.FromMinutes(15);
+    /// <summary>How long both have to take their photo once the duel is on.</summary>
+    public static readonly TimeSpan PlayWindow = TimeSpan.FromMinutes(45);
+
+    private SplitDuel() { }
+
+    public Guid Id { get; private set; }
+    public string BarId { get; private set; } = "";
+    public string BarName { get; private set; } = "";
+    public UserId ChallengerId { get; private set; }
+    public UserId? OpponentId { get; private set; }
+    public string Code { get; private set; } = "";
+    public DuelStatus Status { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+    public DateTimeOffset? StartedAt { get; private set; }
+    public DateTimeOffset? FinishedAt { get; private set; }
+    public double? ChallengerRatio { get; private set; }
+    public double? OpponentRatio { get; private set; }
+    public Guid? ChallengerSplitId { get; private set; }
+    public Guid? OpponentSplitId { get; private set; }
+    public UserId? WinnerId { get; private set; }
+    public bool Draw { get; private set; }
+
+    public static SplitDuel Open(UserId challenger, string barId, string barName, string code, DateTimeOffset now)
+    {
+        if (string.IsNullOrWhiteSpace(code) || code.Length < 16) throw new DomainException("Koden är ogiltig.");
+        var name = barName.Trim();
+        return new SplitDuel { Id = Guid.NewGuid(), ChallengerId = challenger, BarId = barId.Trim(), BarName = name.Length > 100 ? name[..100] : name, Code = code, Status = DuelStatus.Open, CreatedAt = now };
+    }
+
+    public bool Involves(UserId user) => user == ChallengerId || user == OpponentId;
+
+    public bool IsExpired(DateTimeOffset now) =>
+        Status == DuelStatus.Open ? now - CreatedAt > JoinWindow
+        : Status == DuelStatus.Active && StartedAt is { } started && now - started > PlayWindow;
+
+    /// <summary>The friend takes the duel by scanning the code (the caller has checked that they are at the bar and are friends).</summary>
+    public void Join(UserId user, DateTimeOffset now)
+    {
+        if (Status != DuelStatus.Open) throw new DomainException("Den här duellen är redan igång eller över.");
+        if (IsExpired(now)) { Status = DuelStatus.Cancelled; throw new DomainException("Koden har gått ut. Be om en ny."); }
+        if (user == ChallengerId) throw new DomainException("Du kan inte gå med i din egen duell.");
+        OpponentId = user;
+        StartedAt = now;
+        Status = DuelStatus.Active;
+    }
+
+    /// <summary>Hands in a measured glass. When both have, the one closest to the middle wins.</summary>
+    public void Submit(UserId user, double ratio, Guid splitId, DateTimeOffset now)
+    {
+        if (Status != DuelStatus.Active) throw new DomainException("Duellen pågår inte.");
+        if (IsExpired(now)) { Status = DuelStatus.Cancelled; throw new DomainException("Tiden är slut för den här duellen."); }
+        if (!Involves(user)) throw new DomainException("Du är inte med i den här duellen.");
+
+        if (user == ChallengerId)
+        {
+            if (ChallengerRatio is not null) throw new DomainException("Du har redan skickat in ditt glas.");
+            (ChallengerRatio, ChallengerSplitId) = (ratio, splitId);
+        }
+        else
+        {
+            if (OpponentRatio is not null) throw new DomainException("Du har redan skickat in ditt glas.");
+            (OpponentRatio, OpponentSplitId) = (ratio, splitId);
+        }
+
+        if (ChallengerRatio is not { } c || OpponentRatio is not { } o) return;
+        var (dc, dopp) = (Math.Abs(c - 0.5), Math.Abs(o - 0.5));
+        Status = DuelStatus.Finished;
+        FinishedAt = now;
+        if (Math.Abs(dc - dopp) < 0.0005) Draw = true;
+        else WinnerId = dc < dopp ? ChallengerId : OpponentId;
+    }
+
+    public void Cancel(UserId user)
+    {
+        if (user != ChallengerId) throw new DomainException("Bara den som startade duellen kan avbryta den.");
+        if (Status is not (DuelStatus.Open or DuelStatus.Active)) throw new DomainException("Duellen är redan över.");
+        Status = DuelStatus.Cancelled;
+    }
+
+    /// <summary>Marks a duel whose time ran out.</summary>
+    public void Expire(DateTimeOffset now) { if (IsExpired(now)) Status = DuelStatus.Cancelled; }
+}
+
+/// <summary>A split without its photo, for lists.</summary>
+public sealed record GSplitRow(Guid Id, UserId UserId, string BarId, string BarName, double Ratio, double Score, DateTimeOffset CreatedAt);
+
+public interface IStoutRepository
+{
+    Task AddSplitAsync(GSplit split, CancellationToken ct = default);
+    Task<GSplit?> GetSplitAsync(Guid id, CancellationToken ct = default);
+    Task<StoutBar?> GetBarAsync(string barId, CancellationToken ct = default);
+    Task AddBarAsync(StoutBar bar, CancellationToken ct = default);
+    Task<IReadOnlyList<StoutBar>> ListBarsAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default);
+    /// <summary>Each person's best split among the given people, best first.</summary>
+    Task<IReadOnlyList<GSplitRow>> BestPerUserAsync(IReadOnlyCollection<UserId> users, int take, CancellationToken ct = default);
+    Task<IReadOnlyList<GSplitRow>> BestAtBarAsync(string barId, int take, CancellationToken ct = default);
+    Task<IReadOnlyList<GSplitRow>> RecentAsync(UserId user, int take, CancellationToken ct = default);
+
+    Task<MenuScan?> GetScanAsync(string barId, CancellationToken ct = default);
+    Task AddScanAsync(MenuScan scan, CancellationToken ct = default);
+    Task<IReadOnlyList<MenuScan>> ListScansAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default);
+
+    Task AddDuelAsync(SplitDuel duel, CancellationToken ct = default);
+    Task<SplitDuel?> GetDuelAsync(Guid id, CancellationToken ct = default);
+    Task<SplitDuel?> GetDuelByCodeAsync(string code, CancellationToken ct = default);
+    Task<IReadOnlyList<SplitDuel>> ListDuelsAsync(UserId user, int take, CancellationToken ct = default);
+}

@@ -74,6 +74,18 @@ public static class DependencyInjection
         }
         else services.AddSingleton<ISkinCatalog, NoSkinCatalog>();
 
+        // Looking at the bars' own websites for stout. Switch off with MenuScan:Enabled=false.
+        services.Configure<BeerHere.Infrastructure.Bars.Menus.MenuScanOptions>(configuration.GetSection(BeerHere.Infrastructure.Bars.Menus.MenuScanOptions.SectionName));
+        services.AddHttpClient(BeerHere.Infrastructure.Bars.Menus.WebMenuFetcher.ClientName, c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(15);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd(BeerHere.Infrastructure.Bars.Menus.WebMenuFetcher.Agent + "/1.0");
+        }).ConfigurePrimaryHttpMessageHandler(BeerHere.Infrastructure.Bars.Menus.WebMenuFetcher.CreateHandler);
+        services.AddSingleton<BeerHere.Infrastructure.Bars.Menus.MenuScanQueue>();
+        services.AddSingleton<BeerHere.Application.Stout.IMenuScanQueue>(sp => sp.GetRequiredService<BeerHere.Infrastructure.Bars.Menus.MenuScanQueue>());
+        services.AddScoped<BeerHere.Application.Stout.IMenuFetcher, BeerHere.Infrastructure.Bars.Menus.WebMenuFetcher>();
+        if (configuration.GetValue("MenuScan:Enabled", true)) services.AddHostedService<BeerHere.Infrastructure.Bars.Menus.MenuScanWorker>();
+
         services.AddSingleton<BarTileCache>();
         services.AddScoped<IBarFinder, CachedBarFinder>();
         services.AddHostedService<BarSeedService>();
@@ -101,6 +113,7 @@ public static class DependencyInjection
         services.AddSingleton<BeerHere.Application.Pool.IBotScheduler, BeerHere.Infrastructure.Pool.BotScheduler>();
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<IItemTradeRepository, ItemTradeRepository>();
+        services.AddScoped<BeerHere.Domain.Stout.IStoutRepository, StoutRepository>();
         services.AddSingleton<IGameEvents, InProcessGameEvents>();
         services.AddHostedService<ChessClockService>();
         services.AddHostedService<StampAwardService>();

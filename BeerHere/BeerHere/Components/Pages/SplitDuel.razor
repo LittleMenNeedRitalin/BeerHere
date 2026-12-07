@@ -1,0 +1,158 @@
+@page "/splitg/d/{Id:guid}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@using System.Globalization
+@using BeerHere.Application.Stout
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Stout
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<PageTitle>Split the G-duell</PageTitle>
+
+<div class="page-head">
+    <h1>⚔️ Split the G-duell</h1>
+    <p>@(view?.BarName)</p>
+</div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (view.Status == DuelStatus.Open)
+{
+    <section class="card gqr">
+        <p><b>Be din kompis skanna koden</b> med mobilkameran. Hen måste stå vid @view.BarName och vara din vän.</p>
+        <div id="gqr" class="gqr__code"></div>
+        <p class="muted small">Koden gäller i 15 minuter. Duellen startar så fort kompisen har skannat den.</p>
+        <div class="actions"><button class="secondary" @onclick="CancelAsync">Avbryt</button></div>
+    </section>
+}
+else if (view.Status == DuelStatus.Active && !view.Me.Done)
+{
+    <section class="card">
+        <p>@(view.Other?.Who.DisplayName) är med. Ta en bild på ditt glas och markera G:et. Ni ser varandras glas när båda är klara.</p>
+        <SplitCapture Url="@($"/splitg/duel/{Id}")" SubmitText="Skicka in mitt glas" OnSubmitted="SubmittedAsync" OnCancel="BackAsync" />
+    </section>
+}
+else if (view.Status == DuelStatus.Active)
+{
+    <section class="card gresult">
+        <p><b>Ditt glas är inne.</b></p>
+        <p class="muted">Väntar på att @(view.Other?.Who.DisplayName) ska skicka in sitt…</p>
+    </section>
+}
+else if (view.Status == DuelStatus.Finished)
+{
+    <section class="card gresult">
+        <div class="gduel__verdict">@(view.Draw ? "Oavgjort!" : view.IWon ? "🏆 Du vann!" : $"{view.Winner?.DisplayName} vann")</div>
+        <div class="gduel">
+            <div class="gduel__side @(view.IWon ? "gduel__side--win" : "")">
+                <b>Du</b>
+                <span class="gduel__score">@view.Me.Score?.ToString("0.#", CultureInfo.InvariantCulture)</span>
+                <span class="muted small">@view.Me.Off?.ToString("0.#", CultureInfo.InvariantCulture) % från mitten</span>
+                @if (view.Me.SplitId is { } mine) { <img src="/splitg-photos/@mine" alt="Ditt glas" loading="lazy" /> }
+            </div>
+            <div class="gduel__side @(!view.IWon && !view.Draw ? "gduel__side--win" : "")">
+                <b>@view.Other?.Who.DisplayName</b>
+                <span class="gduel__score">@view.Other?.Score?.ToString("0.#", CultureInfo.InvariantCulture)</span>
+                <span class="muted small">@view.Other?.Off?.ToString("0.#", CultureInfo.InvariantCulture) % från mitten</span>
+                @if (view.Other?.SplitId is { } theirs) { <img src="/splitg-photos/@theirs" alt="Glaset" loading="lazy" /> }
+            </div>
+        </div>
+        <div class="actions"><a class="btn" href="/splitg">Tillbaka</a></div>
+    </section>
+}
+else
+{
+    <section class="card">
+        <p class="muted">Den här duellen är avbruten eller har gått ut.</p>
+        <a class="btn" href="/splitg">Tillbaka</a>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private DuelView? view;
+    private string? error;
+    private bool qrDrawn;
+    private Timer? poll;
+    private bool disposed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        poll = new Timer(_ => _ = InvokeAsync(RefreshAsync), null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(3));
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            view = await Run.UseAsync<StoutService, DuelView>(s => s.GetDuelAsync(me, Id));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    // while waiting for the friend, the page looks again every few seconds
+    private async Task RefreshAsync()
+    {
+        if (disposed || view is null) return;
+        var waiting = view.Status == DuelStatus.Open || (view.Status == DuelStatus.Active && view.Me.Done);
+        if (!waiting) return;
+        var before = (view.Status, view.Other?.Done);
+        await LoadAsync();
+        if (view is not null && (view.Status, view.Other?.Done) != before) { qrDrawn = false; StateHasChanged(); }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (view?.Code is { } code && !qrDrawn)
+        {
+            qrDrawn = true;
+            try
+            {
+                var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
+                var origin = await module.InvokeAsync<string>("origin");
+                await module.InvokeVoidAsync("drawQr", "gqr", $"{origin}/splitg/join/{code}");
+            }
+            catch (JSException) { error = "Kunde inte visa QR-koden."; StateHasChanged(); }
+        }
+    }
+
+    private async Task SubmittedAsync(SplitResult _)
+    {
+        await LoadAsync();
+        qrDrawn = false;
+    }
+
+    private async Task CancelAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<StoutService>(s => s.CancelDuelAsync(me, Id));
+            Nav.NavigateTo("/splitg");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private Task BackAsync() { Nav.NavigateTo("/splitg"); return Task.CompletedTask; }
+
+    public ValueTask DisposeAsync()
+    {
+        disposed = true;
+        poll?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
