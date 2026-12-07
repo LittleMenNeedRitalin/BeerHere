@@ -44,6 +44,16 @@ internal sealed class StoutRepository(AppDbContext db) : IStoutRepository
     public async Task<IReadOnlyList<MenuScan>> ListScansAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
         await db.MenuScans.Where(m => barIds.Contains(m.BarId)).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<StoutBar>> ListAllBarsAsync(CancellationToken ct = default) => await db.StoutBars.ToListAsync(ct);
+    public Task<WeeklyChallenge?> GetChallengeAsync(string weekKey, CancellationToken ct = default) => db.WeeklyChallenges.FirstOrDefaultAsync(c => c.WeekKey == weekKey, ct);
+    public async Task AddChallengeAsync(WeeklyChallenge challenge, CancellationToken ct = default) => await db.WeeklyChallenges.AddAsync(challenge, ct);
+
+    public async Task<IReadOnlyList<GSplitRow>> ListSplitsAtBarAsync(string barId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default)
+    {
+        var rows = await Rows(db.GSplits.Where(x => x.BarId == barId)).ToListAsync(ct);
+        return rows.Where(r => r.CreatedAt >= from && r.CreatedAt < to).ToList();
+    }
+
     public async Task AddDuelAsync(SplitDuel duel, CancellationToken ct = default) => await db.SplitDuels.AddAsync(duel, ct);
     public Task<SplitDuel?> GetDuelAsync(Guid id, CancellationToken ct = default) => db.SplitDuels.FirstOrDefaultAsync(d => d.Id == id, ct);
     public Task<SplitDuel?> GetDuelByCodeAsync(string code, CancellationToken ct = default) => db.SplitDuels.FirstOrDefaultAsync(d => d.Code == code, ct);

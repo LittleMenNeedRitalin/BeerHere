@@ -37,6 +37,17 @@
 }
 else if (bar is null)
 {
+    @if (challenge is { } c)
+    {
+        <section class="card gchallenge">
+            <div class="card__title"><h2>🏆 Veckans utmaning</h2><span class="muted small">@Left(c.EndsAt)</span></div>
+            <p class="gchallenge__bar"><b>🖤 @c.BarName</b></p>
+            <p class="muted small">@(c.MyBest is { } mb ? $"Ditt bästa: {mb.ToString("0.#", CultureInfo.InvariantCulture)}" : "Du har inte mätt här än")@(c.Board.Count > 0 ? $" · leder: {(c.Board[0].Mine ? "du" : c.Board[0].Who.DisplayName)} {c.Board[0].Score.ToString("0.#", CultureInfo.InvariantCulture)}" : "")</p>
+            <div class="actions"><button @onclick="StartChallenge">Mät här</button></div>
+            @if (c.LastWinner is { } lw) { <p class="muted small">Förra veckan: 🏆 @lw.Who.DisplayName, @lw.Score.ToString("0.#", CultureInfo.InvariantCulture) på @lw.BarName</p> }
+        </section>
+    }
+
     @if (duels.Count > 0)
     {
         <div class="sect"><span>Dueller</span><span class="muted small">@record?.Wins V · @record?.Losses F · @record?.Draws O</span></div>
@@ -134,6 +145,7 @@ else
     private IReadOnlyList<DuelView> duels = [];
     private DuelRecord? record;
     private SplitBoard? board;
+    private ChallengeView? challenge;
     private SplitResult? result;
     private string? error;
     private string? locateNote;
@@ -160,6 +172,7 @@ else
     {
         var me = await CurrentUser.RequireIdAsync();
         board = await Run.UseAsync<StoutService, SplitBoard>(s => s.BoardAsync(me));
+        challenge = await Run.UseAsync<StoutService, ChallengeView?>(s => s.ChallengeAsync(me));
         duels = await Run.UseAsync<StoutService, IReadOnlyList<DuelView>>(s => s.ListDuelsAsync(me));
         record = await Run.UseAsync<StoutService, DuelRecord>(s => s.RecordAsync(me));
     }
@@ -199,6 +212,19 @@ else
     {
         bar = new Chosen(b.ExternalId, b.Name, b.Position.Latitude, b.Position.Longitude);
         capturing = false;
+    }
+
+    private static string Left(DateTimeOffset ends)
+    {
+        var d = ends - DateTimeOffset.UtcNow;
+        return d.TotalHours < 1 ? "slutar snart" : d.TotalDays < 1 ? $"{(int)d.TotalHours} tim kvar" : $"{(int)d.TotalDays} d kvar";
+    }
+
+    private void StartChallenge()
+    {
+        if (challenge is not { } c) return;
+        bar = new Chosen(c.BarId, c.BarName, c.Latitude, c.Longitude);
+        capturing = true;
     }
 
     private async Task DuelAsync()

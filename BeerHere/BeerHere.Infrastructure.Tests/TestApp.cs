@@ -65,6 +65,7 @@ public sealed class TestApp : IAsyncDisposable
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:Default"] = $"Data Source={app._dbPath};Pooling=False",
+            ["Challenge:Enabled"] = "false",
             ["MenuScan:Enabled"] = "false",   // tests never go to the network for menus
             ["Skins:Enabled"] = "false",   // tests never go to the network for skins
         }).Build();

@@ -243,3 +243,15 @@ internal sealed class MenuScanConfiguration : IEntityTypeConfiguration<BeerHere.
         b.Property(m => m.Evidence).HasMaxLength(200);
     }
 }
+
+internal sealed class WeeklyChallengeConfiguration : IEntityTypeConfiguration<BeerHere.Domain.Stout.WeeklyChallenge>
+{
+    public void Configure(EntityTypeBuilder<BeerHere.Domain.Stout.WeeklyChallenge> b)
+    {
+        b.ToTable("WeeklyChallenges");
+        b.HasKey(c => c.WeekKey);
+        b.Property(c => c.WeekKey).HasMaxLength(12).ValueGeneratedNever();
+        b.Property(c => c.BarId).HasMaxLength(100).IsRequired();
+        b.Property(c => c.BarName).HasMaxLength(100).IsRequired();
+    }
+}

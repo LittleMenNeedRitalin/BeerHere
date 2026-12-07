@@ -117,6 +117,18 @@ public sealed class AdminGiftService(
         if (message is { Length: > MaxMessageLength }) throw new DomainException($"Meddelandet får vara högst {MaxMessageLength} tecken.");
         random ??= Random.Shared;
 
+        var note = string.IsNullOrWhiteSpace(message) ? "" : $" ”{message.Trim()}”";
+        return await GrantRandomAsync(recipient, receiver.DisplayName, $"{giver.DisplayName} har en överraskning till dig 🎁",
+            $"Öppna den i förrådet och se vad det är.{note}", random, ct);
+    }
+
+    /// <summary>
+    /// Gives a really good random skin (a knife, gloves or a red one), closed, with the given notification. Used for surprises and for prizes,
+    /// so it does not ask who is giving: whoever calls it has already decided that.
+    /// </summary>
+    public async Task<GiftResult> GrantRandomAsync(UserId recipient, string recipientName, string title, string body, Random? random = null, CancellationToken ct = default)
+    {
+        random ??= Random.Shared;
         var pool = (await skins.ListAllAsync(ct)).Where(s => SkinCuration.IsCool(s) && s.Grade >= SkinGrade.Covert).ToList();
         if (pool.Count == 0) throw new DomainException("Det finns inga skins att överraska med just nu.");
 
@@ -128,15 +140,12 @@ public sealed class AdminGiftService(
 
         var value = skin.MinFloat + WearTiers.Roll(random, 2) * (skin.MaxFloat - skin.MinFloat);
         var seed = random.Next(1000);
-        var now = clock.GetUtcNow();
-        var item = InventoryItem.FindSkin(recipient, "gift", $"Gåva från {giver.DisplayName}", skin.ToData(), value, seed, now);
+        var item = InventoryItem.FindSkin(recipient, "gift", "Gåva", skin.ToData(), value, seed, clock.GetUtcNow());
         await items.AddAsync(item, ct);
         await unitOfWork.SaveChangesAsync(ct);
 
-        var note = string.IsNullOrWhiteSpace(message) ? "" : $" ”{message.Trim()}”";
-        await notifications.NotifyAsync(recipient, NotificationKind.System, $"{giver.DisplayName} har en överraskning till dig 🎁",
-            $"Öppna den i förrådet och se vad det är.{note}", "/inventory", ct);
-        return new GiftResult(receiver.DisplayName, skin.Name, item.Float, seed, false);
+        await notifications.NotifyAsync(recipient, NotificationKind.System, title, body, "/inventory", ct);
+        return new GiftResult(recipientName, skin.Name, item.Float, seed, false);
     }
 
     private async Task<User> RequireSuperAdminAsync(UserId admin, CancellationToken ct)

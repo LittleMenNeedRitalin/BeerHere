@@ -1,6 +1,7 @@
 using BeerHere.Application.Bars;
 using BeerHere.Application.Friends;
 using BeerHere.Domain.Friendships;
+using BeerHere.Domain.Items;
 using BeerHere.Domain.Safety;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Stout;
@@ -28,8 +29,16 @@ public sealed record DuelInvite(Guid Id, string BarName, UserSummary Challenger,
 
 public sealed record DuelRecord(int Wins, int Losses, int Draws);
 
+public sealed record ChallengeWinner(UserSummary Who, double Score, string BarName);
+
+/// <summary>This week's bar and how it is going. <see cref="Board"/> is the best splits there this week among friends and you.</summary>
+public sealed record ChallengeView(
+    string BarId, string BarName, double Latitude, double Longitude, DateTimeOffset EndsAt,
+    double? MyBest, IReadOnlyList<SplitEntry> Board, ChallengeWinner? LastWinner);
+
 public sealed class StoutService(
     IBarFinder finder,
+    BeerHere.Application.Items.AdminGiftService prizes,
     IMenuScanQueue menuQueue,
     IStoutRepository stout,
     IUserRepository users,
@@ -48,12 +57,18 @@ public sealed class StoutService(
 
     /// <summary>Measures and saves a split. The three heights are shares (0 to 1) from the top of the photo.</summary>
     public async Task<SplitResult> SubmitAsync(UserId me, string barId, string name, double lat, double lon, byte[] photo,
-        double gTop, double gBottom, double beerLine, CancellationToken ct = default)
+        double gTop, double gBottom, double beerLine, double? userLat = null, double? userLon = null, CancellationToken ct = default)
     {
         Validate(barId, name);
         CheckMarks(gTop, gBottom, beerLine);
 
         var now = clock.GetUtcNow();
+        var challenge = await stout.GetChallengeAsync(BarDrops.WeekKey(now), ct);
+        if (challenge is not null && challenge.BarId == barId.Trim())   // splits for the week's challenge only count if you are really there
+        {
+            if (userLat is null || userLon is null) throw new DomainException("Vi behöver din plats för att se att du är på baren. Tillåt platsåtkomst och testa igen.");
+            await EnsureAtBarAsync(barId.Trim(), challenge.BarName, userLat.Value, userLon.Value, ct);
+        }
         var ratio = SplitTheG.Ratio(gTop, gBottom, beerLine);
         var split = GSplit.Create(me, barId, name, ratio, photo, now, gTop, gBottom, beerLine);
 
@@ -113,6 +128,65 @@ public sealed class StoutService(
         if (split is null) return null;
         if (split.UserId == viewer) return split.Photo;
         return (await VisibleAsync(viewer, ct)).Contains(split.UserId) ? split.Photo : null;
+    }
+
+    // ---- The week's challenge ----
+
+    /// <summary>The bar of the week (picked the first time anyone asks), or null while no bar is known to pour stout.</summary>
+    public async Task<WeeklyChallenge?> EnsureChallengeAsync(DateTimeOffset now, CancellationToken ct = default)
+    {
+        var key = BarDrops.WeekKey(now);
+        var existing = await stout.GetChallengeAsync(key, ct);
+        if (existing is not null) return existing;
+
+        var bar = WeeklyChallenge.Pick(await stout.ListAllBarsAsync(ct), key);
+        if (bar is null) return null;
+        var made = WeeklyChallenge.Create(key, bar, BarDrops.WeekStarts(now), BarDrops.WeekEnds(now));
+        await stout.AddChallengeAsync(made, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+        return made;
+    }
+
+    public async Task<ChallengeView?> ChallengeAsync(UserId me, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var current = await EnsureChallengeAsync(now, ct);
+        var last = await stout.GetChallengeAsync(BarDrops.WeekKey(now.AddDays(-7)), ct);
+        ChallengeWinner? winner = null;
+        if (last is { WinnerId: { } w, WinnerScore: { } sc })
+            winner = new ChallengeWinner((await NamesAsync([w], ct))[w], sc, last.BarName);
+        if (current is null) return null;
+
+        var visible = await VisibleAsync(me, ct);
+        var rows = (await stout.ListSplitsAtBarAsync(current.BarId, current.StartsAt, current.EndsAt, ct)).Where(r => visible.Contains(r.UserId)).ToList();
+        var best = rows.OrderByDescending(r => r.Score).ThenBy(r => r.CreatedAt).DistinctBy(r => r.UserId).Take(5).ToList();
+        var who = await NamesAsync(best.Select(r => r.UserId).Distinct().ToList(), ct);
+        var mine = rows.Where(r => r.UserId == me).Select(r => (double?)r.Score).DefaultIfEmpty(null).Max();
+        return new ChallengeView(current.BarId, current.BarName, current.Latitude, current.Longitude, current.EndsAt, mine,
+            best.Select(r => Entry(r, me, who)).ToList(), winner);
+    }
+
+    /// <summary>
+    /// Hands out last week's prize: the closest to the middle of the G at that week's bar, among everybody, wins a really good skin.
+    /// Run now and then; it does nothing until the week is over and nothing twice.
+    /// </summary>
+    public async Task<bool> AwardAsync(CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var last = await stout.GetChallengeAsync(BarDrops.WeekKey(now.AddDays(-7)), ct);
+        if (last is null || last.Settled || now < last.EndsAt) return false;
+
+        var best = (await stout.ListSplitsAtBarAsync(last.BarId, last.StartsAt, last.EndsAt, ct))
+            .OrderByDescending(r => r.Score).ThenBy(r => r.CreatedAt).FirstOrDefault();
+        if (best is null) { last.Settle(null, null, null); await unitOfWork.SaveChangesAsync(ct); return true; }
+
+        last.Settle(best.UserId, best.Id, best.Score);   // settled first, so a failure in the prize never hands it out twice
+        await unitOfWork.SaveChangesAsync(ct);
+
+        var name = (await NamesAsync([best.UserId], ct))[best.UserId].DisplayName;
+        await prizes.GrantRandomAsync(best.UserId, name, "Du vann veckans Guinness-utmaning 🏆",
+            $"{best.Score.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} poäng på {last.BarName}. Öppna priset i förrådet.", null, ct);
+        return true;
     }
 
     // ---- Duels: two friends at the same bar ----

@@ -179,6 +179,9 @@ export function capture(videoId, canvasId, dotnet) {
 export async function submit(url, extra) {
     if (!blob) return { error: "Ta en bild först." };
     const q = new URLSearchParams(extra || "");
+    // where the person is, for the week's challenge (best effort: a bar that does not need it ignores it)
+    const here = await position();
+    if (here) { q.set("ulat", String(here.lat)); q.set("ulon", String(here.lon)); }
     q.set("top", marks.top.toFixed(4));
     q.set("bottom", marks.bottom.toFixed(4));
     q.set("line", marks.line.toFixed(4));

@@ -10,7 +10,18 @@
     <div class="inspect__panel" @onclick:stopPropagation="true">
         <button type="button" class="inspect__close" @onclick="CloseAsync" aria-label="Stäng">✕</button>
 
-        <div class="inspect__stage" id="inspect-stage" @key="Model.Name">
+        <div class="inspect__3d" id="inspect-3d" hidden="@(!has3d)"></div>
+        @if (has3d && clips.Count > 0)
+        {
+            <div class="inspect__tricks" role="group" aria-label="Animationer">
+                @foreach (var clip in clips)
+                {
+                    var name = clip;
+                    <button type="button" class="trickbtn" @onclick="() => PlayAsync(name)">@Pretty(name)</button>
+                }
+            </div>
+        }
+        <div class="inspect__stage" id="inspect-stage" @key="Model.Name" hidden="@has3d">
             <div class="inspect__card" id="inspect-card">
                 @foreach (var side in new[] { "front", "back" })
                 {
@@ -29,7 +40,12 @@
             </div>
             <div class="inspect__shadow" aria-hidden="true"></div>
         </div>
-        <p class="inspect__hint">Dra för att vrida · tryck för att flippa</p>
+        <div class="inspect__tricks" role="group" aria-label="Trick" hidden="@has3d">
+            <button type="button" class="trickbtn" @onclick='() => TrickAsync("inspect")' title="Inspektera">🔍 Inspect</button>
+            <button type="button" class="trickbtn" @onclick='() => TrickAsync("spin")' title="Snurra">🌀 Snurra</button>
+            <button type="button" class="trickbtn" @onclick='() => TrickAsync("toss")' title="Kasta">🤹 Kasta</button>
+            <button type="button" class="trickbtn" @onclick='() => TrickAsync("twirl")' title="Twirl">⚡ Twirl</button>
+        </div>
 
         <div class="inspect__info" data-wear="@Model.Wear">
             <h2 class="inspect__name">@Model.Name</h2>
@@ -66,7 +82,14 @@
     [Parameter, EditorRequired] public InspectModel Model { get; set; } = null!;
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private bool started;
+    private bool started, has3d;
+    private IReadOnlyList<string> clips = [];
+    private IJSObjectReference? knife;
+
+    private sealed record ModelResult(bool Ok, string[] Clips);
+
+    /// <summary>"lookat01" becomes "Lookat 01", "draw" becomes "Draw".</summary>
+    private static string Pretty(string clip) => System.Text.RegularExpressions.Regex.Replace(clip.Replace('_', ' '), @"(?<=[a-zA-Z])(?=\d)", " ") is { Length: > 0 } t ? char.ToUpperInvariant(t[0]) + t[1..] : clip;
 
     private string Float() => Model.Float.ToString(Model.IsSkin ? "0.000000" : "0.0000", CultureInfo.InvariantCulture);
 
@@ -80,6 +103,19 @@
         try { await JS.InvokeVoidAsync("beerInspect.init", "inspect-stage", "inspect-card"); }
         catch (JSException) { }
         catch (InvalidOperationException) { }
+
+        // a real model, if there is a file for this weapon; otherwise the flat view stays
+        if (Model.ModelSlug is { } slug)
+        {
+            try
+            {
+                knife = await JS.InvokeAsync<IJSObjectReference>("import", "/js/knife3d.js");
+                var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color);
+                if (result.Ok) { has3d = true; clips = result.Clips; StateHasChanged(); }
+            }
+            catch (JSException) { }
+            catch (InvalidOperationException) { }
+        }
     }
 
     private async Task FlipAsync()
@@ -87,10 +123,22 @@
         try { await JS.InvokeVoidAsync("beerInspect.flip"); } catch (JSException) { }
     }
 
+    private async Task PlayAsync(string clip)
+    {
+        if (knife is null) return;
+        try { await knife.InvokeVoidAsync("play", clip); } catch (JSException) { }
+    }
+
+    private async Task TrickAsync(string name)
+    {
+        try { await JS.InvokeVoidAsync("beerInspect.trick", name); } catch (JSException) { }
+    }
+
     private async Task CloseAsync() => await OnClose.InvokeAsync();
 
     public async ValueTask DisposeAsync()
     {
         try { await JS.InvokeVoidAsync("beerInspect.dispose"); } catch (Exception) { }
+        try { if (knife is not null) { await knife.InvokeVoidAsync("dispose"); await knife.DisposeAsync(); } } catch (Exception) { }
     }
 }

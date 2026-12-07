@@ -116,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<BeerHere.Domain.Stout.IStoutRepository, StoutRepository>();
         services.AddSingleton<IGameEvents, InProcessGameEvents>();
         services.AddHostedService<ChessClockService>();
+        if (configuration.GetValue("Challenge:Enabled", true)) services.AddHostedService<BeerHere.Infrastructure.Bars.Menus.ChallengeAwardService>();
         services.AddHostedService<StampAwardService>();
         services.AddScoped<IFriendshipRepository, FriendshipRepository>();
         services.AddScoped<IPingRepository, PingRepository>();

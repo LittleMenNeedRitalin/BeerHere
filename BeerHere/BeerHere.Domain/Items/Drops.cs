@@ -26,6 +26,9 @@ public static class BarDrops
 
     public static string Label(int level) => level switch { 2 => "Het dropp", 1 => "Varmt dropp", _ => "" };
 
+    /// <summary>When the current week began (Monday midnight, Swedish time).</summary>
+    public static DateTimeOffset WeekStarts(DateTimeOffset now) => WeekEnds(now).AddDays(-7);
+
     /// <summary>When the current drop week ends (Monday midnight, Swedish time).</summary>
     public static DateTimeOffset WeekEnds(DateTimeOffset now)
     {
@@ -35,7 +38,8 @@ public static class BarDrops
         return new DateTimeOffset(monday, Zone.GetUtcOffset(monday)).ToUniversalTime();
     }
 
-    private static string WeekKey(DateTimeOffset now)
+    /// <summary>The week a moment belongs to, such as 2026-50. Weeks run from Monday to Monday, Swedish time.</summary>
+    public static string WeekKey(DateTimeOffset now)
     {
         var local = TimeZoneInfo.ConvertTime(now, Zone).Date;
         return ISOWeek.GetYear(local).ToString(CultureInfo.InvariantCulture) + "-" + ISOWeek.GetWeekOfYear(local).ToString(CultureInfo.InvariantCulture);

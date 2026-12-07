@@ -2463,3 +2463,17 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .gshot__line { position: absolute; left: 0; right: 0; height: 0; border-top: 2px solid #7ee08a; pointer-events: none; }
 .gshot__line--mid { border-top: 2px dashed rgba(255,255,255,.9); }
 .gshot__line--beer { border-top: 3px solid #ffb347; }
+
+/* tricks in the inspect view */
+.inspect__tricks { display: flex; justify-content: center; flex-wrap: wrap; gap: .4rem; margin: 0 0 .7rem; }
+.trickbtn { padding: .35rem .8rem; border-radius: 99px; font-size: .8rem; font-weight: 700; border: 1px solid color-mix(in srgb, var(--rarity) 45%, var(--line)); background: color-mix(in srgb, var(--rarity) 12%, transparent); color: inherit; cursor: pointer; }
+.trickbtn:active { transform: scale(.95); }
+.inspect__shadow { transform: scale(calc(1 - var(--lift, 0) * .45)); opacity: calc(1 - var(--lift, 0) * .6); }
+
+.gchallenge { border-color: #c9962b; background: linear-gradient(135deg, rgba(201,150,43,.16), transparent); }
+.gchallenge__bar { margin: .2rem 0; font-size: 1.1rem; }
+
+/* real 3D model in the inspect view */
+.inspect__3d { position: relative; height: 16rem; cursor: grab; border-radius: 1rem; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rarity) 14%, transparent), transparent 70%); }
+.inspect__3d[hidden], .inspect__stage[hidden], .inspect__tricks[hidden] { display: none; }
+.inspect__3d:active { cursor: grabbing; }

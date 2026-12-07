@@ -179,6 +179,7 @@ public static class AccountEndpoints
             if (!Num("top", out var top) || !Num("bottom", out var bottom) || !Num("line", out var line)) return Results.BadRequest(new { error = "Markera G:et och ölen först." });
             Num("lat", out var lat);
             Num("lon", out var lon);
+            double? ulat = Num("ulat", out var ul) ? ul : null, ulon = Num("ulon", out var uo) ? uo : null;
 
             const int limit = BeerHere.Domain.Stout.GSplit.MaxPhotoBytes + 1;
             using var buffer = new MemoryStream();
@@ -192,7 +193,7 @@ public static class AccountEndpoints
 
             try
             {
-                var result = await stout.SubmitAsync(new UserId(me), q["bar"].ToString(), q["name"].ToString(), lat, lon, buffer.ToArray(), top, bottom, line, ct);
+                var result = await stout.SubmitAsync(new UserId(me), q["bar"].ToString(), q["name"].ToString(), lat, lon, buffer.ToArray(), top, bottom, line, ulat, ulon, ct);
                 return Results.Ok(result);
             }
             catch (BeerHere.Domain.SharedKernel.DomainException ex)

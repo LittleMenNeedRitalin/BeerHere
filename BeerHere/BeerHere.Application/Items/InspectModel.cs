@@ -13,6 +13,21 @@ public sealed record InspectModel(
         Wear.FactoryNew => "#ffcd46", Wear.MinimalWear => "#46c8aa", Wear.FieldTested => "#5a96f0", Wear.WellWorn => "#f08c3c", _ => "#968e84",
     };
 
+    /// <summary>
+    /// The name of the 3D model file for a skin's weapon: "★ Karambit | Fade" is "karambit", "AK-47 | Redline" is "ak-47".
+    /// Null for things that are not weapon skins.
+    /// </summary>
+    public string? ModelSlug
+    {
+        get
+        {
+            if (!IsSkin) return null;
+            var weapon = Name.Replace("★", "").Replace("StatTrak™", "").Split('|')[0].Trim().ToLowerInvariant();
+            var slug = System.Text.RegularExpressions.Regex.Replace(weapon, "[^a-z0-9]+", "-").Trim('-');
+            return slug.Length is > 0 and <= 40 ? slug : null;
+        }
+    }
+
     public static InspectModel From(InventoryItem i) => new(
         i.Name, i.Kind.Emoji, i.IsSkin ? SkinInfo.PictureUrl(i.SkinId!) : null,
         i.IsSkin ? i.SkinColor ?? WearColor(i.Wear) : WearColor(i.Wear), i.IsSkin ? SkinGrades.Name(i.SkinGradeValue) : null,

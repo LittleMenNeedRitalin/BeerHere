@@ -202,6 +202,47 @@ public sealed class SplitDuel
     public void Expire(DateTimeOffset now) { if (IsExpired(now)) Status = DuelStatus.Cancelled; }
 }
 
+/// <summary>The bar everybody can try to split the G at this week. Whoever is closest to the middle there by the end of the week wins a skin.</summary>
+public sealed class WeeklyChallenge
+{
+    private WeeklyChallenge() { }
+
+    public string WeekKey { get; private set; } = "";
+    public string BarId { get; private set; } = "";
+    public string BarName { get; private set; } = "";
+    public double Latitude { get; private set; }
+    public double Longitude { get; private set; }
+    public DateTimeOffset StartsAt { get; private set; }
+    public DateTimeOffset EndsAt { get; private set; }
+    /// <summary>Set once the week is over and the prize has been handed out (or there was nobody to give it to).</summary>
+    public bool Settled { get; private set; }
+    public UserId? WinnerId { get; private set; }
+    public Guid? WinnerSplitId { get; private set; }
+    public double? WinnerScore { get; private set; }
+
+    public static WeeklyChallenge Create(string weekKey, StoutBar bar, DateTimeOffset starts, DateTimeOffset ends) =>
+        new() { WeekKey = weekKey, BarId = bar.BarId, BarName = bar.Name, Latitude = bar.Latitude, Longitude = bar.Longitude, StartsAt = starts, EndsAt = ends };
+
+    public void Settle(UserId? winner, Guid? splitId, double? score)
+    {
+        Settled = true;
+        (WinnerId, WinnerSplitId, WinnerScore) = (winner, splitId, score);
+    }
+
+    /// <summary>Picks the week's bar from the ones known to pour stout. Bars that several people have confirmed come first, and the same week always gives the same bar.</summary>
+    public static StoutBar? Pick(IReadOnlyList<StoutBar> bars, string weekKey)
+    {
+        if (bars.Count == 0) return null;
+        var trusted = bars.Where(b => b.Reports >= 2).ToList();
+        var pool = (trusted.Count > 0 ? trusted : bars.ToList()).OrderBy(b => b.BarId, StringComparer.Ordinal).ToList();
+
+        var h = 2166136261u;
+        foreach (var c in "challenge|" + weekKey) h = (h ^ c) * 16777619u;
+        h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+        return pool[(int)(h % (uint)pool.Count)];
+    }
+}
+
 /// <summary>A split without its photo, for lists.</summary>
 public sealed record GSplitRow(Guid Id, UserId UserId, string BarId, string BarName, double Ratio, double Score, DateTimeOffset CreatedAt, double GTop = 0, double GBottom = 0, double BeerLine = 0);
 
@@ -222,6 +263,12 @@ public interface IStoutRepository
     Task<MenuScan?> GetScanAsync(string barId, CancellationToken ct = default);
     Task AddScanAsync(MenuScan scan, CancellationToken ct = default);
     Task<IReadOnlyList<MenuScan>> ListScansAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default);
+
+    Task<IReadOnlyList<StoutBar>> ListAllBarsAsync(CancellationToken ct = default);
+    Task<WeeklyChallenge?> GetChallengeAsync(string weekKey, CancellationToken ct = default);
+    Task AddChallengeAsync(WeeklyChallenge challenge, CancellationToken ct = default);
+    /// <summary>The splits made at a bar in a stretch of time, without their photos.</summary>
+    Task<IReadOnlyList<GSplitRow>> ListSplitsAtBarAsync(string barId, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
 
     Task AddDuelAsync(SplitDuel duel, CancellationToken ct = default);
     Task<SplitDuel?> GetDuelAsync(Guid id, CancellationToken ct = default);

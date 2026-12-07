@@ -961,6 +961,51 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("StoutBars", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Stout.WeeklyChallenge", b =>
+                {
+                    b.Property<string>("WeekKey")
+                        .HasMaxLength(12)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BarId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BarName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("EndsAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<bool>("Settled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("StartsAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("WinnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("WinnerScore")
+                        .HasColumnType("REAL");
+
+                    b.Property<Guid?>("WinnerSplitId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WeekKey");
+
+                    b.ToTable("WeeklyChallenges", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Users.InviteRedemption", b =>
                 {
                     b.Property<Guid>("Id")

@@ -110,6 +110,17 @@ app.UseAntiforgery();
 
 app.MapStaticAssets();
 
+// 3D models for the inspect view. They are read straight from a folder, so adding one needs no rebuild.
+app.MapGet("/models/{slug}.glb", (string slug, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+{
+    if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$")) return Results.NotFound();
+    var directory = config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models");
+    var file = Path.Combine(directory, slug + ".glb");
+    if (!File.Exists(file)) return Results.NotFound();
+    http.Response.Headers.CacheControl = "private, max-age=3600";
+    return Results.File(file, "model/gltf-binary");
+}).RequireAuthorization();
+
 // For the host's health check (used by the deployment workflow to verify the new version started).
 app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
 
