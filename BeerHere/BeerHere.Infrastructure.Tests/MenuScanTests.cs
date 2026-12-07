@@ -35,7 +35,7 @@ public class MenuScanTests
     public void Text_leaves_out_scripts_styles_and_tags()
     {
         var text = MenuHtml.Text("<html><head><style>.a{color:red}</style><script>var guinness = 1;</script></head><body><h1>Meny</h1><p>Pilsner &amp; <b>IPA</b></p><!-- stout --></body></html>");
-        Assert.Equal("Meny Pilsner & IPA", text);
+        Assert.Equal("Meny\nPilsner & IPA", text);   // each block of the page is a row of its own
         Assert.Null(MenuText.FindStout(text));
     }
 

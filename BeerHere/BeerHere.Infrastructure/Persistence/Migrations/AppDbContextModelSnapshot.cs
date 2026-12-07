@@ -899,11 +899,17 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("BeerPrice")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("CheckedAt")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Evidence")
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PriceEvidence")
                         .HasColumnType("TEXT");
 
                     b.Property<int>("Status")

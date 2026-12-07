@@ -1,0 +1,254 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:modeldoc28:version{fb63b6ca-f435-4aa0-a2c7-c66ddc651dca} -->
+{
+	rootNode = 
+	{
+		_class = "RootNode"
+		children = 
+		[
+			{
+				_class = "BoneMarkupList"
+				children = [  ]
+				bone_cull_type = "None"
+			},
+			{
+				_class = "RenderMeshList"
+				children = 
+				[
+					{
+						_class = "RenderMeshFile"
+						name = "body_legacy"
+						filename = "weapons/models/knife/knife_bayonet/weapon_knife_bayonet_body_legacy.dmx"
+					},
+				]
+			},
+			{
+				_class = "AttachmentList"
+				children = 
+				[
+					{
+						_class = "Attachment"
+						name = "camera_inventory"
+						ignore_rotation = false
+						parent_bone = "weapon_offset"
+						relative_origin = [ -5.248827, 14.637414, 6.511814 ]
+						relative_angles = [ 9.592963, -68.784546, 66.236496 ]
+						weight = 1.0
+						children = 
+						[
+							{
+								_class = "Attachment Camera Preview"
+								fov = 54
+								screen_width_for_aspect = 512
+								screen_height_for_aspect = 384
+							},
+						]
+					},
+					{
+						_class = "Attachment"
+						name = "weapon_holster_center"
+						ignore_rotation = false
+						parent_bone = "weapon_offset"
+						relative_origin = [ 0.0, 0.0, 1.517824 ]
+						relative_angles = [ -0.0, 0.0, 0.0 ]
+						weight = 1.0
+					},
+					{
+						_class = "Attachment"
+						name = "stattrak"
+						ignore_rotation = false
+						parent_bone = "weapon_offset"
+						relative_origin = [ 0.299489, -0.086753, 6.791288 ]
+						relative_angles = [ -89.910988, 0.836965, -166.867249 ]
+						weight = 1.0
+					},
+					{
+						_class = "Attachment"
+						name = "nametag"
+						ignore_rotation = false
+						parent_bone = "weapon_offset"
+						relative_origin = [ 0.0, 0.58206, -0.964116 ]
+						relative_angles = [ -89.30484, 179.997665, -179.997665 ]
+						weight = 1.0
+					},
+				]
+			},
+			{
+				_class = "AnimationList"
+				children = 
+				[
+					{
+						_class = "AnimBindPose"
+						name = "refPose"
+						fade_in_time = 0.0
+						fade_out_time = 0.0
+						looping = false
+						delta = false
+						worldSpace = false
+						hidden = false
+					},
+					{
+						_class = "AnimFile"
+						name = "inventory_inspect"
+						source_filename = "weapons/models/knife/knife_bayonet/weapon_knife_bayonet_inventory_inspect.dmx"
+						fade_in_time = 0.0
+						fade_out_time = 0.0
+						looping = false
+						delta = false
+						worldSpace = false
+						hidden = false
+					},
+					{
+						_class = "AnimFile"
+						name = "inventory_icon"
+						source_filename = "weapons/models/knife/knife_bayonet/weapon_knife_bayonet_inventory_icon.dmx"
+						fade_in_time = 0.0
+						fade_out_time = 0.0
+						looping = false
+						delta = false
+						worldSpace = false
+						hidden = false
+					},
+				]
+			},
+			{
+				_class = "NmSkeletonList"
+				children = 
+				[
+					{
+						_class = "NmSkeletonReference"
+						filename = "animation/skeletons/weapons/knife_bayonet.vnmskel"
+					},
+				]
+			},
+			{
+				_class = "GameDataList"
+				children = 
+				[
+					{
+						_class = "GenericGameData"
+						name = ""
+						game_class = "prop_data"
+						game_keys = 
+						{
+							base = "Metal.Small"
+							allowstatic = false
+							bakelighting = true
+							damage_table = ""
+							dmg.bullets = -1.0
+							dmg.club = -1.0
+							dmg.explosive = -1.0
+							dmg.fire = -1.0
+							health = -1.0
+							spawn_motion_disabled = false
+						}
+					},
+					{
+						_class = "GenericGameData"
+						name = ""
+						game_class = "weapon_metadata"
+						game_keys = 
+						{
+							is_unified_model = true
+							holster_attachment_preferred = "knife"
+							holster_attachment_fallback = "knife"
+							reloads_with_clips = true
+							magazine_model = resource:""
+							fire_sequence_name = ""
+							fire_sequence_name_2 = ""
+						}
+					},
+				]
+			},
+			{
+				_class = "HitboxSetList"
+				children = 
+				[
+					{
+						_class = "HitboxSet"
+						name = "default"
+						children = 
+						[
+							{
+								_class = "Hitbox"
+								hitbox_mins = [ -1.848738, -0.648324, -4.176349 ]
+								hitbox_maxs = [ 1.257263, 0.656742, 10.342051 ]
+								name = "weapon_offset"
+								parent_bone = "weapon_offset"
+								surface_property = "weapon"
+								translation_only = false
+								group_id = 0
+							},
+						]
+					},
+				]
+			},
+			{
+				_class = "Skeleton"
+				children = 
+				[
+					{
+						_class = "Bone"
+						name = "weapon"
+						origin = [ -0.0, 0.0, 0.5 ]
+						angles = [ -0.0, 0.0, 0.0 ]
+						do_not_discard = true
+						children = 
+						[
+							{
+								_class = "Bone"
+								name = "weapon_offset"
+								origin = [ 0.0, 0.0, 0.0 ]
+								angles = [ 0.000052, -0.0, -0.000003 ]
+								do_not_discard = true
+								children = 
+								[
+									{
+										_class = "Bone"
+										name = "ag1_hand_r"
+										origin = [ -0.0, -0.0, 0.5 ]
+										angles = [ -0.0, 0.0, 0.0 ]
+										do_not_discard = true
+									},
+								]
+							},
+						]
+					},
+				]
+			},
+			{
+				_class = "PhysicsBodyMarkupList"
+				children = 
+				[
+					{
+						_class = "PhysicsBodyMarkup"
+						target_body = "weapon_offset"
+						mass_override = 3.0
+						inertia_scale = 1.0
+						linear_damping = 0.0
+						angular_damping = 0.0
+						linear_drag = 1.0
+						angular_drag = 1.0
+						use_mass_center_override = false
+						mass_center_override = [ 0.0, 0.0, 0.0 ]
+						tag = ""
+					},
+				]
+			},
+			{
+				_class = "PhysicsShapeList"
+				children = 
+				[
+					{
+						_class = "PhysicsHullFile"
+						filename = "weapons/models/knife/knife_bayonet/weapon_knife_bayonet_hull.dmx"
+						parent_bone = "weapon_offset"
+						surface_prop = "WeaponKnife"
+						collision_tags = ""
+						name = ""
+						optimization_algorithm = "Exact"
+					},
+				]
+			},
+		]
+	}
+}

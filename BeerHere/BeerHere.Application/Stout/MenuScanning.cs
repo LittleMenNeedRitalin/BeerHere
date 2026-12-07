@@ -39,10 +39,11 @@ public sealed class MenuScanService(IMenuFetcher fetcher, IStoutRepository stout
 
         var fetch = await fetcher.FetchAsync(target.Website, ct);
         var evidence = fetch.Texts.Select(MenuText.FindStout).FirstOrDefault(e => e is not null);
+        var price = fetch.Texts.Select(MenuText.FindBeerPrice).Where(x => x is not null).MinBy(x => x!.Sek);   // the cheapest ordinary beer on any of the pages
         var status = !fetch.Reachable ? MenuScanStatus.Unreachable : evidence is not null ? MenuScanStatus.Found : MenuScanStatus.NotFound;
 
-        if (previous is null) await stout.AddScanAsync(MenuScan.Create(target.BarId, target.Website, status, evidence, now), ct);
-        else previous.Update(target.Website, status, evidence, now);
+        if (previous is null) await stout.AddScanAsync(MenuScan.Create(target.BarId, target.Website, status, evidence, now, price?.Sek, price?.Evidence), ct);
+        else previous.Update(target.Website, status, evidence, now, price?.Sek, price?.Evidence);
         await unitOfWork.SaveChangesAsync(ct);
         cache.Invalidate("stout-flags");
         return true;
@@ -58,6 +59,8 @@ public static partial class MenuHtml
     private static partial Regex Comments();
     [GeneratedRegex(@"<[^>]*>", RegexOptions.Singleline)]
     private static partial Regex Tags();
+    [GeneratedRegex(@"<\s*/?\s*(p|div|li|ul|ol|tr|td|th|table|h[1-6]|br|section|article|header|footer|dd|dt|dl)\b[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex Blocks();
     [GeneratedRegex(@"<a\b[^>]*?\bhref\s*=\s*[""']([^""']+)[""'][^>]*>(.*?)</a\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex Anchor();
     [GeneratedRegex(@"(men[yu]|menu|dryck|drink|dricka|beer|bar\b|carte|krog|\böl\b|\bmat\b|food)", RegexOptions.IgnoreCase)]
@@ -69,8 +72,10 @@ public static partial class MenuHtml
     public static string Text(string html)
     {
         var s = Comments().Replace(Hidden().Replace(html, " "), " ");
+        s = Blocks().Replace(s, "\n");   // a new row for each paragraph, list item, table row and so on, so a menu keeps its lines
         s = Tags().Replace(s, " ");
-        return Regex.Replace(WebUtility.HtmlDecode(s), @"\s+", " ").Trim();
+        var lines = WebUtility.HtmlDecode(s).Split('\n').Select(l => Regex.Replace(l, @"[ \t\r\f\v\u00a0]+", " ").Trim()).Where(l => l.Length > 0);
+        return string.Join('\n', lines);
     }
 
     /// <summary>Links on the same site that look like a menu or a drinks list, best guesses first, at most <paramref name="max"/>.</summary>

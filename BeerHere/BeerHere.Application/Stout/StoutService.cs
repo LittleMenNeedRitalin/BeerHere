@@ -107,7 +107,7 @@ public sealed class StoutService(
     }
 
     /// <summary>Which of these bars are known to pour stout, and how many have said so.</summary>
-    private sealed record Flag(int Reports, string? Evidence);
+    private sealed record Flag(int Reports, string? Evidence, int? Price = null);
     private const string FlagGroup = "stout-flags";
     private static readonly TimeSpan FlagTtl = TimeSpan.FromMinutes(2);
 
@@ -126,7 +126,8 @@ public sealed class StoutService(
             foreach (var id in missing)
             {
                 var found = scans.TryGetValue(id, out var scan) && scan.Status == MenuScanStatus.Found;
-                var flag = new Flag(Math.Max(reports.GetValueOrDefault(id), found ? 1 : 0), found ? scan!.Evidence : null);   // the bar's own menu counts as one
+                var price = scans.TryGetValue(id, out var any) && any.Status != MenuScanStatus.Unreachable ? any.BeerPrice : null;
+                var flag = new Flag(Math.Max(reports.GetValueOrDefault(id), found ? 1 : 0), found ? scan!.Evidence : null, price);   // the bar's own menu counts as one
                 cache.Set(FlagGroup, id, flag, FlagTtl);
                 result[id] = flag;
             }
@@ -143,6 +144,11 @@ public sealed class StoutService(
     public async Task<IReadOnlyDictionary<string, string>> MenuEvidenceAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
         barIds.Count == 0 ? new Dictionary<string, string>()
             : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Evidence is not null).ToDictionary(x => x.Key, x => x.Value.Evidence!);
+
+    /// <summary>What an ordinary beer costs at each of these bars, in kronor, for the ones whose own menu says so.</summary>
+    public async Task<IReadOnlyDictionary<string, int>> BeerPricesAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
+        barIds.Count == 0 ? new Dictionary<string, int>()
+            : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Price is not null).ToDictionary(x => x.Key, x => x.Value.Price!.Value);
 
     /// <summary>How many bars are still waiting to have their menu looked at.</summary>
     public int MenuScansPending => menuQueue.Pending;
