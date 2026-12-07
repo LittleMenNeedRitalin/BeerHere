@@ -107,7 +107,6 @@ else
                 <div class="actions">
                     <button @onclick="OfferAsync" disabled="@(busy || give.Count == 0)">@(want.Count == 0 ? "Skicka som present" : "Skicka erbjudande")</button>
                 </div>
-                <p class="muted small">Inget flyttas förrän @friend.DisplayName säger ja. Bara öppnade föremål som inte är med i ett spel kan bytas.</p>
             }
         }
     </section>

@@ -154,46 +154,37 @@ public sealed record BarItem(string BarId, string BarName, ItemKind Kind)
 
 public static class BarItems
 {
-    public const int ItemsPerBar = 3;
+    public const int ItemsPerBar = 1;
 
-    public static readonly IReadOnlyList<ItemKind> Kinds =
+    /// <summary>What a bar can have: gear for the pool table. Skins are found on top of this.</summary>
+    public static readonly IReadOnlyList<ItemKind> Kinds = [new(CueKey, "🏒", "Biljardkö"), new(FeltKey, "🟩", "Bordsduk")];
+
+    /// <summary>Things that used to be found at bars. No new ones turn up, but ones people already have are still shown properly.</summary>
+    private static readonly IReadOnlyList<ItemKind> Retired =
     [
         new("kork", "🍾", "Ölkork"), new("underlagg", "🟠", "Underlägg"), new("glas", "🍺", "Ölglas"), new("skylt", "🪧", "Barskylt"),
         new("krita", "🖍️", "Biljardkrita"), new("dart", "🎯", "Dartpil"), new("fat", "🛢️", "Ölfat"), new("nota", "🧾", "Nota"),
         new("kapsyl", "🔘", "Kapsyl"), new("tallrik", "🍽️", "Tallrik"), new("nyckel", "🔑", "Toalettnyckel"), new("hatt", "🎩", "Hatt"),
-        new(CueKey, "🏒", "Biljardkö"), new(FeltKey, "🟩", "Bordsduk"),
     ];
+
+    /// <summary>The keys of the things that are no longer found.</summary>
+    public static IReadOnlyList<string> RetiredKeys => Retired.Select(k => k.Key).ToList();
 
     /// <summary>The two kinds that can be used in the pool game: a cue and a cloth for the table.</summary>
     public const string CueKey = "ko", FeltKey = "duk";
     public static bool IsCosmetic(string kindKey) => kindKey is CueKey or FeltKey;
 
-    public static ItemKind? Find(string key) => Kinds.FirstOrDefault(k => k.Key == key);
+    public static ItemKind? Find(string key) => Kinds.Concat(Retired).FirstOrDefault(k => k.Key == key);
 
-    /// <summary>The three things this bar has. They never change for a bar, and different bars have different ones.</summary>
+    /// <summary>What this bar has: a cue or a cloth. It never changes for a bar, and bars differ.</summary>
     public static IReadOnlyList<BarItem> ForBar(string barId, string barName)
     {
         // a small hash that gives the same answer on every machine (the built-in one changes between runs)
         var seed = 2166136261u;
         foreach (var c in barId) seed = (seed ^ c) * 16777619u;
-
-        var picked = new List<ItemKind>();
-        var available = Kinds.ToList();
-        var state = seed;
-
-        // every bar has at least one thing for the pool table, so cues and cloths are never out of reach
-        state = state * 1664525u + 1013904223u;
-        var cosmetic = Find((state >> 8) % 2 == 0 ? CueKey : FeltKey)!;
-        picked.Add(cosmetic);
-        available.Remove(cosmetic);
-        while (picked.Count < ItemsPerBar)
-        {
-            state = state * 1664525u + 1013904223u;
-            var index = (int)((state >> 8) % (uint)available.Count);
-            picked.Add(available[index]);
-            available.RemoveAt(index);
-        }
-        return picked.Select(k => new BarItem(barId, barName, k)).ToList();
+        seed = seed * 1664525u + 1013904223u;
+        var kind = Find((seed >> 8) % 2 == 0 ? CueKey : FeltKey)!;
+        return [new BarItem(barId, barName, kind)];
     }
 }
 
@@ -250,14 +241,14 @@ public sealed class InventoryItem : AggregateRoot<Guid>
 
     public static InventoryItem Find(UserId owner, BarItem item, double value, DateTimeOffset now)
     {
-        if (value is < 0 or >= 1 || double.IsNaN(value)) throw new DomainException("Ogiltigt slitage.");
+        if (value is < 0 or >= 1 || double.IsNaN(value)) throw new DomainException("Slitaget blev konstigt, testa något annat.");
         return new InventoryItem(owner, item.BarId, item.BarName, item.Kind.Key, value, now);
     }
 
     /// <summary>A weapon skin found at a bar. The float is the real float of the skin, within its own range.</summary>
     public static InventoryItem FindSkin(UserId owner, string barId, string barName, SkinData skin, double value, int patternSeed, DateTimeOffset now)
     {
-        if (value is < 0 or > 1 || double.IsNaN(value)) throw new DomainException("Ogiltigt slitage.");
+        if (value is < 0 or > 1 || double.IsNaN(value)) throw new DomainException("Slitaget blev konstigt, testa något annat.");
         var item = new InventoryItem(owner, barId, barName, "skin", Math.Round(value, 6), now)
         {
             SkinId = skin.Id, SkinName = skin.Name, SkinImage = skin.ImageUrl, SkinColor = skin.Color, SkinCategory = skin.Category,
@@ -276,8 +267,8 @@ public sealed class InventoryItem : AggregateRoot<Guid>
 
     public void LockFor(Guid gameId)
     {
-        if (IsLocked) throw new DomainException("Föremålet är redan i ett spel.");
-        if (!IsOpen) throw new DomainException("Öppna föremålet först.");
+        if (IsLocked) throw new DomainException("Den används redan i ett spel.");
+        if (!IsOpen) throw new DomainException("Öppna det först, så får du se vad det är.");
         LockedInGameId = gameId;
     }
 

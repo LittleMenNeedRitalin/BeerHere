@@ -81,16 +81,16 @@ public sealed class ChessService(
     public async Task<Guid> ChallengeAsync(UserId me, UserId friend, TimeControl timeControl, ColorChoice color, CancellationToken ct = default)
     {
         TimeControl.Validate(timeControl);
-        if (me == friend) throw new DomainException("Du kan inte utmana dig själv.");
+        if (me == friend) throw new DomainException("Det är roligare med en kompis, välj någon annan.");
         if (await friendships.FindActiveBetweenAsync(me, friend, ct) is not { Status: FriendshipStatus.Accepted }
             || await safety.IsBlockedEitherWayAsync(me, friend, ct))
-            throw new DomainException("Du kan bara utmana dina vänner.");
+            throw new DomainException("Du kan bjuda in dina vänner. Lägg till personen först.");
         if (timeControl.IsLive && !hub.IsOnline(friend))
-            throw new DomainException("Vännen är inte online. Välj dagsschack, så kan de svara när de vill.");
+            throw new DomainException("Vännen är inte online just nu. Välj dagsschack, så kan vännen svara när det passar.");
         if (await games.FindOpenBetweenAsync(me, friend, ct) is not null)
             throw new DomainException("Ni har redan ett parti eller en inbjudan på gång.");
         if (await games.CountOpenForUserAsync(me, ct) >= MaxOpenGames || await games.CountOpenForUserAsync(friend, ct) >= MaxOpenGames)
-            throw new DomainException("Det finns för många pågående partier.");
+            throw new DomainException("Du har många partier igång. Avsluta något först.");
 
         var white = color switch { ColorChoice.White => true, ColorChoice.Black => false, _ => Random.Shared.Next(2) == 0 };
         var now = clock.GetUtcNow();
@@ -112,7 +112,7 @@ public sealed class ChessService(
         {
             await unitOfWork.SaveChangesAsync(ct);
             events.Publish(game.Id);
-            throw new DomainException("Inbjudan har gått ut.");
+            throw new DomainException("Inbjudan hann gå ut. Bjud in igen!");
         }
         game.Accept(me, now);
         await unitOfWork.SaveChangesAsync(ct);
@@ -146,7 +146,7 @@ public sealed class ChessService(
         if (game.FlagIfExpired(now))
         {
             await FinishedAsync(game, ct);
-            throw new DomainException("Tiden tog slut. Partiet är över.");
+            throw new DomainException("Tiden tog slut, så partiet är över.");
         }
 
         game.Play(me, uci, now);
@@ -280,7 +280,7 @@ public sealed class ChessService(
 
     private async Task<ChessGame> LoadAsync(UserId me, Guid gameId, CancellationToken ct)
     {
-        var game = await games.GetAsync(gameId, ct) ?? throw new DomainException("Partiet finns inte.");
+        var game = await games.GetAsync(gameId, ct) ?? throw new DomainException("Det partiet hittar vi inte.");
         if (!game.Involves(me)) throw new DomainException("Du är inte med i det här partiet.");
         return game;
     }

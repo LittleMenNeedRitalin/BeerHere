@@ -23,7 +23,7 @@ public sealed class InviteRedemption : AggregateRoot<Guid>
 
     public static InviteRedemption Create(UserId inviter, UserId invitee, DateTimeOffset now)
     {
-        if (inviter == invitee) throw new DomainException("Du kan inte bjuda in dig själv.");
+        if (inviter == invitee) throw new DomainException("Du är redan med! Bjud in någon annan.");
         return new InviteRedemption(inviter, invitee, now);
     }
 }

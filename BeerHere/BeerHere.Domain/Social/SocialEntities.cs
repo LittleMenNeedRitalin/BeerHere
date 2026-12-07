@@ -18,13 +18,13 @@ public sealed class StampReaction
 
     public static StampReaction Create(Guid stampId, UserId user, string emoji, DateTimeOffset now)
     {
-        if (!Allowed.Contains(emoji)) throw new DomainException("Den reaktionen finns inte.");
+        if (!Allowed.Contains(emoji)) throw new DomainException("Den reaktionen har vi inte.");
         return new StampReaction { StampId = stampId, UserId = user, Emoji = emoji, CreatedAt = now };
     }
 
     public void Change(string emoji, DateTimeOffset now)
     {
-        if (!Allowed.Contains(emoji)) throw new DomainException("Den reaktionen finns inte.");
+        if (!Allowed.Contains(emoji)) throw new DomainException("Den reaktionen har vi inte.");
         Emoji = emoji;
         CreatedAt = now;
     }
@@ -110,7 +110,7 @@ public sealed class FriendGroup : AggregateRoot<Guid>
     private void SetMembers(IReadOnlyCollection<UserId> members)
     {
         var wanted = members.Distinct().ToList();
-        if (wanted.Contains(OwnerId)) throw new DomainException("Du kan inte lägga dig själv i gruppen.");
+        if (wanted.Contains(OwnerId)) throw new DomainException("Du är redan med i gruppen.");
         if (wanted.Count == 0) throw new DomainException("Välj minst en vän till gruppen.");
         if (wanted.Count > MaxMembers) throw new DomainException($"En grupp får ha högst {MaxMembers} vänner.");
 

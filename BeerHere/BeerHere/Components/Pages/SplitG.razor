@@ -16,7 +16,6 @@
 
 <div class="page-head">
     <h1>Split the G 🍺</h1>
-    <p>Drick din Guinness tills ölen står mitt i G:et. Fota glaset och markera, så mäter vi hur nära du kom. Eller utmana en kompis på samma bar: den som hamnar längst från mitten förlorar.</p>
 </div>
 
 @if (error is not null)
@@ -59,11 +58,10 @@ else if (bar is null)
         else if (nearby.Count == 0)
         {
             <p class="muted">@(locateNote ?? "Inga barer hittades nära dig.")</p>
-            <button @onclick="LocateAsync">Försök igen</button>
+            <button @onclick="LocateAsync">Testa igen</button>
         }
         else
         {
-            <p class="muted small">🍺 betyder att stället har Guinness eller stout. Välj baren du står på, så sparas det som ett ställe med stout.</p>
             <div class="gbars">
                 @foreach (var (b, stoutReports) in nearby)
                 {
@@ -90,9 +88,8 @@ else
         <div class="card__title"><h2>@bar.Name</h2><button type="button" class="linkbtn small" @onclick="ChangeBar">Byt bar</button></div>
         <div class="actions">
             <button @onclick="() => capturing = true">📸 Mät mitt glas</button>
-            <button class="secondary" disabled="@busy" @onclick="DuelAsync">⚔️ Utmana en kompis</button>
+            <button class="secondary" disabled="@busy" @onclick="DuelAsync">⚔️ Bjud in en kompis</button>
         </div>
-        <p class="muted small">Duellen visar en QR-kod som din kompis skannar med mobilkameran. Ni måste båda stå vid baren.</p>
     </section>
 }
 
@@ -103,7 +100,7 @@ else
         <div class="sect"><span>Bäst bland vänner</span></div>
         @foreach (var (e, i) in board.Friends.Select((e, i) => (e, i)))
         {
-            <a class="cgame" href="/splitg-photos/@e.Id" target="_blank" rel="noopener">
+            <a class="cgame" href="/splitg/s/@e.Id">
                 <span class="cgame__who"><span class="gplace">@(i + 1)</span><Avatar Name="@e.Who.DisplayName" Small="true" Id="@e.Who.Id" Version="@e.Who.AvatarVersion" />
                     <span><b>@(e.Mine ? "Du" : e.Who.DisplayName)</b><span class="small muted"> · @e.BarName</span></span></span>
                 <b>@e.Score.ToString("0.#", CultureInfo.InvariantCulture)</b>
@@ -115,7 +112,7 @@ else
         <div class="sect"><span>Dina senaste</span></div>
         @foreach (var e in board.Mine)
         {
-            <a class="cgame" href="/splitg-photos/@e.Id" target="_blank" rel="noopener">
+            <a class="cgame" href="/splitg/s/@e.Id">
                 <span class="cgame__who"><span><b>@e.BarName</b><span class="small muted"> · @e.At.ToLocalTime().ToString("d MMM", CultureInfo.GetCultureInfo("sv-SE"))</span></span></span>
                 <b>@e.Score.ToString("0.#", CultureInfo.InvariantCulture)</b>
             </a>

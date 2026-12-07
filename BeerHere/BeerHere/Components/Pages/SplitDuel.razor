@@ -30,16 +30,15 @@
 else if (view.Status == DuelStatus.Open)
 {
     <section class="card gqr">
-        <p><b>Be din kompis skanna koden</b> med mobilkameran. Hen måste stå vid @view.BarName och vara din vän.</p>
+        <p><b>Låt kompisen skanna koden</b></p>
         <div id="gqr" class="gqr__code"></div>
-        <p class="muted small">Koden gäller i 15 minuter. Duellen startar så fort kompisen har skannat den.</p>
         <div class="actions"><button class="secondary" @onclick="CancelAsync">Avbryt</button></div>
     </section>
 }
 else if (view.Status == DuelStatus.Active && !view.Me.Done)
 {
     <section class="card">
-        <p>@(view.Other?.Who.DisplayName) är med. Ta en bild på ditt glas och markera G:et. Ni ser varandras glas när båda är klara.</p>
+        <p>@(view.Other?.Who.DisplayName) är med. Ta en bild på ditt glas.</p>
         <SplitCapture Url="@($"/splitg/duel/{Id}")" SubmitText="Skicka in mitt glas" OnSubmitted="SubmittedAsync" OnCancel="BackAsync" />
     </section>
 }
@@ -59,16 +58,26 @@ else if (view.Status == DuelStatus.Finished)
                 <b>Du</b>
                 <span class="gduel__score">@view.Me.Score?.ToString("0.#", CultureInfo.InvariantCulture)</span>
                 <span class="muted small">@view.Me.Off?.ToString("0.#", CultureInfo.InvariantCulture) % från mitten</span>
-                @if (view.Me.SplitId is { } mine) { <img src="/splitg-photos/@mine" alt="Ditt glas" loading="lazy" /> }
+                @if (view.Me.SplitId is { } mine) { <SplitMarked Id="mine" Marks="view.Me.Marks" Alt="Ditt glas" /> }
             </div>
             <div class="gduel__side @(!view.IWon && !view.Draw ? "gduel__side--win" : "")">
                 <b>@view.Other?.Who.DisplayName</b>
                 <span class="gduel__score">@view.Other?.Score?.ToString("0.#", CultureInfo.InvariantCulture)</span>
                 <span class="muted small">@view.Other?.Off?.ToString("0.#", CultureInfo.InvariantCulture) % från mitten</span>
-                @if (view.Other?.SplitId is { } theirs) { <img src="/splitg-photos/@theirs" alt="Glaset" loading="lazy" /> }
+                @if (view.Other?.SplitId is { } theirs) { <SplitMarked Id="theirs" Marks="view.Other.Marks" Alt="Kompisens glas" /> }
             </div>
         </div>
-        <div class="actions"><a class="btn" href="/splitg">Tillbaka</a></div>
+        <div class="actions">
+            <a class="btn" href="/splitg">Tillbaka</a>
+            @if (!view.IWon && !view.Draw) { <button class="secondary" @onclick="DisputeAsync">🚩 Bestrid</button> }
+        </div>
+    </section>
+}
+else if (view.Status == DuelStatus.Disputed)
+{
+    <section class="card">
+        <p><b>Bestriden.</b> Duellen räknas inte för någon.</p>
+        <a class="btn" href="/splitg">Tillbaka</a>
     </section>
 }
 else
@@ -143,6 +152,17 @@ else
             var me = await CurrentUser.RequireIdAsync();
             await Run.UseAsync<StoutService>(s => s.CancelDuelAsync(me, Id));
             Nav.NavigateTo("/splitg");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task DisputeAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<StoutService>(s => s.DisputeDuelAsync(me, Id));
+            await LoadAsync();
         }
         catch (DomainException ex) { error = ex.Message; }
     }

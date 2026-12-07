@@ -128,7 +128,7 @@ else
             </div>
 
             <div class="actions">
-                <button @onclick="ChallengeAsync" disabled="@(busy || selectedFriend is null || (time.IsLive && !FriendOnline))">Utmana @(selectedFriend?.DisplayName) · @time.Label</button>
+                <button @onclick="ChallengeAsync" disabled="@(busy || selectedFriend is null || (time.IsLive && !FriendOnline))">Bjud in @(selectedFriend?.DisplayName) · @time.Label</button>
             </div>
         }
     </section>

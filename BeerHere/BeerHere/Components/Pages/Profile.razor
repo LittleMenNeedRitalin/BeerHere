@@ -40,7 +40,7 @@ else
 
     @if (shelf is { IsSuperAdmin: true })
     {
-        <a class="card invteaser" href="/admin/gifts"><span class="invteaser__icon">🎁</span><span class="invteaser__text"><b>Skicka en gåva</b><span class="small muted">Ge en vän ett vapen</span></span><span class="muted">→</span></a>
+        <a class="card invteaser" href="/admin/gifts"><span class="invteaser__icon">🎁</span><span class="invteaser__text"><b>Admin</b><span class="small muted">Ge bort skins</span></span><span class="muted">→</span></a>
     }
 
     <ProfileShowcase Owner="me!.Value" />
@@ -62,7 +62,6 @@ else
 
     <section class="card">
         <div class="card__title"><h2>🍺 Hur känns det?</h2></div>
-        <p class="muted">Syns för vänner i sex timmar. "Sugen!" ger dem en notis.</p>
         <div class="quick">
             @foreach (var s in new[] { UserStatus.Thirsty, UserStatus.Maybe, UserStatus.NotTonight })
             {

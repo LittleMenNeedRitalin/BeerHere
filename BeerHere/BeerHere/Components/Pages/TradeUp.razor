@@ -25,7 +25,7 @@
 else
 {
     <section class="card">
-        <p class="small">Skicka in skins av samma nivå och få ett nytt skin av nästa nivå. Floaten på det nya följer floaten på dem du skickar in, så rena skins ger ett rent skin. Det nya kommer stängt, så du öppnar det med rullen.</p>
+        <p class="small">Skicka in skins av samma nivå, få ett av nästa.</p>
         <div class="cchips" role="group" aria-label="Nivå">
             @foreach (var o in options)
             {
@@ -61,7 +61,6 @@ else
             <button @onclick="ContractAsync" disabled="@(busy || selected.Count != current.Need)">Skicka in kontraktet</button>
             @if (selected.Count > 0) { <button type="button" class="secondary" @onclick="() => selected.Clear()">Rensa</button> }
         </div>
-        <p class="muted small">Skinsen du skickar in försvinner. Du får tillbaka ett.</p>
     }
 }
 

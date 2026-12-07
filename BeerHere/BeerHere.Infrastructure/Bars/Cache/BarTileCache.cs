@@ -45,7 +45,7 @@ public sealed class BarTileCache(
         var lon1 = (int)Math.Floor(b.East / TileLonDegrees);
 
         var count = (long)(lat1 - lat0 + 1) * (lon1 - lon0 + 1);
-        if (count > MaxTilesPerRequest) throw new DomainException("Zooma in för att se barer.");
+        if (count > MaxTilesPerRequest) throw new DomainException("Zooma in lite så ser du barerna.");
 
         var tiles = new List<Tile>();
         for (var la = lat0; la <= lat1; la++)
@@ -68,7 +68,7 @@ public sealed class BarTileCache(
             var anyData = await HasAnyDataAsync(tiles, ct);
             if (!anyOk && !anyData)
                 throw tasks.Select(t => t.Exception?.GetBaseException()).OfType<BarSearchUnavailableException>().FirstOrDefault()
-                      ?? new BarSearchUnavailableException("Kartservern svarar inte just nu. Försök igen om en stund.");
+                      ?? new BarSearchUnavailableException("Kartservern svarar inte just nu. Testa igen om en stund.");
         }
 
         return await ReadAsync(bounds, ct);

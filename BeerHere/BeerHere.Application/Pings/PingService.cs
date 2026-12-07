@@ -151,19 +151,19 @@ public sealed class PingService(
         var friendIds = (await friendships.ListFriendIdsAsync(creator, ct)).ToHashSet();
         var blocked = (await safety.ListBlockedEitherWayAsync(creator, ct)).ToHashSet();
         if (wanted.Any(w => !friendIds.Contains(w) || blocked.Contains(w)))
-            throw new DomainException("Du kan bara välja dina egna vänner.");
+            throw new DomainException("Välj bland dina vänner.");
         return wanted;
     }
 
     private async Task EnsureMayPingStrangersAsync(UserId creator, DateTimeOffset now, CancellationToken ct)
     {
-        var user = await users.GetAsync(creator, ct) ?? throw new DomainException("Användaren finns inte.");
+        var user = await users.GetAsync(creator, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
 
         // Reciprocity: you can only ping strangers if strangers may ping you.
         if (!user.OpenToRandom)
             throw new DomainException("Slå på \"Öppen för slumpade pingar\" i inställningarna för att kunna pinga andra i närheten.");
         if (user.RandomPingsRestricted)
-            throw new DomainException("Du är rapporterad och kan inte pinga okända just nu.");
+            throw new DomainException("Du kan inte pinga okända just nu.");
         if (await pings.CountRandomByCreatorSinceAsync(creator, now.AddHours(-1), ct) >= MaxRandomPingsPerHour)
             throw new DomainException($"Du har pingat {MaxRandomPingsPerHour} okända den senaste timmen. Vänta lite.");
     }
@@ -184,5 +184,5 @@ public sealed class PingService(
     }
 
     private async Task<Ping> GetOrThrowAsync(PingId id, CancellationToken ct) =>
-        await pings.GetAsync(id, ct) ?? throw new DomainException("Pingen finns inte.");
+        await pings.GetAsync(id, ct) ?? throw new DomainException("Vi hittar inte pingen.");
 }

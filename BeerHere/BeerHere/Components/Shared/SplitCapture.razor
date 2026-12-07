@@ -27,10 +27,17 @@
 <canvas id="gmark" class="gmark @(shotTaken ? "" : "gmark--hidden")"></canvas>
 @if (shotTaken)
 {
-    <p class="muted small">Dra de gröna linjerna till G:ets topp och botten, och den orange till där ölen står. Den streckade linjen är mitten.</p>
-    <div class="gscore"><b>@Live.ToString("0.#", CultureInfo.InvariantCulture)</b><span class="muted small"> / 100 · @(LiveOff.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten</span></div>
+    <p class="muted small">Dra de gröna linjerna till G:ets topp och botten.</p>
+    @if (ready)
+    {
+        <div class="gscore"><b>@Live.ToString("0.#", CultureInfo.InvariantCulture)</b><span class="muted small"> / 100 · @(LiveOff.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten</span></div>
+    }
+    else
+    {
+        <p class="gscore muted" style="font-size:1rem">Flytta de gröna linjerna.</p>
+    }
     <div class="actions">
-        <button disabled="@busy" @onclick="SubmitAsync">@SubmitText</button>
+        <button disabled="@(busy || !ready)" @onclick="SubmitAsync">@SubmitText</button>
         <button class="secondary" disabled="@busy" @onclick="OpenCameraAsync">Ta om</button>
     </div>
 }
@@ -50,7 +57,7 @@
 
     private IJSObjectReference? module;
     private DotNetObjectReference<SplitCapture>? self;
-    private bool cameraOn, shotTaken, busy, started;
+    private bool cameraOn, shotTaken, busy, started, ready;
     private string? error;
     private double top = 0.3, bottom = 0.62, line = 0.46;
 
@@ -92,14 +99,16 @@
         if (marks is null) { error = "Kameran är inte redo än. Vänta en sekund och försök igen."; return; }
         (top, bottom, line) = (marks.Top, marks.Bottom, marks.Line);
         shotTaken = true;
+        ready = false;
         await m.InvokeVoidAsync("stopCamera");
         cameraOn = false;
     }
 
     [JSInvokable]
-    public void OnMarks(double t, double b, double l)
+    public void OnMarks(double t, double b, double l, bool glassMarked)
     {
         (top, bottom, line) = (t, b, l);
+        ready = glassMarked;
         StateHasChanged();
     }
 

@@ -137,34 +137,34 @@ public sealed class ItemTrade : AggregateRoot<Guid>
 
     public static ItemTrade Offer(UserId from, UserId to, IReadOnlyCollection<Guid> offered, IReadOnlyCollection<Guid> requested, DateTimeOffset now)
     {
-        if (from == to) throw new DomainException("Du kan inte byta med dig själv.");
-        if (offered.Count == 0) throw new DomainException("Välj något att ge bort.");
+        if (from == to) throw new DomainException("Byt med en kompis, det blir roligare.");
+        if (offered.Count == 0) throw new DomainException("Välj något du vill ge bort.");
         if (offered.Count > MaxItemsEachWay || requested.Count > MaxItemsEachWay) throw new DomainException($"Högst {MaxItemsEachWay} föremål åt varje håll.");
-        if (offered.Distinct().Count() != offered.Count || requested.Distinct().Count() != requested.Count) throw new DomainException("Samma föremål är valt två gånger.");
+        if (offered.Distinct().Count() != offered.Count || requested.Distinct().Count() != requested.Count) throw new DomainException("Samma sak är med två gånger, ta bort en.");
         return new ItemTrade(from, to, offered, requested, now);
     }
 
     public void Accept(UserId user, DateTimeOffset now)
     {
-        if (Status != TradeStatus.Pending) throw new DomainException("Erbjudandet finns inte längre.");
-        if (user != ToId) throw new DomainException("Bara mottagaren kan tacka ja.");
-        if (IsExpired(now)) throw new DomainException("Erbjudandet har gått ut.");
+        if (Status != TradeStatus.Pending) throw new DomainException("Det erbjudandet finns inte kvar.");
+        if (user != ToId) throw new DomainException("Det är mottagaren som får svara.");
+        if (IsExpired(now)) throw new DomainException("Erbjudandet hann gå ut.");
         Status = TradeStatus.Accepted;
         UpdatedAt = now;
     }
 
     public void Decline(UserId user, DateTimeOffset now)
     {
-        if (Status != TradeStatus.Pending) throw new DomainException("Erbjudandet finns inte längre.");
-        if (user != ToId) throw new DomainException("Bara mottagaren kan tacka nej.");
+        if (Status != TradeStatus.Pending) throw new DomainException("Det erbjudandet finns inte kvar.");
+        if (user != ToId) throw new DomainException("Det är mottagaren som får svara.");
         Status = TradeStatus.Declined;
         UpdatedAt = now;
     }
 
     public void Cancel(UserId user, DateTimeOffset now)
     {
-        if (Status != TradeStatus.Pending) throw new DomainException("Erbjudandet finns inte längre.");
-        if (user != FromId) throw new DomainException("Bara den som skickade kan dra tillbaka erbjudandet.");
+        if (Status != TradeStatus.Pending) throw new DomainException("Det erbjudandet finns inte kvar.");
+        if (user != FromId) throw new DomainException("Det är bara den som skickade som kan ta tillbaka erbjudandet.");
         Status = TradeStatus.Cancelled;
         UpdatedAt = now;
     }

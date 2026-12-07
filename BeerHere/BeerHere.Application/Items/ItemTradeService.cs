@@ -37,9 +37,9 @@ public sealed class ItemTradeService(
     {
         if (await friendships.FindActiveBetweenAsync(me, friend, ct) is not { Status: FriendshipStatus.Accepted }
             || await safety.IsBlockedEitherWayAsync(me, friend, ct))
-            throw new DomainException("Du kan bara byta med dina vänner.");
+            throw new DomainException("Byten funkar med dina vänner. Lägg till personen först.");
         if (await trades.CountPendingFromAsync(me, ct) >= MaxPendingOffers)
-            throw new DomainException("Du har för många erbjudanden på gång. Vänta tills några har besvarats.");
+            throw new DomainException("Du har många erbjudanden på gång. Vänta tills några fått svar.");
 
         await CheckOwnedAsync(me, give, "dina", ct);
         await CheckOwnedAsync(friend, want, "din väns", ct);
@@ -59,7 +59,7 @@ public sealed class ItemTradeService(
     {
         if (await friendships.FindActiveBetweenAsync(me, friend, ct) is not { Status: FriendshipStatus.Accepted }
             || await safety.IsBlockedEitherWayAsync(me, friend, ct))
-            throw new DomainException("Du kan bara se dina vänners föremål.");
+            throw new DomainException("Du kan titta på dina vänners föremål.");
         return (await items.ListForUserAsync(friend, ct)).Where(i => i.IsOpen && !i.IsLocked)
             .OrderBy(i => i.Float).Select(i => InventoryService.Entry(i)).ToList();
     }
@@ -74,8 +74,8 @@ public sealed class ItemTradeService(
         var give = await CheckOwnedAsync(trade.FromId, trade.OfferedIds, "avsändarens", ct);
         var want = await CheckOwnedAsync(trade.ToId, trade.RequestedIds, "dina", ct);
 
-        var sender = await users.GetAsync(trade.FromId, ct) ?? throw new DomainException("Användaren finns inte.");
-        var receiver = await users.GetAsync(trade.ToId, ct) ?? throw new DomainException("Användaren finns inte.");
+        var sender = await users.GetAsync(trade.FromId, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
+        var receiver = await users.GetAsync(trade.ToId, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         foreach (var item in give) { InventoryService.ClearEquipped(sender, item.Id); item.GiveTo(trade.ToId); }
         foreach (var item in want) { InventoryService.ClearEquipped(receiver, item.Id); item.GiveTo(trade.FromId); }
         await unitOfWork.SaveChangesAsync(ct);
@@ -129,8 +129,8 @@ public sealed class ItemTradeService(
 
     private async Task<ItemTrade> LoadAsync(UserId me, Guid id, CancellationToken ct)
     {
-        var trade = await trades.GetAsync(id, ct) ?? throw new DomainException("Erbjudandet finns inte.");
-        if (!trade.Involves(me)) throw new DomainException("Du är inte med i det här erbjudandet.");
+        var trade = await trades.GetAsync(id, ct) ?? throw new DomainException("Vi hittar inte erbjudandet.");
+        if (!trade.Involves(me)) throw new DomainException("Det här erbjudandet är inte ditt.");
         return trade;
     }
 
@@ -142,7 +142,7 @@ public sealed class ItemTradeService(
         {
             var item = await items.GetAsync(id, ct);
             if (item is null || item.OwnerId != owner) throw new DomainException($"Något av {whose} föremål finns inte längre.");
-            if (!item.IsOpen) throw new DomainException("Bara öppnade föremål kan bytas.");
+            if (!item.IsOpen) throw new DomainException("Öppna föremålet först, sen går det att byta.");
             if (item.IsLocked) throw new DomainException($"Något av {whose} föremål är med i ett spel just nu.");
             result.Add(item);
         }

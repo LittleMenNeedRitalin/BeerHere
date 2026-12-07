@@ -27,14 +27,14 @@ public sealed class ShowcaseService(
     /// <summary>Puts an opened item in the showcase.</summary>
     public async Task PinAsync(UserId me, Guid itemId, CancellationToken ct = default)
     {
-        var account = await users.GetAsync(me, ct) ?? throw new DomainException("Användaren finns inte.");
+        var account = await users.GetAsync(me, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         var item = await items.GetAsync(itemId, ct);
-        if (item is null || item.OwnerId != me) throw new DomainException("Det där är inte ditt föremål.");
-        if (!item.IsOpen) throw new DomainException("Öppna föremålet först.");
+        if (item is null || item.OwnerId != me) throw new DomainException("Det föremålet ligger inte hos dig.");
+        if (!item.IsOpen) throw new DomainException("Öppna det först, så får du se vad det är.");
 
         var pinned = account.ShowcaseIds.ToList();
         if (pinned.Contains(itemId)) return;
-        if (pinned.Count >= User.MaxShowcase) throw new DomainException("Vitrinen är full. Ta bort något först.");
+        if (pinned.Count >= User.MaxShowcase) throw new DomainException("Vitrinen är full. Plocka bort något först.");
         pinned.Add(itemId);
         account.SetShowcase(pinned);
         await unitOfWork.SaveChangesAsync(ct);
@@ -42,7 +42,7 @@ public sealed class ShowcaseService(
 
     public async Task UnpinAsync(UserId me, Guid itemId, CancellationToken ct = default)
     {
-        var account = await users.GetAsync(me, ct) ?? throw new DomainException("Användaren finns inte.");
+        var account = await users.GetAsync(me, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         account.SetShowcase(account.ShowcaseIds.Where(id => id != itemId));
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -54,10 +54,10 @@ public sealed class ShowcaseService(
         {
             if (await friendships.FindActiveBetweenAsync(viewer, owner, ct) is not { Status: FriendshipStatus.Accepted }
                 || await safety.IsBlockedEitherWayAsync(viewer, owner, ct))
-                throw new DomainException("Du kan bara se dina vänners vitrin.");
+                throw new DomainException("Du kan titta i dina vänners vitriner.");
         }
 
-        var account = await users.GetAsync(owner, ct) ?? throw new DomainException("Användaren finns inte.");
+        var account = await users.GetAsync(owner, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         var shown = new List<InspectModel>();
         foreach (var id in account.ShowcaseIds)
             if (await items.GetAsync(id, ct) is { IsOpen: true } item && item.OwnerId == owner) shown.Add(InspectModel.From(item));

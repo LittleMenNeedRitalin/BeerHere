@@ -46,11 +46,11 @@ async function send(pingId, blob) {
     try {
         const response = await fetch('/checkin/' + pingId, { method: 'POST', body: blob, headers: { 'X-Requested-With': 'beerhere' }, credentials: 'same-origin' });
         if (response.ok) return { ok: true };
-        let error = 'Det gick inte att checka in. Försök igen.';
+        let error = 'Det gick inte att checka in. Testa igen.';
         try { const body = await response.json(); if (body && body.error) error = body.error; } catch { /* keep the generic text */ }
         return { ok: false, error };
     } catch {
-        return { ok: false, error: 'Ingen kontakt med servern. Försök igen.' };
+        return { ok: false, error: 'Ingen kontakt med servern. Testa igen.' };
     }
 }
 
@@ -93,7 +93,7 @@ export function filmAndSend(pingId, seconds) {
             clearTimeout(timer);
             recorder = null;
             const blob = new Blob(chunks, { type: type.split(';')[0] });
-            if (!blob.size) return resolve({ ok: false, error: 'Filmen blev tom. Försök igen.' });
+            if (!blob.size) return resolve({ ok: false, error: 'Filmen blev tom. Testa igen.' });
             const result = await send(pingId, blob);
             if (result.ok) await sendThumb(pingId, await thumbPromise);
             resolve(result);

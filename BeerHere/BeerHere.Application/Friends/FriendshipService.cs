@@ -19,10 +19,10 @@ public sealed class FriendshipService(
     public async Task SendRequestAsync(UserId requester, UserId addressee, CancellationToken ct = default)
     {
         if (await users.GetAsync(addressee, ct) is null)
-            throw new DomainException("Användaren finns inte.");
+            throw new DomainException("Vi hittar ingen sådan person.");
 
         if (await safety.IsBlockedEitherWayAsync(requester, addressee, ct))
-            throw new DomainException("Det går inte att skicka en förfrågan till den här användaren.");
+            throw new DomainException("Det gick inte att skicka förfrågan till den personen.");
 
         if (await friendships.FindActiveBetweenAsync(requester, addressee, ct) is { } existing)
             throw new DomainException(existing.Status == FriendshipStatus.Accepted
@@ -92,10 +92,10 @@ public sealed class FriendshipService(
     /// </summary>
     public async Task<UserSummary> AcceptInviteAsync(UserId invitee, string code, CancellationToken ct = default)
     {
-        var inviter = await FindInviterAsync(code, ct) ?? throw new DomainException("Inbjudan är ogiltig.");
+        var inviter = await FindInviterAsync(code, ct) ?? throw new DomainException("Den här inbjudan funkar inte.");
         if (inviter.Id == invitee) throw new DomainException("Det här är din egen inbjudningslänk. Dela den med en vän.");
         if (await safety.IsBlockedEitherWayAsync(inviter.Id, invitee, ct))
-            throw new DomainException("Det går inte att ansluta via den här inbjudan.");
+            throw new DomainException("Det gick inte att gå med via den här inbjudan.");
 
         var now = clock.GetUtcNow();
         var existing = await friendships.FindActiveBetweenAsync(inviter.Id, invitee, ct);
@@ -141,5 +141,5 @@ public sealed class FriendshipService(
     }
 
     private async Task<Friendship> GetOrThrowAsync(FriendshipId id, CancellationToken ct) =>
-        await friendships.GetAsync(id, ct) ?? throw new DomainException("Förfrågan finns inte.");
+        await friendships.GetAsync(id, ct) ?? throw new DomainException("Vi hittar inte förfrågan.");
 }

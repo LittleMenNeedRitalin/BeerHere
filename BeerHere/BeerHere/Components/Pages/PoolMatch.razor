@@ -31,7 +31,7 @@
 @if (view is null)
 {
     <p><a href="/pool">← Biljard</a></p>
-    @if (loaded) { <p class="muted">Partiet finns inte.</p> } else { <p class="muted">Laddar…</p> }
+    @if (loaded) { <p class="muted">Det partiet hittar vi inte.</p> } else { <p class="muted">Laddar…</p> }
 }
 else
 {
@@ -54,12 +54,12 @@ else
             @if (view.IAmChallenger)
             {
                 <h2>Väntar på svar 🎱</h2>
-                <p class="muted">@opp.User.DisplayName har fått din utmaning. @Terms()</p>
+                <p class="muted">@opp.User.DisplayName har fått din inbjudan. @Terms()</p>
                 <button class="secondary" @onclick="CancelAsync" disabled="@busy">Dra tillbaka</button>
             }
             else
             {
-                <h2>@opp.User.DisplayName utmanar dig 🎱</h2>
+                <h2>@opp.User.DisplayName vill spela mot dig 🎱</h2>
                 <p class="muted">@Terms()</p>
                 @if (view.Stake > view.Me.Coins) { <p class="error">Du har bara @view.Me.Coins mynt, så du kan inte tacka ja.</p> }
                 @if (view.TheirStakeItem is { } theirs)
@@ -89,7 +89,7 @@ else
     {
         <section class="card cinvite">
             <h2>@(view.Status == PoolStatus.Declined ? "Utmaningen avböjdes" : "Utmaningen gick ut")</h2>
-            <a class="btn" href="/pool?friend=@opp.User.Id.Value">Utmana igen</a>
+            <a class="btn" href="/pool?friend=@opp.User.Id.Value">Kör en till</a>
         </section>
     }
     else
@@ -219,11 +219,7 @@ else
                 }
                 <button class="pool-shoot" @onclick="ShootAsync" disabled="@(busy || animating)">Skjut</button>
             </div>
-            <p class="muted small pool-hint">@(view.MustCallPocket ? "Tryck på det hål där åttan ska ner. " : "")Dra på bordet för att sikta. Dra kön bakåt eller reglaget vid sidan för kraft.</p>
-        }
-        else if (view.Status == PoolStatus.Active && !view.MyTurn)
-        {
-            <p class="muted small pool-hint">Du ser skottet så fort @opp.User.DisplayName skjuter.</p>
+            @if (view.MustCallPocket) { <p class="muted small pool-hint">Tryck på hålet där åttan ska ner.</p> }
         }
 
         </div>
@@ -371,7 +367,7 @@ else
     private string InviteLeft()
     {
         var left = view!.InviteExpiresAt - DateTimeOffset.UtcNow;
-        if (left <= TimeSpan.Zero) return "Inbjudan har gått ut.";
+        if (left <= TimeSpan.Zero) return "Inbjudan hann gå ut. Bjud in igen!";
         return left.TotalHours >= 1 ? $"Gäller i {(int)left.TotalHours} tim till." : $"Gäller i {Math.Max(1, (int)left.TotalMinutes)} min till.";
     }
 

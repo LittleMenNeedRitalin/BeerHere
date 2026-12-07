@@ -13,7 +13,6 @@
 
 <div class="page-head">
     <h1>Checka in 📍</h1>
-    <p>Fota eller filma något från baren för stämpeln.</p>
 </div>
 
 @if (message is not null)
@@ -30,7 +29,6 @@ else if (options.Count == 0)
     <div class="empty">
         <span class="empty__icon">🍻</span>
         Inget att checka in på just nu.
-        <p class="muted small" style="margin-top:.6rem">Du får en notis när pingen startar. Du kan checka in från @Ping.CheckInBefore.TotalMinutes min före till @Ping.CheckInAfter.TotalHours h efter, med kameran. Minst två.</p>
     </div>
 }
 else
@@ -79,7 +77,6 @@ else
                             <li>🍻 <b>Disken eller taparna</b>, eller något typiskt för stället</li>
                             <li>🍺 <b>Ölen</b> med glaset, menyn eller bordet i bild</li>
                         </ul>
-                        <span class="muted small">Det tas med kameran just nu, filmen är högst @FilmSeconds sekunder och utan ljud, och bara de som är med på pingen ser den.</span>
                     </div>
                 </div>
             }
@@ -222,14 +219,14 @@ else
             }
             else
             {
-                message = result.Error ?? "Det gick inte att checka in. Försök igen.";
+                message = result.Error ?? "Det gick inte att checka in. Testa igen.";
                 isError = true;
             }
         }
         catch (JSException)
         {
             filming = false;
-            message = "Något gick fel med kameran. Försök igen.";
+            message = "Något gick fel med kameran. Testa igen.";
             isError = true;
         }
         finally { busy = false; }

@@ -28,7 +28,7 @@ public sealed class ChatMessage : AggregateRoot<Guid>
 
     public static ChatMessage Send(UserId sender, UserId recipient, string text, DateTimeOffset now)
     {
-        if (sender == recipient) throw new DomainException("Du kan inte skriva till dig själv.");
+        if (sender == recipient) throw new DomainException("Det blir lite ensamt att skriva till sig själv. Välj någon annan!");
         return new ChatMessage(sender, recipient, Guard.NotBlank(text, "Meddelandet", TextMaxLength), now);
     }
 

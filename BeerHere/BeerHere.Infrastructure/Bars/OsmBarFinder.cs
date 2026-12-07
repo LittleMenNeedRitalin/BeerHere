@@ -136,7 +136,7 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
             if (pending.Count == 0 && next < urls.Count) StartNext(); // everything so far failed: try the next server now
         }
 
-        throw new BarSearchUnavailableException("Kartservern är överbelastad just nu. Försök igen om en stund.", last);
+        throw new BarSearchUnavailableException("Kartservern är överbelastad just nu. Testa igen om en stund.", last);
     }
 
     private async Task<string> AttemptAsync(string url, string query, CancellationToken ct)
@@ -361,7 +361,7 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
-                throw new BarSearchUnavailableException("Kunde inte slå upp området just nu. Försök igen om en stund.", ex);
+                throw new BarSearchUnavailableException("Kunde inte slå upp området just nu. Testa igen om en stund.", ex);
             }
             finally
             {

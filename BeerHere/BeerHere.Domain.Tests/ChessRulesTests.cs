@@ -124,7 +124,7 @@ public class ItemTests
     }
 
     [Fact]
-    public void A_bar_always_has_the_same_three_different_items()
+    public void A_bar_always_has_the_same_item()
     {
         var a = Items.BarItems.ForBar("osm:node/123", "Pelikan");
         var b = Items.BarItems.ForBar("osm:node/123", "Pelikan");
@@ -137,7 +137,7 @@ public class ItemTests
     public void Different_bars_have_different_items()
     {
         var sets = Enumerable.Range(1, 40).Select(i => string.Join(",", Items.BarItems.ForBar($"osm:node/{i}", "Bar").Select(x => x.Kind.Key))).Distinct().ToList();
-        Assert.True(sets.Count > 15, $"only {sets.Count} different sets in 40 bars");
+        Assert.Equal(2, sets.Count);   // a cue at some bars, a cloth at others
     }
 
     [Theory]

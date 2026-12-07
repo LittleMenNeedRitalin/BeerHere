@@ -1,0 +1,38 @@
+@page "/splitg/s/{Id:guid}"
+@attribute [Authorize]
+@using System.Globalization
+@using BeerHere.Application.Stout
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Split the G</PageTitle>
+
+@if (loaded && entry is null)
+{
+    <section class="card"><p class="muted">Bilden finns inte, eller så får du inte se den.</p><a class="btn" href="/splitg">Tillbaka</a></section>
+}
+else if (entry is { } e)
+{
+    <section class="card gresult">
+        <p><b>@(e.Mine ? "Du" : e.Who.DisplayName)</b> <span class="muted">· @e.BarName · @e.At.ToLocalTime().ToString("d MMM", CultureInfo.GetCultureInfo("sv-SE"))</span></p>
+        <SplitMarked Id="e.Id" Marks="e.Marks" />
+        <div class="gresult__score">@e.Score.ToString("0.#", CultureInfo.InvariantCulture)<small>/ 100</small></div>
+        <p class="muted small">@(e.Off.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten</p>
+        <a class="btn secondary" href="/splitg">Tillbaka</a>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private SplitEntry? entry;
+    private bool loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        entry = await Run.UseAsync<StoutService, SplitEntry?>(s => s.GetEntryAsync(me, Id));
+        loaded = true;
+    }
+}

@@ -18,7 +18,12 @@ public sealed record SkinPicture(byte[] Data, string ContentType);
 /// <summary>All the weapon skins there are. It can be empty (no network yet, or switched off), and the app works without it.</summary>
 public interface ISkinCatalog
 {
+    /// <summary>The skins the game hands out: the best ones only (see <see cref="SkinCuration"/>).</summary>
     Task<IReadOnlyList<SkinInfo>> ListAsync(CancellationToken ct = default);
+
+    /// <summary>Every skin, for the owner's gift page. Without a curated list it is the same as <see cref="ListAsync"/>.</summary>
+    Task<IReadOnlyList<SkinInfo>> ListAllAsync(CancellationToken ct = default) => ListAsync(ct);
+
     Task<SkinInfo?> FindAsync(string id, CancellationToken ct = default);
 
     /// <summary>The small picture of a skin. Only skins that are in the catalog have one.</summary>
@@ -59,6 +64,14 @@ public static class BarSkins
         var hash = Hash(barId + "|skin");
         var roll = hash % 100_000 / 1000.0;   // 0 to 100
         var grades = Enum.GetValues<SkinGrade>();
+
+        // only grades that have skins count, so a list of only the best skins still gives every bar one (with a full list this changes nothing)
+        var present = grades.Where(g => catalog.Any(s => s.Grade == g)).ToList();
+        if (present.Count > 0)
+        {
+            roll *= present.Sum(SkinGrades.BarShare) / grades.Sum(SkinGrades.BarShare);
+            grades = present.ToArray();
+        }
 
         var picked = grades[0];
         var sum = 0.0;

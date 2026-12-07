@@ -27,12 +27,12 @@ public sealed class FriendGroupService(
         var friendIds = (await friendships.ListFriendIdsAsync(owner, ct)).ToHashSet();
         var blocked = (await safety.ListBlockedEitherWayAsync(owner, ct)).ToHashSet();
         if (wanted.Any(w => !friendIds.Contains(w) || blocked.Contains(w)))
-            throw new DomainException("Du kan bara välja dina egna vänner.");
+            throw new DomainException("Välj bland dina vänner.");
 
         if (id is { } existingId)
         {
             var group = await groups.GetAsync(existingId, ct);
-            if (group is null || group.OwnerId != owner) throw new DomainException("Gruppen finns inte.");
+            if (group is null || group.OwnerId != owner) throw new DomainException("Vi hittar inte gruppen.");
             group.Update(name, wanted);
             await unitOfWork.SaveChangesAsync(ct);
             return group.Id;
@@ -49,7 +49,7 @@ public sealed class FriendGroupService(
     public async Task DeleteAsync(UserId owner, Guid id, CancellationToken ct = default)
     {
         var group = await groups.GetAsync(id, ct);
-        if (group is null || group.OwnerId != owner) throw new DomainException("Gruppen finns inte.");
+        if (group is null || group.OwnerId != owner) throw new DomainException("Vi hittar inte gruppen.");
         groups.Remove(group);
         await unitOfWork.SaveChangesAsync(ct);
     }

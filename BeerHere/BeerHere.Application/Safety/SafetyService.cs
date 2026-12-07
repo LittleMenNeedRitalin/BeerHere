@@ -13,8 +13,8 @@ public sealed class SafetyService(
 {
     public async Task BlockAsync(UserId blocker, UserId blocked, CancellationToken ct = default)
     {
-        if (blocker == blocked) throw new DomainException("Du kan inte blockera dig själv.");
-        if (await users.GetAsync(blocked, ct) is null) throw new DomainException("Användaren finns inte.");
+        if (blocker == blocked) throw new DomainException("Det går inte att blockera sig själv.");
+        if (await users.GetAsync(blocked, ct) is null) throw new DomainException("Vi hittar ingen sådan person.");
         if (await safety.FindBlockAsync(blocker, blocked, ct) is not null) return;
 
         await safety.AddBlockAsync(Block.Create(blocker, blocked, clock.GetUtcNow()), ct);
@@ -41,7 +41,7 @@ public sealed class SafetyService(
     /// </summary>
     public async Task ReportAsync(UserId reporter, UserId reported, ReportReason reason, string? details, bool alsoBlock, CancellationToken ct = default)
     {
-        var target = await users.GetAsync(reported, ct) ?? throw new DomainException("Användaren finns inte.");
+        var target = await users.GetAsync(reported, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         var now = clock.GetUtcNow();
 
         await safety.AddReportAsync(Report.Create(reporter, reported, reason, details, now), ct);

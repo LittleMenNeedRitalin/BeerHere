@@ -13,7 +13,7 @@ public static class SplitTheG
     public static double Ratio(double gTop, double gBottom, double beerLine)
     {
         var height = gBottom - gTop;
-        if (height < 0.02) throw new DomainException("Markera G:ets topp och botten tydligare.");
+        if (height < 0.02) throw new DomainException("Markera G:ets topp och botten lite tydligare.");
         return Math.Clamp((gBottom - beerLine) / height, -0.5, 1.5);
     }
 
@@ -47,24 +47,28 @@ public sealed class GSplit
     public string BarName { get; private set; } = "";
     public double Ratio { get; private set; }
     public double Score { get; private set; }
+    /// <summary>Where the person put the G's top and bottom and the beer line, as shares of the photo's height from its top. Kept so everyone who sees the photo can see what was measured.</summary>
+    public double GTop { get; private set; }
+    public double GBottom { get; private set; }
+    public double BeerLine { get; private set; }
     public byte[] Photo { get; private set; } = [];
     public DateTimeOffset CreatedAt { get; private set; }
     /// <summary>Set when the split was made in a duel against a friend.</summary>
     public Guid? DuelId { get; private set; }
 
-    public static GSplit Create(UserId user, string barId, string barName, double ratio, byte[] photo, DateTimeOffset now, Guid? duelId = null)
+    public static GSplit Create(UserId user, string barId, string barName, double ratio, byte[] photo, DateTimeOffset now, double gTop, double gBottom, double beerLine, Guid? duelId = null)
     {
-        if (string.IsNullOrWhiteSpace(barId) || barId.Length > 100) throw new DomainException("Välj vilken bar du står på.");
-        if (photo is null || photo.Length == 0) throw new DomainException("Du måste ta en bild på glaset.");
-        if (photo.Length > MaxPhotoBytes) throw new DomainException("Bilden är för stor. Försök igen.");
-        if (photo.Length < 4 || photo[0] != 0xFF || photo[1] != 0xD8 || photo[2] != 0xFF) throw new DomainException("Bilden måste komma från kameran.");
-        if (double.IsNaN(ratio)) throw new DomainException("Markera var ölen står.");
+        if (string.IsNullOrWhiteSpace(barId) || barId.Length > 100) throw new DomainException("Berätta vilken bar du står på.");
+        if (photo is null || photo.Length == 0) throw new DomainException("Ta en bild på glaset så mäter vi!");
+        if (photo.Length > MaxPhotoBytes) throw new DomainException("Bilden blev lite för stor. Testa ta en ny.");
+        if (photo.Length < 4 || photo[0] != 0xFF || photo[1] != 0xD8 || photo[2] != 0xFF) throw new DomainException("Bilden behöver tas direkt med kameran.");
+        if (double.IsNaN(ratio)) throw new DomainException("Visa var ölen står.");
 
         var name = barName.Trim();
         return new GSplit
         {
             Id = Guid.NewGuid(), UserId = user, BarId = barId.Trim(), BarName = name.Length > 100 ? name[..100] : name,
-            Ratio = Math.Round(ratio, 4), Score = SplitTheG.Score(ratio), Photo = photo, CreatedAt = now, DuelId = duelId,
+            Ratio = Math.Round(ratio, 4), Score = SplitTheG.Score(ratio), GTop = gTop, GBottom = gBottom, BeerLine = beerLine, Photo = photo, CreatedAt = now, DuelId = duelId,
         };
     }
 }
@@ -90,7 +94,7 @@ public sealed class StoutBar
     public void Confirm(DateTimeOffset now) { Reports++; LastReportedAt = now; }
 }
 
-public enum DuelStatus { Open, Active, Finished, Cancelled }
+public enum DuelStatus { Open, Active, Finished, Cancelled, Disputed }
 
 /// <summary>
 /// A Split the G duel between two friends at the same bar. One starts it while standing near the bar and shows a code; the
@@ -124,7 +128,7 @@ public sealed class SplitDuel
 
     public static SplitDuel Open(UserId challenger, string barId, string barName, string code, DateTimeOffset now)
     {
-        if (string.IsNullOrWhiteSpace(code) || code.Length < 16) throw new DomainException("Koden är ogiltig.");
+        if (string.IsNullOrWhiteSpace(code) || code.Length < 16) throw new DomainException("Den där koden funkar inte.");
         var name = barName.Trim();
         return new SplitDuel { Id = Guid.NewGuid(), ChallengerId = challenger, BarId = barId.Trim(), BarName = name.Length > 100 ? name[..100] : name, Code = code, Status = DuelStatus.Open, CreatedAt = now };
     }
@@ -138,9 +142,9 @@ public sealed class SplitDuel
     /// <summary>The friend takes the duel by scanning the code (the caller has checked that they are at the bar and are friends).</summary>
     public void Join(UserId user, DateTimeOffset now)
     {
-        if (Status != DuelStatus.Open) throw new DomainException("Den här duellen är redan igång eller över.");
-        if (IsExpired(now)) { Status = DuelStatus.Cancelled; throw new DomainException("Koden har gått ut. Be om en ny."); }
-        if (user == ChallengerId) throw new DomainException("Du kan inte gå med i din egen duell.");
+        if (Status != DuelStatus.Open) throw new DomainException("Den här duellen är redan igång eller klar.");
+        if (IsExpired(now)) { Status = DuelStatus.Cancelled; throw new DomainException("Koden hann gå ut. Be om en ny."); }
+        if (user == ChallengerId) throw new DomainException("Det är din egen duell. Låt en kompis skanna koden!");
         OpponentId = user;
         StartedAt = now;
         Status = DuelStatus.Active;
@@ -149,18 +153,18 @@ public sealed class SplitDuel
     /// <summary>Hands in a measured glass. When both have, the one closest to the middle wins.</summary>
     public void Submit(UserId user, double ratio, Guid splitId, DateTimeOffset now)
     {
-        if (Status != DuelStatus.Active) throw new DomainException("Duellen pågår inte.");
-        if (IsExpired(now)) { Status = DuelStatus.Cancelled; throw new DomainException("Tiden är slut för den här duellen."); }
+        if (Status != DuelStatus.Active) throw new DomainException("Duellen är inte igång.");
+        if (IsExpired(now)) { Status = DuelStatus.Cancelled; throw new DomainException("Tiden för duellen tog slut."); }
         if (!Involves(user)) throw new DomainException("Du är inte med i den här duellen.");
 
         if (user == ChallengerId)
         {
-            if (ChallengerRatio is not null) throw new DomainException("Du har redan skickat in ditt glas.");
+            if (ChallengerRatio is not null) throw new DomainException("Ditt glas är redan inskickat.");
             (ChallengerRatio, ChallengerSplitId) = (ratio, splitId);
         }
         else
         {
-            if (OpponentRatio is not null) throw new DomainException("Du har redan skickat in ditt glas.");
+            if (OpponentRatio is not null) throw new DomainException("Ditt glas är redan inskickat.");
             (OpponentRatio, OpponentSplitId) = (ratio, splitId);
         }
 
@@ -172,10 +176,25 @@ public sealed class SplitDuel
         else WinnerId = dc < dopp ? ChallengerId : OpponentId;
     }
 
+    /// <summary>How long after the end a result can be disputed.</summary>
+    public static readonly TimeSpan DisputeWindow = TimeSpan.FromHours(24);
+
+    /// <summary>The one who did not win says the result is wrong (for instance, that the other's marks do not match the glass). The duel then counts for no one.</summary>
+    public void Dispute(UserId user, DateTimeOffset now)
+    {
+        if (Status != DuelStatus.Finished) throw new DomainException("Det går bara att bestrida en duell som är klar.");
+        if (!Involves(user)) throw new DomainException("Du är inte med i den här duellen.");
+        if (WinnerId == user) throw new DomainException("Du vann ju, det finns inget att bestrida!");
+        if (FinishedAt is { } done && now - done > DisputeWindow) throw new DomainException("Det är för sent att bestrida den här duellen.");
+        Status = DuelStatus.Disputed;
+        WinnerId = null;
+        Draw = false;
+    }
+
     public void Cancel(UserId user)
     {
-        if (user != ChallengerId) throw new DomainException("Bara den som startade duellen kan avbryta den.");
-        if (Status is not (DuelStatus.Open or DuelStatus.Active)) throw new DomainException("Duellen är redan över.");
+        if (user != ChallengerId) throw new DomainException("Det är bara den som startade duellen som kan avbryta den.");
+        if (Status is not (DuelStatus.Open or DuelStatus.Active)) throw new DomainException("Duellen är redan klar.");
         Status = DuelStatus.Cancelled;
     }
 
@@ -184,12 +203,14 @@ public sealed class SplitDuel
 }
 
 /// <summary>A split without its photo, for lists.</summary>
-public sealed record GSplitRow(Guid Id, UserId UserId, string BarId, string BarName, double Ratio, double Score, DateTimeOffset CreatedAt);
+public sealed record GSplitRow(Guid Id, UserId UserId, string BarId, string BarName, double Ratio, double Score, DateTimeOffset CreatedAt, double GTop = 0, double GBottom = 0, double BeerLine = 0);
 
 public interface IStoutRepository
 {
     Task AddSplitAsync(GSplit split, CancellationToken ct = default);
     Task<GSplit?> GetSplitAsync(Guid id, CancellationToken ct = default);
+    /// <summary>The splits with these ids, without their photos.</summary>
+    Task<IReadOnlyList<GSplitRow>> ListRowsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default);
     Task<StoutBar?> GetBarAsync(string barId, CancellationToken ct = default);
     Task AddBarAsync(StoutBar bar, CancellationToken ct = default);
     Task<IReadOnlyList<StoutBar>> ListBarsAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default);

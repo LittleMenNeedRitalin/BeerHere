@@ -30,7 +30,7 @@ public sealed record TimeControl(int InitialSeconds, int IncrementSeconds, bool 
         if (tc.PerMove)
         {
             if (tc.InitialSeconds is < MinPerMoveSeconds or > MaxPerMoveSeconds || tc.IncrementSeconds != 0)
-                throw new DomainException("Tiden per drag ska vara mellan 1 timme och 7 dygn.");
+                throw new DomainException("Välj en tid per drag mellan 1 timme och 7 dygn.");
         }
         else if (tc.InitialSeconds is < MinLiveSeconds or > MaxLiveSeconds || tc.IncrementSeconds is < 0 or > MaxIncrementSeconds)
             throw new DomainException("Välj mellan 1 och 180 minuter, och 0 till 60 sekunder per drag.");
@@ -120,7 +120,7 @@ public sealed class ChessGame : AggregateRoot<Guid>
 
     public static ChessGame Challenge(UserId challenger, UserId opponent, bool challengerIsWhite, TimeControl tc, DateTimeOffset now)
     {
-        if (challenger == opponent) throw new DomainException("Du kan inte utmana dig själv.");
+        if (challenger == opponent) throw new DomainException("Det är roligare med en kompis, välj någon annan.");
         TimeControl.Validate(tc);
         return challengerIsWhite
             ? new ChessGame(challenger, opponent, challenger, tc, now)
@@ -131,9 +131,9 @@ public sealed class ChessGame : AggregateRoot<Guid>
 
     public void Accept(UserId user, DateTimeOffset now)
     {
-        if (Status != ChessGameStatus.Invited) throw new DomainException("Inbjudan finns inte längre.");
-        if (user != InviteeId) throw new DomainException("Bara den som blev utmanad kan tacka ja.");
-        if (now > InviteExpiresAt) throw new DomainException("Inbjudan har gått ut.");
+        if (Status != ChessGameStatus.Invited) throw new DomainException("Den inbjudan finns inte kvar.");
+        if (user != InviteeId) throw new DomainException("Det är den som blivit inbjuden som får tacka ja.");
+        if (now > InviteExpiresAt) throw new DomainException("Inbjudan hann gå ut. Bjud in igen!");
         Status = ChessGameStatus.Active;
         WhiteMs = BlackMs = InitialSeconds * 1000L;
         ClockAt = UpdatedAt = now;
@@ -141,16 +141,16 @@ public sealed class ChessGame : AggregateRoot<Guid>
 
     public void Decline(UserId user, DateTimeOffset now)
     {
-        if (Status != ChessGameStatus.Invited) throw new DomainException("Inbjudan finns inte längre.");
-        if (user != InviteeId) throw new DomainException("Bara den som blev utmanad kan tacka nej.");
+        if (Status != ChessGameStatus.Invited) throw new DomainException("Den inbjudan finns inte kvar.");
+        if (user != InviteeId) throw new DomainException("Det är den som blivit inbjuden som får tacka nej.");
         Status = ChessGameStatus.Declined;
         UpdatedAt = now;
     }
 
     public void Cancel(UserId user, DateTimeOffset now)
     {
-        if (Status != ChessGameStatus.Invited) throw new DomainException("Inbjudan finns inte längre.");
-        if (user != ChallengerId) throw new DomainException("Bara den som utmanade kan dra tillbaka inbjudan.");
+        if (Status != ChessGameStatus.Invited) throw new DomainException("Den inbjudan finns inte kvar.");
+        if (user != ChallengerId) throw new DomainException("Det är bara den som bjöd in som kan ta tillbaka inbjudan.");
         Status = ChessGameStatus.Cancelled;
         UpdatedAt = now;
     }
@@ -190,12 +190,12 @@ public sealed class ChessGame : AggregateRoot<Guid>
     /// <summary>Plays a move for the player. The move is text like "e2e4" or "e7e8q".</summary>
     public void Play(UserId user, string uci, DateTimeOffset now)
     {
-        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet pågår inte.");
+        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet är inte igång just nu.");
         if (!Involves(user)) throw new DomainException("Du är inte med i det här partiet.");
         var position = Position;
-        if (position.WhiteToMove != IsWhite(user)) throw new DomainException("Det är inte din tur.");
-        if (RemainingMs(IsWhite(user), now) <= 0) throw new DomainException("Din tid är slut.");
-        var move = position.ParseUci(uci) ?? throw new DomainException("Det draget går inte.");
+        if (position.WhiteToMove != IsWhite(user)) throw new DomainException("Vänta lite, det är inte din tur än.");
+        if (RemainingMs(IsWhite(user), now) <= 0) throw new DomainException("Tiden tog slut den här gången.");
+        var move = position.ParseUci(uci) ?? throw new DomainException("Det draget går tyvärr inte. Testa ett annat.");
 
         var left = RemainingMs(IsWhite(user), now);
         left = PerMove ? InitialSeconds * 1000L : left + IncrementSeconds * 1000L;
@@ -222,16 +222,16 @@ public sealed class ChessGame : AggregateRoot<Guid>
 
     public void Resign(UserId user, DateTimeOffset now)
     {
-        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet pågår inte.");
+        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet är inte igång just nu.");
         if (!Involves(user)) throw new DomainException("Du är inte med i det här partiet.");
         Finish(IsWhite(user) ? ChessResult.BlackWins : ChessResult.WhiteWins, ChessEnd.Resignation, now);
     }
 
     public void OfferDraw(UserId user, DateTimeOffset now)
     {
-        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet pågår inte.");
+        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet är inte igång just nu.");
         if (!Involves(user)) throw new DomainException("Du är inte med i det här partiet.");
-        if (DrawOfferedBy is not null) throw new DomainException("Det finns redan ett remierbjudande.");
+        if (DrawOfferedBy is not null) throw new DomainException("Det ligger redan ett remiförslag och väntar.");
         DrawOfferedBy = user;
         UpdatedAt = now;
     }
@@ -239,9 +239,9 @@ public sealed class ChessGame : AggregateRoot<Guid>
     /// <summary>The other player says yes (the game is a draw) or no (the offer is taken back).</summary>
     public void AnswerDraw(UserId user, bool accept, DateTimeOffset now)
     {
-        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet pågår inte.");
+        if (Status != ChessGameStatus.Active) throw new DomainException("Partiet är inte igång just nu.");
         if (DrawOfferedBy is not { } offered || !Involves(user) || offered == user)
-            throw new DomainException("Det finns inget remierbjudande att svara på.");
+            throw new DomainException("Det finns inget remiförslag att svara på.");
         if (accept) Finish(ChessResult.Draw, ChessEnd.Agreement, now);
         else { DrawOfferedBy = null; UpdatedAt = now; }
     }

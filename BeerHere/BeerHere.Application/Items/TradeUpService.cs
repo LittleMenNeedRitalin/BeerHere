@@ -60,22 +60,22 @@ public sealed class TradeUpService(
     public async Task<Guid> ContractAsync(UserId me, IReadOnlyCollection<Guid> itemIds, Random? random = null, CancellationToken ct = default)
     {
         random ??= Random.Shared;
-        if (itemIds.Distinct().Count() != itemIds.Count) throw new DomainException("Samma föremål är valt två gånger.");
+        if (itemIds.Distinct().Count() != itemIds.Count) throw new DomainException("Samma sak är med två gånger, ta bort en.");
 
         var chosen = new List<InventoryItem>();
         foreach (var id in itemIds)
         {
             var item = await items.GetAsync(id, ct);
-            if (item is null || item.OwnerId != me) throw new DomainException("Något av föremålen är inte ditt.");
-            if (!item.IsSkin || !item.IsOpen) throw new DomainException("Bara öppnade skins kan skickas in.");
-            if (item.IsLocked) throw new DomainException("Något av föremålen är med i ett spel just nu.");
+            if (item is null || item.OwnerId != me) throw new DomainException("Något av föremålen ligger inte hos dig.");
+            if (!item.IsSkin || !item.IsOpen) throw new DomainException("Öppna skinsen först, sen kan de skickas in.");
+            if (item.IsLocked) throw new DomainException("Något av föremålen används i ett spel just nu.");
             chosen.Add(item);
         }
         if (chosen.Count == 0) throw new DomainException("Välj skins att skicka in.");
 
         var grade = chosen[0].SkinGradeValue;
-        if (chosen.Any(i => i.SkinGradeValue != grade)) throw new DomainException("Alla skins i ett kontrakt måste vara av samma nivå.");
-        var result = NextGrade(grade) ?? throw new DomainException("Den nivån går inte att skicka in.");
+        if (chosen.Any(i => i.SkinGradeValue != grade)) throw new DomainException("Alla skins i ett kontrakt ska vara av samma nivå.");
+        var result = NextGrade(grade) ?? throw new DomainException("Den nivån går tyvärr inte att byta upp.");
         if (chosen.Count != Required(grade)) throw new DomainException($"Ett kontrakt på {SkinGrades.Name(grade)} tar exakt {Required(grade)} skins.");
 
         // each float measured within its own skin's range, then averaged
@@ -83,13 +83,13 @@ public sealed class TradeUpService(
         var normalised = new List<double>();
         foreach (var item in chosen)
         {
-            var skin = await skins.FindAsync(item.SkinId!, ct) ?? throw new DomainException("Ett av skinsen finns inte längre i listan.");
+            var skin = await skins.FindAsync(item.SkinId!, ct) ?? throw new DomainException("Ett av skinsen finns inte kvar i listan.");
             var span = skin.MaxFloat - skin.MinFloat;
             normalised.Add(span <= 0 ? 0 : Math.Clamp((item.Float - skin.MinFloat) / span, 0, 1));
         }
 
         var candidates = catalog.Where(s => s.Grade == result).OrderBy(s => s.Id, StringComparer.Ordinal).ToList();
-        if (candidates.Count == 0) throw new DomainException("Det finns inget skin att få just nu.");
+        if (candidates.Count == 0) throw new DomainException("Det finns inget skin att byta till just nu.");
         if (result == SkinGrade.RareSpecial && random.Next(100) < 30)   // the famous knives come up now and then
         {
             var famous = candidates.Where(c => BarSkins.Iconic.Contains(c.Name)).ToList();
@@ -98,7 +98,7 @@ public sealed class TradeUpService(
         var won = candidates[random.Next(candidates.Count)];
 
         var value = Math.Clamp(won.MinFloat + normalised.Average() * (won.MaxFloat - won.MinFloat), won.MinFloat, won.MaxFloat);
-        var account = await users.GetAsync(me, ct) ?? throw new DomainException("Användaren finns inte.");
+        var account = await users.GetAsync(me, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         var created = InventoryItem.FindSkin(me, "tradeup", "Trade-up", won.ToData(), value, random.Next(1000), DateTimeOffset.UtcNow);
         foreach (var gone in chosen)
         {

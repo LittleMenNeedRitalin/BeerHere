@@ -27,9 +27,9 @@ public sealed class PushSubscription : AggregateRoot<Guid>
     {
         if (endpoint is null || endpoint.Length > 500
             || !Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
-            throw new DomainException("Ogiltig notisadress.");
+            throw new DomainException("Notisadressen blev inte rätt. Testa slå på notiser igen.");
         if (string.IsNullOrWhiteSpace(p256dh) || string.IsNullOrWhiteSpace(auth))
-            throw new DomainException("Ogiltiga notisnycklar.");
+            throw new DomainException("Notisnycklarna blev inte rätt. Testa slå på notiser igen.");
         return new PushSubscription(user, endpoint, p256dh, auth, now);
     }
 

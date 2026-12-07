@@ -23,7 +23,7 @@ public sealed class Friendship : AggregateRoot<FriendshipId>
     public static Friendship Request(UserId requester, UserId addressee, DateTimeOffset now)
     {
         if (requester == addressee)
-            throw new DomainException("Du kan inte skicka en vänförfrågan till dig själv.");
+            throw new DomainException("Du är redan din egen vän. Hitta någon annan att lägga till!");
         var f = new Friendship(FriendshipId.New(), requester, addressee, now);
         f.Raise(new FriendRequestSent(f.Id, requester, addressee, now));
         return f;
@@ -36,7 +36,7 @@ public sealed class Friendship : AggregateRoot<FriendshipId>
     public static Friendship CreateAccepted(UserId inviter, UserId invitee, DateTimeOffset now)
     {
         if (inviter == invitee)
-            throw new DomainException("Du kan inte bli vän med dig själv.");
+            throw new DomainException("Du är redan din egen vän. Hitta någon annan att lägga till!");
         var f = new Friendship(FriendshipId.New(), inviter, invitee, now) { Status = FriendshipStatus.Accepted };
         f.Raise(new FriendRequestAccepted(f.Id, inviter, invitee, now));
         return f;
@@ -46,7 +46,7 @@ public sealed class Friendship : AggregateRoot<FriendshipId>
     public void AcceptViaInvite(DateTimeOffset now)
     {
         if (Status != FriendshipStatus.Pending)
-            throw new DomainException("Förfrågan är redan besvarad.");
+            throw new DomainException("Den förfrågan är redan besvarad.");
         Status = FriendshipStatus.Accepted;
         Raise(new FriendRequestAccepted(Id, RequesterId, AddresseeId, now));
     }
@@ -56,7 +56,7 @@ public sealed class Friendship : AggregateRoot<FriendshipId>
     public UserId OtherParty(UserId user) =>
         user == RequesterId ? AddresseeId :
         user == AddresseeId ? RequesterId :
-        throw new DomainException("Användaren ingår inte i vänskapen.");
+        throw new DomainException("Den personen är inte med i den här vänskapen.");
 
     public void Accept(UserId actor, DateTimeOffset now)
     {
@@ -74,8 +74,8 @@ public sealed class Friendship : AggregateRoot<FriendshipId>
     private void EnsureAddresseeCanRespond(UserId actor)
     {
         if (actor != AddresseeId)
-            throw new DomainException("Bara mottagaren kan svara på förfrågan.");
+            throw new DomainException("Det är den som fått förfrågan som svarar på den.");
         if (Status != FriendshipStatus.Pending)
-            throw new DomainException("Förfrågan är redan besvarad.");
+            throw new DomainException("Den förfrågan är redan besvarad.");
     }
 }

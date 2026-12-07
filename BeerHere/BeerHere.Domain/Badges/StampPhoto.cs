@@ -34,7 +34,7 @@ public sealed class StampPhoto
     public void SetThumbnail(byte[] data)
     {
         if (data is null || data.Length == 0 || data.Length > MaxThumbBytes || Sniff(data) != "image/jpeg")
-            throw new DomainException("Förhandsbilden måste vara en liten JPEG-bild.");
+            throw new DomainException("Förhandsbilden blev inte riktigt rätt. Testa ta bilden igen.");
         Thumb = data;
     }
 
@@ -42,11 +42,11 @@ public sealed class StampPhoto
 
     public static StampPhoto Create(Guid stampId, UserId user, Guid pingId, byte[] data, DateTimeOffset now)
     {
-        if (data is null || data.Length == 0) throw new DomainException("Du måste ta en bild eller filma för att checka in.");
+        if (data is null || data.Length == 0) throw new DomainException("Ta en bild eller filma en liten snutt, så är du incheckad.");
 
-        var type = Sniff(data) ?? throw new DomainException("Det måste vara en bild eller en film från kameran.");
+        var type = Sniff(data) ?? throw new DomainException("Vi vill gärna ha en bild eller film direkt från kameran.");
         var max = type.StartsWith("video/", StringComparison.Ordinal) ? MaxVideoBytes : MaxPhotoBytes;
-        if (data.Length > max) throw new DomainException(type == "image/jpeg" ? "Bilden är för stor. Försök igen." : "Filmen är för lång eller för stor. Försök igen med en kortare film.");
+        if (data.Length > max) throw new DomainException(type == "image/jpeg" ? "Bilden blev lite för stor. Testa ta en ny." : "Filmen är för lång eller för stor. Testa igen med en kortare film.");
 
         return new StampPhoto { Id = stampId, UserId = user, PingId = pingId, Data = data, ContentType = type, CreatedAt = now };
     }

@@ -18,6 +18,11 @@
     <p>@(profile?.DisplayName is { } n ? $"Inloggad som {n}. " : "")<a href="/profile">Redigera profil →</a></p>
 </div>
 
+@if (profile is { IsSuperAdmin: true })
+{
+    <a class="card invteaser" href="/admin/gifts"><span class="invteaser__icon">👑</span><span class="invteaser__text"><b>Admin</b><span class="small muted">Ge bort skins</span></span><span class="muted">→</span></a>
+}
+
 @if (message is not null)
 {
     <div class="toast @(isError ? "toast--err" : "toast--ok")" role="status">@message</div>
@@ -31,7 +36,6 @@ else
 {
     <section class="card">
         <div class="card__title"><h2>🎨 Utseende</h2></div>
-        <p class="muted">Välj färg. Gäller både mörkt och ljust läge och sparas på den här enheten.</p>
         <div class="palettes" role="group" aria-label="Färgtema">
             <button type="button" class="palette" data-palette="lime" style="--swatch:#c3f05a"><span class="palette__dot"></span>Humle</button>
             <button type="button" class="palette" data-palette="amber" style="--swatch:#ffbf47"><span class="palette__dot"></span>Bärnsten</button>
@@ -44,7 +48,6 @@ else
 
     <section class="card">
         <div class="card__title"><h2>🎄 Jul</h2></div>
-        <p class="muted">Julläge 1–24 december: röda och gröna färger, ljusslinga, snöfall. Går före din färg.</p>
         <div class="choices" role="group" aria-label="Julstämning">
             <button type="button" class="choice" data-season-opt="auto">Automatiskt (1–24 dec)</button>
             <button type="button" class="choice" data-season-opt="on">Alltid på</button>
@@ -54,7 +57,6 @@ else
 
     <section class="card">
         <div class="card__title"><h2>🗺️ Kartskin</h2></div>
-        <p class="muted">Kartans utseende. "Auto" följer läget och blir snöig i jul.</p>
         <div class="choices" role="group" aria-label="Kartskin">
             <button type="button" class="choice" data-skin-opt="auto">Auto</button>
             <button type="button" class="choice" data-skin-opt="jul">❄️ Jul</button>
@@ -68,13 +70,11 @@ else
 
     <section class="card">
         <div class="card__title"><h2>📲 Lägg till på hemskärmen</h2></div>
-        <p class="muted">Öppnas som en riktig app. På iPhone krävs det för notiser.</p>
         <InstallNudge AutoOffer="true" IgnoreSnooze="true" />
     </section>
 
     <section class="card">
         <div class="card__title"><h2>🔔 Notiser på den här enheten</h2></div>
-        <p class="muted">Notis när någon pingar dig, även när appen är stängd.</p>
 
         @if (pushKey is null)
         {
@@ -116,7 +116,7 @@ else
 
         @if (profile.RandomPingsRestricted)
         {
-            <p class="error">Du är rapporterad och kan inte pinga okända just nu.</p>
+            <p class="error">Du kan inte pinga okända just nu.</p>
         }
 
         <label class="switch">

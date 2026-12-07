@@ -21,7 +21,7 @@ public sealed class Block : AggregateRoot<Guid>
 
     public static Block Create(UserId blocker, UserId blocked, DateTimeOffset now)
     {
-        if (blocker == blocked) throw new DomainException("Du kan inte blockera dig själv.");
+        if (blocker == blocked) throw new DomainException("Det går inte att blockera sig själv.");
         return new Block(blocker, blocked, now);
     }
 }

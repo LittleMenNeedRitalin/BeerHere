@@ -16,14 +16,14 @@ public sealed class BarService(IBarFinder finder)
     {
         area = area?.Trim() ?? "";
         if (area.Length is < 2 or > 100)
-            throw new DomainException("Ange ett område på 2–100 tecken, t.ex. Södermalm.");
+            throw new DomainException("Skriv ett område, till exempel Södermalm.");
         return await finder.FindAreaAsync(area, ct);
     }
 
     public async Task<IReadOnlyList<BarInfo>> SearchInBoundsAsync(GeoBounds bounds, bool beerFocusedOnly, CancellationToken ct = default)
     {
         if (bounds.LatSpan > MaxSpanDegrees || bounds.LonSpan > MaxSpanDegrees)
-            throw new DomainException("Zooma in för att se barer.");
+            throw new DomainException("Zooma in lite så ser du barerna.");
 
         var snapped = bounds.SnapOutward(SnapGrid);
         var bars = await finder.SearchInBoundsAsync(snapped, new BarSearchOptions(beerFocusedOnly, 400), ct);
@@ -38,7 +38,7 @@ public sealed class BarService(IBarFinder finder)
     {
         area = area?.Trim() ?? "";
         if (area.Length is < 2 or > 100)
-            throw new DomainException("Ange ett område på 2–100 tecken, t.ex. Södermalm.");
+            throw new DomainException("Skriv ett område, till exempel Södermalm.");
 
         var result = await finder.SearchByAreaAsync(area, new BarSearchOptions(beerFocusedOnly, MaxResults), ct);
         return result with { Bars = Order(result.Bars, beerFocusedOnly) };

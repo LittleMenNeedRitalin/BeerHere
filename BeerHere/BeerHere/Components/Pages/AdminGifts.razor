@@ -8,9 +8,9 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-<PageTitle>Skicka gåva</PageTitle>
+<PageTitle>Admin · Ge bort skins</PageTitle>
 
-<div class="card__title"><h2>🎁 Skicka en gåva</h2><a class="linkbtn small" href="/profile">← Profil</a></div>
+<div class="card__title"><h2>🎁 Ge bort skins</h2><span class="chip chip--warn">👑 Admin-vy</span><a class="linkbtn small" href="/settings">← Inställningar</a></div>
 
 @if (error is not null)
 {
@@ -22,9 +22,18 @@
 }
 
 <section class="card">
-    <p class="muted small">Bara du som äger appen ser den här sidan. Personen får skinet i sitt förråd och en notis.</p>
 
     <label class="field-label" for="gift-user">Vem?</label>
+    @if (friends.Count > 0 && userTerm.Trim().Length < 2)
+    {
+        <div class="cchips" role="group" aria-label="Vänner">
+            @foreach (var f in friends)
+            {
+                var person = f;
+                <button type="button" class="quickchip @(recipient?.Id == person.Id ? "on" : "")" @onclick="() => recipient = person">@person.DisplayName</button>
+            }
+        </div>
+    }
     <input id="gift-user" type="search" placeholder="Sök på namn…" @bind="userTerm" @bind:event="oninput" @bind:after="SearchUsersAsync" autocomplete="off" />
     <div class="cchips">
         @foreach (var u in userResults)
@@ -37,11 +46,12 @@
 
     <label class="field-label" for="gift-skin">Vilket vapen?</label>
     <div class="cchips" role="group" aria-label="Rarity">
+        <button type="button" class="quickchip @(grade == GiftGrade.Best ? "on" : "")" @onclick="() => SetGradeAsync(GiftGrade.Best)">🔥 Bästa</button>
+        <button type="button" class="quickchip @(grade == GiftGrade.All ? "on" : "")" @onclick="() => SetGradeAsync(GiftGrade.All)">Alla</button>
         <button type="button" class="quickchip @(grade == GiftGrade.Rare ? "on" : "")" @onclick="() => SetGradeAsync(GiftGrade.Rare)">🔴🟡 Alla rare</button>
         <button type="button" class="quickchip @(grade == GiftGrade.Gold ? "on" : "")" @onclick="() => SetGradeAsync(GiftGrade.Gold)">🟡 Guld ★</button>
         <button type="button" class="quickchip @(grade == GiftGrade.Red ? "on" : "")" @onclick="() => SetGradeAsync(GiftGrade.Red)">🔴 Röd (Covert)</button>
         <button type="button" class="quickchip @(grade == GiftGrade.Pink ? "on" : "")" @onclick="() => SetGradeAsync(GiftGrade.Pink)">🩷 Classified</button>
-        <button type="button" class="quickchip @(grade == GiftGrade.All ? "on" : "")" @onclick="() => SetGradeAsync(GiftGrade.All)">Alla</button>
     </div>
     <div class="cchips" role="group" aria-label="Sort">
         <button type="button" class="quickchip @(category is null ? "on" : "")" @onclick="() => SetCategoryAsync(null)">Alla sorter</button>
@@ -49,6 +59,12 @@
         <button type="button" class="quickchip @(category == "Gloves" ? "on" : "")" @onclick='() => SetCategoryAsync("Gloves")'>🧤 Handskar</button>
         <button type="button" class="quickchip @(category == "Rifles" ? "on" : "")" @onclick='() => SetCategoryAsync("Rifles")'>Gevär</button>
         <button type="button" class="quickchip @(category == "Pistols" ? "on" : "")" @onclick='() => SetCategoryAsync("Pistols")'>Pistoler</button>
+        <button type="button" class="quickchip @(category == "SMGs" ? "on" : "")" @onclick='() => SetCategoryAsync("SMGs")'>SMG</button>
+        <button type="button" class="quickchip @(category == "Heavy" ? "on" : "")" @onclick='() => SetCategoryAsync("Heavy")'>Tungt</button>
+    </div>
+    <div class="cchips" role="group" aria-label="Genvägar">
+        <button type="button" class="quickchip" @onclick='() => PresetAsync("AK-47 | Case Hardened", 661)'>⭐ AK-47 Case Hardened #661</button>
+        <button type="button" class="quickchip" @onclick='() => PresetAsync("Karambit | Case Hardened", 387)'>💎 Karambit Case Hardened #387</button>
     </div>
     <input id="gift-skin" type="search" placeholder="Sök i listan, till exempel ak case hardened" @bind="skinTerm" @bind:event="oninput" @bind:after="SearchSkinsAsync" autocomplete="off" />
     <p class="muted small">@(skinPage is null ? "Hämtar…" : $"{skinPage.Total} skins")</p>
@@ -68,13 +84,19 @@
         <button type="button" class="secondary sm" @onclick="MoreAsync">Visa fler (@(skinPage.Total - skinResults.Count) till)</button>
     }
 
+    @if (recipient is not null)
+    {
+        <div class="actions">
+            <button type="button" class="secondary" disabled="@busy" @onclick="SurpriseAsync">🎲 Överraska @recipient.DisplayName</button>
+        </div>
+    }
+
     @if (chosen is not null)
     {
         <div class="ccustom__row">
             <label>Float (@Fmt(chosen.MinFloat)–@Fmt(chosen.MaxFloat)) <input type="number" step="0.001" min="0" max="1" @bind="floatValue" /></label>
             <label>Mönster (0–999) <input type="number" min="0" max="999" @bind="pattern" /></label>
         </div>
-        <p class="muted small">Float och mönster som inte får plats hålls inom skinets egna gränser. Mönster #661 på AK-47 | Case Hardened är "the Scar".</p>
         <div class="cchips">
             <button type="button" class="quickchip @(!opened ? "on" : "")" @onclick="() => opened = false">📦 Stängd (öppnas med rullen)</button>
             <button type="button" class="quickchip @(opened ? "on" : "")" @onclick="() => opened = true">Öppnad</button>
@@ -93,7 +115,8 @@
     private IReadOnlyList<UserSummary> userResults = [];
     private IReadOnlyList<GiftSkin> skinResults = [];
     private GiftSkinPage? skinPage;
-    private GiftGrade grade = GiftGrade.Rare;
+    private GiftGrade grade = GiftGrade.All;
+    private IReadOnlyList<UserSummary> friends = [];
     private string? category;
     private int take = 40;
     private UserSummary? recipient;
@@ -124,11 +147,34 @@
         catch (DomainException ex) { error = ex.Message; }
     }
 
-    protected override async Task OnInitializedAsync() => await SearchSkinsAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            friends = await Run.UseAsync<AdminGiftService, IReadOnlyList<UserSummary>>(s => s.FriendsAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        await SearchSkinsAsync();
+    }
 
     private async Task SetGradeAsync(GiftGrade g) { grade = g; take = 40; await SearchSkinsAsync(); }
     private async Task SetCategoryAsync(string? c) { category = c; take = 40; await SearchSkinsAsync(); }
     private async Task MoreAsync() { take += 40; await SearchSkinsAsync(); }
+
+    // a shortcut: finds the skin, picks it and sets the pattern, so only who it goes to is left
+    private async Task PresetAsync(string name, int seed)
+    {
+        grade = GiftGrade.All;
+        category = null;
+        skinTerm = name;
+        take = 40;
+        await SearchSkinsAsync();
+        var match = skinResults.FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? skinResults.FirstOrDefault();
+        if (match is null) return;
+        Choose(match);
+        pattern = seed;
+    }
 
     private async Task SearchSkinsAsync()
     {
@@ -141,6 +187,22 @@
             skinResults = skinPage.Skins;
         }
         catch (DomainException ex) { error = ex.Message; skinPage = null; skinResults = []; }
+    }
+
+    private async Task SurpriseAsync()
+    {
+        if (busy || recipient is null) return;
+        busy = true;
+        error = done = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var (to, m) = (recipient.Id, message);
+            var result = await Run.UseAsync<AdminGiftService, GiftResult>(s => s.SurpriseAsync(me, to, m));
+            done = $"Skickade {result.Skin} till {result.Recipient}. De får se vad det är när de öppnar det.";
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        finally { busy = false; }
     }
 
     private async Task GiveAsync()

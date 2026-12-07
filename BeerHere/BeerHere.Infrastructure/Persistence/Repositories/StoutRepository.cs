@@ -8,6 +8,9 @@ internal sealed class StoutRepository(AppDbContext db) : IStoutRepository
 {
     public async Task AddSplitAsync(GSplit split, CancellationToken ct = default) => await db.GSplits.AddAsync(split, ct);
     public Task<GSplit?> GetSplitAsync(Guid id, CancellationToken ct = default) => db.GSplits.FirstOrDefaultAsync(s => s.Id == id, ct);
+    public async Task<IReadOnlyList<GSplitRow>> ListRowsAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct = default) =>
+        ids.Count == 0 ? [] : await Rows(db.GSplits.Where(s => ids.Contains(s.Id))).ToListAsync(ct);
+
     public Task<StoutBar?> GetBarAsync(string barId, CancellationToken ct = default) => db.StoutBars.FirstOrDefaultAsync(b => b.BarId == barId, ct);
     public async Task AddBarAsync(StoutBar bar, CancellationToken ct = default) => await db.StoutBars.AddAsync(bar, ct);
 
@@ -16,7 +19,7 @@ internal sealed class StoutRepository(AppDbContext db) : IStoutRepository
 
     // The photo is never loaded for lists. Dates are ticks in SQLite, so anything that sorts on them happens in memory.
     private static IQueryable<GSplitRow> Rows(IQueryable<GSplit> q) =>
-        q.Select(s => new GSplitRow(s.Id, s.UserId, s.BarId, s.BarName, s.Ratio, s.Score, s.CreatedAt));
+        q.Select(s => new GSplitRow(s.Id, s.UserId, s.BarId, s.BarName, s.Ratio, s.Score, s.CreatedAt, s.GTop, s.GBottom, s.BeerLine));
 
     public async Task<IReadOnlyList<GSplitRow>> BestPerUserAsync(IReadOnlyCollection<UserId> users, int take, CancellationToken ct = default)
     {

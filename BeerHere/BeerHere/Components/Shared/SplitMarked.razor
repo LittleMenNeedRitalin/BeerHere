@@ -1,0 +1,23 @@
+@using System.Globalization
+@using BeerHere.Application.Stout
+
+@* A split's photo with the lines the person put on it, so anyone who sees it can check that they match the glass. *@
+<div class="gshot">
+    <img src="/splitg-photos/@Id" alt="@Alt" loading="lazy" />
+    @if (Marks is { } m)
+    {
+        <span class="gshot__band" style="top:@Pct(m.Top);height:@Pct(m.Bottom - m.Top)"></span>
+        <i class="gshot__line gshot__line--g" style="top:@Pct(m.Top)"></i>
+        <i class="gshot__line gshot__line--g" style="top:@Pct(m.Bottom)"></i>
+        <i class="gshot__line gshot__line--mid" style="top:@Pct((m.Top + m.Bottom) / 2)"></i>
+        <i class="gshot__line gshot__line--beer" style="top:@Pct(m.Line)"></i>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter] public SplitMarks? Marks { get; set; }
+    [Parameter] public string Alt { get; set; } = "Glaset";
+
+    private static string Pct(double v) => (Math.Clamp(v, 0, 1) * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}

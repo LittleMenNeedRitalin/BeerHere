@@ -802,11 +802,20 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<double>("BeerLine")
+                        .HasColumnType("REAL");
+
                     b.Property<long>("CreatedAt")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("DuelId")
                         .HasColumnType("TEXT");
+
+                    b.Property<double>("GBottom")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("GTop")
+                        .HasColumnType("REAL");
 
                     b.Property<byte[]>("Photo")
                         .IsRequired()

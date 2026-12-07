@@ -158,13 +158,13 @@ public sealed class StampService(
     public async Task CheckInAsync(UserId user, PingId pingId, byte[] photo, CancellationToken ct = default)   // photo = a picture or a short film
     {
         var now = clock.GetUtcNow();
-        var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Pingen finns inte.");
-        if (!ping.IsParticipant(user)) throw new DomainException("Bara de som ska vara med kan checka in.");
-        if (!ping.IsCheckInOpen(now)) throw new DomainException("Det går inte att checka in på den här pingen just nu.");
-        if (ping.Participants().Count < 2) throw new DomainException("Ni måste vara minst två för att checka in.");
+        var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Vi hittar inte pingen.");
+        if (!ping.IsParticipant(user)) throw new DomainException("Det är de som är med på pingen som kan checka in.");
+        if (!ping.IsCheckInOpen(now)) throw new DomainException("Det går inte att checka in på pingen just nu.");
+        if (ping.Participants().Count < 2) throw new DomainException("Ni behöver vara minst två för att checka in.");
 
         var stamp = await StampAsync(user, ping.Venue.ExternalId!, ping.Venue.Name, DayOf(ping), now, ping.Id.Value, photo, ct);
-        if (stamp is null) throw new DomainException("Du har redan checkat in här idag.");
+        if (stamp is null) throw new DomainException("Du har redan checkat in här idag, snyggt!");
     }
 
     /// <summary>
@@ -232,8 +232,8 @@ public sealed class StampService(
     public async Task SetThumbnailAsync(UserId user, PingId pingId, byte[] thumb, CancellationToken ct = default)
     {
         var stamp = (await stamps.ListForPingAsync(pingId.Value, ct)).FirstOrDefault(s => s.UserId == user)
-            ?? throw new DomainException("Du har inte checkat in här.");
-        var photo = await photos.GetForUpdateAsync(stamp.Id, ct) ?? throw new DomainException("Bilden finns inte.");
+            ?? throw new DomainException("Du har inte checkat in här än.");
+        var photo = await photos.GetForUpdateAsync(stamp.Id, ct) ?? throw new DomainException("Vi hittar inte bilden.");
         if (photo.Thumb is not null) return;
         photo.SetThumbnail(thumb);
         await unitOfWork.SaveChangesAsync(ct);
@@ -257,7 +257,7 @@ public sealed class StampService(
     /// <summary>Gives (or changes, or with the same emoji again: removes) the viewer's reaction on a photo they may see.</summary>
     public async Task ReactAsync(UserId user, Guid stampId, string emoji, CancellationToken ct = default)
     {
-        if (!await MayViewAsync(user, stampId, ct)) throw new DomainException("Du kan inte reagera på den här bilden.");
+        if (!await MayViewAsync(user, stampId, ct)) throw new DomainException("Det går inte att reagera på den här bilden.");
         var now = clock.GetUtcNow();
         var existing = await reactions.FindAsync(stampId, user, ct);
         var announce = false;
@@ -312,9 +312,9 @@ public sealed class StampService(
     public async Task SetArrivalAsync(UserId user, PingId pingId, ArrivalKind? kind, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Pingen finns inte.");
-        if (!ping.IsParticipant(user)) throw new DomainException("Bara de som ska vara med kan säga att de är på väg.");
-        if (!IsArrivalOpen(ping, now)) throw new DomainException("Det är för tidigt (eller för sent) för det här.");
+        var ping = await pings.GetAsync(pingId, ct) ?? throw new DomainException("Vi hittar inte pingen.");
+        if (!ping.IsParticipant(user)) throw new DomainException("Det är de som är med på pingen som kan säga att de är på väg.");
+        if (!IsArrivalOpen(ping, now)) throw new DomainException("Det är lite för tidigt (eller för sent) för det här.");
 
         var existing = await arrivals.FindAsync(pingId.Value, user, ct);
         if (kind is null)
@@ -396,10 +396,10 @@ public sealed class StampService(
         {
             var friendship = await friendships.FindActiveBetweenAsync(viewer, target, ct);
             if (friendship?.Status != FriendshipStatus.Accepted || await safety.IsBlockedEitherWayAsync(viewer, target, ct))
-                throw new DomainException("Du kan bara se profilen för dina vänner.");
+                throw new DomainException("Du kan titta på dina vänners profiler.");
         }
 
-        var user = await users.GetAsync(target, ct) ?? throw new DomainException("Användaren finns inte.");
+        var user = await users.GetAsync(target, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         var mine = await stamps.ListForUserAsync(target, ct);
         var stats = Ranking.StatsFrom(mine, await redemptions.CountForInviterAsync(target, ct), await ActivityOfAsync(target, ct));
         var now = clock.GetUtcNow();

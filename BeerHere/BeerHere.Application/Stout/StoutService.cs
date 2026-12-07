@@ -10,11 +10,14 @@ namespace BeerHere.Application.Stout;
 
 public sealed record SplitResult(Guid Id, double Ratio, double Score, double Off, string Verdict, bool NewBest);
 
-public sealed record SplitEntry(Guid Id, UserSummary Who, string BarId, string BarName, double Score, double Off, DateTimeOffset At, bool Mine);
+public sealed record SplitEntry(Guid Id, UserSummary Who, string BarId, string BarName, double Score, double Off, DateTimeOffset At, bool Mine, SplitMarks? Marks = null);
 
 public sealed record SplitBoard(IReadOnlyList<SplitEntry> Friends, IReadOnlyList<SplitEntry> Mine);
 
-public sealed record DuelSide(UserSummary Who, bool Done, double? Score, double? Off, Guid? SplitId);
+/// <summary>Where the G's top and bottom and the beer line were put, as shares of the photo's height from its top.</summary>
+public sealed record SplitMarks(double Top, double Bottom, double Line);
+
+public sealed record DuelSide(UserSummary Who, bool Done, double? Score, double? Off, Guid? SplitId, SplitMarks? Marks = null);
 
 public sealed record DuelView(
     Guid Id, string BarName, DuelStatus Status, string? Code, DuelSide Me, DuelSide? Other, UserSummary? Winner,
@@ -48,11 +51,11 @@ public sealed class StoutService(
         double gTop, double gBottom, double beerLine, CancellationToken ct = default)
     {
         Validate(barId, name);
-        if (!(gTop is >= 0 and <= 1) || !(gBottom is >= 0 and <= 1) || !(beerLine is >= 0 and <= 1)) throw new DomainException("Markeringarna måste ligga inne i bilden.");
+        CheckMarks(gTop, gBottom, beerLine);
 
         var now = clock.GetUtcNow();
         var ratio = SplitTheG.Ratio(gTop, gBottom, beerLine);
-        var split = GSplit.Create(me, barId, name, ratio, photo, now);
+        var split = GSplit.Create(me, barId, name, ratio, photo, now, gTop, gBottom, beerLine);
 
         var best = (await stout.BestPerUserAsync([me], 1, ct)).Select(r => r.Score).DefaultIfEmpty(-1).Max();
         await stout.AddSplitAsync(split, ct);
@@ -136,7 +139,7 @@ public sealed class StoutService(
     /// <summary>Looks at a scanned code: who is challenging, where, and whether the viewer can take it.</summary>
     public async Task<DuelInvite> GetInviteAsync(UserId me, string code, CancellationToken ct = default)
     {
-        var duel = await stout.GetDuelByCodeAsync(code ?? "", ct) ?? throw new DomainException("Koden finns inte.");
+        var duel = await stout.GetDuelByCodeAsync(code ?? "", ct) ?? throw new DomainException("Den koden hittar vi inte.");
         var now = clock.GetUtcNow();
         var who = (await NamesAsync([duel.ChallengerId], ct))[duel.ChallengerId];
         var friends = (await VisibleAsync(me, ct)).Contains(duel.ChallengerId);
@@ -144,10 +147,10 @@ public sealed class StoutService(
         string? reason = duel.Status switch
         {
             _ when duel.ChallengerId == me => "Det här är din egen kod. Be din kompis skanna den.",
-            DuelStatus.Open when duel.IsExpired(now) => "Koden har gått ut. Be om en ny.",
+            DuelStatus.Open when duel.IsExpired(now) => "Koden hann gå ut. Be om en ny.",
             DuelStatus.Open when !friends => "Du måste vara vän med " + who.DisplayName + " för att duellera.",
             DuelStatus.Open => null,
-            _ => "Den här duellen är redan igång eller över.",
+            _ => "Den här duellen är redan igång eller klar.",
         };
         return new DuelInvite(duel.Id, duel.BarName, who, reason is null, reason);
     }
@@ -155,8 +158,8 @@ public sealed class StoutService(
     /// <summary>Takes a duel by its code. The joiner has to be a friend and standing near the same bar.</summary>
     public async Task<Guid> JoinDuelAsync(UserId me, string code, double lat, double lon, CancellationToken ct = default)
     {
-        var duel = await stout.GetDuelByCodeAsync(code ?? "", ct) ?? throw new DomainException("Koden finns inte.");
-        if (!(await VisibleAsync(me, ct)).Contains(duel.ChallengerId)) throw new DomainException("Du måste vara vän med den som startade duellen.");
+        var duel = await stout.GetDuelByCodeAsync(code ?? "", ct) ?? throw new DomainException("Den koden hittar vi inte.");
+        if (!(await VisibleAsync(me, ct)).Contains(duel.ChallengerId)) throw new DomainException("Du behöver vara vän med den som startade duellen.");
         await EnsureAtBarAsync(duel.BarId, duel.BarName, lat, lon, ct);
 
         duel.Join(me, clock.GetUtcNow());
@@ -167,13 +170,13 @@ public sealed class StoutService(
     /// <summary>Hands in the viewer's glass for a duel, measured the same way as a normal split.</summary>
     public async Task<SplitResult> SubmitDuelAsync(UserId me, Guid duelId, byte[] photo, double gTop, double gBottom, double beerLine, CancellationToken ct = default)
     {
-        var duel = await stout.GetDuelAsync(duelId, ct) ?? throw new DomainException("Duellen finns inte.");
+        var duel = await stout.GetDuelAsync(duelId, ct) ?? throw new DomainException("Vi hittar inte duellen.");
         if (!duel.Involves(me)) throw new DomainException("Du är inte med i den här duellen.");
-        if (!(gTop is >= 0 and <= 1) || !(gBottom is >= 0 and <= 1) || !(beerLine is >= 0 and <= 1)) throw new DomainException("Markeringarna måste ligga inne i bilden.");
+        CheckMarks(gTop, gBottom, beerLine);
 
         var now = clock.GetUtcNow();
         var ratio = SplitTheG.Ratio(gTop, gBottom, beerLine);
-        var split = GSplit.Create(me, duel.BarId, duel.BarName, ratio, photo, now, duel.Id);
+        var split = GSplit.Create(me, duel.BarId, duel.BarName, ratio, photo, now, gTop, gBottom, beerLine, duel.Id);
         duel.Submit(me, ratio, split.Id, now);   // refuses when the duel is not on, before anything is saved
 
         var best = (await stout.BestPerUserAsync([me], 1, ct)).Select(r => r.Score).DefaultIfEmpty(-1).Max();
@@ -185,7 +188,7 @@ public sealed class StoutService(
     public async Task<DuelView> GetDuelAsync(UserId me, Guid id, CancellationToken ct = default)
     {
         var duel = await stout.GetDuelAsync(id, ct);
-        if (duel is null || !duel.Involves(me)) throw new DomainException("Duellen finns inte.");
+        if (duel is null || !duel.Involves(me)) throw new DomainException("Vi hittar inte duellen.");
         var before = duel.Status;
         duel.Expire(clock.GetUtcNow());
         if (duel.Status != before) await unitOfWork.SaveChangesAsync(ct);
@@ -196,7 +199,7 @@ public sealed class StoutService(
     public async Task<IReadOnlyList<DuelView>> ListDuelsAsync(UserId me, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        var shown = (await stout.ListDuelsAsync(me, 12, ct)).Where(d => d.Status != DuelStatus.Cancelled && !d.IsExpired(now)).ToList();
+        var shown = (await stout.ListDuelsAsync(me, 12, ct)).Where(d => d.Status is not DuelStatus.Cancelled && !d.IsExpired(now)).ToList();
         var views = new List<DuelView>();
         foreach (var d in shown) views.Add(await ViewAsync(d, me, ct));
         return views;
@@ -210,7 +213,7 @@ public sealed class StoutService(
 
     public async Task CancelDuelAsync(UserId me, Guid id, CancellationToken ct = default)
     {
-        var duel = await stout.GetDuelAsync(id, ct) ?? throw new DomainException("Duellen finns inte.");
+        var duel = await stout.GetDuelAsync(id, ct) ?? throw new DomainException("Vi hittar inte duellen.");
         duel.Cancel(me);
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -222,8 +225,10 @@ public sealed class StoutService(
         var who = await NamesAsync(ids, ct);
 
         var iAmChallenger = d.ChallengerId == me;
+        var marks = (await stout.ListRowsAsync(new[] { d.ChallengerSplitId, d.OpponentSplitId }.OfType<Guid>().ToList(), ct)).ToDictionary(r => r.Id, r => new SplitMarks(r.GTop, r.GBottom, r.BeerLine));
         DuelSide Side(UserId id, double? ratio, Guid? split, bool visible) =>
-            new(who[id], ratio is not null, ratio is { } r && visible ? SplitTheG.Score(r) : null, ratio is { } r2 && visible ? SplitTheG.Off(r2) : null, visible ? split : null);
+            new(who[id], ratio is not null, ratio is { } r && visible ? SplitTheG.Score(r) : null, ratio is { } r2 && visible ? SplitTheG.Off(r2) : null, visible ? split : null,
+                visible && split is { } sid ? marks.GetValueOrDefault(sid) : null);
 
         var finished = d.Status == DuelStatus.Finished;   // the other one's glass is secret until both are in
         var mine = iAmChallenger ? Side(d.ChallengerId, d.ChallengerRatio, d.ChallengerSplitId, true)
@@ -241,11 +246,36 @@ public sealed class StoutService(
         var position = new GeoPosition(lat, lon);
         IReadOnlyList<BarInfo> near;
         try { near = await finder.SearchNearbyAsync(position, NearMeters, new BarSearchOptions(false, 60), ct); }
-        catch (BarSearchUnavailableException) { throw new DomainException("Kartan svarar inte just nu, så vi kan inte kontrollera var du är. Försök igen om en stund."); }
+        catch (BarSearchUnavailableException) { throw new DomainException("Kartan svarar inte just nu, så vi kan inte se var du är. Testa igen om en stund."); }
         if (!near.Any(b => b.ExternalId == barId)) throw new DomainException($"Du verkar inte vara vid {barName}. Gå närmare baren och försök igen.");
     }
 
     private static string NewCode() => Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(18)).Replace('+', '-').Replace('/', '_');
+
+    /// <summary>The marks must be inside the photo, with the G upright, big enough to measure, and the beer not far outside it.</summary>
+    private static void CheckMarks(double gTop, double gBottom, double beerLine)
+    {
+        if (!(gTop is >= 0 and <= 1) || !(gBottom is >= 0 and <= 1) || !(beerLine is >= 0 and <= 1)) throw new DomainException("Markeringarna behöver ligga inne i bilden.");
+        if (gBottom - gTop < 0.06) throw new DomainException("G:et är lite litet i bilden. Ta bilden närmare så syns det bättre.");
+        if (beerLine < gTop - (gBottom - gTop) || beerLine > gBottom + (gBottom - gTop)) throw new DomainException("Ölen står lite för långt från G:et för att räknas som en split.");
+    }
+
+    /// <summary>One split with where its marks were put, if the viewer took it or is a friend of the one who did.</summary>
+    public async Task<SplitEntry?> GetEntryAsync(UserId viewer, Guid id, CancellationToken ct = default)
+    {
+        var row = (await stout.ListRowsAsync([id], ct)).FirstOrDefault();
+        var visible = await VisibleAsync(viewer, ct);
+        if (row is null || !visible.Contains(row.UserId)) return null;
+        return Entry(row, viewer, await NamesAsync([row.UserId], ct));
+    }
+
+    /// <summary>The one who lost says the result is wrong. The duel then counts for no one.</summary>
+    public async Task DisputeDuelAsync(UserId me, Guid id, CancellationToken ct = default)
+    {
+        var duel = await stout.GetDuelAsync(id, ct) ?? throw new DomainException("Vi hittar inte duellen.");
+        duel.Dispute(me, clock.GetUtcNow());
+        await unitOfWork.SaveChangesAsync(ct);
+    }
 
     private async Task<List<UserId>> VisibleAsync(UserId me, CancellationToken ct)
     {
@@ -260,7 +290,7 @@ public sealed class StoutService(
     }
 
     private static SplitEntry Entry(GSplitRow r, UserId me, Dictionary<UserId, UserSummary> who) =>
-        new(r.Id, who.GetValueOrDefault(r.UserId) ?? new UserSummary(r.UserId, "Okänd"), r.BarId, r.BarName, r.Score, SplitTheG.Off(r.Ratio), r.CreatedAt, r.UserId == me);
+        new(r.Id, who.GetValueOrDefault(r.UserId) ?? new UserSummary(r.UserId, "Okänd"), r.BarId, r.BarName, r.Score, SplitTheG.Off(r.Ratio), r.CreatedAt, r.UserId == me, new SplitMarks(r.GTop, r.GBottom, r.BeerLine));
 
     private async Task EnsureBarAsync(string barId, string name, double lat, double lon, CancellationToken ct)
     {
@@ -272,7 +302,7 @@ public sealed class StoutService(
 
     private static void Validate(string barId, string name)
     {
-        if (string.IsNullOrWhiteSpace(barId) || barId.Length > 100) throw new DomainException("Välj vilken bar du står på.");
+        if (string.IsNullOrWhiteSpace(barId) || barId.Length > 100) throw new DomainException("Berätta vilken bar du står på.");
         if (string.IsNullOrWhiteSpace(name)) throw new DomainException("Baren saknar namn.");
     }
 }

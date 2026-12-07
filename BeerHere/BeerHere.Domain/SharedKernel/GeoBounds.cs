@@ -12,7 +12,7 @@ public sealed record GeoBounds
     {
         if (!IsLat(south) || !IsLat(north)) throw new DomainException("Latitud måste vara mellan -90 och 90.");
         if (!IsLon(west) || !IsLon(east)) throw new DomainException("Longitud måste vara mellan -180 och 180.");
-        if (south >= north || west >= east) throw new DomainException("Ogiltigt kartområde.");
+        if (south >= north || west >= east) throw new DomainException("Det kartområdet funkar inte. Panorera lite och testa igen.");
         South = south; West = west; North = north; East = east;
     }
 

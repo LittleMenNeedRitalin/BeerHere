@@ -11,7 +11,6 @@
 <div class="auth">
     <div class="page-head">
         <h1>Välkommen tillbaka 👋</h1>
-        <p>Logga in för att se vad dina vänner är sugna på.</p>
     </div>
 
     @if (ErrorMessage() is { } external)
@@ -54,7 +53,7 @@
         "email-exists" => "Det finns redan ett konto med den e-postadressen. Logga in med ditt lösenord i stället.",
         "locked" => "Kontot är låst en stund efter för många försök.",
         "noemail" => "Vi fick ingen e-postadress från Google, så vi kunde inte logga in dig.",
-        "external" => "Inloggningen med Google avbröts. Försök igen.",
+        "external" => "Inloggningen med Google avbröts. Testa igen.",
         _ => null,
     };
 

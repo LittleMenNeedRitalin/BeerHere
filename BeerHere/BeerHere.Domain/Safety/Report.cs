@@ -33,7 +33,7 @@ public sealed class Report : AggregateRoot<Guid>
 
     public static Report Create(UserId reporter, UserId reported, ReportReason reason, string? details, DateTimeOffset now)
     {
-        if (reporter == reported) throw new DomainException("Du kan inte rapportera dig själv.");
+        if (reporter == reported) throw new DomainException("Det går inte att rapportera sig själv.");
         details = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
         if (details is { Length: > DetailsMaxLength })
             throw new DomainException($"Beskrivningen får vara högst {DetailsMaxLength} tecken.");

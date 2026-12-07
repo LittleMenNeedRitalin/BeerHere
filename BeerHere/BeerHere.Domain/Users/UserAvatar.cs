@@ -19,14 +19,14 @@ public sealed class UserAvatar
 
     public static UserAvatar Create(UserId user, byte[] data, DateTimeOffset now)
     {
-        if (data is null || data.Length == 0) throw new DomainException("Bilden är tom.");
-        if (data.Length > MaxBytes) throw new DomainException("Bilden är för stor. Välj en mindre bild.");
+        if (data is null || data.Length == 0) throw new DomainException("Bilden verkar vara tom.");
+        if (data.Length > MaxBytes) throw new DomainException("Bilden är lite för stor. Välj en mindre.");
 
         return new UserAvatar
         {
             UserId = user,
             Data = data,
-            ContentType = Sniff(data) ?? throw new DomainException("Bilden måste vara en JPEG-, PNG- eller WebP-fil."),
+            ContentType = Sniff(data) ?? throw new DomainException("Använd gärna en JPEG-, PNG- eller WebP-bild."),
             UpdatedAt = now,
         };
     }

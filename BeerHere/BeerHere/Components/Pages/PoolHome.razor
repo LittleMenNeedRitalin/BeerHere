@@ -81,7 +81,6 @@ else
         <div class="card__title"><h2>🎒 Din utrustning</h2><a class="linkbtn small" href="/inventory">Förråd →</a></div>
         @if (Cues.Count == 0 && Felts.Count == 0)
         {
-            <p class="muted small">Du har ingen kö eller duk än. Checka in på barer och öppna det du hittar i förrådet. Fina köer syns för din motståndare.</p>
         }
         else
         {
@@ -112,7 +111,6 @@ else
 
     <section class="card cnew">
         <div class="card__title"><h2>🤖 Spela mot datorn</h2></div>
-        <p class="muted small">Öva ensam, när som helst. Ingen insats, ingen klocka.</p>
         <div class="cchips" role="group" aria-label="Spel mot datorn">
             <button type="button" class="quickchip @(variant == PoolVariant.EightBall ? "on" : "")" @onclick="() => variant = PoolVariant.EightBall">8-ball</button>
             <button type="button" class="quickchip @(variant == PoolVariant.NineBall ? "on" : "")" @onclick="() => variant = PoolVariant.NineBall">9-ball</button>
@@ -147,9 +145,6 @@ else
                 <button type="button" class="quickchip @(variant == PoolVariant.EightBall ? "on" : "")" @onclick="() => variant = PoolVariant.EightBall">8-ball</button>
                 <button type="button" class="quickchip @(variant == PoolVariant.NineBall ? "on" : "")" @onclick="() => variant = PoolVariant.NineBall">9-ball</button>
             </div>
-            <p class="muted small">@(variant == PoolVariant.EightBall
-                ? "Hela mot halva. Lägg alla dina och sist åttan."
-                : "Träffa alltid lägsta bollen först. Lägg nian för att vinna.")</p>
 
             <label class="field-label">Tid per skott</label>
             <div class="cchips" role="group" aria-label="Tid för live-parti">
@@ -217,10 +212,9 @@ else
                 <button type="button" class="quickchip @(breaks == BreakChoice.Random ? "on" : "")" @onclick="() => breaks = BreakChoice.Random">🎲 Slump</button>
             </div>
 
-            <p class="muted small">Mynt är bara till för skojs skull och går inte att köpa eller ta ut.</p>
             <div class="actions">
                 <button @onclick="ChallengeAsync" disabled="@(busy || selectedFriend is null || (shotClock.IsLive && !FriendOnline) || StakeTooHigh is not null)">
-                    Utmana @(selectedFriend?.DisplayName)@(stake > 0 ? $" · 🪙 {stake}" : "")
+                    Bjud in @(selectedFriend?.DisplayName)@(stake > 0 ? $" · 🪙 {stake}" : "")
                 </button>
             </div>
         }

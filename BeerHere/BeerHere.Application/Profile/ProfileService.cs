@@ -172,5 +172,5 @@ public sealed class ProfileService(
             "Det här är ett test. Ser du den här fungerar notiserna!", "/settings", ct);
 
     private async Task<User> GetUserAsync(UserId id, CancellationToken ct) =>
-        await users.GetAsync(id, ct) ?? throw new DomainException("Användaren finns inte.");
+        await users.GetAsync(id, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
 }

@@ -26,14 +26,13 @@
 else
 {
     <section class="card">
-        <p><b>@invite.Challenger.DisplayName</b> utmanar dig på <b>@invite.BarName</b>. Den som hamnar längst från mitten av G:et förlorar.</p>
+        <p><b>@invite.Challenger.DisplayName</b> vill köra en duell på <b>@invite.BarName</b>.</p>
         @if (invite.Reason is not null)
         {
             <p class="muted">@invite.Reason</p>
         }
         else
         {
-            <p class="muted small">Du måste stå vid baren. Vi kollar din plats när du går med.</p>
             <div class="actions"><button disabled="@busy" @onclick="JoinAsync">Jag är här, kör!</button></div>
         }
         <a class="linkbtn small" href="/splitg">Tillbaka</a>

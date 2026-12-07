@@ -23,7 +23,7 @@ public sealed record ShotClock(int Seconds)
     public static ShotClock Validate(ShotClock clock)
     {
         if (clock.Seconds is >= MinLiveSeconds and <= MaxLiveSeconds || clock.Seconds is >= MinDailySeconds and <= MaxDailySeconds) return clock;
-        throw new DomainException("Tiden per skott ska vara 15 till 180 sekunder, eller 1 timme till 7 dygn.");
+        throw new DomainException("Välj en tid per skott: 15 till 180 sekunder, eller 1 timme till 7 dygn.");
     }
 
     public string Label => Seconds < 3600 ? $"{Seconds} sek per skott"
@@ -145,7 +145,7 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     public static PoolGame Challenge(UserId challenger, UserId opponent, bool challengerBreaks, ShotClock clock, PoolVariant variant, int stake, DateTimeOffset now, Guid? stakeItemId = null)
     {
-        if (challenger == opponent) throw new DomainException("Du kan inte utmana dig själv.");
+        if (challenger == opponent) throw new DomainException("Det är roligare med en kompis, välj någon annan.");
         ShotClock.Validate(clock);
         if (stake is < 0 or > MaxStake) throw new DomainException($"Insatsen ska vara mellan 0 och {MaxStake} mynt.");
         return challengerBreaks
@@ -157,11 +157,11 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     public void Accept(UserId user, DateTimeOffset now, Guid? stakeItemId = null)
     {
-        if (Status != PoolStatus.Invited) throw new DomainException("Inbjudan finns inte längre.");
-        if (user != InviteeId) throw new DomainException("Bara den som blev utmanad kan tacka ja.");
-        if (now > InviteExpiresAt) throw new DomainException("Inbjudan har gått ut.");
+        if (Status != PoolStatus.Invited) throw new DomainException("Den inbjudan finns inte kvar.");
+        if (user != InviteeId) throw new DomainException("Det är den som blivit inbjuden som får tacka ja.");
+        if (now > InviteExpiresAt) throw new DomainException("Inbjudan hann gå ut. Bjud in igen!");
         if (ChallengerItemId is not null && stakeItemId is null) throw new DomainException("Välj ett föremål att sätta som insats.");
-        if (ChallengerItemId is null && stakeItemId is not null) throw new DomainException("Utmaningen har ingen föremålsinsats.");
+        if (ChallengerItemId is null && stakeItemId is not null) throw new DomainException("Den här matchen har inget föremål som insats.");
         InviteeItemId = stakeItemId;
         Status = PoolStatus.Active;
         TurnId = PlayerOneId;
@@ -171,16 +171,16 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     public void Decline(UserId user, DateTimeOffset now)
     {
-        if (Status != PoolStatus.Invited) throw new DomainException("Inbjudan finns inte längre.");
-        if (user != InviteeId) throw new DomainException("Bara den som blev utmanad kan tacka nej.");
+        if (Status != PoolStatus.Invited) throw new DomainException("Den inbjudan finns inte kvar.");
+        if (user != InviteeId) throw new DomainException("Det är den som blivit inbjuden som får tacka nej.");
         Status = PoolStatus.Declined;
         UpdatedAt = now;
     }
 
     public void Cancel(UserId user, DateTimeOffset now)
     {
-        if (Status != PoolStatus.Invited) throw new DomainException("Inbjudan finns inte längre.");
-        if (user != ChallengerId) throw new DomainException("Bara den som utmanade kan dra tillbaka inbjudan.");
+        if (Status != PoolStatus.Invited) throw new DomainException("Den inbjudan finns inte kvar.");
+        if (user != ChallengerId) throw new DomainException("Det är bara den som bjöd in som kan ta tillbaka inbjudan.");
         Status = PoolStatus.Cancelled;
         UpdatedAt = now;
     }
@@ -229,25 +229,25 @@ public sealed class PoolGame : AggregateRoot<Guid>
     /// </summary>
     public void Shoot(UserId user, double angle, double power, double? cueX, double? cueY, DateTimeOffset now, double spinSide = 0, double spinFollow = 0, int? calledPocket = null)
     {
-        if (Status != PoolStatus.Active) throw new DomainException("Partiet pågår inte.");
+        if (Status != PoolStatus.Active) throw new DomainException("Partiet är inte igång just nu.");
         if (!Involves(user)) throw new DomainException("Du är inte med i det här partiet.");
-        if (TurnId != user) throw new DomainException("Det är inte din tur.");
-        if (now > TurnStartedAt.AddSeconds(ShotSeconds)) throw new DomainException("Din tid är slut.");
-        if (!double.IsFinite(angle) || !double.IsFinite(power) || power <= 0) throw new DomainException("Ogiltigt skott.");
+        if (TurnId != user) throw new DomainException("Vänta lite, det är inte din tur än.");
+        if (now > TurnStartedAt.AddSeconds(ShotSeconds)) throw new DomainException("Tiden tog slut den här gången.");
+        if (!double.IsFinite(angle) || !double.IsFinite(power) || power <= 0) throw new DomainException("Det skottet gick inte att spela. Testa igen.");
 
         var before = CurrentBalls;
         var table = before.Clone();
         if (cueX is { } px && cueY is { } py)
         {
-            if (BallInHand == BallInHand.None) throw new DomainException("Du kan inte flytta vita bollen nu.");
+            if (BallInHand == BallInHand.None) throw new DomainException("Vita bollen får inte flyttas just nu.");
             table.Potted[0] = false;
-            if (!table.IsFreeSpot(px, py, BallInHand == BallInHand.Behind)) throw new DomainException("Vita bollen kan inte ligga där.");
+            if (!table.IsFreeSpot(px, py, BallInHand == BallInHand.Behind)) throw new DomainException("Vita bollen får inte ligga där, flytta den lite.");
             table.X[0] = px;
             table.Y[0] = py;
         }
-        else if (table.Potted[0]) throw new DomainException("Placera vita bollen först.");
+        else if (table.Potted[0]) throw new DomainException("Lägg ut vita bollen först.");
 
-        if (!double.IsFinite(spinSide) || !double.IsFinite(spinFollow)) throw new DomainException("Ogiltig spin.");
+        if (!double.IsFinite(spinSide) || !double.IsFinite(spinFollow)) throw new DomainException("Spinnen blev lite för vild, testa mindre.");
         var mustCall = PoolRules.MustCallPocket(Variant, table, GroupOf(user), TableBroken);
         if (mustCall && calledPocket is not (>= 0 and < 6)) throw new DomainException("Välj i vilket hål åttan ska läggas.");
         var shot = PoolSimulator.Simulate(table, angle, power, spinSide, spinFollow);
@@ -297,7 +297,7 @@ public sealed class PoolGame : AggregateRoot<Guid>
 
     public void Resign(UserId user, DateTimeOffset now)
     {
-        if (Status != PoolStatus.Active) throw new DomainException("Partiet pågår inte.");
+        if (Status != PoolStatus.Active) throw new DomainException("Partiet är inte igång just nu.");
         if (!Involves(user)) throw new DomainException("Du är inte med i det här partiet.");
         Finish(OpponentOf(user), PoolEnd.Resignation, now);
     }

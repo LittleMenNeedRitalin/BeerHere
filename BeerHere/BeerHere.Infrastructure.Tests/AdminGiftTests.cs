@@ -145,4 +145,24 @@ public sealed class AdminGiftTests : IAsyncLifetime
         Assert.Equal(["Bantman"], (await Gift(s => s.SearchUsersAsync(_abbe, "bantm"))).Select(u => u.DisplayName));
         Assert.Empty(await Gift(s => s.SearchUsersAsync(_abbe, "b")));
     }
+
+    [Fact]
+    public async Task A_surprise_is_a_really_good_closed_skin_and_the_notification_does_not_give_it_away()
+    {
+        for (var i = 0; i < 20; i++) await Gift(s => s.SurpriseAsync(_abbe, _bantman, null, new Random(i)));
+
+        var items = (await Inv(s => s.GetAsync(_bantman))).Items;
+        Assert.Equal(20, items.Count);
+        Assert.All(items, x => Assert.False(x.IsOpen));
+        // the pool is the red and gold ones, so never the pink AK or the cheap pistol
+        var given = await Gift(s => s.SurpriseAsync(_abbe, _bantman, "Grattis!", new Random(1)));
+        Assert.DoesNotContain(given.Skin, new[] { "AK-47 | Case Hardened", "P250 | Sand Dune" });
+
+        var note = (await _app.InboxAsync(_bantman)).First();
+        Assert.Contains("överraskning", note.Title);
+        Assert.DoesNotContain(given.Skin, note.Body);
+        Assert.Contains("Grattis!", note.Body);
+
+        await Assert.ThrowsAsync<DomainException>(() => Gift(s => s.SurpriseAsync(_stranger, _bantman, null)));
+    }
 }

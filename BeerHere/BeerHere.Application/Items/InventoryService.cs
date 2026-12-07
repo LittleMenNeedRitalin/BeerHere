@@ -123,9 +123,9 @@ public sealed class InventoryService(
     public async Task<int> SellAsync(UserId user, Guid itemId, CancellationToken ct = default)
     {
         var item = await OwnedAsync(user, itemId, ct);
-        if (!item.IsOpen) throw new DomainException("Öppna föremålet först.");
-        if (item.IsLocked) throw new DomainException("Föremålet är med i ett spel just nu.");
-        var account = await users.GetAsync(user, ct) ?? throw new DomainException("Användaren finns inte.");
+        if (!item.IsOpen) throw new DomainException("Öppna det först, så får du se vad det är.");
+        if (item.IsLocked) throw new DomainException("Den används i ett spel just nu.");
+        var account = await users.GetAsync(user, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         account.GiveCoins(item.Value);
         ClearEquipped(account, item.Id);
         items.Remove(item);
@@ -139,13 +139,13 @@ public sealed class InventoryService(
     public async Task EquipAsync(UserId user, Guid itemId, CancellationToken ct = default)
     {
         var item = await OwnedAsync(user, itemId, ct);
-        if (!item.IsOpen) throw new DomainException("Öppna föremålet först.");
-        var account = await users.GetAsync(user, ct) ?? throw new DomainException("Användaren finns inte.");
+        if (!item.IsOpen) throw new DomainException("Öppna det först, så får du se vad det är.");
+        var account = await users.GetAsync(user, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         switch (item.KindKey)
         {
             case BarItems.CueKey: account.EquipCue(item.Id); break;
             case BarItems.FeltKey: account.EquipFelt(item.Id); break;
-            default: throw new DomainException("Det går inte att spela med det föremålet.");
+            default: throw new DomainException("Det föremålet går inte att spela med.");
         }
         await unitOfWork.SaveChangesAsync(ct);
     }
@@ -153,10 +153,10 @@ public sealed class InventoryService(
     /// <summary>Goes back to the plain cue or cloth.</summary>
     public async Task UnequipAsync(UserId user, string kindKey, CancellationToken ct = default)
     {
-        var account = await users.GetAsync(user, ct) ?? throw new DomainException("Användaren finns inte.");
+        var account = await users.GetAsync(user, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         if (kindKey == BarItems.CueKey) account.EquipCue(null);
         else if (kindKey == BarItems.FeltKey) account.EquipFelt(null);
-        else throw new DomainException("Det går inte att spela med det föremålet.");
+        else throw new DomainException("Det föremålet går inte att spela med.");
         await unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -197,8 +197,8 @@ public sealed class InventoryService(
 
     private async Task<InventoryItem> OwnedAsync(UserId user, Guid itemId, CancellationToken ct)
     {
-        var item = await items.GetAsync(itemId, ct) ?? throw new DomainException("Föremålet finns inte.");
-        if (item.OwnerId != user) throw new DomainException("Det där är inte ditt föremål.");
+        var item = await items.GetAsync(itemId, ct) ?? throw new DomainException("Vi hittar inte det föremålet.");
+        if (item.OwnerId != user) throw new DomainException("Det föremålet ligger inte hos dig.");
         return item;
     }
 

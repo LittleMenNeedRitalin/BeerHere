@@ -22,6 +22,9 @@ public sealed class SkinOptions
     public string? CacheDirectory { get; set; }
 
     public int RefreshDays { get; set; } = 7;
+
+    /// <summary>Hand out only the best skins (knives, gloves and the top AK-47, AWP, M4 and Desert Eagle). Everything is still known, for old items and the owner's gift page.</summary>
+    public bool OnlyBest { get; set; }
 }
 
 /// <summary>
@@ -36,6 +39,7 @@ internal sealed partial class CsSkinCatalog(
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private IReadOnlyList<SkinInfo> _list = [];
+    private IReadOnlyList<SkinInfo> _best = [];
     private Dictionary<string, SkinInfo> _byId = [];
     private DateTimeOffset _checkedAt = DateTimeOffset.MinValue;
     private bool _loaded;
@@ -44,6 +48,12 @@ internal sealed partial class CsSkinCatalog(
     private string Directory => Options.CacheDirectory ?? Path.Combine(AppContext.BaseDirectory, "skins");
 
     public async Task<IReadOnlyList<SkinInfo>> ListAsync(CancellationToken ct = default)
+    {
+        await EnsureLoadedAsync(ct);
+        return Options.OnlyBest ? _best : _list;
+    }
+
+    public async Task<IReadOnlyList<SkinInfo>> ListAllAsync(CancellationToken ct = default)
     {
         await EnsureLoadedAsync(ct);
         return _list;
@@ -123,6 +133,7 @@ internal sealed partial class CsSkinCatalog(
     {
         _byId = list.ToDictionary(s => s.Id);
         _list = list;
+        _best = SkinCuration.Cool(list);
         _loaded = true;
     }
 

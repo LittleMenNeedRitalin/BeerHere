@@ -32,7 +32,7 @@ public sealed class ChatService(
         await EnsureMayChatAsync(sender, recipient, ct);
         var now = clock.GetUtcNow();
         if (await chat.CountSentSinceAsync(sender, now.AddMinutes(-1), ct) >= MaxMessagesPerMinute)
-            throw new DomainException("Du skickar för många meddelanden. Vänta en stund.");
+            throw new DomainException("Oj, vilken fart! Ta en liten paus innan du skriver mer.");
 
         var message = ChatMessage.Send(sender, recipient, text, now);
         await chat.AddAsync(message, ct);
@@ -80,18 +80,18 @@ public sealed class ChatService(
     public async Task<UserSummary> GetFriendAsync(UserId me, UserId friend, CancellationToken ct = default)
     {
         await EnsureMayChatAsync(me, friend, ct);
-        var user = await users.GetAsync(friend, ct) ?? throw new DomainException("Användaren finns inte.");
+        var user = await users.GetAsync(friend, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         return UserSummary.From(user, clock.GetUtcNow());
     }
 
     /// <summary>Chat is for friends who have not blocked each other.</summary>
     private async Task EnsureMayChatAsync(UserId a, UserId b, CancellationToken ct)
     {
-        if (a == b) throw new DomainException("Du kan inte skriva till dig själv.");
+        if (a == b) throw new DomainException("Det blir lite ensamt att skriva till sig själv. Välj någon annan!");
         var friendship = await friendships.FindActiveBetweenAsync(a, b, ct);
         if (friendship?.Status != FriendshipStatus.Accepted)
-            throw new DomainException("Du kan bara chatta med dina vänner.");
+            throw new DomainException("Chatten är till för dina vänner. Lägg till personen först.");
         if (await safety.IsBlockedEitherWayAsync(a, b, ct))
-            throw new DomainException("Det går inte att chatta med den här användaren.");
+            throw new DomainException("Den här chatten går tyvärr inte att öppna.");
     }
 }

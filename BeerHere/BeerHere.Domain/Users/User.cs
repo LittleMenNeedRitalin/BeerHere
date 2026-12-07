@@ -74,7 +74,7 @@ public sealed class User : AggregateRoot<UserId>
 
     public void GiveCoins(int coins)
     {
-        if (coins < 0) throw new DomainException("Ogiltigt belopp.");
+        if (coins < 0) throw new DomainException("Beloppet blev konstigt. Testa ett annat.");
         Coins += coins;
     }
 

@@ -153,7 +153,7 @@ public static class AccountEndpoints
             while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
             {
                 buffer.Write(chunk, 0, read);
-                if (buffer.Length > limit) return Results.BadRequest(new { error = "Filen är för stor. Försök igen med en kortare film." });
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Filen är för stor. Testa igen med en kortare film." });
             }
 
             try
@@ -187,7 +187,7 @@ public static class AccountEndpoints
             while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
             {
                 buffer.Write(chunk, 0, read);
-                if (buffer.Length > limit) return Results.BadRequest(new { error = "Bilden är för stor. Försök igen." });
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Bilden blev lite för stor. Testa ta en ny." });
             }
 
             try
@@ -217,7 +217,7 @@ public static class AccountEndpoints
             while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
             {
                 buffer.Write(chunk, 0, read);
-                if (buffer.Length > limit) return Results.BadRequest(new { error = "Bilden är för stor. Försök igen." });
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Bilden blev lite för stor. Testa ta en ny." });
             }
 
             try { return Results.Ok(await stout.SubmitDuelAsync(new UserId(me), id, buffer.ToArray(), top, bottom, line, ct)); }

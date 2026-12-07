@@ -52,7 +52,7 @@
             @status
             @if (error)
             {
-                <button type="button" class="sm secondary" @onclick="RetryAsync">Försök igen</button>
+                <button type="button" class="sm secondary" @onclick="RetryAsync">Testa igen</button>
             }
         </div>
     }
@@ -116,7 +116,6 @@
                         </div>
                     </div>
                 }
-                <p class="muted small">Checka in här för att hitta ett av dem. Hur slitet det är avgör hur sällsynt det är.@(unopenedHere > 0 ? "" : "")</p>
                 @if (unopenedHere > 0) { <a class="small" href="/inventory">📦 @unopenedHere oöppnade från den här baren väntar</a> }
             </div>
             <div class="sheet__acts">

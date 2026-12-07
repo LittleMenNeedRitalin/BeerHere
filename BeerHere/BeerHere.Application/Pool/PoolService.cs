@@ -97,19 +97,19 @@ public sealed class PoolService(
     public async Task<Guid> ChallengeAsync(UserId me, UserId friend, ShotClock shotClock, PoolVariant variant, int stake, BreakChoice breaks, Guid? stakeItemId = null, CancellationToken ct = default)
     {
         ShotClock.Validate(shotClock);
-        if (me == friend) throw new DomainException("Du kan inte utmana dig själv.");
+        if (me == friend) throw new DomainException("Det är roligare med en kompis, välj någon annan.");
         if (await friendships.FindActiveBetweenAsync(me, friend, ct) is not { Status: FriendshipStatus.Accepted }
             || await safety.IsBlockedEitherWayAsync(me, friend, ct))
-            throw new DomainException("Du kan bara utmana dina vänner.");
+            throw new DomainException("Du kan bjuda in dina vänner. Lägg till personen först.");
         if (shotClock.IsLive && !hub.IsOnline(friend))
-            throw new DomainException("Vännen är inte online. Välj dagsbiljard, så kan de svara när de vill.");
+            throw new DomainException("Vännen är inte online just nu. Välj dagsbiljard, så kan vännen svara när det passar.");
         if (await games.FindOpenBetweenAsync(me, friend, ct) is not null)
             throw new DomainException("Ni har redan ett parti eller en inbjudan på gång.");
         if (await games.CountOpenForUserAsync(me, ct) >= MaxOpenGames || await games.CountOpenForUserAsync(friend, ct) >= MaxOpenGames)
-            throw new DomainException("Det finns för många pågående partier.");
+            throw new DomainException("Du har många partier igång. Avsluta något först.");
 
-        var challenger = await users.GetAsync(me, ct) ?? throw new DomainException("Användaren finns inte.");
-        var invitee = await users.GetAsync(friend, ct) ?? throw new DomainException("Vännen finns inte.");
+        var challenger = await users.GetAsync(me, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
+        var invitee = await users.GetAsync(friend, ct) ?? throw new DomainException("Vi hittar inte vännen.");
         if (!challenger.CanAfford(stake)) throw new DomainException($"Du har bara {challenger.Coins} mynt.");
         if (!invitee.CanAfford(stake)) throw new DomainException($"{invitee.DisplayName} har bara {invitee.Coins} mynt.");
 
@@ -131,11 +131,11 @@ public sealed class PoolService(
         if (game.ExpireInviteIfOld(now))
         {
             await ChangedAsync(game, ct);
-            throw new DomainException("Inbjudan har gått ut.");
+            throw new DomainException("Inbjudan hann gå ut. Bjud in igen!");
         }
 
-        var challenger = await users.GetAsync(game.ChallengerId, ct) ?? throw new DomainException("Användaren finns inte.");
-        var invitee = await users.GetAsync(game.InviteeId, ct) ?? throw new DomainException("Användaren finns inte.");
+        var challenger = await users.GetAsync(game.ChallengerId, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
+        var invitee = await users.GetAsync(game.InviteeId, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
         if (!challenger.CanAfford(game.Stake)) throw new DomainException($"{challenger.DisplayName} har inte tillräckligt med mynt längre.");
         if (!invitee.CanAfford(game.Stake)) throw new DomainException($"Du har inte tillräckligt med mynt ({invitee.Coins}).");
 
@@ -177,7 +177,7 @@ public sealed class PoolService(
         if (game.PassTurnIfLate(now))
         {
             await ChangedAsync(game, ct);
-            throw new DomainException("Din tid tog slut. Skottet gick till din vän.");
+            throw new DomainException("Tiden tog slut, så skottet gick till din vän.");
         }
 
                 game.Shoot(me, angle, power, cueX, cueY, now, spinSide, spinFollow, calledPocket);
@@ -195,8 +195,8 @@ public sealed class PoolService(
     public async Task<Guid> StartBotGameAsync(UserId me, PoolVariant variant, BotLevel level, BreakChoice breaks, CancellationToken ct = default)
     {
         await EnsureBotAsync(ct);
-        if (await games.FindOpenBetweenAsync(me, PoolBot.BotId, ct) is not null) throw new DomainException("Du spelar redan mot datorn. Avsluta det partiet först.");
-        if (await games.CountOpenForUserAsync(me, ct) >= MaxOpenGames) throw new DomainException("Det finns för många pågående partier.");
+        if (await games.FindOpenBetweenAsync(me, PoolBot.BotId, ct) is not null) throw new DomainException("Du har redan ett parti mot datorn. Avsluta det först.");
+        if (await games.CountOpenForUserAsync(me, ct) >= MaxOpenGames) throw new DomainException("Du har många partier igång. Avsluta något först.");
 
         var now = clock.GetUtcNow();
         var iBreak = breaks switch { BreakChoice.Me => true, BreakChoice.Friend => false, _ => Random.Shared.Next(2) == 0 };
@@ -301,7 +301,7 @@ public sealed class PoolService(
 
     private async Task<PoolGame> LoadAsync(UserId me, Guid gameId, CancellationToken ct)
     {
-        var game = await games.GetAsync(gameId, ct) ?? throw new DomainException("Partiet finns inte.");
+        var game = await games.GetAsync(gameId, ct) ?? throw new DomainException("Det partiet hittar vi inte.");
         if (!game.Involves(me)) throw new DomainException("Du är inte med i det här partiet.");
         return game;
     }
@@ -351,9 +351,9 @@ public sealed class PoolService(
 
     private async Task<InventoryItem> OwnedStakeItemAsync(UserId owner, Guid itemId, CancellationToken ct)
     {
-        var item = await items.GetAsync(itemId, ct) ?? throw new DomainException("Föremålet finns inte.");
-        if (item.OwnerId != owner) throw new DomainException("Det där är inte ditt föremål.");
-        if (!item.IsOpen) throw new DomainException("Öppna föremålet först.");
+        var item = await items.GetAsync(itemId, ct) ?? throw new DomainException("Vi hittar inte det föremålet.");
+        if (item.OwnerId != owner) throw new DomainException("Det föremålet ligger inte hos dig.");
+        if (!item.IsOpen) throw new DomainException("Öppna det först, så får du se vad det är.");
         if (item.IsLocked) throw new DomainException("Föremålet är redan med i ett spel.");
         return item;
     }

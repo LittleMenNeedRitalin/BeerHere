@@ -48,22 +48,22 @@ public sealed class Ping : AggregateRoot<PingId>
         PingAudience audience, DateTimeOffset now, IReadOnlyCollection<UserId>? recipients = null)
     {
         if (startsAt <= now)
-            throw new DomainException("Tiden måste ligga i framtiden.");
+            throw new DomainException("Välj en tid som inte redan har varit.");
 
         message = string.IsNullOrWhiteSpace(message) ? null : message.Trim();
         if (message is { Length: > MessageMaxLength })
             throw new DomainException($"Meddelandet får vara högst {MessageMaxLength} tecken.");
 
         if (audience is PingAudience.Random or PingAudience.FriendsAndRandom && venue.Position is null)
-            throw new DomainException("Välj en bar på kartan för att pinga andra i närheten.");
+            throw new DomainException("Välj en bar på kartan, så kan vi pinga folk i närheten.");
 
         var picked = (recipients ?? []).Distinct().ToList();
         if (picked.Count > 0)
         {
             if (audience != PingAudience.Friends)
-                throw new DomainException("Utvalda vänner kan inte kombineras med andra i närheten.");
+                throw new DomainException("Välj antingen utvalda vänner eller folk i närheten, inte båda.");
             if (picked.Contains(creator))
-                throw new DomainException("Du kan inte välja dig själv.");
+                throw new DomainException("Du är redan med, välj någon annan.");
             if (picked.Count > MaxRecipients)
                 throw new DomainException($"Du kan välja högst {MaxRecipients} vänner.");
         }
@@ -105,9 +105,9 @@ public sealed class Ping : AggregateRoot<PingId>
     public void Respond(UserId responder, ResponseKind kind, DateTimeOffset now, string? comment = null)
     {
         if (responder == CreatorId)
-            throw new DomainException("Du kan inte svara på din egen ping.");
+            throw new DomainException("Det är din egen ping, så du är redan på väg.");
         if (!IsActive(now))
-            throw new DomainException("Pingen är inte längre aktiv.");
+            throw new DomainException("Pingen är över.");
 
         comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim();
         if (comment is { Length: > PingResponse.CommentMaxLength })
@@ -123,7 +123,7 @@ public sealed class Ping : AggregateRoot<PingId>
     public void Cancel(UserId actor, DateTimeOffset now)
     {
         if (actor != CreatorId)
-            throw new DomainException("Bara skaparen kan avbryta pingen.");
+            throw new DomainException("Det är bara den som skapade pingen som kan avbryta den.");
         if (Status == PingStatus.Cancelled)
             throw new DomainException("Pingen är redan avbruten.");
         Status = PingStatus.Cancelled;

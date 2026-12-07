@@ -13,7 +13,7 @@
         <div class="card__title"><h2>📌 Vitrin</h2>@if (view.Mine) { <a class="linkbtn small" href="/inventory">Välj i förrådet →</a> }</div>
         @if (view.Items.Count == 0)
         {
-            <p class="muted small">Fäst dina bästa föremål här så att vännerna kan se dem. Du gör det i förrådet.</p>
+            <p class="muted small">Fäst föremål från förrådet.</p>
         }
         <div class="showcase__row">
             @foreach (var item in view.Items)
