@@ -8,13 +8,13 @@ internal sealed class PingRepository(AppDbContext db) : IPingRepository
 {
     public Task<Ping?> GetAsync(PingId id, CancellationToken ct = default) =>
         db.Pings.Include(p => p.Responses)
-            .Include(p => p.Recipients).FirstOrDefaultAsync(p => p.Id == id, ct);
+            .Include(p => p.Recipients).Include(p => p.Guests).FirstOrDefaultAsync(p => p.Id == id, ct);
 
     public async Task<IReadOnlyList<Ping>> ListActiveByCreatorsAsync(
         IReadOnlyCollection<UserId> creators, DateTimeOffset now, CancellationToken ct = default) =>
         await db.Pings
             .Include(p => p.Responses)
-            .Include(p => p.Recipients)
+            .Include(p => p.Recipients).Include(p => p.Guests)
             .Where(p => creators.Contains(p.CreatorId) && p.Status == PingStatus.Open && p.StartsAt > now)
             .OrderBy(p => p.StartsAt)
             .ToListAsync(ct);
@@ -22,7 +22,7 @@ internal sealed class PingRepository(AppDbContext db) : IPingRepository
     public async Task<IReadOnlyList<Ping>> ListActiveRandomAsync(DateTimeOffset now, CancellationToken ct = default) =>
         await db.Pings
             .Include(p => p.Responses)
-            .Include(p => p.Recipients)
+            .Include(p => p.Recipients).Include(p => p.Guests)
             .Where(p => (p.Audience == PingAudience.Random || p.Audience == PingAudience.FriendsAndRandom)
                         && p.Status == PingStatus.Open && p.StartsAt > now)
             .OrderBy(p => p.StartsAt)
@@ -50,6 +50,21 @@ internal sealed class PingRepository(AppDbContext db) : IPingRepository
                         && (p.CreatorId == user || p.Responses.Any(r => r.UserId == user && r.Kind == ResponseKind.Going)))
             .OrderBy(p => p.StartsAt)
             .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Ping>> ListActiveForGuestAsync(UserId user, DateTimeOffset now, CancellationToken ct = default) =>
+        await db.Pings
+            .Include(p => p.Responses).Include(p => p.Recipients).Include(p => p.Guests)
+            .Where(p => p.Guests.Any(g => g.UserId == user) && p.Status == PingStatus.Open && p.StartsAt > now)
+            .OrderBy(p => p.StartsAt)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Guid>> ListIdsInvolvingAsync(UserId user, CancellationToken ct = default) =>
+        (await db.Pings.AsNoTracking()
+            .Where(p => p.CreatorId == user
+                        || p.Responses.Any(r => r.UserId == user && (r.Kind == ResponseKind.Going || r.Kind == ResponseKind.Maybe))
+                        || p.Recipients.Any(r => r.UserId == user)
+                        || p.Guests.Any(g => g.UserId == user))
+            .Select(p => p.Id).ToListAsync(ct)).Select(id => id.Value).ToList();
 
     public async Task AddAsync(Ping ping, CancellationToken ct = default) =>
         await db.Pings.AddAsync(ping, ct);

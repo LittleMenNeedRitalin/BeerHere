@@ -47,7 +47,11 @@ public sealed record PingView(
     IReadOnlyList<ArrivalView>? Arrivals = null,
     ArrivalKind? MyArrival = null,
     /// <summary>The viewer takes part and it is time to say "on my way" / "here".</summary>
-    bool CanArrive = false);
+    bool CanArrive = false,
+    /// <summary>The viewer is on the ping and can add friends of their own to it.</summary>
+    bool CanInvite = false,
+    /// <summary>Who was added afterwards, for the people on the ping.</summary>
+    IReadOnlyList<string>? GuestNames = null);
 
 /// <summary>What a calendar file for a ping is made of.</summary>
 public sealed record CalendarEntry(Guid PingId, string Title, string Location, string? Description, DateTimeOffset Start, DateTimeOffset End);

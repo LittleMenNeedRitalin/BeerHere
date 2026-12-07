@@ -127,6 +127,8 @@ else
             </div>
         }
 
+        <ChatPanel FriendId="opp.User.Id" FriendName="@opp.User.DisplayName" />
+
         @if (view.Moves.Count > 0)
         {
             <ol class="cmoves" aria-label="Dragen">
@@ -231,9 +233,19 @@ else
         <div class="cplayer @(running ? "cplayer--turn" : "")">
             <span class="cplayer__side" title="@(p.IsWhite ? "Vit" : "Svart")">@(p.IsWhite ? "⚪" : "⚫")</span>
             <span class="cplayer__name">@(p.IsMe ? "Du" : p.User.DisplayName) <span class="cplayer__elo" title="Schackrating@(p.Standing.Provisional ? " (ungefärlig)" : "")">@p.Standing.Rating@(p.Standing.Provisional ? "?" : "")</span></span>
+            @{ var lead = material.Lead(p.IsWhite); var taken = material.TakenBy(p.IsWhite); }
+            <span class="cplayer__taken" title="@(taken.Count == 0 ? "Inget taget än" : "Tagna pjäser")">
+                @foreach (var t in taken) { <i class="ctaken ctaken--@t">@TakenGlyph(t, p.IsWhite)</i> }
+                @if (lead != 0) { <b class="clead @(lead > 0 ? "clead--up" : "clead--down")">@(lead > 0 ? "+" : "−")@Math.Abs(lead)</b> }
+            </span>
             <span class="cplayer__clock @(low ? "cplayer__clock--low" : "")">@Clock(ms)</span>
         </div>
     };
+
+    private ChessMaterial material => view is null ? ChessMaterial.FromFen(ChessPosition.StartFen) : ChessMaterial.FromFen(view.Fen);
+
+    /// <summary>The piece taken from the other side, drawn in the other side's colour.</summary>
+    private static string TakenGlyph(char piece, bool takenByWhite) => (takenByWhite ? "♟♞♝♜♛" : "♙♘♗♖♕")["pnbrq".IndexOf(piece)].ToString();
 
     private string InviteLeft()
     {

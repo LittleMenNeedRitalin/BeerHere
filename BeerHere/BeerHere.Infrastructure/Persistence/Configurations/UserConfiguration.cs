@@ -54,6 +54,7 @@ internal sealed class BarStampConfiguration : IEntityTypeConfiguration<BarStamp>
         b.Property(s => s.Id).ValueGeneratedNever();
         b.Property(s => s.BarId).HasMaxLength(BarStamp.BarIdMaxLength).IsRequired();
         b.Property(s => s.BarName).HasMaxLength(BarStamp.BarNameMaxLength).IsRequired();
+        b.Property(s => s.GroupSize).HasDefaultValue(1);
         b.Ignore(s => s.DomainEvents);
         b.HasIndex(s => new { s.UserId, s.BarId, s.Day }).IsUnique();   // one stamp per user, bar and day
     }

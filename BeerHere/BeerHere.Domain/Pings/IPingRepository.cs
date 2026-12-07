@@ -21,5 +21,11 @@ public interface IPingRepository
     /// <summary>Pings at a known bar the user takes part in (created, or said "Going") whose start lies in the period.</summary>
     Task<IReadOnlyList<Ping>> ListForParticipantStartingBetweenAsync(UserId user, DateTimeOffset from, DateTimeOffset to, CancellationToken ct = default);
 
+    /// <summary>Active pings the user was added to by someone on them, soonest first.</summary>
+    Task<IReadOnlyList<Ping>> ListActiveForGuestAsync(UserId user, DateTimeOffset now, CancellationToken ct = default);
+
+    /// <summary>The ids of every ping the user is involved in (see <see cref="Ping.IsInvolved"/>), for sharing memories.</summary>
+    Task<IReadOnlyList<Guid>> ListIdsInvolvingAsync(UserId user, CancellationToken ct = default);
+
     Task AddAsync(Ping ping, CancellationToken ct = default);
 }

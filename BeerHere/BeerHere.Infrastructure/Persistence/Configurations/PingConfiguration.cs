@@ -29,6 +29,9 @@ internal sealed class PingConfiguration : IEntityTypeConfiguration<Ping>
         b.HasMany(p => p.Recipients).WithOne().HasForeignKey("PingId").OnDelete(DeleteBehavior.Cascade);
         b.Navigation(p => p.Recipients).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        b.HasMany(p => p.Guests).WithOne().HasForeignKey("PingId").OnDelete(DeleteBehavior.Cascade);
+        b.Navigation(p => p.Guests).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         b.Ignore(p => p.DomainEvents);
         b.Ignore(p => p.SentToFriends);
         b.Ignore(p => p.SentToRandom);
@@ -58,5 +61,17 @@ internal sealed class PingRecipientConfiguration : IEntityTypeConfiguration<Ping
         b.HasKey(r => r.Id);
         b.Property(r => r.Id).ValueGeneratedNever();
         b.HasIndex("PingId", nameof(PingRecipient.UserId)).IsUnique();
+    }
+}
+
+internal sealed class PingGuestConfiguration : IEntityTypeConfiguration<PingGuest>
+{
+    public void Configure(EntityTypeBuilder<PingGuest> b)
+    {
+        b.ToTable("PingGuests");
+        b.HasKey(g => g.Id);
+        b.Property(g => g.Id).ValueGeneratedNever();
+        b.HasIndex("PingId", nameof(PingGuest.UserId)).IsUnique();
+        b.HasIndex(g => g.UserId);
     }
 }

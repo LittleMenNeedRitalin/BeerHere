@@ -7,9 +7,12 @@ public sealed class Ping : AggregateRoot<PingId>
 {
     public const int MessageMaxLength = 280;
     public const int MaxRecipients = 50;
+    /// <summary>How many friends can be added to a ping by the people on it.</summary>
+    public const int MaxGuests = 30;
 
     private readonly List<PingResponse> _responses = [];
     private readonly List<PingRecipient> _recipients = [];
+    private readonly List<PingGuest> _guests = [];
 
     private Ping() { }
 
@@ -43,6 +46,36 @@ public sealed class Ping : AggregateRoot<PingId>
 
     /// <summary>The friends picked for this ping. Empty means all of the creator's friends.</summary>
     public IReadOnlyCollection<PingRecipient> Recipients => _recipients.AsReadOnly();
+
+    /// <summary>Friends of the people on the ping who were added afterwards. They see it and can answer, even if they are not friends of the creator.</summary>
+    public IReadOnlyCollection<PingGuest> Guests => _guests.AsReadOnly();
+
+    public bool IsGuest(UserId user) => _guests.Any(g => g.UserId == user);
+
+    /// <summary>Who can still bring someone along: while the ping is open and the evening is on. Only people on the ping may.</summary>
+    public bool CanInvite(UserId user, DateTimeOffset now) =>
+        Status == PingStatus.Open && now <= StartsAt + CheckInAfter && IsParticipant(user);
+
+    /// <summary>
+    /// A person on the ping adds friends of theirs. Those who already can see the ping, or who are on it, are left out. The callers decide whether
+    /// the people really are the inviter's friends. Returns the ones who were added.
+    /// </summary>
+    public IReadOnlyList<UserId> Invite(UserId inviter, IReadOnlyCollection<UserId> invitees, DateTimeOffset now, Func<UserId, bool> alreadySeesIt)
+    {
+        if (Status != PingStatus.Open) throw new DomainException("Pingen är över.");
+        if (now > StartsAt + CheckInAfter) throw new DomainException("Pingen är över.");
+        if (!IsParticipant(inviter)) throw new DomainException("Svara att du kommer först, så kan du bjuda in fler.");
+
+        var added = new List<UserId>();
+        foreach (var user in invitees.Distinct())
+        {
+            if (user == inviter || user == CreatorId || IsParticipant(user) || IsGuest(user) || alreadySeesIt(user)) continue;
+            if (_guests.Count >= MaxGuests) throw new DomainException($"Det går att lägga till högst {MaxGuests} till på en ping.");
+            _guests.Add(new PingGuest(user, inviter, now));
+            added.Add(user);
+        }
+        return added;
+    }
 
     public static Ping Create(UserId creator, Venue venue, DateTimeOffset startsAt, string? message,
         PingAudience audience, DateTimeOffset now, IReadOnlyCollection<UserId>? recipients = null)
@@ -89,6 +122,13 @@ public sealed class Ping : AggregateRoot<PingId>
     /// <summary>The creator and everyone who said "Going" are the ones who can check in.</summary>
     public bool IsParticipant(UserId user) =>
         user == CreatorId || _responses.Any(r => r.UserId == user && r.Kind == ResponseKind.Going);
+
+    /// <summary>
+    /// Everyone the evening belongs to: the creator, those going, those who answered maybe, those the ping was sent to by name and those who were
+    /// added afterwards. A ping that went to all friends without anyone answering does not count for them. These people share the memories.
+    /// </summary>
+    public bool IsInvolved(UserId user) =>
+        IsParticipant(user) || IsGuest(user) || _recipients.Any(r => r.UserId == user) || _responses.Any(r => r.UserId == user && r.Kind == ResponseKind.Maybe);
 
     public IReadOnlyList<UserId> Participants() =>
         _responses.Where(r => r.Kind == ResponseKind.Going).Select(r => r.UserId).Append(CreatorId).Distinct().ToList();

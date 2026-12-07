@@ -36,6 +36,11 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<DateOnly>("Day")
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("GroupSize")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
+
                     b.Property<Guid?>("PingId")
                         .HasColumnType("TEXT");
 
@@ -464,6 +469,33 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.HasIndex("StartsAt");
 
                     b.ToTable("Pings", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Pings.PingGuest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("At")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("InvitedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("PingId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PingId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("PingGuests", (string)null);
                 });
 
             modelBuilder.Entity("BeerHere.Domain.Pings.PingRecipient", b =>
@@ -1437,6 +1469,14 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Pings.PingGuest", b =>
+                {
+                    b.HasOne("BeerHere.Domain.Pings.Ping", null)
+                        .WithMany("Guests")
+                        .HasForeignKey("PingId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Pings.PingRecipient", b =>
                 {
                     b.HasOne("BeerHere.Domain.Pings.Ping", null)
@@ -1514,6 +1554,8 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("BeerHere.Domain.Pings.Ping", b =>
                 {
+                    b.Navigation("Guests");
+
                     b.Navigation("Recipients");
 
                     b.Navigation("Responses");

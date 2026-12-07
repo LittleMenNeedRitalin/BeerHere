@@ -1,0 +1,110 @@
+@implements IDisposable
+@using BeerHere.Application.Chat
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Chat
+@using BeerHere.Domain.Notifications
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IRealtimeHub Hub
+@inject IJSRuntime JS
+@inject UnreadState UnreadState
+
+@* A chat with the friend you are playing against, in the game itself. The same messages as in the chat page. *@
+<section class="chatpanel @(open ? "chatpanel--open" : "")">
+    <button type="button" class="chatpanel__toggle" @onclick="ToggleAsync" aria-expanded="@open">
+        💬 Chatt med @FriendName@if (!open && unread > 0) { <b class="chatpanel__dot">@unread</b> }
+    </button>
+
+    @if (open)
+    {
+        <div class="chat__log chatpanel__log" id="@LogId" aria-live="polite">
+            @if (lines.Count == 0) { <p class="muted small" style="text-align:center">Säg något 👋</p> }
+            @foreach (var l in lines)
+            {
+                <div class="chat__msg @(l.Mine ? "chat__msg--mine" : "")"><span class="chat__bubble">@l.Text</span></div>
+            }
+        </div>
+        <form class="chat__form" @onsubmit="SendAsync">
+            <input type="text" @bind="draft" @bind:event="oninput" maxlength="@ChatMessage.TextMaxLength" placeholder="Skriv…" autocomplete="off" aria-label="Meddelande" />
+            <button type="submit" class="chat__send" aria-label="Skicka" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">➤</button>
+        </form>
+        @if (error is not null) { <p class="error small">@error</p> }
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public UserId FriendId { get; set; }
+    [Parameter] public string FriendName { get; set; } = "";
+
+    private IReadOnlyList<ChatLine> lines = [];
+    private bool open, busy, scrollNext;
+    private int unread;
+    private string draft = "";
+    private string? error;
+    private IDisposable? subscription;
+
+    private string LogId => "chatpanel-" + FriendId.Value.ToString("N");
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && await CurrentUser.GetIdAsync() is { } me)
+        {
+            // a new message from this friend: shown at once when the chat is open, counted when it is closed
+            subscription = Hub.Subscribe(me, n => n.Kind == NotificationKind.Chat && n.Link == $"/chat/{FriendId.Value}"
+                ? InvokeAsync(async () =>
+                {
+                    if (open) await LoadAsync(); else unread++;
+                    StateHasChanged();
+                })
+                : Task.CompletedTask);
+        }
+
+        if (scrollNext)
+        {
+            scrollNext = false;
+            try { await JS.InvokeVoidAsync("beerScrollEnd", LogId); } catch (JSDisconnectedException) { } catch (JSException) { }
+        }
+    }
+
+    private async Task ToggleAsync()
+    {
+        open = !open;
+        if (open) { unread = 0; await LoadAsync(); }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var friend = FriendId;
+            lines = (await Run.UseAsync<ChatService, IReadOnlyList<ChatLine>>(s => s.OpenAsync(me, friend))).TakeLast(40).ToList();   // opening marks them as read
+            scrollNext = true;
+            UnreadState.Raise();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task SendAsync()
+    {
+        var text = draft.Trim();
+        if (text.Length == 0 || busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var friend = FriendId;
+            await Run.UseAsync<ChatService>(s => s.SendAsync(me, friend, text));
+            draft = "";
+            await LoadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}

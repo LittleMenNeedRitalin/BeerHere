@@ -2477,3 +2477,37 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .inspect__3d { position: relative; height: 16rem; cursor: grab; border-radius: 1rem; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rarity) 14%, transparent), transparent 70%); }
 .inspect__3d[hidden], .inspect__stage[hidden], .inspect__tricks[hidden] { display: none; }
 .inspect__3d:active { cursor: grabbing; }
+
+/* the table shows whose turn it is */
+.pool-wrap { position: relative; }
+.pturn { position: absolute; top: .55rem; left: 50%; transform: translateX(-50%); z-index: 4; max-width: 92%; padding: .3rem .85rem; border-radius: 99px; font-size: .85rem; font-weight: 800; white-space: nowrap; pointer-events: none; color: #fff; background: rgb(0 0 0 / .62); border: 1px solid rgb(255 255 255 / .2); backdrop-filter: blur(4px); }
+.pturn--mine { background: rgb(22 120 60 / .88); border-color: #4ade80; }
+.pturn--wait, .pturn--rolling { color: rgb(255 255 255 / .85); }
+.pgame--mine .pool-wrap { border-radius: .9rem; box-shadow: 0 0 0 3px #4ade80, 0 0 26px rgb(74 222 128 / .5); animation: pturn-glow 2.2s ease-in-out infinite; }
+.pgame--wait .pool-canvas, .pgame--rolling .pool-canvas { filter: saturate(.8) brightness(.9); }
+.pgame--wait .pool-wrap::after { content: ""; position: absolute; inset: 0; border-radius: .9rem; background: rgb(0 0 0 / .16); pointer-events: none; }
+@keyframes pturn-glow { 0%, 100% { box-shadow: 0 0 0 3px #4ade80, 0 0 14px rgb(74 222 128 / .35); } 50% { box-shadow: 0 0 0 3px #4ade80, 0 0 30px rgb(74 222 128 / .6); } }
+@media (prefers-reduced-motion: reduce) { .pgame--mine .pool-wrap { animation: none; } }
+.pool-controls--off { opacity: .55; }
+.ppresets { display: inline-flex; gap: .3rem; }
+.pool-shoot { min-width: 7.5rem; }
+.pool-controls:not(.pool-controls--off) .pool-shoot { box-shadow: 0 0 0 2px rgb(74 222 128 / .55); }
+.pshell--full .ppresets { display: none; }
+
+/* material lead and taken pieces in chess */
+.cplayer__taken { display: inline-flex; align-items: center; gap: .05rem; margin-left: auto; margin-right: .5rem; font-size: .95rem; line-height: 1; }
+.ctaken { font-style: normal; opacity: .85; }
+.clead { margin-left: .3rem; font-size: .8rem; padding: .05rem .4rem; border-radius: 99px; }
+.clead--up { color: #7ee08a; background: rgb(126 224 138 / .14); }
+.clead--down { color: #ff8e8e; background: rgb(255 142 142 / .14); }
+
+/* chat in a game */
+.chatpanel { margin: .6rem 0; border: 1px solid var(--line); border-radius: 1rem; background: var(--bg-elev); overflow: hidden; }
+.chatpanel__toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: .55rem .85rem; background: transparent; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.chatpanel__dot { display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .3rem; border-radius: 99px; background: #e5484d; color: #fff; font-size: .75rem; }
+.chatpanel__log { max-height: 11rem; overflow-y: auto; padding: .4rem .7rem; }
+.chatpanel .chat__form { padding: .4rem .6rem; }
+
+.ping__guests { margin: .25rem 0; }
+.ping__invite { margin: .35rem 0; }
+.ping__invitebox { margin: .4rem 0; padding: .6rem; border-radius: 1rem; background: var(--bg-sunken); border: 1px solid var(--line); }

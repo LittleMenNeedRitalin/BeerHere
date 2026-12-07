@@ -22,18 +22,21 @@ public sealed record EloPart(string Emoji, string Label, int Count, int Elo, boo
 
 /// <summary>What a user has done so far. The rating and rank are calculated from this, never stored.</summary>
 public sealed record CollectorStats(
-    int Stamps, int DistinctBars, int InvitedFriends, ActivityCounts? Activity = null, DateTimeOffset? LastStampAt = null)
+    int Stamps, int DistinctBars, int InvitedFriends, ActivityCounts? Activity = null, DateTimeOffset? LastStampAt = null, int GroupExtras = 0)
 {
     private ActivityCounts A => Activity ?? ActivityCounts.None;
 
     /// <summary>Everyday things count up to a cap, so nobody can farm elo by spamming.</summary>
+    /// <summary>Each friend along on a ping, beyond the first two, adds this many points to that check-in, for up to <see cref="MaxGroupExtras"/> friends.</summary>
+    public const int GroupPoints = 3, MaxGroupExtras = 6;
+
     public const int PingCap = 50, MessageCap = 100, ReactionCap = 50, ArrivalCap = 30, FriendCap = 40, ChessGameCap = 50, ChessWinCap = 50;
 
     /// <summary>
     /// Being active earns points, and exploring earns more: a new bar is worth more than a repeat visit.
     /// </summary>
     public int Points =>
-        Stamps * 10 + DistinctBars * 15 + InvitedFriends * 15
+        Stamps * 10 + DistinctBars * 15 + InvitedFriends * 15 + GroupExtras * GroupPoints
         + Math.Min(A.PingsCreated, PingCap) * 5
         + Math.Min(A.MessagesSent, MessageCap)
         + Math.Min(A.ReactionsGiven, ReactionCap)
@@ -73,6 +76,7 @@ public sealed record CollectorStats(
         {
             new("🍺", "Incheckningar", Stamps, Stamps * 10 * k),
             new("🧭", "Nya barer", DistinctBars, DistinctBars * 15 * k),
+            new("👯", "Fler på pingen", GroupExtras, GroupExtras * GroupPoints * k),
             new("📣", "Inbjudna vänner", InvitedFriends, InvitedFriends * 15 * k),
             new("🍻", "Pingar", A.PingsCreated, Math.Min(A.PingsCreated, PingCap) * 5 * k, A.PingsCreated > PingCap),
             new("📍", "På väg / på plats", A.Arrivals, Math.Min(A.Arrivals, ArrivalCap) * 3 * k, A.Arrivals > ArrivalCap),
@@ -115,6 +119,7 @@ public static class Ranking
     {
         var list = stamps.ToList();
         return new CollectorStats(list.Count, list.Select(s => s.BarId).Distinct().Count(), invited, activity,
-            list.Count == 0 ? null : list.Max(s => s.StampedAt));
+            list.Count == 0 ? null : list.Max(s => s.StampedAt),
+            list.Sum(s => Math.Min(Math.Max(s.GroupSize - 2, 0), CollectorStats.MaxGroupExtras)));
     }
 }

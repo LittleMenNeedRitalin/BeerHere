@@ -1,8 +1,13 @@
 @using System.Globalization
+@using BeerHere.Application.Friends
 @using BeerHere.Application.Pings
 @using BeerHere.Domain.Pings
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
 @using BeerHere.Services
 @inject TimeProvider Clock
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
 
 @{
     var local = AppTime.ToLocal(Ping.StartsAt);
@@ -62,6 +67,30 @@
                 </span>
                 <span><strong>@GoingText(going)</strong> kommer</span>
             </div>
+        }
+
+        @if (Ping.GuestNames is { Count: > 0 } guests)
+        {
+            <div class="muted small ping__guests">Tagna med: @string.Join(", ", guests)</div>
+        }
+
+        @if (Ping.CanInvite)
+        {
+            @if (!inviting)
+            {
+                <button type="button" class="secondary sm ping__invite" @onclick="OpenInviteAsync">➕ Ta med fler</button>
+            }
+            else
+            {
+                <div class="ping__invitebox">
+                    <FriendPicker Friends="inviteFriends" Selected="invitePicked" SelectionChanged="StateHasChanged" />
+                    <div class="actions">
+                        <button type="button" class="sm" @onclick="SendInvitesAsync" disabled="@(inviteBusy || invitePicked.Count == 0)">Ta med @(invitePicked.Count > 0 ? invitePicked.Count : "")</button>
+                        <button type="button" class="secondary sm" @onclick="() => inviting = false">Avbryt</button>
+                    </div>
+                </div>
+            }
+            @if (inviteMessage is not null) { <div class="small @(inviteError ? "error" : "muted")" role="status">@inviteMessage</div> }
         }
 
         @if (Ping.Replies is { } replies)
@@ -132,6 +161,43 @@
 
     private static readonly CultureInfo Sv = CultureInfo.GetCultureInfo("sv-SE");
     private bool menuOpen;
+
+    // bringing friends along
+    private bool inviting, inviteBusy, inviteError;
+    private string? inviteMessage;
+    private IReadOnlyList<UserSummary> inviteFriends = [];
+    private readonly HashSet<Guid> invitePicked = [];
+
+    private async Task OpenInviteAsync()
+    {
+        inviteMessage = null;
+        invitePicked.Clear();
+        var me = await CurrentUser.RequireIdAsync();
+        var overview = await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me));
+        // the ones already on it (the creator and those going) need not be offered again
+        var already = new HashSet<string>(Ping.GoingNames) { Ping.Creator.DisplayName };
+        if (Ping.GuestNames is { } guests) foreach (var g in guests) already.Add(g);
+        inviteFriends = overview.Friends.Where(f => !already.Contains(f.DisplayName)).ToList();
+        inviting = true;
+    }
+
+    private async Task SendInvitesAsync()
+    {
+        if (inviteBusy || invitePicked.Count == 0) return;
+        inviteBusy = true;
+        inviteError = false;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var id = Ping.Id;
+            var picked = invitePicked.ToList();
+            var added = await Run.UseAsync<PingService, IReadOnlyList<UserId>>(s => s.InviteMoreAsync(me, id, picked));
+            inviteMessage = added.Count == 0 ? "De kunde inte tas med." : $"Du tog med {added.Count}.";
+            inviting = false;
+        }
+        catch (DomainException ex) { inviteError = true; inviteMessage = ex.Message; }
+        finally { inviteBusy = false; }
+    }
     private string? draft;
     private PingId? draftFor;
     private string? draftBase;

@@ -153,20 +153,69 @@ public class StampFlowTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Memories_are_the_users_own_check_in_photos_only()
+    public async Task A_memory_is_kept_for_everyone_who_was_on_the_ping_not_only_the_one_who_took_it()
     {
         var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        var cilla = await _app.AddUserAsync("Cilla");
+        var utanför = await _app.AddUserAsync("Utanför");
+        await _app.BefriendAsync(anna, cilla);
+        await _app.RunAsync(sp => sp.GetRequiredService<PingService>().RespondAsync(cilla, ping, ResponseKind.Going));
         _app.Clock.Advance(TimeSpan.FromHours(2));
         await CheckIn(bosse, ping);
 
         var stampId = (await StampsOf(bosse)).Single().Id;
-        var mine = await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetMemoriesAsync(bosse));
-        var memory = Assert.Single(mine);
-        Assert.Equal(stampId, memory.StampId);
-        Assert.False(memory.IsVideo);
+        var bosses = Assert.Single(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetMemoriesAsync(bosse)));
+        Assert.Equal(stampId, bosses.StampId);
+        Assert.Null(bosses.By);                                                     // his own
 
-        // Anna was at the same ping but did not check in: nothing of Bosse's shows up for her.
+        // Anna and Cilla were there and did not check in themselves: they get it too, with Bosse's name on it
+        foreach (var who in new[] { anna, cilla })
+        {
+            var memory = Assert.Single(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetMemoriesAsync(who)));
+            Assert.Equal((stampId, "Bosse"), (memory.StampId, memory.By));
+            Assert.NotNull(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetPhotoAsync(who, stampId)));   // and may open the picture
+        }
+
+        // someone who was not on the ping gets nothing
+        Assert.Empty(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetMemoriesAsync(utanför)));
+    }
+
+    [Fact]
+    public async Task A_memory_from_someone_who_is_blocked_is_left_out()
+    {
+        var (anna, bosse, ping) = await AnnaAndBosseGoingAsync();
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await CheckIn(bosse, ping);
+        await _app.RunAsync(sp => sp.GetRequiredService<Application.Safety.SafetyService>().BlockAsync(anna, bosse));
+
         Assert.Empty(await _app.RunAsync(sp => sp.GetRequiredService<StampService>().GetMemoriesAsync(anna)));
+    }
+
+    [Fact]
+    public async Task More_friends_on_the_ping_gives_more_elo_for_the_check_in_up_to_a_limit()
+    {
+        var pair = await _app.AddUserAsync("Par");
+        var partner = await _app.AddUserAsync("Partner");
+        await _app.BefriendAsync(pair, partner);
+        var smallPing = await PingAtBarAsync(pair, partner);
+
+        var anna = await _app.AddUserAsync("Anna");
+        var crowd = new List<Domain.Users.UserId>();
+        for (var i = 0; i < 8; i++) { var f = await _app.AddUserAsync("Vän" + i); await _app.BefriendAsync(anna, f); crowd.Add(f); }
+        var bigPing = await PingAtBarAsync(anna, crowd.ToArray());
+
+        _app.Clock.Advance(TimeSpan.FromHours(2));
+        await CheckIn(pair, smallPing);     // two on the ping
+        await CheckIn(anna, bigPing);       // nine on the ping
+
+        async Task<CollectorStats> StatsOf(Domain.Users.UserId u) =>
+            Ranking.StatsFrom(await StampsOf(u), 0);
+        var (small, big) = (await StatsOf(pair), await StatsOf(anna));
+
+        // a stamp each at one new bar; Anna's check-in had 7 friends beyond the first two, but only 6 count
+        Assert.Equal((0, CollectorStats.MaxGroupExtras), (small.GroupExtras, big.GroupExtras));
+        Assert.Equal(CollectorStats.GroupPoints * CollectorStats.MaxGroupExtras, big.Points - small.Points);
+        Assert.Contains(big.Parts(_app.Clock.GetUtcNow()), p => p.Label == "Fler på pingen" && p.Elo == CollectorStats.GroupPoints * CollectorStats.MaxGroupExtras * Ranking.RatingPerPoint);
     }
 
     [Fact]

@@ -106,7 +106,7 @@ else
         }
 
         <div class="pshell @(full ? "pshell--full" : "")">
-        <div class="pgame">
+        <div class="pgame @TurnClass">
             <div class="phud">
                 <button type="button" class="phud__btn" @onclick="() => showMenu = !showMenu" aria-label="Meny" aria-expanded="@showMenu">☰</button>
                 <button type="button" class="phud__btn phud__btn--ghost" @onclick="ToggleFullAsync" aria-label="@(full ? "Avsluta helskärm" : "Helskärm")" title="@(full ? "Avsluta helskärm" : "Helskärm i liggande")">@(full ? "✕" : "⛶")</button>
@@ -166,7 +166,13 @@ else
                     <i class="ppower__fill" style="height:@(power)%"></i>
                     <span class="ppower__label">@power</span>
                 </div>
-                <div class="pool-wrap"><canvas id="pool-canvas" class="pool-canvas" aria-label="Biljardbord"></canvas></div>
+                <div class="pool-wrap">
+                    <canvas id="pool-canvas" class="pool-canvas" aria-label="Biljardbord"></canvas>
+                    @if (view.Status == PoolStatus.Active)
+                    {
+                        <div class="pturn pturn--@TurnClass.Replace("pgame--", "")" role="status" aria-live="polite">@TurnBanner()</div>
+                    }
+                </div>
                 <aside class="preturn" aria-label="Nedlagda bollar">
                     @for (var n = 1; n <= 15; n++)
                     {
@@ -205,19 +211,24 @@ else
             <p class="pool-note @(view.LastShotFoul is not null ? "pool-note--foul" : "")">@note</p>
         }
 
-        @if (view.Status == PoolStatus.Active && view.MyTurn)
+        @if (view.Status == PoolStatus.Active)
         {
-            <div class="pool-controls">
+            <div class="pool-controls @(CanShoot ? "" : "pool-controls--off")">
                 <label class="pfine" aria-label="Finjustera siktet">
                     <span class="small muted">⟲</span>
-                    <input type="range" min="-100" max="100" step="1" value="@fine" @oninput="OnFineAsync" @onchange="ResetFine" disabled="@animating" />
+                    <input type="range" min="-100" max="100" step="1" value="@fine" @oninput="OnFineAsync" @onchange="ResetFine" disabled="@(!CanShoot)" />
                     <span class="small muted">⟳</span>
                 </label>
-                @if (view.BallInHand != BallInHand.None)
+                <span class="ppresets" role="group" aria-label="Kraft">
+                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(30)" disabled="@(!CanShoot)">Mjukt</button>
+                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(60)" disabled="@(!CanShoot)">Medel</button>
+                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(95)" disabled="@(!CanShoot)">Hårt</button>
+                </span>
+                @if (view.MyTurn && view.BallInHand != BallInHand.None)
                 {
                     <button type="button" class="secondary sm" @onclick="PlaceAsync" disabled="@animating">Flytta vita</button>
                 }
-                <button class="pool-shoot" @onclick="ShootAsync" disabled="@(busy || animating)">Skjut</button>
+                <button class="pool-shoot" @onclick="ShootAsync" disabled="@(!CanShoot || busy)">@ShootLabel()</button>
             </div>
             @if (view.MustCallPocket) { <p class="muted small pool-hint">Tryck på hålet där åttan ska ner.</p> }
         }
@@ -425,6 +436,32 @@ else
             }
         </div>
     };
+
+    // ---- Whose turn, and what to do ----
+
+    private bool CanShoot => view is { Status: PoolStatus.Active, MyTurn: true } && !animating;
+
+    /// <summary>"mine" when it is the viewer's turn and the table is still, "rolling" while a shot plays, "wait" when it is the other's turn.</summary>
+    private string TurnClass => view is not { Status: PoolStatus.Active } ? "" : animating ? "pgame--rolling" : view.MyTurn ? "pgame--mine" : "pgame--wait";
+
+    private string TurnBanner()
+    {
+        if (view is null) return "";
+        if (animating) return "Rullar…";
+        if (!view.MyTurn) return view.VersusBot ? "🤖 Datorn tänker…" : $"{view.Opponent.User.DisplayName} spelar…";
+        if (view.BallInHand == BallInHand.Anywhere) return "Din tur · placera vita bollen";
+        if (view.BallInHand == BallInHand.Behind) return "Din tur · bryt";
+        if (view.MustCallPocket) return "Din tur · välj hål för åttan";
+        return "Din tur · sikta och skjut";
+    }
+
+    private string ShootLabel() => animating ? "Rullar…" : view is { MyTurn: false } ? "Väntar…" : $"Skjut · {power}";
+
+    private async Task SetPowerAsync(int percent)
+    {
+        power = percent;
+        try { await JS.InvokeVoidAsync("beerPool.setPower", percent / 100.0); } catch (JSException) { }
+    }
 
     // ---- Actions ----
 

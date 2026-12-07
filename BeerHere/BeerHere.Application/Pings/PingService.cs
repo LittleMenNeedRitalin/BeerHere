@@ -15,6 +15,7 @@ public sealed class PingService(
     IUserRepository users,
     ISafetyRepository safety,
     IPingArrivalRepository arrivals,
+    BeerHere.Application.Notifications.NotificationService notifications,
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
@@ -54,6 +55,36 @@ public sealed class PingService(
         await unitOfWork.SaveChangesAsync(ct);
     }
 
+    /// <summary>
+    /// Someone on the ping adds friends of theirs to it. Only the inviter's own friends can be picked, and not people who are blocked.
+    /// Friends of the creator already see the ping, so they are left out. Returns the ones who were added, who each get a notification.
+    /// </summary>
+    public async Task<IReadOnlyList<UserId>> InviteMoreAsync(UserId inviter, PingId id, IReadOnlyList<Guid> friendIds, CancellationToken ct = default)
+    {
+        var ping = await GetOrThrowAsync(id, ct);
+        var now = clock.GetUtcNow();
+        if (friendIds.Count == 0) throw new DomainException("Välj vilka du vill ta med.");
+
+        var wanted = friendIds.Select(i => new UserId(i)).Distinct().ToList();
+        var myFriends = (await friendships.ListFriendIdsAsync(inviter, ct)).ToHashSet();
+        var blockedByMe = (await safety.ListBlockedEitherWayAsync(inviter, ct)).ToHashSet();
+        if (wanted.Any(w => !myFriends.Contains(w) || blockedByMe.Contains(w))) throw new DomainException("Välj bland dina vänner.");
+
+        // someone who has blocked the creator (or the other way round) is left out without saying why
+        var blockedWithCreator = (await safety.ListBlockedEitherWayAsync(ping.CreatorId, ct)).ToHashSet();
+        var creatorsFriends = (await friendships.ListFriendIdsAsync(ping.CreatorId, ct)).ToHashSet();
+        var allowed = wanted.Where(w => !blockedWithCreator.Contains(w)).ToList();
+
+        var added = ping.Invite(inviter, allowed, now, user => ping.IsSentToFriend(user) && creatorsFriends.Contains(user));
+        if (added.Count == 0) return added;
+        await unitOfWork.SaveChangesAsync(ct);
+
+        var name = (await users.GetAsync(inviter, ct))?.DisplayName ?? "En vän";
+        await notifications.NotifyManyAsync(added, BeerHere.Domain.Notifications.NotificationKind.PingFromFriend,
+            $"{name} tog med dig på {ping.Venue.Name} 🍻", ping.Message ?? "Svara om du kommer.", "/pings", ct, TimeSpan.FromHours(1));
+        return added;
+    }
+
     public async Task CancelAsync(UserId actor, PingId id, CancellationToken ct = default)
     {
         var ping = await GetOrThrowAsync(id, ct);
@@ -77,6 +108,12 @@ public sealed class PingService(
             .Select(p => (Ping: p, Origin: p.CreatorId == user ? PingOrigin.Mine : PingOrigin.Friend))
             .ToList();
 
+        // pings a friend of yours brought you along to, even when you do not know the one who made them
+        var seenAlready = visible.Select(v => v.Ping.Id).ToHashSet();
+        foreach (var guestPing in await pings.ListActiveForGuestAsync(user, now, ct))
+            if (!seenAlready.Contains(guestPing.Id) && !blocked.Contains(guestPing.CreatorId))
+                visible.Add((guestPing, PingOrigin.Friend));
+
         var viewer = await users.GetAsync(user, ct);
         if (viewer is { OpenToRandom: true })
         {
@@ -98,6 +135,7 @@ public sealed class PingService(
             .Concat(arrivalRows.Select(a => a.UserId))
             .Concat(visible.SelectMany(v => v.Ping.Responses.Select(r => r.UserId)))
             .Concat(visible.Where(v => v.Origin == PingOrigin.Mine).SelectMany(v => v.Ping.Recipients.Select(r => r.UserId)))
+            .Concat(visible.Where(v => v.Ping.IsParticipant(user)).SelectMany(v => v.Ping.Guests.Select(g => g.UserId)))
             .Distinct().ToList();
         var people = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id);
         string Name(UserId id) => people.TryGetValue(id, out var u) ? u.DisplayName : "Okänd";
@@ -128,7 +166,9 @@ public sealed class PingService(
                     ? arrivalRows.Where(a => a.PingId == p.Id.Value).OrderBy(a => a.At).Select(a => new ArrivalView(a.UserId.Value, a.UserId == user ? "Du" : Name(a.UserId), a.Kind)).ToList()
                     : null,
                 arrivalRows.FirstOrDefault(a => a.PingId == p.Id.Value && a.UserId == user)?.Kind,
-                taking.Contains(p.Id.Value) && StampService.IsArrivalOpen(p, now));
+                taking.Contains(p.Id.Value) && StampService.IsArrivalOpen(p, now),
+                p.CanInvite(user, now),
+                taking.Contains(p.Id.Value) ? p.Guests.Where(g => !blocked.Contains(g.UserId)).Select(g => Name(g.UserId)).Order().ToList() : []);
         }).ToList();
     }
 
@@ -174,6 +214,7 @@ public sealed class PingService(
         if (await safety.IsBlockedEitherWayAsync(user, ping.CreatorId, ct)) throw new DomainException(denied);
 
         if (ping.IsSentToFriend(user) && (await friendships.ListFriendIdsAsync(user, ct)).Contains(ping.CreatorId)) return;
+        if (ping.IsGuest(user)) return;   // brought along by someone on it (blocking the creator was checked above)
 
         if (ping.SentToRandom && ping.Venue.Position is { } venue
             && await users.GetAsync(user, ct) is { } viewer

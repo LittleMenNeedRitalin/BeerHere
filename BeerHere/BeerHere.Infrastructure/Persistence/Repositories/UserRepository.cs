@@ -87,6 +87,9 @@ internal sealed class BarStampRepository(AppDbContext db) : IBarStampRepository
     public async Task<IReadOnlyList<BarStamp>> ListForPingAsync(Guid pingId, CancellationToken ct = default) =>
         await db.BarStamps.AsNoTracking().Where(s => s.PingId == pingId).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<BarStamp>> ListForPingsAsync(IReadOnlyCollection<Guid> pingIds, CancellationToken ct = default) =>
+        pingIds.Count == 0 ? [] : await db.BarStamps.AsNoTracking().Where(s => s.PingId != null && pingIds.Contains(s.PingId.Value)).ToListAsync(ct);
+
     public async Task AddAsync(BarStamp stamp, CancellationToken ct = default) =>
         await db.BarStamps.AddAsync(stamp, ct);
 }

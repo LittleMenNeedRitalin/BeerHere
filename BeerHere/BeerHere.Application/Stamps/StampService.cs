@@ -163,7 +163,7 @@ public sealed class StampService(
         if (!ping.IsCheckInOpen(now)) throw new DomainException("Det går inte att checka in på pingen just nu.");
         if (ping.Participants().Count < 2) throw new DomainException("Ni behöver vara minst två för att checka in.");
 
-        var stamp = await StampAsync(user, ping.Venue.ExternalId!, ping.Venue.Name, DayOf(ping), now, ping.Id.Value, photo, ct);
+        var stamp = await StampAsync(user, ping.Venue.ExternalId!, ping.Venue.Name, DayOf(ping), now, ping.Id.Value, photo, ping.Participants().Count, ct);
         if (stamp is null) throw new DomainException("Du har redan checkat in här idag, snyggt!");
 
         await AnnounceToFriendsAsync(user, ping, ct);
@@ -204,19 +204,31 @@ public sealed class StampService(
         if (photo.UserId == viewer) return photo;
 
         var ping = await pings.GetAsync(new PingId(photo.PingId), ct);
-        return ping is not null && ping.IsParticipant(viewer) && !await safety.IsBlockedEitherWayAsync(viewer, photo.UserId, ct) ? photo : null;
+        return ping is not null && ping.IsInvolved(viewer) && !await safety.IsBlockedEitherWayAsync(viewer, photo.UserId, ct) ? photo : null;
     }
 
-    /// <summary>The user's own check-in photos and clips, newest first. Only the owner sees these.</summary>
+    /// <summary>
+    /// The viewer's memories, newest first: their own check-in photos and clips, and the ones the others took on pings they were on, so a
+    /// picture taken by one is kept for everybody who was there. People who are blocked either way are left out.
+    /// </summary>
     public async Task<IReadOnlyList<Memory>> GetMemoriesAsync(UserId user, CancellationToken ct = default)
     {
-        var mine = await stamps.ListForUserAsync(user, ct);
-        var ids = mine.Select(s => s.Id).ToList();
+        var mine = (await stamps.ListForUserAsync(user, ct)).ToList();
+
+        var blocked = (await safety.ListBlockedEitherWayAsync(user, ct)).ToHashSet();
+        var onPings = await pings.ListIdsInvolvingAsync(user, ct);
+        var others = (await stamps.ListForPingsAsync(onPings, ct)).Where(s => s.UserId != user && !blocked.Contains(s.UserId)).ToList();
+
+        var all = mine.Concat(others).ToList();
+        var ids = all.Select(s => s.Id).ToList();
         var kinds = await photos.ContentTypesAsync(ids, ct);
         var thumbs = await photos.WithThumbnailAsync(ids, ct);
-        return mine.Where(s => kinds.ContainsKey(s.Id))
+        var names = (await users.GetManyAsync(others.Select(s => s.UserId).Distinct().ToList(), ct)).ToDictionary(u => u.Id, u => u.DisplayName);
+
+        return all.Where(s => kinds.ContainsKey(s.Id))
             .OrderByDescending(s => s.Day).ThenByDescending(s => s.StampedAt)
-            .Select(s => new Memory(s.Id, s.BarId, s.BarName, s.Day, kinds[s.Id].StartsWith("video/", StringComparison.Ordinal), thumbs.Contains(s.Id)))
+            .Select(s => new Memory(s.Id, s.BarId, s.BarName, s.Day, kinds[s.Id].StartsWith("video/", StringComparison.Ordinal), thumbs.Contains(s.Id),
+                s.UserId == user ? null : names.GetValueOrDefault(s.UserId, "Okänd")))
             .ToList();
     }
 
@@ -275,7 +287,7 @@ public sealed class StampService(
         if (info is null) return false;
         if (info.UserId == viewer) return true;
         var ping = await pings.GetAsync(new PingId(info.PingId), ct);
-        return ping is not null && ping.IsParticipant(viewer) && !await safety.IsBlockedEitherWayAsync(viewer, info.UserId, ct);
+        return ping is not null && ping.IsInvolved(viewer) && !await safety.IsBlockedEitherWayAsync(viewer, info.UserId, ct);
     }
 
     // ---- Reactions ----
@@ -369,13 +381,13 @@ public sealed class StampService(
     }
     private static DateOnly DayOf(Ping ping) => DateOnly.FromDateTime(ping.StartsAt.UtcDateTime);
 
-    private async Task<BarStamp?> StampAsync(UserId user, string barId, string barName, DateOnly day, DateTimeOffset now, Guid pingId, byte[] photo, CancellationToken ct)
+    private async Task<BarStamp?> StampAsync(UserId user, string barId, string barName, DateOnly day, DateTimeOffset now, Guid pingId, byte[] photo, int groupSize, CancellationToken ct)
     {
         if (await stamps.ExistsAsync(user, barId, day, ct)) return null;
         var account = await users.GetAsync(user, ct);
         if (account is null) return null;
 
-        var stamp = BarStamp.Create(user, barId, barName, day, now, pingId);
+        var stamp = BarStamp.Create(user, barId, barName, day, now, pingId, groupSize);
         var picture = StampPhoto.Create(stamp.Id, user, pingId, photo, now);   // checks the photo before anything is saved
 
         var before = await StatsAsync(user, ct);
