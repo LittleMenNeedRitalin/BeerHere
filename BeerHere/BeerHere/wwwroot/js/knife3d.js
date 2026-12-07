@@ -6,8 +6,93 @@ import { RoomEnvironment } from "/lib/three/RoomEnvironment.js";
 
 let renderer = null, scene = null, camera = null, mixer = null, clock = null, pivot = null, env = null;
 let raf = 0, el = null, idle = null, running = null, clips = [], dragging = false, lastX = 0, lastY = 0;
+let trickRoot = null, holder = null, modelHeight = 1, modelMinY = -0.5, trick = null, pendingTrick = null;
 let yaw = -0.6, pitch = 0.1, vyaw = 0, ro = null;
 const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const wob = (p, k) => Math.sin(p * Math.PI * 2 * k);
+const DEG = Math.PI / 180;
+
+// ms: how long; f: where it turns, as a share of the length from the handle end (none = the middle); centre: bring that point to the middle
+// at(p): the turn in degrees (rx, ry, rz), the lift (x, y, in knife lengths) and the size, for a moment p from 0 to 1
+const TRICKS = {
+    inspect: { ms: 3400, at: p => ({ rx: wob(p, 1) * 16, ry: 360 * ease(p), rz: wob(p, 1) * 9, x: 0, y: 0, sc: 1 + Math.sin(p * Math.PI) * 0.06 }) },
+    spin: { ms: 2000, at: p => ({ rx: 0, ry: 900 * easeOut(p), rz: 0, x: 0, y: 0, sc: 1 }) },
+    toss: { ms: 1500, at: p => ({ rx: 540 * ease(p), ry: 360 * ease(p), rz: 0, x: 0, y: 0.5 * 4 * p * (1 - p), sc: 1 + Math.sin(p * Math.PI) * 0.14 }) },
+    twirl: { ms: 2300, center: true, f: 0.5, at: p => ({ rx: wob(p, 5) * 9 * (1 - p), ry: 0, rz: 1800 * easeOut(p), x: 0, y: 0, sc: 1 - 0.3 * Math.min(1, p * 6, (1 - p) * 6) }) },
+    // a balisong: swings round the pivot where the blade meets the handles, twice, and snaps shut
+    balisong: { ms: 2800, f: 0.55, center: true, at: p => ({ rx: wob(p, 4) * 7 * (1 - p), ry: 0, rz: -720 * ease(p) + (p > 0.9 ? Math.sin((p - 0.9) * 60) * 3 : 0), x: 0, y: 0, sc: 1 - 0.25 * Math.min(1, p * 6, (1 - p) * 6) }) },
+    flips: { ms: 2200, f: 0.55, center: true, at: p => ({ rx: 1080 * ease(p), ry: 0, rz: wob(p, 2) * 6, x: 0, y: 0, sc: 1 - 0.25 * Math.min(1, p * 6, (1 - p) * 6) }) },
+    // a karambit on the finger: the ring is the axis, and it spins fast then slows
+    ring: { ms: 2600, f: 0.04, center: true, at: p => ({ rx: wob(p, 5) * 5 * (1 - p), ry: 0, rz: 1440 * easeOut(p), x: 0, y: 0, sc: 1 - 0.42 * Math.min(1, p * 8, (1 - p) * 8) }) },
+    roll: { ms: 2600, f: 0.04, center: true, at: p => ({ rx: 0, ry: 0, rz: wob(p, 3) * 70 * (1 - p * 0.5) + 360 * ease(Math.max(0, (p - 0.55) / 0.45)), x: 0, y: 0, sc: 1 - 0.42 * Math.min(1, p * 8, (1 - p) * 8) }) },
+    draw: { ms: 1500, at: p => { const q = easeOut(Math.min(1, p * 1.25)); return { rx: 0, ry: 14 * (1 - q), rz: 0, x: 0, y: -1.1 * (1 - q), sc: 0.9 + 0.1 * q }; } },
+    unfold: { ms: 2000, f: 0.55, center: true, at: p => ({ rx: 0, ry: 360 * ease(p), rz: -110 * (1 - easeOut(Math.min(1, p * 1.5))) + wob(p, 1.5) * 5 * (1 - p), x: 0, y: 0, sc: 1 - 0.2 * Math.min(1, p * 6, (1 - p) * 6) }) },
+    balance: { ms: 3000, at: p => ({ rx: 0, ry: 360 * ease(Math.max(0, (p - 0.45) / 0.55)), rz: wob(p, 1.5) * 14 * (1 - p), x: 0, y: 0.06 + wob(p, 1) * 0.02, sc: 1.04 }) },
+    heavy: { ms: 4600, at: p => ({ rx: wob(p, 1) * 12, ry: 360 * ease(p), rz: wob(p, 1) * 5, x: 0, y: 0, sc: 1 + Math.sin(p * Math.PI) * 0.1 }) },
+    juggle: { ms: 2600, at: p => { const q = (p * 2) % 1; return { rx: 0, ry: 360 * p, rz: 720 * p, x: 0, y: 0.35 * 4 * q * (1 - q), sc: 1 + 0.1 * Math.sin(q * Math.PI) }; } },
+};
+
+const LABELS = {
+    balisong: "🦋 Balisong", ring: "💍 Ringfinger", inspect: "🔍 Inspect", spin: "🌀 Snurra", toss: "🤹 Kasta", twirl: "⚡ Twirl", flips: "🦋 Flips",
+    draw: "🗡️ Dra", unfold: "📖 Fäll ut", roll: "👆 Fingerrull", balance: "⚖️ Balans", heavy: "🏋️ Tung inspect", juggle: "🎪 Juggla",
+};
+// How each knife is handled in the game: which of the motions fit it
+const PROFILES = {
+    "butterfly-knife": ["balisong", "flips", "inspect"], "karambit": ["ring", "roll", "inspect"], "talon-knife": ["ring", "roll", "inspect"],
+    "m9-bayonet": ["draw", "heavy", "inspect"], "bayonet": ["draw", "inspect"], "flip-knife": ["unfold", "inspect"], "falchion-knife": ["balance", "inspect"],
+    "bowie-knife": ["heavy", "draw", "inspect"], "huntsman-knife": ["draw", "heavy", "inspect"], "gut-knife": ["spin", "inspect"],
+    "shadow-daggers": ["spin", "inspect"], "stiletto-knife": ["roll", "inspect"], "navaja-knife": ["unfold", "inspect"], "ursus-knife": ["juggle", "toss", "inspect"],
+    "skeleton-knife": ["roll", "ring", "inspect"], "nomad-knife": ["balance", "toss", "inspect"], "paracord-knife": ["roll", "toss", "inspect"],
+    "survival-knife": ["unfold", "inspect"], "classic-knife": ["draw", "inspect"], "kukri-knife": ["heavy", "spin", "inspect"],
+};
+const DEFAULT_TRICKS = ["inspect", "spin", "toss", "twirl"];
+export const tricksFor = slug => (PROFILES[slug] || DEFAULT_TRICKS).map(id => ({ id, label: LABELS[id] }));
+
+/** Starts a motion. It begins from the knife standing straight, so the first moment is a short turn back to rest. */
+export function trickPlay(name) {
+    if (!TRICKS[name] || !trickRoot) return;
+    pendingTrick = name;
+}
+
+/** Shows one moment (0 to 1) of a motion, without any timing. For looking at a motion frame by frame. */
+export function trickAt(name, p) {
+    if (!TRICKS[name] || !trickRoot) return;
+    startTrick(name);
+    trick.start = performance.now() - p * TRICKS[name].ms;
+    pendingTrick = null;
+    applyTrick(performance.now());
+    trick = null;   // frozen: the loop does not move it on
+}
+
+function startTrick(name) {
+    const spec = TRICKS[name];
+    // the point the knife turns about: a share of the way up from the handle end
+    const f = spec.f ?? 0.5, py = modelMinY + f * modelHeight;
+    trickRoot.position.set(0, py, 0);
+    holder.position.set(0, -py, 0);
+    trick = { spec, start: performance.now(), py };
+}
+
+function applyTrick(now) {
+    if (!trick) return;
+    const p = Math.min(1, (now - trick.start) / trick.spec.ms), d = trick.spec.at(p);
+    const k = trick.spec.center ? Math.min(1, p / 0.1, (1 - p) / 0.1) : 0;   // the turning point glides to the middle at the start and back at the end
+    trickRoot.position.set(d.x, trick.py * (1 - k) + d.y, 0);
+    trickRoot.rotation.set(d.rx * DEG, d.ry * DEG, d.rz * DEG, "YXZ");
+    trickRoot.scale.setScalar(d.sc);
+    if (p >= 1) endTrick();
+}
+
+function endTrick() {
+    trick = null;
+    trickRoot.position.set(0, 0, 0);
+    holder.position.set(0, 0, 0);
+    trickRoot.rotation.set(0, 0, 0);
+    trickRoot.scale.setScalar(1);
+}
 
 function size() {
     const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
@@ -20,9 +105,16 @@ function loop() {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, clock.getDelta());
     if (mixer) mixer.update(dt);
-    if (!dragging) {
+    if (pendingTrick) {
+        // first back to standing straight (the shortest way round), then the motion
+        const target = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
+        yaw += (target - yaw) * 0.25; pitch += (0 - pitch) * 0.25; vyaw = 0;
+        if (Math.abs(target - yaw) < 0.03 && Math.abs(pitch) < 0.03) { yaw = target; pitch = 0; startTrick(pendingTrick); pendingTrick = null; }
+    }
+    if (trick) applyTrick(performance.now());
+    if (!dragging && !pendingTrick) {
         if (Math.abs(vyaw) > 0.0004) { yaw += vyaw; vyaw *= 0.95; }
-        else if (!reduced && !running) yaw += dt * 0.15;   // a slow turn while nothing is going on
+        else if (!reduced && !running && !trick) yaw += dt * 0.15;   // a slow turn while nothing is going on
         pitch += (0.1 - pitch) * 0.05;
     }
     pivot.rotation.set(pitch, yaw, 0);
@@ -216,7 +308,7 @@ async function applySkin(model, imageUrl) {
 }
 
 /** Shows the model in the element. Resolves to { ok, clips } where clips are the names of the animations in the file. */
-export async function init(elementId, url, colorHex, imageUrl, match) {
+export async function init(elementId, url, colorHex, imageUrl, match, slug) {
     dispose();
     el = document.getElementById(elementId);
     if (!el) return { ok: false, clips: [] };
@@ -250,7 +342,13 @@ export async function init(elementId, url, colorHex, imageUrl, match) {
     model.position.sub(centre);
     pivot = new THREE.Group();
     pivot.add(model);
-    scene.add(pivot);
+    holder = new THREE.Group();
+    holder.add(pivot);
+    trickRoot = new THREE.Group();
+    trickRoot.add(holder);
+    scene.add(trickRoot);
+    modelHeight = extent.y;
+    modelMinY = -extent.y / 2;
 
     // the skin itself, when the picture can be matched to the model
     let matched = false;
@@ -280,7 +378,7 @@ export async function init(elementId, url, colorHex, imageUrl, match) {
     ro.observe(el);
     bind();
     raf = requestAnimationFrame(loop);
-    return { ok: true, matched, clips: clips.filter(c => c !== idle).map(c => c.name) };
+    return { ok: true, matched, clips: clips.filter(c => c !== idle).map(c => c.name), tricks: tricksFor(slug || "") };
 }
 
 /** Plays one animation once, then goes back to the idle one (or just stops). */
@@ -318,5 +416,6 @@ export function dispose() {
     if (env) env.dispose();
     if (renderer) { renderer.dispose(); renderer.domElement.remove(); }
     renderer = scene = camera = mixer = clock = pivot = env = el = idle = running = null;
+    trickRoot = holder = trick = pendingTrick = null;
     clips = []; dragging = false; vyaw = 0;
 }

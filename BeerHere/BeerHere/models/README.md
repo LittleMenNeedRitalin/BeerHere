@@ -1,14 +1,19 @@
 # 3D-modeller för inspect
 
-Lägg `.glb`-filer här. Filnamnet är vapnets namn med små bokstäver och bindestreck:
+Här ligger `.glb`-filer som inspect-vyn visar i 3D. Filnamnet är vapnets namn med små bokstäver och bindestreck
+(`karambit.glb`, `butterfly-knife.glb`, `ak-47.glb`). Finns ingen fil för ett vapen visas den platta bilden i stället.
 
-| Skin | Fil |
-|---|---|
-| ★ Karambit \| Fade | `karambit.glb` |
-| ★ Butterfly Knife \| Doppler | `butterfly-knife.glb` |
-| ★ Sport Gloves \| Pandora's Box | `sport-gloves.glb` |
-| AK-47 \| Redline | `ak-47.glb` |
+## Knivarna: hämta dem ur spelet
 
-Exportera från spelet med Source2Viewer (ValveResourceFormat) som glTF binary (`.glb`) med animationer.
-Animationerna som finns i filen blir knappar i inspect-vyn. Filerna hämtas direkt från mappen, så ingen ombyggnad behövs.
-Finns ingen fil för ett vapen visas den vanliga bilden som förut.
+Alla knivar läses direkt ur din installerade Counter-Strike 2, så du behöver inte exportera något för hand:
+
+```
+node tools/export-knives.js
+node tools/export-knives.js "D:\Spel\Steam\steamapps\common\Counter-Strike Global Offensive"   # om spelet ligger någon annanstans
+```
+
+Verktyget `tools/Cs2Models` (som använder Source 2 Viewers bibliotek, ValveResourceFormat) läser modellerna, och
+`tools/export-knives.js` vrider dem med spetsen uppåt, skalar dem och sparar dem här. Det är bara formen som används. Skinets
+mönster lägger inspect-vyn på själv, från skinbilden.
+
+Filerna är spelets egna modeller, så de är bara för din privata app.

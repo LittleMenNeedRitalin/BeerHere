@@ -11,9 +11,14 @@
         <button type="button" class="inspect__close" @onclick="CloseAsync" aria-label="Stäng">✕</button>
 
         <div class="inspect__3d" id="inspect-3d" hidden="@(!has3d)"></div>
-        @if (has3d && clips.Count > 0)
+        @if (has3d && (clips.Count > 0 || modelTricks.Count > 0))
         {
             <div class="inspect__tricks" role="group" aria-label="Animationer">
+                @foreach (var t in modelTricks)
+                {
+                    var id = t.Id;
+                    <button type="button" class="trickbtn" @onclick="() => PlayTrickAsync(id)">@t.Label</button>
+                }
                 @foreach (var clip in clips)
                 {
                     var name = clip;
@@ -87,9 +92,10 @@
     private sealed record Trick(string Id, string Label);
     private IReadOnlyList<Trick> flatTricks = [new("inspect", "🔍 Inspect"), new("spin", "🌀 Snurra"), new("toss", "🤹 Kasta"), new("twirl", "⚡ Twirl")];
     private IReadOnlyList<string> clips = [];
+    private IReadOnlyList<Trick> modelTricks = [];
     private IJSObjectReference? knife;
 
-    private sealed record ModelResult(bool Ok, string[] Clips);
+    private sealed record ModelResult(bool Ok, string[] Clips, Trick[] Tricks);
 
     /// <summary>"lookat01" becomes "Lookat 01", "draw" becomes "Draw".</summary>
     private static string Pretty(string clip) => System.Text.RegularExpressions.Regex.Replace(clip.Replace('_', ' '), @"(?<=[a-zA-Z])(?=\d)", " ") is { Length: > 0 } t ? char.ToUpperInvariant(t[0]) + t[1..] : clip;
@@ -117,8 +123,8 @@
             try
             {
                 knife = await JS.InvokeAsync<IJSObjectReference>("import", "/js/knife3d.js");
-                var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color, Model.ImageUrl, Model.CanProjectSkin);
-                if (result.Ok) { has3d = true; clips = result.Clips; StateHasChanged(); }
+                var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color, Model.ImageUrl, Model.CanProjectSkin, slug);
+                if (result.Ok) { has3d = true; clips = result.Clips; modelTricks = result.Tricks; StateHasChanged(); }
             }
             catch (JSException) { }
             catch (InvalidOperationException) { }
@@ -128,6 +134,12 @@
     private async Task FlipAsync()
     {
         try { await JS.InvokeVoidAsync("beerInspect.flip"); } catch (JSException) { }
+    }
+
+    private async Task PlayTrickAsync(string id)
+    {
+        if (knife is null) return;
+        try { await knife.InvokeVoidAsync("trickPlay", id); } catch (JSException) { }
     }
 
     private async Task PlayAsync(string clip)
