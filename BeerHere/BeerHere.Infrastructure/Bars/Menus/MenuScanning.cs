@@ -13,10 +13,12 @@ namespace BeerHere.Infrastructure.Bars.Menus;
 internal sealed class MenuScanQueue : IMenuScanQueue
 {
     public const int Capacity = 2000;
-    private readonly Channel<MenuTarget> _channel = Channel.CreateBounded<MenuTarget>(new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
+    private readonly Channel<MenuTarget> _channel = Channel.CreateBounded<MenuTarget>(new BoundedChannelOptions(Capacity) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = false });
     private readonly HashSet<string> _queued = [];
 
     public ChannelReader<MenuTarget> Reader => _channel.Reader;
+
+    public int Pending { get { lock (_queued) return _queued.Count; } }
 
     public void Enqueue(IEnumerable<MenuTarget> targets)
     {
@@ -41,7 +43,13 @@ public sealed class MenuScanOptions
 /// <summary>Takes the bars from the queue one at a time and looks at their websites, slowly.</summary>
 internal sealed class MenuScanWorker(MenuScanQueue queue, IServiceScopeFactory scopes, ILogger<MenuScanWorker> logger) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    /// <summary>Several sites at once. Each site is still visited slowly, since every website has its own turn-taking.</summary>
+    private const int Workers = 4;
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(Enumerable.Range(0, Workers).Select(_ => Task.Run(() => WorkAsync(stoppingToken), stoppingToken)));
+
+    private async Task WorkAsync(CancellationToken stoppingToken)
     {
         await foreach (var target in queue.Reader.ReadAllAsync(stoppingToken))
         {
@@ -49,7 +57,6 @@ internal sealed class MenuScanWorker(MenuScanQueue queue, IServiceScopeFactory s
             {
                 using var scope = scopes.CreateScope();
                 var fetched = await scope.ServiceProvider.GetRequiredService<MenuScanService>().ScanAsync(target, stoppingToken);
-                if (fetched) await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);   // a pause between sites too
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex) { logger.LogWarning(ex, "Could not look at the menu of {Bar}", target.Name); }

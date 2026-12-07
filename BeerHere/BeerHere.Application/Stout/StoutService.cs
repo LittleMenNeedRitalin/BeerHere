@@ -96,6 +96,9 @@ public sealed class StoutService(
         barIds.Count == 0 ? new Dictionary<string, string>()
             : (await stout.ListScansAsync(barIds, ct)).Where(m => m.Status == MenuScanStatus.Found && m.Evidence is not null).ToDictionary(m => m.BarId, m => m.Evidence!);
 
+    /// <summary>How many bars are still waiting to have their menu looked at.</summary>
+    public int MenuScansPending => menuQueue.Pending;
+
     /// <summary>Has the website of each of these bars looked at, in the background and in turn (those done recently are skipped).</summary>
     public void QueueMenuScans(IEnumerable<BarInfo> bars) =>
         menuQueue.Enqueue(bars.Where(b => !string.IsNullOrWhiteSpace(b.Website)).Select(b => new MenuTarget(b.ExternalId, b.Name, b.Website!)));

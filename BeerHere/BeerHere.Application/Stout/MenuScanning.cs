@@ -22,6 +22,9 @@ public interface IMenuFetcher
 public interface IMenuScanQueue
 {
     void Enqueue(IEnumerable<MenuTarget> targets);
+
+    /// <summary>How many bars are still waiting or being looked at.</summary>
+    int Pending { get; }
 }
 
 /// <summary>Looks at one bar's website for stout and keeps what it found.</summary>

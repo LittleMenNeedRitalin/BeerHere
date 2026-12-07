@@ -33,7 +33,8 @@
         <div class="chips-row">
             <button type="button" class="filterchip @(!beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(false)">Alla ställen</button>
             <button type="button" class="filterchip @(beerOnly ? "on" : "")" @onclick="() => SetBeerOnlyAsync(true)">🍺 Bara öl</button>
-            <button type="button" class="filterchip @(stoutOnly ? "on" : "")" @onclick="ToggleStoutAsync">🖤 Guinness</button>
+            <button type="button" class="filterchip @(stoutOnly ? "on" : "")" @onclick="ToggleStoutAsync">🖤 Guinness@(stoutOnly ? $" ({bars.Count})" : "")</button>
+            @if (scanPending > 0) { <span class="small muted" role="status">Kollar menyer: @scanPending kvar</span> }
             @if (onlineFriends > 0)
             {
                 <a class="filterchip filterchip--live" href="/friends"><span class="dot"></span> @onlineFriends @(onlineFriends == 1 ? "vän" : "vänner") online</a>
@@ -182,6 +183,28 @@
     private string area = "";
     private bool beerOnly;
     private bool stoutOnly;
+    private IReadOnlyList<BarInfo> allBars = [];
+    private int scanPending;
+    private Timer? scanTimer;
+
+    // the menus of the bars on the map are read in the background, so what is found shows up here as it goes
+    private async Task RefreshStoutAsync()
+    {
+        if (disposed || allBars.Count == 0) return;
+        try
+        {
+            var ids = allBars.Select(b => b.ExternalId).ToList();
+            var (counts, evidence, pending) = await Run.UseAsync<BeerHere.Application.Stout.StoutService, (IReadOnlyDictionary<string, int>, IReadOnlyDictionary<string, string>, int)>(
+                async s => (await s.StoutBarsAsync(ids), await s.MenuEvidenceAsync(ids), s.MenuScansPending));
+            var changed = counts.Count != stoutBars.Count || evidence.Count != menuEvidence.Count || pending != scanPending;
+            (stoutBars, menuEvidence, scanPending) = (counts, evidence, pending);
+            if (!changed) return;
+            if (stoutOnly) bars = allBars.Where(b => StoutReports(b) > 0).ToList();
+            await PushBarsAsync();
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is DomainException or ObjectDisposedException or JSDisconnectedException) { }
+    }
     private IReadOnlyDictionary<string, string> menuEvidence = new Dictionary<string, string>();
     private IReadOnlyDictionary<string, int> stoutBars = new Dictionary<string, int>();
 
@@ -196,7 +219,9 @@
     private async Task ToggleStoutAsync()
     {
         stoutOnly = !stoutOnly;
-        await LoadViewportAsync();
+        bars = stoutOnly ? allBars.Where(b => StoutReports(b) > 0).ToList() : allBars;
+        await PushBarsAsync();
+        status = bars.Count == 0 ? (stoutOnly ? "Inga kända Guinness-barer här än." : "Inga barer här. Panorera eller zooma ut.") : null;
     }
     private bool searching;
     private string? status = "Laddar karta…";
@@ -254,6 +279,7 @@
         if (await CurrentUser.GetIdAsync() is { } me)
         {
             subscription = Hub.Subscribe(me, _ => InvokeAsync(RefreshSocialAsync));
+            scanTimer = new Timer(_ => InvokeAsync(RefreshStoutAsync), null, TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(8));
             socialTimer = new Timer(_ => InvokeAsync(RefreshSocialAsync), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
         }
     }
@@ -423,10 +449,11 @@
             var found = await BarService.SearchInBoundsAsync(new GeoBounds(v.s, v.w, v.n, v.e), beerOnly, ct);
             if (ct.IsCancellationRequested) return;
             stoutBars = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, int>>(s => s.StoutBarsAsync(found.Select(b => b.ExternalId).ToList()));
-            await Run.UseAsync<BeerHere.Application.Stout.StoutService>(s => { s.QueueMenuScans(found); return Task.CompletedTask; });
+            allBars = found;
+            scanPending = await Run.UseAsync<BeerHere.Application.Stout.StoutService, int>(s => { s.QueueMenuScans(found); return Task.FromResult(s.MenuScansPending); });
+            menuEvidence = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, string>>(s => s.MenuEvidenceAsync(found.Select(b => b.ExternalId).ToList()));
             bars = stoutOnly ? found.Where(b => StoutReports(b) > 0).ToList() : found;
             found = bars;
-            menuEvidence = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, string>>(s => s.MenuEvidenceAsync(found.Select(b => b.ExternalId).ToList()));
             await PushBarsAsync();
             status = found.Count == 0 ? "Inga barer här. Panorera eller zooma ut." : null;
         }
@@ -615,6 +642,7 @@
         loadCts?.Dispose();
         subscription?.Dispose();
         socialTimer?.Dispose();
+        scanTimer?.Dispose();
         self?.Dispose();
         if (module is not null)
         {
