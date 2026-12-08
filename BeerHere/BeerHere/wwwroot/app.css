@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
    BeerHere – "natten är ung"
    Lekfull och levande: violett + rosa, solgula ölpunkter, mint för online.
    ========================================================================== */
@@ -2527,31 +2527,54 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .slots__legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; list-style: none; padding: 0; margin: .6rem 0 0; }
 
 /* ==========================================================================
-   Punk/goth look, for Hampusstonemountain and the owner (html[data-gothic], set in App.razor). Wins over palette and light/dark.
+   Gothic look, for Hampusstonemountain and the owner (html[data-gothic], set in App.razor): black and burgundy with silver, a vermilion and gold
+   touch from Japanese lacquer and temples, falling cherry petals, and a girl in the corner. Wins over palette and light/dark.
+   The pictures are in wwwroot/img/gothic, so they are served by the app like everything else.
    ========================================================================== */
 :root[data-gothic="on"][data-theme] {
     color-scheme: dark;
-    --bg: #0a0a0c; --bg-elev: #151518; --bg-sunken: #1e1e22; --ink: #f2f2f2; --ink-soft: #a3a3ad; --line: #34343c;
-    --brand-50: #24101a; --brand-100: #3d1229; --brand-300: #e0247a; --brand-500: #ff2e88; --brand-600: #ff5aa2; --brand-700: #ff8cc0;
-    --brand-rgb: 255 46 136; --on-brand: #0a0a0c; --accent: #9dff3a; --beer: #ff2e88;
-    --grad: linear-gradient(135deg, #ff2e88 0%, #7a1fff 100%);
+    --bg: #070608; --bg-elev: #120d12; --bg-sunken: #1a1217; --ink: #ece6ea; --ink-soft: #a89aa4; --line: #3a2430;
+    --brand-50: #1d0d14; --brand-100: #34121f; --brand-300: #9b1c3a; --brand-500: #c1123a; --brand-600: #d8345a; --brand-700: #e8708a;
+    --brand-rgb: 193 18 58; --on-brand: #fff3f5; --accent: #d4af37; --beer: #c1123a;
+    --grad: linear-gradient(135deg, #7a0c26 0%, #2b0a1c 100%);
 }
 :root[data-gothic="on"] body {
     background:
-        repeating-linear-gradient(45deg, rgb(255 255 255 / .02) 0 2px, transparent 2px 14px),
-        radial-gradient(ellipse at top, #2a0a1c 0%, #0a0a0c 65%) fixed;
+        radial-gradient(ellipse at top, #2a0a16 0%, #070608 62%) fixed,
+        #070608;
 }
 :root[data-gothic="on"] h1, :root[data-gothic="on"] h2, :root[data-gothic="on"] h3 {
-    font-family: Impact, "Arial Black", sans-serif; text-transform: uppercase; letter-spacing: .04em;
-    text-shadow: 2px 2px 0 #7a1fff;
+    font-family: "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif; font-variant: small-caps; letter-spacing: .06em;
+    text-shadow: 0 0 14px rgb(193 18 58 / .55);
 }
-:root[data-gothic="on"] .btn, :root[data-gothic="on"] .chip { border: 2px dashed rgb(157 255 58 / .5); }
-:root[data-gothic="on"] body::after {
-    content: ""; position: fixed; right: 0; bottom: 0; width: min(24vw, 200px); aspect-ratio: 2 / 3;
-    -webkit-mask-image: radial-gradient(ellipse 65% 75% at 50% 55%, #000 55%, transparent 100%); mask-image: radial-gradient(ellipse 65% 75% at 50% 55%, #000 55%, transparent 100%);
-    no-repeat bottom / cover; opacity: .9; pointer-events: none; z-index: 0;
-}
-@media (max-width: 640px) {
-    :root[data-gothic="on"] body::after { opacity: .45; bottom: 4rem; }
-}
+:root[data-gothic="on"] .card, :root[data-gothic="on"] section.card { border: 1px solid #4a2234; box-shadow: 0 0 0 1px #000 inset, 0 6px 24px rgb(0 0 0 / .55); }
+:root[data-gothic="on"] .btn, :root[data-gothic="on"] .chip { border: 1px solid rgb(212 175 55 / .55); }
+:root[data-gothic="on"] a { text-decoration-color: rgb(212 175 55 / .6); }
 
+/* the girl, low in the corner: the photo where the browser can show it, the drawing otherwise */
+:root[data-gothic="on"] body::after {
+    content: ""; position: fixed; right: 0; bottom: 0; width: min(30vw, 300px); aspect-ratio: 2 / 3; pointer-events: none; z-index: 30; opacity: .8;
+    background: url("/img/gothic/goth-girl.svg") no-repeat bottom right / contain;
+    background-image: image-set(url("/img/gothic/pexels-photo-40195639.avif") type("image/avif"), url("/img/gothic/goth-girl.svg") type("image/svg+xml"));
+    background-repeat: no-repeat; background-position: bottom right; background-size: cover;
+    -webkit-mask-image: radial-gradient(ellipse 70% 80% at 50% 55%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 70% 80% at 50% 55%, #000 50%, transparent 100%);
+}
+/* cherry petals drifting down, and a thin vermilion line along the top like the beam of a torii gate */
+:root[data-gothic="on"] body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 29; opacity: .5;
+    background:
+        radial-gradient(ellipse 5px 3px at 12% 10%, #f4a6bd 60%, transparent 62%),
+        radial-gradient(ellipse 4px 3px at 31% 40%, #f4a6bd 60%, transparent 62%),
+        radial-gradient(ellipse 5px 3px at 55% 22%, #f4a6bd 60%, transparent 62%),
+        radial-gradient(ellipse 4px 3px at 73% 60%, #f4a6bd 60%, transparent 62%),
+        radial-gradient(ellipse 5px 3px at 88% 30%, #f4a6bd 60%, transparent 62%),
+        radial-gradient(ellipse 4px 3px at 20% 78%, #f4a6bd 60%, transparent 62%),
+        radial-gradient(ellipse 5px 3px at 64% 88%, #f4a6bd 60%, transparent 62%);
+    animation: goth-petals 18s linear infinite;
+}
+@keyframes goth-petals { from { transform: translateY(-4%); } to { transform: translateY(4%); } }
+@media (prefers-reduced-motion: reduce) { :root[data-gothic="on"] body::before { animation: none; } }
+:root[data-gothic="on"] header, :root[data-gothic="on"] .topbar { border-bottom: 2px solid #c1123a; box-shadow: 0 1px 0 #d4af37; }
+@media (max-width: 640px) {
+    :root[data-gothic="on"] body::after { opacity: .55; bottom: 3.6rem; width: 36vw; }
+}

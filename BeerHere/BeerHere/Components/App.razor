@@ -1,9 +1,9 @@
-﻿
+
 @using BeerHere.Services
 @inject TimeProvider Clock
 @inject BeerHere.Application.Fun.DookieService Dookie
 <!DOCTYPE html>
-<html lang="sv" data-gothic="@(Gothic ? "on" : null)" data-theme="@Theme"
+<html lang="sv" data-gothic="@(Gothic ? "on" : null)" data-theme="@Theme" data-palette="@Palette" data-season="@(ChristmasOn ? "christmas" : null)" class="@(Theme == "light" ? "theme-light" : null)">
 
 <head>
     <meta charset="utf-8" />
