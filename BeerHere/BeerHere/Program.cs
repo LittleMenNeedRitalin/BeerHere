@@ -111,6 +111,24 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 
 // 3D models for the inspect view. They are read straight from a folder, so adding one needs no rebuild.
+// Which animations each knife has (written by tools/export-knives.js), and the knives with the game's own animations on them.
+app.MapGet("/models/anim-index.json", (IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+{
+    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "anim-index.json");
+    if (!File.Exists(file)) return Results.Json(new { });
+    http.Response.Headers.CacheControl = "private, max-age=3600";
+    return Results.File(file, "application/json");
+}).RequireAuthorization();
+
+app.MapGet("/models/{slug}.anim.glb", (string slug, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+{
+    if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$")) return Results.NotFound();
+    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), slug + ".anim.glb");
+    if (!File.Exists(file)) return Results.NotFound();
+    http.Response.Headers.CacheControl = "private, max-age=3600";
+    return Results.File(file, "model/gltf-binary");
+}).RequireAuthorization();
+
 app.MapGet("/models/{slug}.glb", (string slug, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
 {
     if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$")) return Results.NotFound();

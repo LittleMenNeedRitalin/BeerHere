@@ -6,6 +6,7 @@ import { RoomEnvironment } from "/lib/three/RoomEnvironment.js";
 
 let renderer = null, scene = null, camera = null, mixer = null, clock = null, pivot = null, env = null;
 let raf = 0, el = null, idle = null, running = null, clips = [], dragging = false, lastX = 0, lastY = 0;
+let game = null, gameModel = null, shown = { slug: "", imageUrl: "", match: false, color: "#ffffff" }, animIndex = null;
 let trickRoot = null, holder = null, modelHeight = 1, modelMinY = -0.5, trick = null, pendingTrick = null;
 let yaw = -0.6, pitch = 0.1, vyaw = 0, ro = null;
 const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -49,6 +50,64 @@ const PROFILES = {
     "survival-knife": ["unfold", "inspect"], "classic-knife": ["draw", "inspect"], "kukri-knife": ["heavy", "spin", "inspect"],
 };
 const DEFAULT_TRICKS = ["inspect", "spin", "toss", "twirl"];
+// ---- The game's own animations: the knife as the player sees it in the game, flipped and turned in front of the camera ----
+
+const GAME_LABELS = { draw: "🗡️ Dra", draw2: "🗡️ Dra 2" };
+const gameLabel = id => GAME_LABELS[id] ?? (id.startsWith("lookat") ? `🔍 Inspect ${parseInt(id.slice(6), 10) || 1}` : id);
+
+async function loadIndex() {
+    if (animIndex) return animIndex;
+    try { const r = await fetch("/models/anim-index.json", { credentials: "same-origin" }); animIndex = r.ok ? await r.json() : {}; }
+    catch { animIndex = {}; }
+    return animIndex;
+}
+
+/** Plays one of the game's animations for the knife that is shown, in front of the player's eye. Returns false when this knife has none. */
+export async function playGame(clipName) {
+    if (!renderer || !shown.slug || game) return false;
+    try {
+        if (!gameModel) {
+            const gltf = await new GLTFLoader().loadAsync(`/models/${shown.slug}.anim.glb`);
+            // the skin picture is laid over this one too (it is found from the shape alone, so it fits the same way)
+            if (shown.match && shown.imageUrl) { try { await applySkin(gltf.scene, shown.imageUrl); } catch { /* the plain steel is shown */ } }
+            gameModel = gltf;
+        }
+        if (!renderer) return false;   // closed while it loaded
+
+        const clip = gameModel.animations.find(c => c.name === clipName);
+        if (!clip) return false;
+
+        const scene2 = new THREE.Scene();
+        scene2.environment = env;
+        const light = new THREE.DirectionalLight(new THREE.Color(shown.color).lerp(new THREE.Color("#ffffff"), 0.75), 1.6);
+        light.position.set(1, 2, -1);
+        scene2.add(light, gameModel.scene);
+
+        // the player's eye is at the middle, looking forward, which is +Z once the game's axes are turned to glTF's
+        const camera2 = new THREE.PerspectiveCamera(48, el.clientWidth / Math.max(1, el.clientHeight), 0.01, 10);
+        camera2.position.set(0, 0, 0);
+        camera2.lookAt(0, 0, 1);
+
+        const mixer2 = new THREE.AnimationMixer(gameModel.scene);
+        const action = mixer2.clipAction(clip);
+        action.setLoop(THREE.LoopOnce, 1);
+        action.clampWhenFinished = true;
+        action.play();
+        mixer2.addEventListener("finished", () => { setTimeout(() => { if (game?.mixer === mixer2) stopGame(); }, 350); });
+
+        pendingTrick = null; trick = null;
+        game = { scene: scene2, camera: camera2, mixer: mixer2 };
+        return true;
+    } catch { gameModel = null; return false; }
+}
+
+function stopGame() {
+    if (!game) return;
+    game.mixer.stopAllAction();
+    game.scene.remove(gameModel.scene);
+    game = null;
+}
+
 export const tricksFor = slug => (PROFILES[slug] || DEFAULT_TRICKS).map(id => ({ id, label: LABELS[id] }));
 
 /** Starts a motion. It begins from the knife standing straight, so the first moment is a short turn back to rest. */
@@ -99,11 +158,13 @@ function size() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    if (game) { game.camera.aspect = w / h; game.camera.updateProjectionMatrix(); }
 }
 
 function loop() {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, clock.getDelta());
+    if (game) { game.mixer.update(dt); renderer.render(game.scene, game.camera); return; }
     if (mixer) mixer.update(dt);
     if (pendingTrick) {
         // first back to standing straight (the shortest way round), then the motion
@@ -123,7 +184,7 @@ function loop() {
 
 function bind() {
     el.style.touchAction = "none";
-    el.onpointerdown = ev => { dragging = true; lastX = ev.clientX; lastY = ev.clientY; vyaw = 0; el.setPointerCapture?.(ev.pointerId); };
+    el.onpointerdown = ev => { if (game) return; dragging = true; lastX = ev.clientX; lastY = ev.clientY; vyaw = 0; el.setPointerCapture?.(ev.pointerId); };
     el.onpointermove = ev => {
         if (!dragging) return;
         const dx = ev.clientX - lastX, dy = ev.clientY - lastY;
@@ -310,6 +371,7 @@ async function applySkin(model, imageUrl) {
 /** Shows the model in the element. Resolves to { ok, clips } where clips are the names of the animations in the file. */
 export async function init(elementId, url, colorHex, imageUrl, match, slug) {
     dispose();
+    shown = { slug: slug || "", imageUrl: imageUrl || "", match: !!match, color: colorHex || "#ffffff" };
     el = document.getElementById(elementId);
     if (!el) return { ok: false, clips: [] };
 
@@ -378,7 +440,8 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug) {
     ro.observe(el);
     bind();
     raf = requestAnimationFrame(loop);
-    return { ok: true, matched, clips: clips.filter(c => c !== idle).map(c => c.name), tricks: tricksFor(slug || "") };
+    const gameClips = (await loadIndex())[slug] ?? [];
+    return { ok: true, matched, clips: clips.filter(c => c !== idle).map(c => c.name), tricks: tricksFor(slug || ""), gameClips: gameClips.map(id => ({ id, label: gameLabel(id) })) };
 }
 
 /** Plays one animation once, then goes back to the idle one (or just stops). */
@@ -417,5 +480,6 @@ export function dispose() {
     if (renderer) { renderer.dispose(); renderer.domElement.remove(); }
     renderer = scene = camera = mixer = clock = pivot = env = el = idle = running = null;
     trickRoot = holder = trick = pendingTrick = null;
+    game = null; gameModel = null;
     clips = []; dragging = false; vyaw = 0;
 }

@@ -24,6 +24,12 @@ var models = package.Entries.SelectMany(e => e.Value)
     .OrderBy(e => e.DirectoryName)
     .ToList();
 
+if (args.Contains("--animations"))
+{
+    Animations.Export(loader, package, Path.Combine(output, "animations"));
+    return 0;
+}
+
 foreach (var entry in models)
 {
     var knife = entry.DirectoryName!.Split('/')[^1].Replace("knife_", "");

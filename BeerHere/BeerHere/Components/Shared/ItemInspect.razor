@@ -93,9 +93,10 @@
     private IReadOnlyList<Trick> flatTricks = [new("inspect", "🔍 Inspect"), new("spin", "🌀 Snurra"), new("toss", "🤹 Kasta"), new("twirl", "⚡ Twirl")];
     private IReadOnlyList<string> clips = [];
     private IReadOnlyList<Trick> modelTricks = [];
+    private bool usesGameClips;   // the buttons play the game's own animations (otherwise they are movements made up by the app)
     private IJSObjectReference? knife;
 
-    private sealed record ModelResult(bool Ok, string[] Clips, Trick[] Tricks);
+    private sealed record ModelResult(bool Ok, string[] Clips, Trick[] Tricks, Trick[] GameClips);
 
     /// <summary>"lookat01" becomes "Lookat 01", "draw" becomes "Draw".</summary>
     private static string Pretty(string clip) => System.Text.RegularExpressions.Regex.Replace(clip.Replace('_', ' '), @"(?<=[a-zA-Z])(?=\d)", " ") is { Length: > 0 } t ? char.ToUpperInvariant(t[0]) + t[1..] : clip;
@@ -124,7 +125,7 @@
             {
                 knife = await JS.InvokeAsync<IJSObjectReference>("import", "/js/knife3d.js");
                 var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color, Model.ImageUrl, Model.CanProjectSkin, slug);
-                if (result.Ok) { has3d = true; clips = result.Clips; modelTricks = result.Tricks; StateHasChanged(); }
+                if (result.Ok) { has3d = true; clips = result.Clips; modelTricks = result.GameClips.Length > 0 ? result.GameClips : result.Tricks; usesGameClips = result.GameClips.Length > 0; StateHasChanged(); }
             }
             catch (JSException) { }
             catch (InvalidOperationException) { }
@@ -139,7 +140,12 @@
     private async Task PlayTrickAsync(string id)
     {
         if (knife is null) return;
-        try { await knife.InvokeVoidAsync("trickPlay", id); } catch (JSException) { }
+        try
+        {
+            if (usesGameClips) await knife.InvokeAsync<bool>("playGame", id);
+            else await knife.InvokeVoidAsync("trickPlay", id);
+        }
+        catch (JSException) { }
     }
 
     private async Task PlayAsync(string clip)

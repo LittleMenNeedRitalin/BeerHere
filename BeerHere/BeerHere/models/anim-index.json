@@ -1,0 +1,100 @@
+{
+ "bayonet": [
+  "draw",
+  "lookat01"
+ ],
+ "bowie-knife": [
+  "draw",
+  "lookat01"
+ ],
+ "butterfly-knife": [
+  "draw",
+  "draw2",
+  "lookat01",
+  "lookat02",
+  "lookat03"
+ ],
+ "survival-knife": [
+  "draw",
+  "draw2",
+  "lookat01",
+  "lookat02"
+ ],
+ "paracord-knife": [
+  "draw",
+  "draw2",
+  "lookat01",
+  "lookat02"
+ ],
+ "classic-knife": [
+  "draw",
+  "lookat01",
+  "lookat02"
+ ],
+ "falchion-knife": [
+  "draw",
+  "lookat01",
+  "lookat02"
+ ],
+ "flip-knife": [
+  "draw",
+  "lookat01"
+ ],
+ "gut-knife": [
+  "draw",
+  "lookat01"
+ ],
+ "karambit": [
+  "draw",
+  "lookat01"
+ ],
+ "kukri-knife": [
+  "draw",
+  "draw2",
+  "lookat01"
+ ],
+ "m9-bayonet": [
+  "draw",
+  "lookat01"
+ ],
+ "navaja-knife": [
+  "draw",
+  "lookat01"
+ ],
+ "nomad-knife": [
+  "draw",
+  "draw2",
+  "lookat01",
+  "lookat02"
+ ],
+ "shadow-daggers": [
+  "draw",
+  "lookat01"
+ ],
+ "skeleton-knife": [
+  "draw",
+  "draw2",
+  "lookat01",
+  "lookat02"
+ ],
+ "stiletto-knife": [
+  "draw",
+  "lookat01",
+  "lookat02"
+ ],
+ "huntsman-knife": [
+  "draw",
+  "lookat01"
+ ],
+ "talon-knife": [
+  "draw",
+  "lookat01",
+  "lookat02"
+ ],
+ "ursus-knife": [
+  "draw",
+  "draw2",
+  "lookat01",
+  "lookat02"
+ ]
+}

@@ -16,4 +16,10 @@ Verktyget `tools/Cs2Models` (som använder Source 2 Viewers bibliotek, ValveReso
 `tools/export-knives.js` vrider dem med spetsen uppåt, skalar dem och sparar dem här. Det är bara formen som används. Skinets
 mönster lägger inspect-vyn på själv, från skinbilden.
 
+## Animationerna
+
+Samma kommando läser också spelets egna animationer för varje kniv (`lookat01`, `lookat02` och så vidare för inspect, och `draw` för att dra kniven)
+som benrörelser, och sparar dem på kniven som `karambit.anim.glb`. `anim-index.json` listar vilka animationer varje kniv har.
+Inspect-vyn spelar dem från förstapersonsvinkel, som i spelet, och visar skinet på kniven. Armarna ingår inte, bara kniven.
+
 Filerna är spelets egna modeller, så de är bara för din privata app.
