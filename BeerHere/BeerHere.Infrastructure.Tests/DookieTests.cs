@@ -9,13 +9,14 @@ namespace BeerHere.Infrastructure.Tests;
 public sealed class DookieTests : IAsyncLifetime
 {
     private TestApp _app = null!;
-    private UserId _abbe, _hampus, _other;
+    private UserId _abbe, _hampus, _bantman, _other;
 
     public async Task InitializeAsync()
     {
         _app = await TestApp.CreateAsync();
         _abbe = await _app.AddUserAsync("Abbe");
         _hampus = await _app.AddUserAsync("Hampusstonemountain");
+        _bantman = await _app.AddUserAsync("Bantman");
         _other = await _app.AddUserAsync("Stina");
         await _app.RunAsync(async sp =>
         {
@@ -29,24 +30,45 @@ public sealed class DookieTests : IAsyncLifetime
     private Task<T> Run<T>(Func<DookieService, Task<T>> f) => _app.RunAsync(sp => f(sp.GetRequiredService<DookieService>()));
 
     [Fact]
-    public async Task Only_the_two_are_part_of_it()
+    public async Task Only_the_owner_and_the_chosen_ones_are_part_of_it()
     {
         Assert.True(await Run(s => s.IsInvolvedAsync(_abbe)));
         Assert.True(await Run(s => s.IsInvolvedAsync(_hampus)));
+        Assert.True(await Run(s => s.IsInvolvedAsync(_bantman)));
         Assert.False(await Run(s => s.IsInvolvedAsync(_other)));
         await Assert.ThrowsAsync<DomainException>(() => Run(s => s.SendAsync(_other)));
         Assert.Empty(await _app.InboxAsync(_abbe));
+    }
+
+    [Fact]
+    public async Task The_owner_chooses_who_and_each_chosen_one_reaches_only_the_owner()
+    {
+        Assert.Equal("Hampusstonemountain", await Run(s => s.SendAsync(_abbe, _hampus)));
+        Assert.Equal("Bantman", await Run(s => s.SendAsync(_abbe, _bantman)));
+        Assert.Contains("Abbe tog just en dookie", Assert.Single(await _app.InboxAsync(_hampus)).Title);
+        Assert.Contains("Abbe tog just en dookie", Assert.Single(await _app.InboxAsync(_bantman)).Title);
+
+        Assert.Equal("Abbe", await Run(s => s.SendAsync(_bantman)));
+        Assert.Contains("Bantman tog just en dookie", Assert.Single(await _app.InboxAsync(_abbe)).Title);
+        Assert.Single(await _app.InboxAsync(_hampus));   // the one from Bantman did not reach Hampus
+        Assert.Empty(await _app.InboxAsync(_other));
+    }
+
+    [Fact]
+    public async Task The_owner_with_two_to_choose_from_must_say_who()
+    {
+        await Assert.ThrowsAsync<DomainException>(() => Run(s => s.SendAsync(_abbe)));
+        await Assert.ThrowsAsync<DomainException>(() => Run(s => s.SendAsync(_abbe, _other)));       // not one of the chosen
+        await Assert.ThrowsAsync<DomainException>(() => Run(s => s.SendAsync(_bantman, _hampus)));   // the chosen ones cannot reach each other
         Assert.Empty(await _app.InboxAsync(_hampus));
     }
 
     [Fact]
-    public async Task It_goes_both_ways_and_to_nobody_else()
+    public async Task The_owner_and_the_chosen_ones_get_the_gothic_look()
     {
-        Assert.Equal("Hampusstonemountain", await Run(s => s.SendAsync(_abbe)));
-        Assert.Contains("Abbe tog just en dookie", Assert.Single(await _app.InboxAsync(_hampus)).Title);
-
-        Assert.Equal("Abbe", await Run(s => s.SendAsync(_hampus)));
-        Assert.Contains("Hampusstonemountain tog just en dookie", Assert.Single(await _app.InboxAsync(_abbe)).Title);
-        Assert.Empty(await _app.InboxAsync(_other));
+        Assert.True(await Run(s => s.SeesGothicAsync(_abbe)));
+        Assert.True(await Run(s => s.SeesGothicAsync(_hampus)));
+        Assert.True(await Run(s => s.SeesGothicAsync(_bantman)));
+        Assert.False(await Run(s => s.SeesGothicAsync(_other)));
     }
 }

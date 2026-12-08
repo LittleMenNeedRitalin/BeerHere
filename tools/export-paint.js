@@ -3,8 +3,8 @@
 //   node tools/export-paint.js ["<Counter-Strike folder>"] [--all-styles] [--skip-export]
 //
 // Runs tools/Cs2Models (--dump-text, then --paintkits), then keeps only what the app can use: the skins that are in the skin list
-// (BeerHere/skins/skins.json, if it has been downloaded) and, so far, the paint style that is a finished colour picture (style 6).
-// With --all-styles the other styles are kept too. The inspect view (wwwroot/js/knife3d.js) reads the index by skin name.
+// (BeerHere/skins/skins.json, if it has been downloaded) and the paint styles it can draw.
+// The styles the viewer can draw are kept (see USABLE_STYLES in wwwroot/js/knife3d.js); --all-styles keeps the rest too. The inspect view (wwwroot/js/knife3d.js) reads the index by skin name.
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -26,7 +26,8 @@ const index = JSON.parse(fs.readFileSync(path.join(raw, "paintkits", "index.json
 let wanted = null;
 if (fs.existsSync(skinList)) {
     const list = JSON.parse(fs.readFileSync(skinList, "utf8"));
-    wanted = new Set((Array.isArray(list) ? list : list.skins ?? Object.values(list)).map(s => s.Name));
+    // the skins the app can give: Classified (red-pink) and up, like the curated list (tools only look at the grade, not the hand-picked favourites)
+    wanted = new Set((Array.isArray(list) ? list : list.skins ?? Object.values(list)).filter(s => s.Grade >= 4).map(s => s.Name));
 }
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -34,7 +35,7 @@ fs.mkdirSync(out, { recursive: true });
 const kept = {};
 for (const [name, entry] of Object.entries(index)) {
     if (wanted && !wanted.has(name)) continue;
-    if (!process.argv.includes("--all-styles") && entry.style !== 6) continue;
+    if (!process.argv.includes("--all-styles") && ![1, 2, 4, 5, 6, 7, 8].includes(entry.style)) continue;
     kept[name] = entry;
     const folder = path.join(out, entry.kit);
     fs.mkdirSync(folder, { recursive: true });

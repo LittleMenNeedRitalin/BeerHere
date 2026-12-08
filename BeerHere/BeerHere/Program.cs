@@ -129,13 +129,13 @@ app.MapGet("/models/paint/index.json", (IWebHostEnvironment env, IConfiguration 
     return Results.File(file, "application/json");
 }).RequireAuthorization();
 
-app.MapGet("/models/paint/{kit}/{picture}.jpg", (string kit, string picture, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+app.MapGet("/models/paint/{kit}/{picture}.{ext}", (string kit, string picture, string ext, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
 {
-    if (!System.Text.RegularExpressions.Regex.IsMatch(kit, "^[a-z0-9_]{1,80}$") || !System.Text.RegularExpressions.Regex.IsMatch(picture, "^[a-z]{1,30}$")) return Results.NotFound();
-    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "paintkits", kit, picture + ".jpg");
+    if (!System.Text.RegularExpressions.Regex.IsMatch(kit, "^[a-z0-9_]{1,80}$") || !System.Text.RegularExpressions.Regex.IsMatch(picture, "^[a-z]{1,30}$") || ext is not ("jpg" or "webp")) return Results.NotFound();
+    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "paintkits", kit, picture + "." + ext);
     if (!File.Exists(file)) return Results.NotFound();
     http.Response.Headers.CacheControl = "private, max-age=604800";
-    return Results.File(file, "image/jpeg");
+    return Results.File(file, ext == "webp" ? "image/webp" : "image/jpeg");
 }).RequireAuthorization();
 
 app.MapGet("/models/anim/{slug}.glb",(string slug, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>

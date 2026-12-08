@@ -46,7 +46,7 @@ internal static class PaintKits
 
         var vmats = package.Entries.SelectMany(e => e.Value ?? []).Where(e => e.TypeName == "vmat_c" && e.DirectoryName == "materials/models/weapons/customization/paints/vmats").ToDictionary(e => e.FileName!, e => e);
         var index = new Dictionary<string, object>();
-        var done = new Dictionary<string, bool>();
+        var done = new Dictionary<string, string?>();   // the picture in the game -> the file it was saved as (a kit may share a picture with another)
 
         foreach (var (kit, weapon) in pairs.OrderBy(p => p.Weapon).ThenBy(p => p.Kit))
         {
@@ -63,9 +63,8 @@ internal static class PaintKits
                 foreach (var key in Pictures)
                 {
                     if (!mat.TextureParams.TryGetValue(key, out var path) || path.Contains("materials/default/", StringComparison.Ordinal)) continue;   // the stand-in pictures are not the skin's own
-                    var file = kit + "/" + key[3..].ToLowerInvariant() + ".jpg";
-                    if (!done.ContainsKey(path)) done[path] = SavePicture(loader, path, Path.Combine(output, file), maxSize);
-                    if (done[path]) pictures[key[3..].ToLowerInvariant()] = file;
+                    if (!done.ContainsKey(path)) done[path] = SavePicture(loader, path, output, kit + "/" + key[3..].ToLowerInvariant(), maxSize);
+                    if (done[path] is { } saved) pictures[key[3..].ToLowerInvariant()] = saved;
                 }
                 float F(string key, float fallback) => mat.FloatParams.TryGetValue(key, out var v) ? v : fallback;
                 var colors = Enumerable.Range(0, 4).Select(i => mat.VectorParams.TryGetValue("g_vColor" + i, out var v) ? new[] { v.X, v.Y, v.Z } : new[] { 1f, 1f, 1f }).ToList();
@@ -75,6 +74,8 @@ internal static class PaintKits
                     roughness = F("g_flPaintRoughness", -1), metalness = F("g_flPaintMetalness", -1), brightness = F("g_flColorBrightness", 1),
                     patternScale = F("g_flPatternTexCoordScale", 1), wearMin = info.Min, wearMax = info.Max,
                     colorMode = mat.IntParams.GetValueOrDefault("g_nColorAdjustmentMode"),
+                    patternRotation = F("g_flPatternTexCoordRotation", 0),
+                    patternOffset = mat.VectorParams.TryGetValue("g_vPatternTexCoordOffset", out var po) ? new[] { po.X, po.Y } : new[] { 0f, 0f },
                 };
                 Console.WriteLine($"{name,-40} style {style} {string.Join(",", pictures.Keys)}");
             }
@@ -84,20 +85,24 @@ internal static class PaintKits
         Console.WriteLine($"{index.Count} skins");
     }
 
-    private static bool SavePicture(GameFileLoader loader, string path, string file, int maxSize)
+    /// <summary>Saves a picture of the game as a JPEG, or as WebP when it has see-through parts (the pattern of some paints keeps a mask there). Returns the file name, relative to the output.</summary>
+    private static string? SavePicture(GameFileLoader loader, string path, string output, string name, int maxSize)
     {
         try
         {
             using var res = loader.LoadFile(path + "_c");
-            if (res?.DataBlock is not Texture texture) return false;
+            if (res?.DataBlock is not Texture texture) return null;
             using var bitmap = texture.GenerateBitmap();
             var scale = Math.Min(1.0, maxSize / (double)Math.Max(bitmap.Width, bitmap.Height));
             using var small = scale < 1 ? bitmap.Resize(new SKImageInfo((int)(bitmap.Width * scale), (int)(bitmap.Height * scale)), SKSamplingOptions.Default) : bitmap.Copy();
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            using var data = SKImage.FromBitmap(small).Encode(SKEncodedImageFormat.Jpeg, 82);
-            File.WriteAllBytes(file, data.ToArray());
-            return true;
+            var see = false;
+            for (var y = 0; y < small.Height && !see; y++) for (var x = 0; x < small.Width; x++) if (small.GetPixel(x, y).Alpha < 250) { see = true; break; }
+            var file = name + (see ? ".webp" : ".jpg");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(output, file))!);
+            using var data = SKImage.FromBitmap(small).Encode(see ? SKEncodedImageFormat.Webp : SKEncodedImageFormat.Jpeg, see ? 92 : 82);
+            File.WriteAllBytes(Path.Combine(output, file), data.ToArray());
+            return file;
         }
-        catch (Exception ex) { Console.WriteLine($"   picture {path}: {ex.Message}"); return false; }
+        catch (Exception ex) { Console.WriteLine($"   picture {path}: {ex.Message}"); return null; }
     }
 }

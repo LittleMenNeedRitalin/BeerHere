@@ -1,24 +1,29 @@
 @using BeerHere.Application.Fun
 @using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Users
 @using BeerHere.Services
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-@if (!involved && ShowWhy)
+@if (choices.Count == 0 && ShowWhy)
 {
-    <p class="small muted">Den här är bara till för ägaren och Hampusstonemountain. Syns den inte nu är du inte ägare, eller så finns ingen användare med exakt det namnet.</p>
+    <p class="small muted">Den här är bara till för ägaren och de som ägaren valt. Syns den inte nu är du inte ägare, eller så finns ingen användare med rätt namn.</p>
 }
-@if (involved)
+@if (choices.Count > 0)
 {
     <div class="dookie">
-        <button type="button" class="btn btn--ghost" @onclick="SendAsync" disabled="@busy">💩 Dookie</button>
+        @foreach (var (id, name) in choices)
+        {
+            <button type="button" class="btn btn--ghost" @onclick="() => SendAsync(id)" disabled="@busy">💩 @(choices.Count > 1 ? name : "Dookie")</button>
+        }
         @if (note is not null) { <span class="small muted" role="status">@note</span> }
     </div>
 }
 
 @code {
     [Parameter] public bool ShowWhy { get; set; }
-    private bool involved, busy;
+    private IReadOnlyList<(UserId Id, string Name)> choices = [];
+    private bool busy;
     private string? note;
 
     protected override async Task OnInitializedAsync()
@@ -26,19 +31,19 @@
         try
         {
             var me = await CurrentUser.RequireIdAsync();
-            involved = await Run.UseAsync<DookieService, bool>(s => s.IsInvolvedAsync(me));
+            choices = await Run.UseAsync<DookieService, IReadOnlyList<(UserId Id, string Name)>>(s => s.ChoicesAsync(me));
         }
-        catch (DomainException) { involved = false; }
+        catch (DomainException) { choices = []; }
     }
 
-    private async Task SendAsync()
+    private async Task SendAsync(UserId to)
     {
         busy = true;
         try
         {
             var me = await CurrentUser.RequireIdAsync();
-            var to = await Run.UseAsync<DookieService, string>(s => s.SendAsync(me));
-            note = $"{to} fick veta.";
+            var told = await Run.UseAsync<DookieService, string>(s => s.SendAsync(me, to));
+            note = $"{told} fick veta.";
         }
         catch (DomainException ex) { note = ex.Message; }
         finally { busy = false; }

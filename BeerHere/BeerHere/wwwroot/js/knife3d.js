@@ -305,6 +305,12 @@ function feedback(kind) {
 
 let paintIndex = null;
 
+// The paint styles that are drawn here (the numbers are the game's own):
+//   6 and 8: a picture laid out on the weapon's own surface map, used as it is (8 has see-through parts, where the metal shows)
+//   1, 2, 4, 5: a pattern whose red, green and blue stand for three of the paint's four colours (black is the fourth), projected on from the side
+//   7: a pattern in colour, projected on from the side (Case Hardened and its kind)
+const USABLE_STYLES = [1, 2, 4, 5, 6, 7, 8];
+
 async function loadPaintIndex() {
     if (paintIndex) return paintIndex;
     try { const r = await fetch("/models/paint/index.json", { credentials: "same-origin" }); paintIndex = r.ok ? await r.json() : {}; }
@@ -316,15 +322,58 @@ async function loadPaintIndex() {
 async function paintFor(name) {
     const clean = (name || "").replace("★", "").replace("StatTrak™", "").replace(/\s+/g, " ").trim();
     const entry = (await loadPaintIndex())[clean];
-    return entry && entry.style === 6 && entry.pictures && entry.pictures.pattern ? entry : null;
+    return entry && USABLE_STYLES.includes(entry.style) && entry.pictures && entry.pictures.pattern ? entry : null;
+}
+
+async function applyProjectedPaint(model, entry, img) {
+    const map = new THREE.Texture(img);
+    map.needsUpdate = true; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = 4; map.colorSpace = entry.style === 7 ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace;
+    model.updateMatrixWorld(true);
+    model.traverse(o => {
+        if (!o.isMesh) return;
+        const mat = new THREE.MeshStandardMaterial({ metalness: entry.metalness >= 0 ? Math.min(0.9, entry.metalness * 0.8) : 0.4, roughness: entry.roughness >= 0 ? entry.roughness : 0.45, side: THREE.DoubleSide });
+        projectedPaint(mat, entry, map, o.matrixWorld.clone());
+        finish(mat, shown.wear);
+        o.material = mat;
+    });
+    return true;
+}
+
+/** The pattern placed on the weapon from the side. The pattern number moves it about, so two copies of the same skin do not look the same. */
+function projectedPaint(mat, entry, map, unit) {
+    const rnd = seeded(shown.seed + 31);
+    const offset = [rnd(), rnd()], turn = entry.style === 7 || entry.style === 5 ? (rnd() - 0.5) * 0.6 : 0;
+    const c = i => new THREE.Color().setRGB(...(entry.colors[i] || [1, 1, 1]), THREE.SRGBColorSpace);
+    mat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, {
+            pPattern: { value: map }, pUnit: { value: unit }, pC: { value: [c(0), c(1), c(2), c(3)] }, pOffset: { value: new THREE.Vector2(...offset) },
+            pTurn: { value: turn }, pScale: { value: entry.patternScale || 1 }, pMode: { value: entry.style === 7 ? 1 : 0 },
+        });
+        sh.vertexShader = "uniform mat4 pUnit;\nvarying vec3 vUnitPos;\nvarying vec3 vUnitNormal;\n" + sh.vertexShader.replace("#include <begin_vertex>",
+            "#include <begin_vertex>\nvUnitPos = (pUnit * vec4(position, 1.0)).xyz;\nvUnitNormal = normalize(mat3(pUnit) * normal);");
+        sh.fragmentShader = [
+            "uniform sampler2D pPattern; uniform vec3 pC[4]; uniform vec2 pOffset; uniform float pTurn; uniform float pScale; uniform float pMode;",
+            "varying vec3 vUnitPos; varying vec3 vUnitNormal;",
+            "vec4 pSample(vec2 q) { float a = pTurn, ca = cos(a), sa = sin(a); q = mat2(ca, -sa, sa, ca) * (q * pScale) + pOffset; return texture2D(pPattern, q); }",
+            "vec4 pTri() { vec3 n = abs(normalize(vUnitNormal)); n = n / (n.x + n.y + n.z + 1e-4);",
+            "  return pSample(vUnitPos.xy + 0.5) * n.z + pSample(vUnitPos.zy + 0.5) * n.x + pSample(vUnitPos.xz + 0.5) * n.y; }",
+        ].join("\n") + "\n" + sh.fragmentShader.replace("#include <map_fragment>", [
+            "vec4 pt = pTri();",
+            "vec3 paint = pMode > 0.5 ? pt.rgb : mix(mix(mix(pC[0], pC[1], pt.r), pC[2], pt.g), pC[3], pt.b);",
+            "diffuseColor.rgb = paint;",
+        ].join("\n"));
+    };
 }
 
 async function applyPaint(model, entry) {
     const base = "/models/paint/", pictures = entry.pictures;
     const img = await loadImage(base + pictures.pattern);
+    if (entry.style !== 6 && entry.style !== 8) return applyProjectedPaint(model, entry, img);
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
-    canvas.getContext("2d").drawImage(img, 0, 0);
+    const g2 = canvas.getContext("2d");
+    if (entry.style === 8) { const b = entry.colors[0] || [0.2, 0.2, 0.22]; g2.fillStyle = "rgb(" + b.map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)).join(",") + ")"; g2.fillRect(0, 0, canvas.width, canvas.height); }   // the see-through parts show the first colour of the paint
+    g2.drawImage(img, 0, 0);
     wearify(canvas, shown.wear, shown.seed);   // the scratches fall where the weapon really is, since this is its own surface map
 
     const map = new THREE.CanvasTexture(canvas);

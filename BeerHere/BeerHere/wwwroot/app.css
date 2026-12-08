@@ -2527,7 +2527,7 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .slots__legend { display: flex; flex-wrap: wrap; gap: .3rem .9rem; list-style: none; padding: 0; margin: .6rem 0 0; }
 
 /* ==========================================================================
-   Gothic look, for Hampusstonemountain and the owner (html[data-gothic], set in App.razor): black and burgundy with silver, a vermilion and gold
+   Gothic look, for the owner, Hampusstonemountain and Bantman (html[data-gothic], set in App.razor): black and burgundy with silver, a vermilion and gold
    touch from Japanese lacquer and temples, falling cherry petals, and a girl in the corner. Wins over palette and light/dark.
    The pictures are in wwwroot/img/gothic, so they are served by the app like everything else.
    ========================================================================== */
