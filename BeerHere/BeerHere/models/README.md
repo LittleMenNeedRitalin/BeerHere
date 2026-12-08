@@ -29,3 +29,10 @@ Filerna är spelets egna modeller, så de är bara för din privata app.
 After `export-knives.js` and `export-weapons.js`, run `node tools/compress-models.js` (once: `cd tools && npm install`). It stores the points in 16 bits and
 packs the meshes with meshopt, which takes the folder from about 80 MB to about 17 MB. The viewer unpacks them in the browser
 (`wwwroot/lib/three/meshopt_decoder.module.js`). Files that are already packed are skipped.
+
+## The game's own paint (weapon skins)
+
+`node tools/export-paint.js` reads the paint of the weapon skins from the installed game (tools/Cs2Models `--dump-text` and `--paintkits`): the pattern picture of each skin
+laid out on the weapon's own surface map, a normal map and a roughness map, as small JPEGs in `models/paintkits/<kit>/`, and `models/paintkits/index.json` by skin name.
+Only the skins in the skin list are kept, and so far only paint style 6 (a finished colour picture: Redline, Dragon Lore, Asiimov, ...); `--all-styles` keeps the rest too.
+The inspect view uses it when a skin is in the index, and otherwise lays the skin's picture over the model as before.

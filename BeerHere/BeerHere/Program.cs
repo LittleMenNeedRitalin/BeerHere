@@ -120,6 +120,24 @@ app.MapGet("/models/anim-index.json", (IWebHostEnvironment env, IConfiguration c
     return Results.File(file, "application/json");
 }).RequireAuthorization();
 
+// The game's own paint of the weapon skins (written by tools/export-weapons.js --paint): an index by skin name, and the pictures of each paint.
+app.MapGet("/models/paint/index.json", (IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+{
+    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "paintkits", "index.json");
+    if (!File.Exists(file)) return Results.Json(new { });
+    http.Response.Headers.CacheControl = "private, max-age=86400";
+    return Results.File(file, "application/json");
+}).RequireAuthorization();
+
+app.MapGet("/models/paint/{kit}/{picture}.jpg", (string kit, string picture, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+{
+    if (!System.Text.RegularExpressions.Regex.IsMatch(kit, "^[a-z0-9_]{1,80}$") || !System.Text.RegularExpressions.Regex.IsMatch(picture, "^[a-z]{1,30}$")) return Results.NotFound();
+    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "paintkits", kit, picture + ".jpg");
+    if (!File.Exists(file)) return Results.NotFound();
+    http.Response.Headers.CacheControl = "private, max-age=604800";
+    return Results.File(file, "image/jpeg");
+}).RequireAuthorization();
+
 app.MapGet("/models/anim/{slug}.glb",(string slug, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
 {
     if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$")) return Results.NotFound();

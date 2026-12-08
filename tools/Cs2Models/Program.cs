@@ -30,6 +30,51 @@ if (args.Contains("--animations"))
     return 0;
 }
 
+if (args.Contains("--paintkits"))
+{
+    // needs the two text files from --dump-text in <output>/text
+    PaintKits.Export(loader, package, Path.Combine(output, "text"), Path.Combine(output, "paintkits"), 512);
+    return 0;
+}
+
+if (args.Contains("--dump-text"))
+{
+    foreach (var path in new[] { "scripts/items/items_game.txt", "resource/csgo_english.txt" })
+    {
+        var e = package.FindEntry(path)!; package.ReadEntry(e, out var bytes);
+        File.WriteAllBytes(Path.Combine(output, Path.GetFileName(path)), bytes); Console.WriteLine(path + " " + bytes.Length);
+    }
+    return 0;
+}
+
+if (args.Contains("--vmat"))
+{
+    foreach (var name in args.SkipWhile(a => a != "--vmat").Skip(1))
+    {
+        var entry = entries.FirstOrDefault(e => e.TypeName == "vmat_c" && e.FileName == name);
+        if (entry is null) { Console.WriteLine(name + ": not found"); continue; }
+        using var res = loader.LoadFile(entry.GetFullPath());
+        var mat = (ValveResourceFormat.ResourceTypes.Material)res!.DataBlock!;
+        Console.WriteLine($"== {entry.GetFullPath()}  shader={mat.ShaderName}");
+        foreach (var t in mat.TextureParams) Console.WriteLine("   tex  " + t.Key + " = " + t.Value);
+        foreach (var f in mat.FloatParams) Console.WriteLine("   flt  " + f.Key + " = " + f.Value);
+        foreach (var v in mat.VectorParams) Console.WriteLine("   vec  " + v.Key + " = " + v.Value);
+        foreach (var i in mat.IntParams) Console.WriteLine("   int  " + i.Key + " = " + i.Value);
+    }
+    return 0;
+}
+
+if (args.Contains("--probe"))
+{
+    foreach (var e in entries.Where(e => e.FileName == "items_game" || e.FileName!.StartsWith("csgo_english") || e.FileName == "items_game_cdn")) Console.WriteLine("file: " + e.GetFullPath());
+    var kits = entries.Where(e => e.GetFullPath().Contains("paintkit", StringComparison.OrdinalIgnoreCase)).ToList();
+    Console.WriteLine("paintkit entries: " + kits.Count);
+    foreach (var g in kits.GroupBy(e => e.TypeName).OrderByDescending(g => g.Count())) Console.WriteLine($"  {g.Key}: {g.Count()}");
+    foreach (var e in kits.Where(e => e.TypeName == "vtex_c").Take(25)) Console.WriteLine("  " + e.GetFullPath());
+    foreach (var e in entries.Where(e => e.GetFullPath().Contains("ak47", StringComparison.OrdinalIgnoreCase) && e.TypeName is "vmat_c" or "vtex_c").Take(40)) Console.WriteLine("  ak: " + e.GetFullPath());
+    return 0;
+}
+
 void Export(PackageEntry entry, string file, string label)
 {
     try

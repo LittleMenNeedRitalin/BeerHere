@@ -10,7 +10,7 @@ const loader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 let renderer = null, scene = null, camera = null, mixer = null, clock = null, pivot = null, env = null;
 let raf = 0, el = null, idle = null, running = null, clips = [], dragging = false, lastX = 0, lastY = 0;
-let game = null, gameModel = null, shown = { slug: "", imageUrl: "", match: false, color: "#ffffff", wear: 0, seed: 0 }, animIndex = null;
+let game = null, gameModel = null, shown = { slug: "", imageUrl: "", match: false, color: "#ffffff", wear: 0, seed: 0, name: "" }, animIndex = null;
 let trickRoot = null, holder = null, modelHeight = 1, modelMinY = -0.5, trick = null, pendingTrick = null;
 let yaw = -0.6, pitch = 0.1, vyaw = 0, ro = null;
 let zoom = 1, camDist = 1, camLift = 0.2, gloves = false, pointers = new Map(), pinchStart = 0, audio = null;
@@ -75,7 +75,10 @@ export async function playGame(clipName) {
         if (!gameModel) {
             const gltf = await loader().loadAsync(`/models/anim/${shown.slug}.glb`);
             // the skin picture is laid over this one too (it is found from the shape alone, so it fits the same way)
-            if (shown.match && shown.imageUrl) { try { await applySkin(gltf.scene, shown.imageUrl); } catch { /* the plain steel is shown */ } }
+            const paint = await paintFor(shown.name);
+            let painted = false;
+            if (paint) { try { painted = await applyPaint(gltf.scene, paint); } catch { painted = false; } }
+            if (!painted && shown.match && shown.imageUrl) { try { await applySkin(gltf.scene, shown.imageUrl); } catch { /* the plain steel is shown */ } }
             // A moving model is never skipped for being "out of view": the box it is tested against is worked out from the pose of the first picture,
             // and a draw begins below the picture, so that box would be wrong for the rest of it and the weapon would never show.
             gltf.scene.traverse(o => { o.frustumCulled = false; });
@@ -295,6 +298,53 @@ function feedback(kind) {
     else tone(520, 110, "sine", 0.03, 260);
 }
 
+// ---- The game's own paint ----
+// For the weapon skins that have it, the paint is the picture the game itself uses, laid out the way the weapon's surface is unfolded (its own
+// UV map), so every side of the weapon is painted correctly. tools/export-weapons.js --paint writes the pictures and an index by skin name.
+// Only the paint style that is a finished colour picture (style 6, such as Redline and Dragon Lore) is used so far; the other skins keep the projection below.
+
+let paintIndex = null;
+
+async function loadPaintIndex() {
+    if (paintIndex) return paintIndex;
+    try { const r = await fetch("/models/paint/index.json", { credentials: "same-origin" }); paintIndex = r.ok ? await r.json() : {}; }
+    catch { paintIndex = {}; }
+    return paintIndex;
+}
+
+/** The game's paint for a skin ("AK-47 | Redline"), or null when there is none that can be used. */
+async function paintFor(name) {
+    const clean = (name || "").replace("★", "").replace("StatTrak™", "").replace(/\s+/g, " ").trim();
+    const entry = (await loadPaintIndex())[clean];
+    return entry && entry.style === 6 && entry.pictures && entry.pictures.pattern ? entry : null;
+}
+
+async function applyPaint(model, entry) {
+    const base = "/models/paint/", pictures = entry.pictures;
+    const img = await loadImage(base + pictures.pattern);
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+    canvas.getContext("2d").drawImage(img, 0, 0);
+    wearify(canvas, shown.wear, shown.seed);   // the scratches fall where the weapon really is, since this is its own surface map
+
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; map.anisotropy = 4;
+    const loader = new THREE.TextureLoader();
+    const load = async (key, srgb) => { if (!pictures[key]) return null; try { const t = await loader.loadAsync(base + pictures[key]); t.flipY = false; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; } catch { return null; } };
+    const normalMap = await load("normal", false), roughnessMap = await load("paintroughness", false);
+
+    model.traverse(o => {
+        if (!o.isMesh) return;
+        const mat = new THREE.MeshStandardMaterial({
+            map, normalMap: normalMap || null, roughnessMap: roughnessMap || null,
+            metalness: entry.metalness >= 0 ? Math.min(0.9, entry.metalness * 0.8) : 0.35, roughness: roughnessMap ? 1 : 0.5, side: THREE.DoubleSide,
+        });
+        finish(mat, shown.wear);
+        o.material = mat;
+    });
+    return true;
+}
+
 // ---- Putting the skin on the model ----
 // The picture of a skin is the weapon seen from the side. It is laid over the model like a slide projector: the model's outline from the
 // side is matched to the outline in the picture (turned, scaled and perhaps flipped until they overlap best), and every point of the
@@ -495,9 +545,9 @@ function fail(reason) {
     return { ok: false, clips: [], tricks: [], gameClips: [], reason };
 }
 
-export async function init(elementId, url, colorHex, imageUrl, match, slug, floatValue, patternSeed) {
+export async function init(elementId, url, colorHex, imageUrl, match, slug, floatValue, patternSeed, skinName) {
     dispose();
-    shown = { slug: slug || "", imageUrl: imageUrl || "", match: !!match, color: colorHex || "#ffffff", wear: wearOf(floatValue), seed: patternSeed | 0 };
+    shown = { slug: slug || "", imageUrl: imageUrl || "", match: !!match, color: colorHex || "#ffffff", wear: wearOf(floatValue), seed: patternSeed | 0, name: skinName || "" };
     gloves = /gloves$|wraps$/.test(slug || "");
     el = document.getElementById(elementId);
     if (!el) return fail("Hittar inte rutan för 3D.");
@@ -546,7 +596,9 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug, floa
 
     // the skin itself, when the picture can be matched to the model
     let matched = false;
-    if (match && imageUrl) { try { matched = await applySkin(model, imageUrl); } catch { matched = false; } }
+    const paint = await paintFor(shown.name);
+    if (paint) { try { matched = await applyPaint(model, paint); } catch (e) { console.warn("3D paint:", e); matched = false; } }
+    if (!matched && match && imageUrl) { try { matched = await applySkin(model, imageUrl); } catch { matched = false; } }
     if (!renderer) return fail("");   // closed while the picture was being matched
 
     camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
