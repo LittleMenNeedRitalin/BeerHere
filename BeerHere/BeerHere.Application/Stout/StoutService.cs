@@ -30,6 +30,12 @@ public sealed record DuelInvite(Guid Id, string BarName, UserSummary Challenger,
 
 public sealed record DuelRecord(int Wins, int Losses, int Draws);
 
+/// <summary>What an ordinary beer costs at a bar. <see cref="Reports"/> is how many guests said so (0 when it comes from the bar's own menu).</summary>
+public sealed record BeerPriceView(int Sek, int Reports)
+{
+    public bool FromGuests => Reports > 0;
+}
+
 public sealed record ChallengeWinner(UserSummary Who, double Score, string BarName);
 
 /// <summary>This week's bar and how it is going. <see cref="Board"/> is the best splits there this week among friends and you.</summary>
@@ -107,7 +113,7 @@ public sealed class StoutService(
     }
 
     /// <summary>Which of these bars are known to pour stout, and how many have said so.</summary>
-    private sealed record Flag(int Reports, string? Evidence, int? Price = null);
+    private sealed record Flag(int Reports, string? Evidence, int? Price = null, int PriceReports = 0);
     private const string FlagGroup = "stout-flags";
     private static readonly TimeSpan FlagTtl = TimeSpan.FromMinutes(2);
 
@@ -123,11 +129,15 @@ public sealed class StoutService(
         {
             var reports = (await stout.ListBarsAsync(missing, ct)).ToDictionary(b => b.BarId, b => b.Reports);
             var scans = (await stout.ListScansAsync(missing, ct)).ToDictionary(m => m.BarId);
+            var guestPrices = (await stout.ListPriceReportsAsync(missing, ct)).GroupBy(r => r.BarId).ToDictionary(g => g.Key, g => g.ToList());
             foreach (var id in missing)
             {
                 var found = scans.TryGetValue(id, out var scan) && scan.Status == MenuScanStatus.Found;
                 var price = scans.TryGetValue(id, out var any) && any.Status != MenuScanStatus.Unreachable ? any.BeerPrice : null;
-                var flag = new Flag(Math.Max(reports.GetValueOrDefault(id), found ? 1 : 0), found ? scan!.Evidence : null, price);   // the bar's own menu counts as one
+                // what guests say wins over what the menu says, since they paid it
+                var fresh = guestPrices.GetValueOrDefault(id)?.Where(r => clock.GetUtcNow() - r.ReportedAt <= BeerPriceReport.Valid).ToList() ?? [];
+                var guest = BeerPriceReport.Typical(fresh, clock.GetUtcNow());
+                var flag = new Flag(Math.Max(reports.GetValueOrDefault(id), found ? 1 : 0), found ? scan!.Evidence : null, guest ?? price, guest is null ? 0 : fresh.Count);   // the bar's own menu counts as one
                 cache.Set(FlagGroup, id, flag, FlagTtl);
                 result[id] = flag;
             }
@@ -146,9 +156,21 @@ public sealed class StoutService(
             : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Evidence is not null).ToDictionary(x => x.Key, x => x.Value.Evidence!);
 
     /// <summary>What an ordinary beer costs at each of these bars, in kronor, for the ones whose own menu says so.</summary>
-    public async Task<IReadOnlyDictionary<string, int>> BeerPricesAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
-        barIds.Count == 0 ? new Dictionary<string, int>()
-            : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Price is not null).ToDictionary(x => x.Key, x => x.Value.Price!.Value);
+    public async Task<IReadOnlyDictionary<string, BeerPriceView>> BeerPricesAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
+        barIds.Count == 0 ? new Dictionary<string, BeerPriceView>()
+            : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Price is not null).ToDictionary(x => x.Key, x => new BeerPriceView(x.Value.Price!.Value, x.Value.PriceReports));
+
+    /// <summary>A guest says what an ordinary beer (about 40 cl) costs here. One report per guest and bar: a new one replaces the old.</summary>
+    public async Task ReportBeerPriceAsync(UserId me, string barId, string barName, int sek, CancellationToken ct = default)
+    {
+        Validate(barId, barName);
+        var now = clock.GetUtcNow();
+        var existing = await stout.GetPriceReportAsync(barId.Trim(), me, ct);
+        if (existing is null) await stout.AddPriceReportAsync(BeerPriceReport.Create(barId, me, sek, now), ct);
+        else existing.Change(sek, now);
+        await unitOfWork.SaveChangesAsync(ct);
+        cache.Invalidate(FlagGroup);
+    }
 
     /// <summary>How many bars are still waiting to have their menu looked at.</summary>
     public int MenuScansPending => menuQueue.Pending;

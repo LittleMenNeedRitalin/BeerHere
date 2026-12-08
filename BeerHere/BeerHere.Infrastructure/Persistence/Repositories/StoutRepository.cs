@@ -41,6 +41,12 @@ internal sealed class StoutRepository(AppDbContext db) : IStoutRepository
 
     public Task<MenuScan?> GetScanAsync(string barId, CancellationToken ct = default) => db.MenuScans.FirstOrDefaultAsync(m => m.BarId == barId, ct);
     public async Task AddScanAsync(MenuScan scan, CancellationToken ct = default) => await db.MenuScans.AddAsync(scan, ct);
+    public Task<BeerPriceReport?> GetPriceReportAsync(string barId, UserId user, CancellationToken ct = default) =>
+        db.BeerPriceReports.FirstOrDefaultAsync(r => r.BarId == barId && r.UserId == user, ct);
+    public async Task AddPriceReportAsync(BeerPriceReport report, CancellationToken ct = default) => await db.BeerPriceReports.AddAsync(report, ct);
+    public async Task<IReadOnlyList<BeerPriceReport>> ListPriceReportsAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
+        await db.BeerPriceReports.AsNoTracking().Where(r => barIds.Contains(r.BarId)).ToListAsync(ct);
+
     public async Task<IReadOnlyList<MenuScan>> ListScansAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
         await db.MenuScans.Where(m => barIds.Contains(m.BarId)).ToListAsync(ct);
 

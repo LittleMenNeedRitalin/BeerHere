@@ -247,6 +247,42 @@ public sealed class WeeklyChallenge
     }
 }
 
+/// <summary>What one guest says an ordinary beer (about 40 cl) costs at a bar. A guest has one report per bar, which they can change.</summary>
+public sealed class BeerPriceReport
+{
+    /// <summary>Reports older than this no longer count: prices change.</summary>
+    public static readonly TimeSpan Valid = TimeSpan.FromDays(120);
+
+    private BeerPriceReport() { }
+
+    public Guid Id { get; private set; }
+    public string BarId { get; private set; } = "";
+    public UserId UserId { get; private set; }
+    public int Sek { get; private set; }
+    public DateTimeOffset ReportedAt { get; private set; }
+
+    public static BeerPriceReport Create(string barId, UserId user, int sek, DateTimeOffset now)
+    {
+        var report = new BeerPriceReport { Id = Guid.NewGuid(), BarId = barId.Trim(), UserId = user };
+        report.Change(sek, now);
+        return report;
+    }
+
+    public void Change(int sek, DateTimeOffset now)
+    {
+        if (sek is < MenuText.MinPrice or > MenuText.MaxPrice) throw new DomainException($"Skriv ett pris mellan {MenuText.MinPrice} och {MenuText.MaxPrice} kr.");
+        Sek = sek;
+        ReportedAt = now;
+    }
+
+    /// <summary>The middle price among the reports that still count, or null when there are none. The middle one, so a single joke price does not move it.</summary>
+    public static int? Typical(IEnumerable<BeerPriceReport> reports, DateTimeOffset now)
+    {
+        var prices = reports.Where(r => now - r.ReportedAt <= Valid).Select(r => r.Sek).Order().ToList();
+        return prices.Count == 0 ? null : prices[prices.Count / 2];
+    }
+}
+
 /// <summary>A split without its photo, for lists.</summary>
 public sealed record GSplitRow(Guid Id, UserId UserId, string BarId, string BarName, double Ratio, double Score, DateTimeOffset CreatedAt, double GTop = 0, double GBottom = 0, double BeerLine = 0);
 
@@ -267,6 +303,10 @@ public interface IStoutRepository
     Task<MenuScan?> GetScanAsync(string barId, CancellationToken ct = default);
     Task AddScanAsync(MenuScan scan, CancellationToken ct = default);
     Task<IReadOnlyList<MenuScan>> ListScansAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default);
+
+    Task<BeerPriceReport?> GetPriceReportAsync(string barId, UserId user, CancellationToken ct = default);
+    Task AddPriceReportAsync(BeerPriceReport report, CancellationToken ct = default);
+    Task<IReadOnlyList<BeerPriceReport>> ListPriceReportsAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default);
 
     Task<IReadOnlyList<StoutBar>> ListAllBarsAsync(CancellationToken ct = default);
     Task<WeeklyChallenge?> GetChallengeAsync(string weekKey, CancellationToken ct = default);

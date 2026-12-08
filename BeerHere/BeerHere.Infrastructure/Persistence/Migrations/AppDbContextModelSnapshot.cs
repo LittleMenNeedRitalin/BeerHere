@@ -841,6 +841,33 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("StampReactions", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Stout.BeerPriceReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BarId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("ReportedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Sek")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BarId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("BeerPriceReports", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Stout.GSplit", b =>
                 {
                     b.Property<Guid>("Id")

@@ -41,6 +41,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ItemTrade> ItemTrades => Set<ItemTrade>();
     public DbSet<BeerHere.Domain.Stout.GSplit> GSplits => Set<BeerHere.Domain.Stout.GSplit>();
     public DbSet<BeerHere.Domain.Stout.StoutBar> StoutBars => Set<BeerHere.Domain.Stout.StoutBar>();
+    public DbSet<BeerHere.Domain.Stout.BeerPriceReport> BeerPriceReports => Set<BeerHere.Domain.Stout.BeerPriceReport>();
     public DbSet<BeerHere.Domain.Stout.MenuScan> MenuScans => Set<BeerHere.Domain.Stout.MenuScan>();
     public DbSet<BeerHere.Domain.Stout.WeeklyChallenge> WeeklyChallenges => Set<BeerHere.Domain.Stout.WeeklyChallenge>();
     public DbSet<BeerHere.Domain.Stout.SplitDuel> SplitDuels => Set<BeerHere.Domain.Stout.SplitDuel>();

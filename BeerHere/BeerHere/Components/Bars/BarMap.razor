@@ -89,7 +89,7 @@
                 @if (bar.BeerFocused) { <span class="chip chip--hl">Öl</span> }
                 @if (StoutReports(bar) > 0) { <span class="chip chip--hl" title="Här finns Guinness eller annan stout">🖤 Guinness@(StoutReports(bar) > 1 ? $" · {StoutReports(bar)} har bekräftat" : "")@(menuEvidence.ContainsKey(bar.ExternalId) ? " · står på menyn" : "")</span> }
                 @if (menuEvidence.GetValueOrDefault(bar.ExternalId) is { } menuWords) { <div class="muted small">Från menyn: ”@menuWords”</div> }
-                @if (beerPrices.TryGetValue(bar.ExternalId, out var beerPrice)) { <span class="chip" title="Billigaste vanliga ölen på barens egen meny (cirka 40 cl)">@PriceChip(beerPrice)</span> }
+                @if (beerPrices.TryGetValue(bar.ExternalId, out var beerPrice)) { <span class="chip" title="@(beerPrice.FromGuests ? "Vad gäster säger att en vanlig öl (cirka 40 cl) kostar" : "Billigaste vanliga ölen på barens egen meny (cirka 40 cl)")">@PriceChip(beerPrice)@(beerPrice.FromGuests ? $" · {beerPrice.Reports} gäst{(beerPrice.Reports == 1 ? "" : "er")}" : "")</span> }
                 @if (bar.OpeningHours is not null) { <span class="chip">🕒 @bar.OpeningHours</span> }
             </div>
             @if (bar.Address is not null) { <div class="muted small">📍 @bar.Address</div> }
@@ -117,6 +117,14 @@
                     </div>
                 }
                 @if (unopenedHere > 0) { <a class="small" href="/inventory">📦 @unopenedHere oöppnade från den här baren väntar</a> }
+            </div>
+            <div class="barprice">
+                <label class="small muted" for="beer-price">@(beerPrices.ContainsKey(bar.ExternalId) ? "Stämmer det inte? Vad kostar en öl här?" : "Vad kostar en vanlig öl här?")</label>
+                <div class="barprice__row">
+                    <input id="beer-price" type="number" inputmode="numeric" min="25" max="250" placeholder="kr" @bind="priceDraft" @bind:event="oninput" @onkeydown="@(e => e.Key == "Enter" ? SavePriceAsync() : Task.CompletedTask)" />
+                    <button type="button" class="secondary sm" @onclick="SavePriceAsync" disabled="@string.IsNullOrWhiteSpace(priceDraft)">Spara</button>
+                </div>
+                @if (priceMessage is not null) { <div class="small muted" role="status">@priceMessage</div> }
             </div>
             <div class="sheet__acts">
                 <button type="button" class="sheet__send" @onclick="() => TogglePingForm(dropLevel)">🍻 @(showPingForm ? "Dölj formuläret" : "Pinga hit")</button>
@@ -193,7 +201,7 @@
         try
         {
             var ids = allBars.Select(b => b.ExternalId).ToList();
-            var (counts, evidence, prices, pending) = await Run.UseAsync<BeerHere.Application.Stout.StoutService, (IReadOnlyDictionary<string, int>, IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, int>, int)>(
+            var (counts, evidence, prices, pending) = await Run.UseAsync<BeerHere.Application.Stout.StoutService, (IReadOnlyDictionary<string, int>, IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, BeerHere.Application.Stout.BeerPriceView>, int)>(
                 async s => (await s.StoutBarsAsync(ids), await s.MenuEvidenceAsync(ids), await s.BeerPricesAsync(ids), s.MenuScansPending));
             var changed = counts.Count != stoutBars.Count || evidence.Count != menuEvidence.Count || prices.Count != beerPrices.Count || pending != scanPending;
             (stoutBars, menuEvidence, beerPrices, scanPending) = (counts, evidence, prices, pending);
@@ -205,14 +213,33 @@
         catch (Exception ex) when (ex is DomainException or ObjectDisposedException or JSDisconnectedException) { }
     }
     private IReadOnlyDictionary<string, string> menuEvidence = new Dictionary<string, string>();
-    private IReadOnlyDictionary<string, int> beerPrices = new Dictionary<string, int>();
+    private IReadOnlyDictionary<string, BeerHere.Application.Stout.BeerPriceView> beerPrices = new Dictionary<string, BeerHere.Application.Stout.BeerPriceView>();
+    private string priceDraft = "";
+    private string? priceMessage;
 
-    private static string PriceChip(int sek) => BeerHere.Domain.Stout.MenuText.TierOf(sek) switch
+    private static string PriceChip(BeerHere.Application.Stout.BeerPriceView price) => BeerHere.Domain.Stout.MenuText.TierOf(price.Sek) switch
     {
-        BeerHere.Domain.Stout.PriceTier.Cheap => $"💸 Öl ca {sek} kr · billigt",
-        BeerHere.Domain.Stout.PriceTier.Dear => $"💎 Öl ca {sek} kr · dyrt",
-        _ => $"🍺 Öl ca {sek} kr",
+        BeerHere.Domain.Stout.PriceTier.Cheap => $"💸 Öl ca {price.Sek} kr · billigt",
+        BeerHere.Domain.Stout.PriceTier.Dear => $"💎 Öl ca {price.Sek} kr · dyrt",
+        _ => $"🍺 Öl ca {price.Sek} kr",
     };
+
+    private async Task SavePriceAsync()
+    {
+        priceMessage = null;
+        if (selected is not { } bar) return;
+        if (!int.TryParse(priceDraft.Trim().Replace(" kr", ""), out var sek)) { priceMessage = "Skriv priset i kronor."; return; }
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var (id, name) = (bar.ExternalId, bar.Name);
+            await Run.UseAsync<BeerHere.Application.Stout.StoutService>(s => s.ReportBeerPriceAsync(me, id, name, sek));
+            priceDraft = "";
+            priceMessage = "Tack! Sparat.";
+            await RefreshStoutAsync();
+        }
+        catch (DomainException ex) { priceMessage = ex.Message; }
+    }
     private IReadOnlyDictionary<string, int> stoutBars = new Dictionary<string, int>();
 
     /// <summary>How many have said they pour stout at this bar (OpenStreetMap's own tag counts as one).</summary>
@@ -459,7 +486,7 @@
             allBars = found;
             scanPending = await Run.UseAsync<BeerHere.Application.Stout.StoutService, int>(s => { s.QueueMenuScans(found); return Task.FromResult(s.MenuScansPending); });
             menuEvidence = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, string>>(s => s.MenuEvidenceAsync(found.Select(b => b.ExternalId).ToList()));
-            beerPrices = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, int>>(s => s.BeerPricesAsync(found.Select(b => b.ExternalId).ToList()));
+            beerPrices = await Run.UseAsync<BeerHere.Application.Stout.StoutService, IReadOnlyDictionary<string, BeerHere.Application.Stout.BeerPriceView>>(s => s.BeerPricesAsync(found.Select(b => b.ExternalId).ToList()));
             bars = stoutOnly ? found.Where(b => StoutReports(b) > 0).ToList() : found;
             found = bars;
             await PushBarsAsync();

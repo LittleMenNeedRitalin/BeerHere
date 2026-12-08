@@ -217,3 +217,54 @@ public class BeerPriceTests
         Assert.Null(scan.PriceEvidence);
     }
 }
+
+public class GuestBeerPriceTests
+{
+    [Fact]
+    public void The_middle_price_counts_so_one_joke_price_does_not_move_it_and_old_reports_are_ignored()
+    {
+        var now = new DateTimeOffset(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
+        BeerPriceReport R(int sek, int daysAgo) => BeerPriceReport.Create("b", BeerHere.Domain.Users.UserId.New(), sek, now.AddDays(-daysAgo));
+
+        Assert.Null(BeerPriceReport.Typical([], now));
+        Assert.Equal(79, BeerPriceReport.Typical([R(79, 1)], now));
+        Assert.Equal(79, BeerPriceReport.Typical([R(69, 2), R(79, 1), R(250, 0)], now));          // the middle one, not the joke
+        Assert.Equal(85, BeerPriceReport.Typical([R(85, 3), R(30, 200)], now));                     // the old one is too old
+        Assert.Throws<DomainException>(() => R(5, 0));
+        Assert.Throws<DomainException>(() => R(900, 0));
+    }
+
+    [Fact]
+    public async Task A_guests_price_is_shown_for_the_bar_replaces_their_own_earlier_one_and_wins_over_the_menu()
+    {
+        await using var app = await TestApp.CreateAsync(s => s.AddSingleton<IMenuFetcher>(new FixedMenu("Fatöl 40 cl 99 kr")));
+        var (anna, bosse) = (await app.AddUserAsync("Anna"), await app.AddUserAsync("Bosse"));
+        Task<T> Svc<T>(Func<StoutService, Task<T>> f) => app.RunAsync(sp => f(sp.GetRequiredService<StoutService>()));
+
+        Assert.Empty(await Svc(s => s.BeerPricesAsync(["osm:node/1"])));
+
+        // the bar's own menu says 99
+        await app.RunAsync(sp => sp.GetRequiredService<MenuScanService>().ScanAsync(new MenuTarget("osm:node/1", "Pub", "https://pub.se")));
+        var fromMenu = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];
+        Assert.Equal((99, 0, false), (fromMenu.Sek, fromMenu.Reports, fromMenu.FromGuests));
+
+        // a guest says 79, and it wins
+        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/1", "Pub", 79));
+        var one = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];
+        Assert.Equal((79, 1, true), (one.Sek, one.Reports, one.FromGuests));
+
+        // she changes her mind, and a second guest agrees on something near: still one report each
+        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/1", "Pub", 89));
+        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(bosse, "osm:node/1", "Pub", 95));
+        var two = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];
+        Assert.Equal(2, two.Reports);
+        Assert.InRange(two.Sek, 89, 95);
+
+        await Assert.ThrowsAsync<DomainException>(() => app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/1", "Pub", 3)));
+    }
+
+    private sealed class FixedMenu(string text) : IMenuFetcher
+    {
+        public Task<MenuFetch> FetchAsync(string website, CancellationToken ct = default) => Task.FromResult(new MenuFetch(true, [text]));
+    }
+}

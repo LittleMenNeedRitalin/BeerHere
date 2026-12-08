@@ -256,3 +256,15 @@ internal sealed class WeeklyChallengeConfiguration : IEntityTypeConfiguration<Be
         b.Property(c => c.BarName).HasMaxLength(100).IsRequired();
     }
 }
+
+internal sealed class BeerPriceReportConfiguration : IEntityTypeConfiguration<BeerHere.Domain.Stout.BeerPriceReport>
+{
+    public void Configure(EntityTypeBuilder<BeerHere.Domain.Stout.BeerPriceReport> b)
+    {
+        b.ToTable("BeerPriceReports");
+        b.HasKey(r => r.Id);
+        b.Property(r => r.Id).ValueGeneratedNever();
+        b.Property(r => r.BarId).HasMaxLength(100).IsRequired();
+        b.HasIndex(r => new { r.BarId, r.UserId }).IsUnique();
+    }
+}

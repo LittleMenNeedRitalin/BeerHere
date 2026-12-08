@@ -2511,3 +2511,7 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .ping__guests { margin: .25rem 0; }
 .ping__invite { margin: .35rem 0; }
 .ping__invitebox { margin: .4rem 0; padding: .6rem; border-radius: 1rem; background: var(--bg-sunken); border: 1px solid var(--line); }
+
+.barprice { margin: .5rem 0; }
+.barprice__row { display: flex; gap: .4rem; align-items: center; }
+.barprice__row input { width: 6rem; }
