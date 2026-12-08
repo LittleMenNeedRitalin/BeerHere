@@ -229,6 +229,43 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("Friendships", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Fun.SecretPin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Calm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.ToTable("SecretPins", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Items.InventoryItem", b =>
                 {
                     b.Property<Guid>("Id")

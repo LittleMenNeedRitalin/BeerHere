@@ -1,0 +1,184 @@
+@page "/zutt"
+@attribute [Authorize]
+@using BeerHere.Application.Fun
+@using BeerHere.Domain.Fun
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@implements IAsyncDisposable
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+@* A private map for the owner and a few chosen people. For anyone else this page does not exist: they are sent to the start page. *@
+<PageTitle>Karta</PageTitle>
+<HeadContent><meta name="robots" content="noindex, nofollow" /></HeadContent>
+
+@if (allowed)
+{
+    <div class="card__title"><h2>📍 Kartan</h2><a class="linkbtn small" href="/">← Tillbaka</a></div>
+
+    @if (error is not null)
+    {
+        <div class="toast toast--err" role="alert">@error</div>
+    }
+
+    <div id="secret-map" style="height:58vh;min-height:320px;border-radius:var(--radius-lg, 1rem);overflow:hidden"></div>
+
+    @if (pickedLat is { } plat && pickedLng is { } plng)
+    {
+        <section class="card">
+            <label class="field-label" for="pin-title">Rubrik</label>
+            <input id="pin-title" type="text" maxlength="@SecretPin.TitleMaxLength" @bind="title" @bind:event="oninput" />
+            <label class="field-label" for="pin-note">Anteckning</label>
+            <input id="pin-note" type="text" maxlength="@SecretPin.NoteMaxLength" @bind="note" @bind:event="oninput" />
+            <label class="small"><input type="checkbox" @bind="calm" /> Lugn plats</label>
+            <div class="actions">
+                <button type="button" class="btn" @onclick="SaveAsync" disabled="@(busy || string.IsNullOrWhiteSpace(title))">Spara</button>
+                <button type="button" class="btn btn--ghost" @onclick="CancelPickAsync">Avbryt</button>
+            </div>
+        </section>
+    }
+    else
+    {
+        <p class="small muted">Tryck på kartan för att sätta ut en markering.</p>
+    }
+
+    @if (selected is { } s)
+    {
+        <section class="card">
+            <h3>@s.Title @if (s.Calm) { <span class="chip">lugn</span> }</h3>
+            @if (s.Note.Length > 0) { <p>@s.Note</p> }
+            <p class="small muted">@s.By · @s.CreatedAt.ToLocalTime().ToString("d MMM")</p>
+            @if (s.CanRemove) { <button type="button" class="btn btn--ghost" @onclick="() => RemoveAsync(s.Id)" disabled="@busy">Ta bort</button> }
+        </section>
+    }
+
+    @if (pins.Count > 0)
+    {
+        <section class="card">
+            <ul class="plain">
+                @foreach (var p in pins)
+                {
+                    var id = p.Id;
+                    <li><button type="button" class="linkbtn" @onclick="() => SelectAsync(id, fly: true)">@(p.Calm ? "🔵" : "🔴") @p.Title</button> <span class="small muted">@p.By</span></li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    private bool allowed, busy;
+    private string? error;
+    private IReadOnlyList<SecretPinView> pins = [];
+    private SecretPinView? selected;
+    private double? pickedLat, pickedLng;
+    private string title = "", note = "";
+    private bool calm;
+    private IJSObjectReference? map;
+    private DotNetObjectReference<Zutt>? self;
+    private bool started;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            allowed = await Run.UseAsync<SecretMapService, bool>(s => s.CanAccessAsync(me));
+            if (allowed) pins = await Run.UseAsync<SecretMapService, IReadOnlyList<SecretPinView>>(s => s.ListAsync(me));
+        }
+        catch (DomainException) { allowed = false; }
+        if (!allowed) Nav.NavigateTo("/", replace: true);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!allowed || started) return;
+        started = true;
+        try
+        {
+            map = await JS.InvokeAsync<IJSObjectReference>("import", "/js/secretmap.js");
+            self = DotNetObjectReference.Create(this);
+            await map.InvokeVoidAsync("init", "secret-map", self, pins, 59.3150, 18.0700);
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    [JSInvokable]
+    public Task OnPick(double lat, double lng)
+    {
+        (pickedLat, pickedLng) = (lat, lng);
+        selected = null;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnSelect(Guid id) => SelectAsync(id, fly: false);
+
+    private async Task SelectAsync(Guid id, bool fly)
+    {
+        selected = pins.FirstOrDefault(p => p.Id == id);
+        pickedLat = pickedLng = null;
+        if (map is not null)
+        {
+            await map.InvokeVoidAsync("clearPick");
+            await map.InvokeVoidAsync("setPins", pins, id);
+            if (fly && selected is { } s) await map.InvokeVoidAsync("flyTo", s.Latitude, s.Longitude);
+        }
+        StateHasChanged();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (pickedLat is not { } lat || pickedLng is not { } lng) return;
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var (t, n, c) = (title, note, calm);
+            await Run.UseAsync<SecretMapService, SecretPinView>(s => s.AddAsync(me, lat, lng, t, n, c));
+            await ReloadAsync();
+            (title, note, calm) = ("", "", false);
+            pickedLat = pickedLng = null;
+            if (map is not null) await map.InvokeVoidAsync("clearPick");
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private async Task CancelPickAsync()
+    {
+        pickedLat = pickedLng = null;
+        if (map is not null) await map.InvokeVoidAsync("clearPick");
+    }
+
+    private async Task RemoveAsync(Guid id)
+    {
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<SecretMapService>(s => s.RemoveAsync(me, id));
+            selected = null;
+            await ReloadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private async Task ReloadAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        pins = await Run.UseAsync<SecretMapService, IReadOnlyList<SecretPinView>>(s => s.ListAsync(me));
+        if (map is not null) await map.InvokeVoidAsync("setPins", pins, selected?.Id);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (map is not null) { await map.InvokeVoidAsync("dispose"); await map.DisposeAsync(); } } catch (Exception) { }
+        self?.Dispose();
+    }
+}

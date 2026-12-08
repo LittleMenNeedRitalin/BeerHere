@@ -70,6 +70,7 @@ async function loadIndex() {
 /** Plays one of the game's animations for the knife that is shown, in front of the player's eye. Returns false when this knife has none. */
 export async function playGame(clipName) {
     if (!renderer || !shown.slug) return "3D-vyn är inte igång.";
+    sprayStop();
     if (game) return "";
     try {
         if (!gameModel) {
@@ -126,6 +127,7 @@ export const tricksFor = slug => (PROFILES[slug] || DEFAULT_TRICKS).map(id => ({
 /** Starts a motion. It begins from the knife standing straight, so the first moment is a short turn back to rest. */
 export function trickPlay(name) {
     if (!TRICKS[name] || !trickRoot) return;
+    sprayStop();
     pendingTrick = name;
     feedback("trick");
 }
@@ -187,6 +189,7 @@ function loop() {
     const dt = Math.min(0.05, clock.getDelta());
     if (game) { game.mixer.update(dt); renderer.render(game.scene, game.camera); return; }
     if (mixer) mixer.update(dt);
+    if (spray) { sprayFrame(dt, performance.now()); pivot.rotation.set(pitch, yaw, 0); renderer.render(scene, camera); return; }
     if (pendingTrick) {
         // first back to standing straight (the shortest way round), then the motion
         const target = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
@@ -591,7 +594,7 @@ async function applySkin(model, imageUrl) {
 /** Shows the model in the element. Resolves to { ok, clips } where clips are the names of the animations in the file. */
 function fail(reason) {
     if (reason) console.warn("3D:", reason);
-    return { ok: false, clips: [], tricks: [], gameClips: [], reason };
+    return { ok: false, clips: [], tricks: [], gameClips: [], canSpray: false, reason };
 }
 
 export async function init(elementId, url, colorHex, imageUrl, match, slug, floatValue, patternSeed, skinName) {
@@ -640,7 +643,7 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug, floa
     trickRoot = new THREE.Group();
     trickRoot.add(holder);
     scene.add(trickRoot);
-    modelHeight = extent.y;
+    modelHeight = extent.y; sprayExtent = extent.clone();
     modelMinY = -extent.y / 2;
 
     // the skin itself, when the picture can be matched to the model
@@ -693,7 +696,7 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug, floa
     bind();
     raf = requestAnimationFrame(loop);
     const gameClips = (await loadIndex())[slug] ?? [];
-    return { ok: true, matched, clips: clips.filter(c => c !== idle).map(c => c.name), tricks: tricksFor(slug || ""), gameClips: gameClips.map(id => ({ id, label: gameLabel(id) })) };
+    return { ok: true, matched, clips: clips.filter(c => c !== idle).map(c => c.name), tricks: tricksFor(slug || ""), gameClips: gameClips.map(id => ({ id, label: gameLabel(id) })), canSpray: !!SPRAYS[slug || ""] };
 }
 
 /** Plays one animation once, then goes back to the idle one (or just stops). */
@@ -719,7 +722,133 @@ export function play(name) {
     mixer.addEventListener("finished", done);
 }
 
+// ---- Spray ----
+// Empties the magazine the way the weapon sprays in Counter-Strike: the weapon kicks and flashes at its real rate of fire while the hits build up
+// on a wall, following the weapon's spray pattern. The patterns are drawn from memory of how the weapons behave (not read from the game), so they are
+// close but not exact. x is to the right and y up, in the units of the wall; the first shot is at the bottom.
+
+const SPRAYS = {
+    "ak-47": { name: "AK-47", rpm: 600, size: 30, points: [[0, 0], [0, 40], [2, 90], [0, 130], [-4, 150], [-30, 158], [-52, 165], [-28, 168], [10, 170], [40, 172], [20, 170], [-14, 168], [-48, 166], [-60, 172], [-30, 170], [0, 168], [26, 170], [40, 166]] },
+    "m4a4": { name: "M4A4", rpm: 666, size: 30, points: [[0, 0], [0, 30], [2, 60], [0, 80], [-10, 95], [-30, 102], [-18, 108], [14, 112], [34, 116], [10, 118], [-20, 120], [-26, 122]] },
+    "m4a1-s": { name: "M4A1-S", rpm: 600, size: 25, points: [[0, 0], [0, 26], [0, 52], [1, 70], [-6, 84], [-18, 92], [-6, 98], [12, 102], [20, 106], [4, 108]] },
+    "desert-eagle": { name: "Desert Eagle", rpm: 267, size: 7, points: [[0, 0], [0, 40], [4, 85], [-4, 120], [8, 150], [-6, 172], [2, 190]] },
+};
+
+let spray = null, sprayFlash = null, sprayExtent = null, sprayAudio = null;
+
+/** The shot positions: the path through the points, cut into one place per bullet, with a little scatter that grows with the shots. */
+function sprayShots(def, seed) {
+    const rnd = seeded(seed + 101), n = def.size, pts = def.points, out = [];
+    for (let i = 0; i < n; i++) {
+        const t = n === 1 ? 0 : (i / (n - 1)) * (pts.length - 1), k = Math.min(pts.length - 2, Math.floor(t)), f = t - k;
+        const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, y = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f;
+        const scatter = i < 3 ? 0 : 3 + i * 0.12;
+        out.push([x + (rnd() - 0.5) * scatter * 2, y + (rnd() - 0.5) * scatter]);
+    }
+    return out;
+}
+
+function shotSound() {
+    if (reduced) return;
+    try {
+        sprayAudio ??= new (window.AudioContext || window.webkitAudioContext)();
+        if (sprayAudio.state === "suspended") sprayAudio.resume();
+        const t = sprayAudio.currentTime, len = Math.floor(sprayAudio.sampleRate * 0.12);
+        const buf = sprayAudio.createBuffer(1, len, sprayAudio.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+        const src = sprayAudio.createBufferSource(), lp = sprayAudio.createBiquadFilter(), g = sprayAudio.createGain();
+        src.buffer = buf; lp.type = "lowpass"; lp.frequency.value = 2200; g.gain.value = 0.16;
+        src.connect(lp).connect(g).connect(sprayAudio.destination); src.start(t);
+        tone(110, 70, "sine", 0.12, 50);
+    } catch { /* silent */ }
+}
+
+function sprayWall() {
+    const box = document.createElement("div");
+    box.className = "spraywall";
+    box.style.cssText = "position:absolute;right:.5rem;top:.5rem;width:min(42%,170px);pointer-events:none;font:600 11px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;z-index:3";
+    const cv = document.createElement("canvas");
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    cv.width = 170 * dpr; cv.height = 230 * dpr; cv.style.cssText = "width:100%;height:auto;aspect-ratio:170/230;border-radius:8px;background:rgba(10,12,14,.78);display:block";
+    const label = document.createElement("div"); label.style.cssText = "text-align:center;margin-top:2px";
+    box.append(cv, label);
+    return { box, cv, label, dpr };
+}
+
+function sprayDraw(done) {
+    const { cv, dpr } = spray.wall, g = cv.getContext("2d"), w = cv.width, h = cv.height;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h);
+    const X = x => w / 2 + x * (w / 190), Y = y => h - 16 * dpr - y * ((h - 36 * dpr) / 200);
+    g.strokeStyle = "rgba(255,255,255,.12)"; g.lineWidth = dpr;
+    for (let i = -80; i <= 80; i += 40) { g.beginPath(); g.moveTo(X(i), 0); g.lineTo(X(i), h); g.stroke(); }
+    for (let j = 0; j <= 200; j += 50) { g.beginPath(); g.moveTo(0, Y(j)); g.lineTo(w, Y(j)); g.stroke(); }
+    g.strokeStyle = "rgba(255,90,90,.55)"; g.beginPath(); g.moveTo(X(-8), Y(0)); g.lineTo(X(8), Y(0)); g.moveTo(X(0), Y(-8)); g.lineTo(X(0), Y(8)); g.stroke();
+    const hits = spray.shots.slice(0, spray.fired);
+    if (hits.length > 1) { g.strokeStyle = "rgba(255,200,90,.35)"; g.beginPath(); hits.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.stroke(); }
+    hits.forEach(([x, y], i) => {
+        g.fillStyle = i === hits.length - 1 ? "#ffe27a" : "#ff6a3d"; g.beginPath(); g.arc(X(x), Y(y), 4 * dpr, 0, 7); g.fill();
+        g.strokeStyle = "rgba(0,0,0,.6)"; g.lineWidth = dpr; g.stroke();
+    });
+    spray.wall.label.textContent = spray.def.name + " · " + spray.fired + "/" + spray.def.size + (done ? " · tomt" : "");
+}
+
+/** Starts (or stops, when it is already going) the spray of the weapon that is shown. Returns "" or why it cannot. */
+export function sprayStart() {
+    if (spray) { sprayStop(); return ""; }
+    if (!renderer || !shown.slug) return "3D-vyn är inte igång.";
+    const def = SPRAYS[shown.slug];
+    if (!def) return "Det finns inget spraymönster för det här vapnet.";
+    stopGame(); pendingTrick = null; endTrickIfAny();
+
+    const wall = sprayWall();
+    if (getComputedStyle(el).position === "static") el.style.position = "relative";
+    el.appendChild(wall.box);
+    if (!sprayFlash) {
+        const c = document.createElement("canvas"); c.width = c.height = 64;
+        const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+        gr.addColorStop(0, "rgba(255,250,210,1)"); gr.addColorStop(0.35, "rgba(255,190,80,.85)"); gr.addColorStop(1, "rgba(255,120,20,0)");
+        x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+        sprayFlash = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }));
+        sprayFlash.visible = false; pivot.add(sprayFlash);
+    }
+    const ex = sprayExtent;
+    sprayFlash.position.set(-ex.x / 2 - 0.03, ex.y * 0.12, 0); sprayFlash.scale.setScalar(0.22);
+    spray = { def, wall, shots: sprayShots(def, shown.seed), fired: 0, next: performance.now() + 350, kick: 0, flashUntil: 0, endAt: 0 };
+    sprayDraw(false);
+    return "";
+}
+
+function endTrickIfAny() { if (trick) endTrick(); }
+
+export function sprayStop() {
+    if (!spray) return;
+    spray.wall.box.remove();
+    if (sprayFlash) sprayFlash.visible = false;
+    if (trickRoot) { trickRoot.rotation.set(0, 0, 0); trickRoot.position.set(0, 0, 0); }
+    spray = null;
+}
+
+/** One frame of the spray: the weapon is turned side-on, fires at its rate, kicks back and recovers. */
+function sprayFrame(dt, now) {
+    const target = Math.round(yaw / (Math.PI * 2)) * Math.PI * 2;
+    yaw += (target - yaw) * 0.2; pitch += (0.04 - pitch) * 0.2; vyaw = 0;
+
+    const interval = 60000 / spray.def.rpm;
+    while (spray.fired < spray.def.size && now >= spray.next) {
+        spray.fired++; spray.next += interval; spray.kick = Math.min(0.16, spray.kick + 0.07); spray.flashUntil = now + 45;
+        shotSound(); if (!reduced) { try { navigator.vibrate?.(10); } catch { } }
+        sprayDraw(false);
+        if (spray.fired === spray.def.size) { spray.endAt = now + 1800; sprayDraw(true); }
+    }
+    spray.kick -= spray.kick * Math.min(1, dt * 16);
+    trickRoot.rotation.set(0, 0, -spray.kick * 0.6);       // the muzzle lifts
+    trickRoot.position.set(spray.kick * 0.25, 0, 0);       // and the weapon is pushed back
+    sprayFlash.visible = now < spray.flashUntil;
+    if (spray.endAt && now > spray.endAt && spray.kick < 0.002) { trickRoot.rotation.set(0, 0, 0); trickRoot.position.set(0, 0, 0); sprayFlash.visible = false; }
+}
+
 export function dispose() {
+    sprayStop(); sprayFlash = null;
     cancelAnimationFrame(raf);
     if (ro) { ro.disconnect(); ro = null; }
     if (el) { el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onwheel = el.ondblclick = null; }

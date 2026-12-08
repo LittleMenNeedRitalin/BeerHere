@@ -16,6 +16,7 @@
         {
             <button type="button" class="btn btn--ghost" @onclick="() => SendAsync(id)" disabled="@busy">💩 @(choices.Count > 1 ? name : "Dookie")</button>
         }
+        <a class="linkbtn small" href="/zutt">📍 Kartan</a>
         @if (note is not null) { <span class="small muted" role="status">@note</span> }
     </div>
 }
