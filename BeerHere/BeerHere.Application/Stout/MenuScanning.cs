@@ -65,8 +65,20 @@ public static partial class MenuHtml
     private static partial Regex Anchor();
     [GeneratedRegex(@"(men[yu]|menu|dryck|drink|dricka|beer|bar\b|carte|krog|\böl\b|\bmat\b|food)", RegexOptions.IgnoreCase)]
     private static partial Regex MenuWord();
-    [GeneratedRegex(@"\.(pdf|jpe?g|png|gif|webp|svg|zip|docx?|xlsx?|mp4|mp3)$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\.(jpe?g|png|gif|webp|svg|zip|docx?|xlsx?|mp4|mp3)$", RegexOptions.IgnoreCase)]
     private static partial Regex NotAPage();
+
+    /// <summary>Where menus usually are on a bar's site, tried when the front page links to none.</summary>
+    public static readonly IReadOnlyList<string> CommonMenuPaths = ["/meny", "/menu", "/dryck", "/drinks", "/dryckesmeny", "/dricka", "/menyer", "/bar"];
+
+    public static bool IsPdf(Uri uri) => uri.AbsolutePath.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The usual menu addresses on the same site, except the ones already read.</summary>
+    public static IReadOnlyList<Uri> GuessedMenuPages(Uri site, IEnumerable<Uri> already)
+    {
+        var seen = already.Select(u => u.GetLeftPart(UriPartial.Path).TrimEnd('/').ToLowerInvariant()).ToHashSet();
+        return CommonMenuPaths.Select(path => new Uri(site, path)).Where(u => !seen.Contains(u.GetLeftPart(UriPartial.Path).TrimEnd('/').ToLowerInvariant())).ToList();
+    }
 
     /// <summary>The visible words of a page, without scripts, styles and tags.</summary>
     public static string Text(string html)
@@ -96,8 +108,9 @@ public static partial class MenuHtml
             var clean = new UriBuilder(uri) { Fragment = "" }.Uri;
             if (clean != page && !found.Contains(clean)) found.Add(clean);
         }
-        // a link that has "meny" or "menu" in its address is the likeliest
-        return found.OrderByDescending(u => Regex.IsMatch(u.AbsolutePath, "men[yu]", RegexOptions.IgnoreCase)).Take(max).ToList();
+        // a link with "meny" or "menu" in its address is the likeliest, and then one about drinks
+        return found.OrderByDescending(u => Regex.IsMatch(u.AbsolutePath, "men[yu]", RegexOptions.IgnoreCase))
+                    .ThenByDescending(u => Regex.IsMatch(u.AbsolutePath, "dryck|drink|bar|öl", RegexOptions.IgnoreCase)).Take(max).ToList();
     }
 
     /// <summary>Whether robots.txt lets <paramref name="agent"/> read <paramref name="path"/>. The longest matching rule wins, and a missing file allows everything.</summary>

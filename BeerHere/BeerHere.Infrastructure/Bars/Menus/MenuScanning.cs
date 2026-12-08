@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
 using BeerHere.Application.Stout;
+using BeerHere.Domain.Stout;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -71,7 +72,7 @@ internal sealed class WebMenuFetcher(IHttpClientFactory httpFactory, IMemoryCach
     public const string ClientName = "menuscan";
     public const string Agent = "BeerHereMenuCheck";
     private const int MaxBytes = 1_000_000;
-    private const int MaxPages = 4;
+    private const int MaxPages = 6;
 
     private static readonly Dictionary<string, SemaphoreSlim> HostLocks = [];
     private static readonly Dictionary<string, DateTime> LastRequest = [];
@@ -81,41 +82,76 @@ internal sealed class WebMenuFetcher(IHttpClientFactory httpFactory, IMemoryCach
         if (!Uri.TryCreate(website, UriKind.Absolute, out var first) || first.Scheme is not ("http" or "https")) return new MenuFetch(false, []);
 
         var texts = new List<string>();
-        var (html, ok) = await GetPageAsync(first, ct);
-        if (!ok) return new MenuFetch(false, []);
-        texts.Add(MenuHtml.Text(html));
+        var read = new List<Uri> { first };
+        var front = await GetPageAsync(first, ct);
+        if (!front.Ok) return new MenuFetch(false, []);
+        texts.Add(front.Text);
 
-        // the front page often has no drinks at all, so the pages that look like a menu are read too
-        foreach (var link in MenuHtml.MenuLinks(html, first, MaxPages - 1))
+        // the front page often has no drinks at all, so the pages that look like a menu (and menus that are PDFs) are read too
+        foreach (var link in MenuHtml.MenuLinks(front.Raw, first, MaxPages - 1))
         {
-            var (page, got) = await GetPageAsync(link, ct);
-            if (got) texts.Add(MenuHtml.Text(page));
+            var page = await GetPageAsync(link, ct);
+            read.Add(link);
+            if (page.Ok) texts.Add(page.Text);
         }
+
+        // nothing about prices yet: try the addresses where menus usually are
+        if (texts.Count < MaxPages && texts.All(t => MenuText.FindBeerPrice(t) is null))
+            foreach (var guess in MenuHtml.GuessedMenuPages(first, read).Take(MaxPages - read.Count))
+            {
+                var page = await GetPageAsync(guess, ct);
+                if (page.Ok) { texts.Add(page.Text); if (MenuText.FindBeerPrice(page.Text) is not null) break; }
+            }
         return new MenuFetch(true, texts);
     }
 
-    private async Task<(string Html, bool Ok)> GetPageAsync(Uri url, CancellationToken ct)
+    private sealed record Page(string Raw, string Text, bool Ok);
+
+    private async Task<Page> GetPageAsync(Uri url, CancellationToken ct)
     {
+        var failed = new Page("", "", false);
         try
         {
-            if (!await AllowedByRobotsAsync(url, ct)) return ("", false);
+            if (!await AllowedByRobotsAsync(url, ct)) return failed;
             await WaitTurnAsync(url.Host, ct);
 
             var client = httpFactory.CreateClient(ClientName);
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.ParseAdd("text/html,text/plain;q=0.9");
+            request.Headers.Accept.ParseAdd("text/html,application/pdf;q=0.9,text/plain;q=0.8");
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-            if (!response.IsSuccessStatusCode) return ("", false);
+            if (!response.IsSuccessStatusCode) return failed;
 
             var type = response.Content.Headers.ContentType?.MediaType ?? "";
-            if (type is not ("text/html" or "text/plain" or "application/xhtml+xml")) return ("", false);
-            return (await ReadLimitedAsync(response, ct), true);
+            if (type == "application/pdf" || MenuHtml.IsPdf(url))
+            {
+                var text = MenuPdf.Text(await ReadBytesLimitedAsync(response, MaxPdfBytes, ct));
+                return text is null ? failed : new Page("", text, true);
+            }
+            if (type is not ("text/html" or "text/plain" or "application/xhtml+xml")) return failed;
+            var html = await ReadLimitedAsync(response, ct);
+            return new Page(html, MenuHtml.Text(html), true);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException or UriFormatException)
         {
             if (ct.IsCancellationRequested) throw;
-            return ("", false);
+            return failed;
         }
+    }
+
+    private const int MaxPdfBytes = 3_000_000;
+
+    private static async Task<byte[]> ReadBytesLimitedAsync(HttpResponseMessage response, int limit, CancellationToken ct)
+    {
+        await using var stream = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, ct)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > limit) return [];   // too big to be a menu: left out
+        }
+        return buffer.ToArray();
     }
 
     private static async Task<string> ReadLimitedAsync(HttpResponseMessage response, CancellationToken ct)

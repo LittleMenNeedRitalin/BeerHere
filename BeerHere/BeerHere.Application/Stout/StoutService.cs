@@ -134,10 +134,10 @@ public sealed class StoutService(
             {
                 var found = scans.TryGetValue(id, out var scan) && scan.Status == MenuScanStatus.Found;
                 var price = scans.TryGetValue(id, out var any) && any.Status != MenuScanStatus.Unreachable ? any.BeerPrice : null;
-                // what guests say wins over what the menu says, since they paid it
+                // the bar's own menu comes first; what guests say is used where the menu has no price
                 var fresh = guestPrices.GetValueOrDefault(id)?.Where(r => clock.GetUtcNow() - r.ReportedAt <= BeerPriceReport.Valid).ToList() ?? [];
                 var guest = BeerPriceReport.Typical(fresh, clock.GetUtcNow());
-                var flag = new Flag(Math.Max(reports.GetValueOrDefault(id), found ? 1 : 0), found ? scan!.Evidence : null, guest ?? price, guest is null ? 0 : fresh.Count);   // the bar's own menu counts as one
+                var flag = new Flag(Math.Max(reports.GetValueOrDefault(id), found ? 1 : 0), found ? scan!.Evidence : null, price ?? guest, price is null && guest is not null ? fresh.Count : 0);   // the bar's own menu counts as one
                 cache.Set(FlagGroup, id, flag, FlagTtl);
                 result[id] = flag;
             }

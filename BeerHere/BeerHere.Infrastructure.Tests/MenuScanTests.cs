@@ -49,11 +49,10 @@ public class MenuScanTests
             """;
         var links = MenuHtml.MenuLinks(html, new Uri("https://bar.se/"), 3).Select(u => u.AbsolutePath).ToList();
 
-        Assert.Equal("/meny", links[0]);                  // "meny" in the address comes first
+        Assert.Equal("/meny", links[0]);                  // "meny" in the address comes first, a pdf menu counts
+        Assert.Contains("/meny.pdf", links);              // a menu may be a pdf
         Assert.Contains("/drinks/beer", links);
-        Assert.Contains("/kontakt", links);               // the label says food and drink
         Assert.DoesNotContain("/om-oss", links);
-        Assert.DoesNotContain("/meny.pdf", links);
         Assert.Equal(3, links.Count);
     }
 
@@ -235,7 +234,7 @@ public class GuestBeerPriceTests
     }
 
     [Fact]
-    public async Task A_guests_price_is_shown_for_the_bar_replaces_their_own_earlier_one_and_wins_over_the_menu()
+    public async Task A_guests_price_is_used_where_the_menu_has_none_replaces_their_own_earlier_one_and_the_menu_comes_first()
     {
         await using var app = await TestApp.CreateAsync(s => s.AddSingleton<IMenuFetcher>(new FixedMenu("Fatöl 40 cl 99 kr")));
         var (anna, bosse) = (await app.AddUserAsync("Anna"), await app.AddUserAsync("Bosse"));
@@ -248,15 +247,19 @@ public class GuestBeerPriceTests
         var fromMenu = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];
         Assert.Equal((99, 0, false), (fromMenu.Sek, fromMenu.Reports, fromMenu.FromGuests));
 
-        // a guest says 79, and it wins
+        // a guest says 79, but the menu is the source: it stays 99
         await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/1", "Pub", 79));
-        var one = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];
-        Assert.Equal((79, 1, true), (one.Sek, one.Reports, one.FromGuests));
+        var stays = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];
+        Assert.Equal((99, 0, false), (stays.Sek, stays.Reports, stays.FromGuests));
 
-        // she changes her mind, and a second guest agrees on something near: still one report each
-        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/1", "Pub", 89));
-        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(bosse, "osm:node/1", "Pub", 95));
-        var two = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];
+        // a bar with no menu price gets the guests' price: the middle one, and a guest changing their mind replaces their old report
+        Assert.Empty(await Svc(s => s.BeerPricesAsync(["osm:node/2"])));
+        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/2", "Bar", 79));
+        var one = (await Svc(s => s.BeerPricesAsync(["osm:node/2"])))["osm:node/2"];
+        Assert.Equal((79, 1, true), (one.Sek, one.Reports, one.FromGuests));
+        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/2", "Bar", 89));
+        await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(bosse, "osm:node/2", "Bar", 95));
+        var two = (await Svc(s => s.BeerPricesAsync(["osm:node/2"])))["osm:node/2"];
         Assert.Equal(2, two.Reports);
         Assert.InRange(two.Sek, 89, 95);
 
@@ -266,5 +269,49 @@ public class GuestBeerPriceTests
     private sealed class FixedMenu(string text) : IMenuFetcher
     {
         public Task<MenuFetch> FetchAsync(string website, CancellationToken ct = default) => Task.FromResult(new MenuFetch(true, [text]));
+    }
+}
+
+public class MenuPdfAndPathTests
+{
+    private static byte[] Pdf(params string[] lines)
+    {
+        var builder = new UglyToad.PdfPig.Writer.PdfDocumentBuilder();
+        var font = builder.AddStandard14Font(UglyToad.PdfPig.Fonts.Standard14Fonts.Standard14Font.Helvetica);
+        var page = builder.AddPage(UglyToad.PdfPig.Content.PageSize.A4);
+        var y = 780.0;
+        foreach (var line in lines) { page.AddText(line, 12, new UglyToad.PdfPig.Core.PdfPoint(50, y), font); y -= 20; }
+        return builder.Build();
+    }
+
+    [Fact]
+    public void The_text_of_a_pdf_menu_is_read_one_row_per_line_and_the_beer_price_is_found_in_it()
+    {
+        var text = BeerHere.Infrastructure.Bars.Menus.MenuPdf.Text(Pdf("DRYCKESMENY", "Pilsner 40 cl 79 kr", "Stor stark 50 cl 89 kr", "IPA 40 cl 69 kr", "Guinness 0,4 l 85 kr"))!;
+
+        Assert.Contains("Pilsner 40 cl 79 kr", text);
+        var price = MenuText.FindBeerPrice(text);
+        Assert.Equal(71, price!.Sek);                                    // the 50 cl for 89 kr counted for 40 cl, and the IPA is not an ordinary beer
+        Assert.NotNull(MenuText.FindStout(text));                        // and the Guinness is found too
+    }
+
+    [Fact]
+    public void Something_that_is_not_a_readable_pdf_is_left_out()
+    {
+        Assert.Null(BeerHere.Infrastructure.Bars.Menus.MenuPdf.Text("not a pdf"u8.ToArray()));
+        Assert.Null(BeerHere.Infrastructure.Bars.Menus.MenuPdf.Text([]));
+    }
+
+    [Fact]
+    public void A_link_to_a_pdf_menu_is_followed_and_the_usual_addresses_are_guessed_except_the_ones_already_read()
+    {
+        var site = new Uri("https://pub.se/");
+        var links = MenuHtml.MenuLinks("""<a href="/media/dryckesmeny-2026.pdf">Dryckesmeny</a> <a href="/bild.jpg">Meny</a>""", site);
+        Assert.Equal(["/media/dryckesmeny-2026.pdf"], links.Select(u => u.AbsolutePath));
+
+        var guesses = MenuHtml.GuessedMenuPages(site, [new Uri("https://pub.se/meny"), new Uri("https://pub.se/Drinks/")]);
+        Assert.DoesNotContain(guesses, u => u.AbsolutePath is "/meny" or "/drinks");
+        Assert.Contains(guesses, u => u.AbsolutePath == "/dryck");
+        Assert.All(guesses, u => Assert.Equal("pub.se", u.Host));
     }
 }
