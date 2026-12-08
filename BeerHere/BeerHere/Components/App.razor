@@ -1,7 +1,9 @@
+﻿
 @using BeerHere.Services
 @inject TimeProvider Clock
+@inject BeerHere.Application.Fun.DookieService Dookie
 <!DOCTYPE html>
-<html lang="sv" data-theme="@Theme" data-palette="@Palette" data-season="@(ChristmasOn ? "christmas" : null)" class="@(Theme == "light" ? "theme-light" : null)">
+<html lang="sv" data-gothic="@(Gothic ? "on" : null)" data-theme="@Theme"
 
 <head>
     <meta charset="utf-8" />
@@ -47,6 +49,16 @@
 
 @code {
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    // Hampusstonemountain and the owner always get the gothic look, see the gothic section in app.css.
+    private bool Gothic;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var raw = HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (Guid.TryParse(raw, out var id))
+            Gothic = await Dookie.SeesGothicAsync(new BeerHere.Domain.Users.UserId(id));
+    }
 
     // The saved colour theme (set by the theme button, see js/fun.js). Dark when there is none.
     private string Theme => HttpContext?.Request.Cookies["beerhere-theme"] == "light" ? "light" : "dark";

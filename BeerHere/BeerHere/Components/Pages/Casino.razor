@@ -1,0 +1,136 @@
+﻿@page "/casino"
+@attribute [Authorize]
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Items
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject NavigationManager Nav
+
+<PageTitle>Casino</PageTitle>
+
+<div class="card__title"><h2>🎰 Casino</h2><a class="linkbtn small" href="/inventory">← Förråd</a>@if (coins is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @coins mynt</span> }</div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+<section class="card">
+    <h3>🎰 Slot machine</h3>
+    <p class="small muted">Tre lika ger ett skin av den nivån, två lika ett skin en nivå lägre. Skinnet hamnar oöppnat i förrådet.</p>
+    <div class="slots" aria-live="polite">
+        @for (var r = 0; r < 3; r++)
+        {
+            var symbol = symbols[r];
+            <div class="slots__reel @(spinning ? "slots__reel--spin" : "")" style="--c:@Color(symbol); --d:@(r * 0.25)s">
+                <span class="slots__sym">@(spinning ? Symbol(Spin(r)) : Symbol(symbol))</span>
+            </div>
+        }
+    </div>
+    @if (!spinning && result is not null)
+    {
+        <p class="slots__result @(result.WonGradeName is null ? "muted" : "slots__result--win")">
+            @(result.WonGradeName is { } g ? $"Vinst! Ett {g}-skin väntar i förrådet." : "Ingen vinst den här gången.")
+        </p>
+        @if (result.WonGradeName is not null) { <a class="btn secondary" href="/inventory">Öppna i förrådet</a> }
+    }
+    <div class="actions">
+        <button type="button" class="btn" @onclick="SpinAsync" disabled="@(busy || coins < CasinoService.SpinPrice)">Dra i spaken · 🪙 @CasinoService.SpinPrice</button>
+    </div>
+    <ul class="slots__legend small muted">
+        @foreach (var g in CasinoService.Weights.Keys)
+        {
+            <li><span style="color:@Color(g)">@Symbol(g)</span> @SkinGrades.Name(g)</li>
+        }
+    </ul>
+</section>
+
+<section class="card">
+    <h3>📦 Crate</h3>
+    <p class="small muted">Innehåller alla skins. Ju sällsyntare nivå, desto mindre chans. Öppnas med hjulet i förrådet.</p>
+    <ul class="slots__legend small muted">
+        @foreach (var (g, w) in CasinoService.Weights)
+        {
+            <li><span style="color:@Color(g)">@Symbol(g)</span> @SkinGrades.Name(g) · @((w / 10).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)) %</li>
+        }
+    </ul>
+    <div class="actions">
+        <button type="button" class="btn" @onclick="BuyCrateAsync" disabled="@(busy || coins < CasinoService.CratePrice)">Köp och öppna · 🪙 @CasinoService.CratePrice</button>
+    </div>
+</section>
+
+@code {
+    private int? coins;
+    private string? error;
+    private bool busy;
+    private bool spinning;
+    private SlotSpin? result;
+    private SkinGrade[] symbols = [SkinGrade.Covert, SkinGrade.Covert, SkinGrade.Covert];
+    private int tick;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            coins = (await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me))).Coins;
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private static string Symbol(SkinGrade grade) => grade switch
+    {
+        SkinGrade.Consumer => "🍺", SkinGrade.Industrial => "🔧", SkinGrade.MilSpec => "🔫", SkinGrade.Restricted => "💣",
+        SkinGrade.Classified => "🔮", SkinGrade.Covert => "🩸", SkinGrade.RareSpecial => "🔪", _ => "💎",
+    };
+
+    private static string Color(SkinGrade grade) => grade switch
+    {
+        SkinGrade.Consumer => "#b0c3d9", SkinGrade.Industrial => "#5e98d9", SkinGrade.MilSpec => "#4b69ff", SkinGrade.Restricted => "#8847ff",
+        SkinGrade.Classified => "#d32ce6", SkinGrade.Covert => "#eb4b4b", SkinGrade.RareSpecial => "#ffd700", _ => "#e4ae39",
+    };
+
+    private SkinGrade Spin(int reel) => (SkinGrade)((tick + reel * 3) % 8);
+
+    private async Task SpinAsync()
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        result = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var spin = await Run.UseAsync<CasinoService, SlotSpin>(s => s.SpinAsync(me));
+            spinning = true;
+            for (var i = 0; i < 14; i++)   // the reels flick through the symbols before they stop
+            {
+                tick++;
+                StateHasChanged();
+                await Task.Delay(90);
+            }
+            symbols = spin.Symbols.ToArray();
+            result = spin;
+            coins = spin.Coins;
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        spinning = false;
+        busy = false;
+    }
+
+    private async Task BuyCrateAsync()
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var crate = await Run.UseAsync<CasinoService, CrateBuy>(s => s.BuyCrateAsync(me));
+            Nav.NavigateTo($"/inventory?open={crate.ItemId}");
+        }
+        catch (DomainException ex) { error = ex.Message; busy = false; }
+    }
+}

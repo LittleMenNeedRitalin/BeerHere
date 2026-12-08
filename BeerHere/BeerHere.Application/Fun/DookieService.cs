@@ -1,4 +1,4 @@
-using BeerHere.Application.Notifications;
+﻿using BeerHere.Application.Notifications;
 using BeerHere.Domain.Notifications;
 using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
@@ -33,6 +33,10 @@ public sealed class DookieService(IUserRepository users, NotificationService not
         var admins = await users.ListSuperAdminsAsync(ct);
         return admins.Count == 1 ? admins[0] : null;
     }
+
+    /// <summary>Whether this user always gets the gothic look: Hampusstonemountain and the owner of the app.</summary>
+    public async Task<bool> SeesGothicAsync(UserId me, CancellationToken ct = default) =>
+        await users.GetAsync(me, ct) is { } self && (self.IsSuperAdmin || IsPartner(self));
 
     private static bool IsPartner(User user) => string.Equals(user.DisplayName, PartnerName, StringComparison.OrdinalIgnoreCase);
 

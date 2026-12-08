@@ -1,4 +1,4 @@
-using BeerHere.Application.Friends;
+﻿using BeerHere.Application.Friends;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BeerHere.Application;
@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<Fun.DookieService>();
         services.AddScoped<Items.ShowcaseService>();
         services.AddScoped<Items.TradeUpService>();
+        services.AddScoped<Items.CasinoService>();
         services.AddScoped<Stout.StoutService>();
         services.AddScoped<Stout.MenuScanService>();
 

@@ -1,0 +1,46 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 380">
+  <!-- Victorian goth girl: long black hair, high lace collar, puffed sleeves, corset, long skirt with chains -->
+  <defs>
+	<pattern id="lace" width="6" height="6" patternUnits="userSpaceOnUse">
+	  <rect width="6" height="6" fill="#2a1a22"/>
+	  <circle cx="3" cy="3" r="1.4" fill="none" stroke="#6b4a58" stroke-width=".7"/>
+	</pattern>
+	<linearGradient id="skirt" x1="0" x2="0" y1="0" y2="1">
+	  <stop offset="0" stop-color="#1a1016"/><stop offset="1" stop-color="#2b1630"/>
+	</linearGradient>
+  </defs>
+  <!-- hair behind -->
+  <path d="M80 50 Q110 14 140 50 Q156 120 150 200 L132 196 Q136 130 128 96 L92 96 Q84 130 88 196 L70 200 Q64 120 80 50 Z" fill="#050305"/>
+  <!-- face -->
+  <ellipse cx="110" cy="64" rx="18" ry="23" fill="#eee2e6"/>
+  <path d="M90 60 Q96 34 118 38 Q132 42 130 62 Q124 46 108 46 Q96 48 90 60 Z" fill="#050305"/>
+  <path d="M100 64 q4 -3 8 0 M113 64 q4 -3 8 0" stroke="#050305" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M106 78 q4 2 8 0" stroke="#5c1030" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <!-- high lace collar and chest -->
+  <path d="M100 86 L120 86 L122 100 L98 100 Z" fill="#0b0508"/>
+  <path d="M94 100 L126 100 L130 130 L90 130 Z" fill="url(#lace)"/>
+  <!-- puffed shoulders -->
+  <ellipse cx="80" cy="104" rx="16" ry="13" fill="#0b0508"/><ellipse cx="140" cy="104" rx="16" ry="13" fill="#0b0508"/>
+  <path d="M72 98 q8 -6 14 2 M134 100 q6 -8 14 -2" stroke="#3a3a44" stroke-width="2" fill="none"/>
+  <path d="M74 112 q-4 -4 2 -10 M146 112 q4 -4 -2 -10" stroke="#7a1030" stroke-width="2" fill="none"/>
+  <!-- arms held out -->
+  <path d="M70 108 L36 140 L22 120 L28 114 L40 128 L66 98 Z" fill="#0b0508"/>
+  <path d="M150 108 L180 160 L196 158 L198 166 L176 172 L142 116 Z" fill="#0b0508"/>
+  <path d="M28 114 l-8 -6 M24 118 l-9 -3 M22 122 l-8 0" stroke="#eee2e6" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M198 162 l8 -2 M198 166 l9 1 M196 170 l7 4" stroke="#eee2e6" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M36 140 l-6 -8 M180 160 l-4 8" stroke="#7a1030" stroke-width="4"/>
+  <!-- corset -->
+  <path d="M90 128 L130 128 L126 180 L94 180 Z" fill="#141016"/>
+  <path d="M110 130 V180" stroke="#3a3a44" stroke-width="1.5"/>
+  <g fill="#8a8a96"><circle cx="106" cy="138" r="1.3"/><circle cx="106" cy="148" r="1.3"/><circle cx="106" cy="158" r="1.3"/><circle cx="106" cy="168" r="1.3"/><circle cx="114" cy="138" r="1.3"/><circle cx="114" cy="148" r="1.3"/><circle cx="114" cy="158" r="1.3"/><circle cx="114" cy="168" r="1.3"/></g>
+  <!-- hair over the shoulders -->
+  <path d="M92 90 Q80 130 84 186 L94 184 Q90 140 100 96 Z M128 90 Q140 130 136 186 L126 184 Q130 140 120 96 Z" fill="#050305"/>
+  <!-- chains on the hips -->
+  <path d="M92 184 Q110 196 128 184 M94 190 Q112 206 132 192" stroke="#9a9aa6" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/>
+  <!-- long skirt with a slit -->
+  <path d="M92 180 L128 180 L156 372 L64 372 Z" fill="url(#skirt)"/>
+  <path d="M112 196 L120 372 L104 372 Z" fill="#0b0508"/>
+  <path d="M108 200 L114 372" stroke="#2a2a30" stroke-width="10"/>
+  <path d="M74 300 L70 372 M146 300 L150 372 M90 250 L82 372 M132 250 L140 372" stroke="#3d1a40" stroke-width="1.2"/>
+  <ellipse cx="110" cy="374" rx="60" ry="5" fill="#000" opacity=".5"/>
+</svg>
