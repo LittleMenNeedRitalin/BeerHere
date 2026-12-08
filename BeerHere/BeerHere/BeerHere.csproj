@@ -19,6 +19,11 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />
   </ItemGroup>
 
+  <!-- The 3D models for the inspect view are served from a "models" folder next to the app, so they must follow it when it is published. -->
+  <ItemGroup>
+    <None Include="models\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\BeerHere.Application\BeerHere.Application.csproj" />
     <ProjectReference Include="..\BeerHere.Infrastructure\BeerHere.Infrastructure.csproj" />
