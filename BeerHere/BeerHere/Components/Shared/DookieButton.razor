@@ -4,6 +4,10 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
+@if (!involved && ShowWhy)
+{
+    <p class="small muted">Den här är bara till för ägaren och Hampusstonemountain. Syns den inte nu är du inte ägare, eller så finns ingen användare med exakt det namnet.</p>
+}
 @if (involved)
 {
     <div class="dookie">
@@ -13,6 +17,7 @@
 }
 
 @code {
+    [Parameter] public bool ShowWhy { get; set; }
     private bool involved, busy;
     private string? note;
 

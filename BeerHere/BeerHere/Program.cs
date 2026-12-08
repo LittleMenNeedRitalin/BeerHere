@@ -116,7 +116,7 @@ app.MapGet("/models/anim-index.json", (IWebHostEnvironment env, IConfiguration c
 {
     var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "anim-index.json");
     if (!File.Exists(file)) return Results.Json(new { });
-    http.Response.Headers.CacheControl = "private, max-age=3600";
+    http.Response.Headers.CacheControl = "private, max-age=86400";
     return Results.File(file, "application/json");
 }).RequireAuthorization();
 
@@ -125,7 +125,7 @@ app.MapGet("/models/anim/{slug}.glb",(string slug, IWebHostEnvironment env, ICon
     if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$")) return Results.NotFound();
     var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), slug + ".anim.glb");
     if (!File.Exists(file)) return Results.NotFound();
-    http.Response.Headers.CacheControl = "private, max-age=3600";
+    http.Response.Headers.CacheControl = "private, max-age=86400";
     return Results.File(file, "model/gltf-binary");
 }).RequireAuthorization();
 
@@ -135,7 +135,7 @@ app.MapGet("/models/{slug}.glb", (string slug, IWebHostEnvironment env, IConfigu
     var directory = config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models");
     var file = Path.Combine(directory, slug + ".glb");
     if (!File.Exists(file)) return Results.NotFound();
-    http.Response.Headers.CacheControl = "private, max-age=3600";
+    http.Response.Headers.CacheControl = "private, max-age=86400";
     return Results.File(file, "model/gltf-binary");
 }).RequireAuthorization();
 

@@ -6,9 +6,10 @@ import { RoomEnvironment } from "/lib/three/RoomEnvironment.js";
 
 let renderer = null, scene = null, camera = null, mixer = null, clock = null, pivot = null, env = null;
 let raf = 0, el = null, idle = null, running = null, clips = [], dragging = false, lastX = 0, lastY = 0;
-let game = null, gameModel = null, shown = { slug: "", imageUrl: "", match: false, color: "#ffffff" }, animIndex = null;
+let game = null, gameModel = null, shown = { slug: "", imageUrl: "", match: false, color: "#ffffff", wear: 0, seed: 0 }, animIndex = null;
 let trickRoot = null, holder = null, modelHeight = 1, modelMinY = -0.5, trick = null, pendingTrick = null;
 let yaw = -0.6, pitch = 0.1, vyaw = 0, ro = null;
+let zoom = 1, camDist = 1, camLift = 0.2, gloves = false, pointers = new Map(), pinchStart = 0, audio = null;
 const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const ease = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -98,6 +99,7 @@ export async function playGame(clipName) {
 
         pendingTrick = null; trick = null;
         game = { scene: scene2, camera: camera2, mixer: mixer2 };
+        feedback(clipName.startsWith("draw") ? "draw" : "inspect");
         return "";
     } catch (e) { gameModel = null; console.warn("3D:", e); return "Animationen kunde inte laddas (" + (e && e.message ? String(e.message).slice(0, 90) : "okänt fel") + ")."; }
 }
@@ -115,6 +117,7 @@ export const tricksFor = slug => (PROFILES[slug] || DEFAULT_TRICKS).map(id => ({
 export function trickPlay(name) {
     if (!TRICKS[name] || !trickRoot) return;
     pendingTrick = name;
+    feedback("trick");
 }
 
 /** Shows one moment (0 to 1) of a motion, without any timing. For looking at a motion frame by frame. */
@@ -154,6 +157,13 @@ function endTrick() {
     trickRoot.scale.setScalar(1);
 }
 
+/** The camera sits a little above the middle and looks at it; zooming moves it nearer or further. */
+function placeCamera() {
+    const d = camDist / zoom;
+    camera.position.set(0, Math.sin(camLift) * d, Math.cos(camLift) * d);
+    camera.lookAt(0, 0, 0);
+}
+
 function size() {
     const w = Math.max(1, el.clientWidth), h = Math.max(1, el.clientHeight);
     renderer.setSize(w, h, false);
@@ -176,7 +186,7 @@ function loop() {
     if (trick) applyTrick(performance.now());
     if (!dragging && !pendingTrick) {
         if (Math.abs(vyaw) > 0.0004) { yaw += vyaw; vyaw *= 0.95; }
-        else if (!reduced && !running && !trick) yaw += dt * 0.15;   // a slow turn while nothing is going on
+        else if (!reduced && !running && !trick) yaw += dt * (gloves ? 0.35 : 0.15);   // a slow turn while nothing is going on
         pitch += (0.1 - pitch) * 0.05;
     }
     pivot.rotation.set(pitch, yaw, 0);
@@ -185,16 +195,97 @@ function loop() {
 
 function bind() {
     el.style.touchAction = "none";
-    el.onpointerdown = ev => { if (game) return; dragging = true; lastX = ev.clientX; lastY = ev.clientY; vyaw = 0; el.setPointerCapture?.(ev.pointerId); };
+    const gap = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    el.onpointerdown = ev => {
+        if (game) return;
+        pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        el.setPointerCapture?.(ev.pointerId);
+        if (pointers.size === 2) { dragging = false; pinchStart = gap() / zoom; return; }
+        dragging = true; lastX = ev.clientX; lastY = ev.clientY; vyaw = 0;
+    };
+    el.onwheel = ev => { if (game || !camera) return; ev.preventDefault(); zoom = Math.min(2.4, Math.max(0.6, zoom * Math.exp(-ev.deltaY * 0.0012))); placeCamera(); };
+    el.ondblclick = () => { if (game || !camera) return; zoom = 1; pitch = 0.1; vyaw = 0; placeCamera(); };   // back to how it began
     el.onpointermove = ev => {
+        if (pointers.has(ev.pointerId)) pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (pointers.size === 2 && pinchStart > 0) { zoom = Math.min(2.4, Math.max(0.6, gap() / pinchStart)); placeCamera(); return; }
         if (!dragging) return;
         const dx = ev.clientX - lastX, dy = ev.clientY - lastY;
         lastX = ev.clientX; lastY = ev.clientY;
         yaw += dx * 0.012; vyaw = dx * 0.012;
         pitch = Math.max(-0.9, Math.min(0.9, pitch + dy * 0.008));
     };
-    const end = () => { dragging = false; };
+    const end = ev => { pointers.delete(ev.pointerId); dragging = false; if (pointers.size === 1) { const [only] = pointers.values(); lastX = only.x; lastY = only.y; dragging = true; } };
     el.onpointerup = end; el.onpointercancel = end;
+}
+
+// ---- Wear ----
+// The float decides how worn a weapon looks: nothing at Factory New, then more scratches, grime and a duller finish up to Battle-Scarred.
+// The pattern number seeds the marks, so two copies of the same skin with the same float still differ a little.
+
+/** 0 (clean) to 1 (battle-scarred) from the float value. */
+const wearOf = f => Math.min(1, Math.max(0, ((Number.isFinite(f) ? f : 0) - 0.02) / 0.7));
+
+function seeded(seed) {
+    let a = (seed * 2654435761 + 12345) >>> 0;
+    return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/** Draws grime, scratches and worn edges onto the skin picture. */
+function wearify(canvas, wear, seed) {
+    if (wear <= 0.02) return;
+    const w = canvas.width, h = canvas.height, ctx = canvas.getContext("2d"), rnd = seeded(seed + 7);
+    // grime: soft dark patches
+    for (let i = 0, n = Math.round(6 + wear * 36); i < n; i++) {
+        const x = rnd() * w, y = rnd() * h, r = (0.03 + rnd() * 0.1) * Math.max(w, h);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, "rgba(28,22,16," + (0.1 + wear * 0.3) * rnd() + ")");
+        g.addColorStop(1, "rgba(28,22,16,0)");
+        ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // scratches: thin pale lines, mostly in one direction, a few across
+    ctx.lineCap = "round";
+    const lean = rnd() * Math.PI;
+    for (let i = 0, n = Math.round(wear * wear * 140 + wear * 20); i < n; i++) {
+        const x = rnd() * w, y = rnd() * h, len = (0.02 + rnd() * 0.12) * Math.max(w, h);
+        const a = lean + (rnd() < 0.8 ? (rnd() - 0.5) * 0.5 : rnd() * Math.PI);
+        ctx.strokeStyle = "rgba(235,232,225," + (0.15 + rnd() * 0.35) + ")";
+        ctx.lineWidth = 0.4 + rnd() * 1.1;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); ctx.stroke();
+    }
+    // the paint is rubbed through at the edges: a pale, matte frame
+    const edge = ctx.createLinearGradient(0, 0, 0, h);
+    const rub = "rgba(170,166,158," + wear * 0.35 + ")";
+    edge.addColorStop(0, rub); edge.addColorStop(0.12, "rgba(170,166,158,0)"); edge.addColorStop(0.88, "rgba(170,166,158,0)"); edge.addColorStop(1, rub);
+    ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h);
+}
+
+/** A worn weapon is duller and less mirror-like. */
+function finish(mat, wear) {
+    if ("roughness" in mat) mat.roughness = Math.min(1, (mat.roughness ?? 0.4) + wear * 0.45);
+    if ("metalness" in mat) mat.metalness = Math.max(0.1, (mat.metalness ?? 0.5) - wear * 0.25);
+    mat.envMapIntensity = 1.25 - wear * 0.5;
+}
+
+// ---- Sound and touch ----
+// Small sounds made on the spot (no files to load): a metal click, and a short swish. Only after a button press, and quiet.
+function tone(freq, ms, type, gain, slide) {
+    try {
+        audio ??= new (window.AudioContext || window.webkitAudioContext)();
+        if (audio.state === "suspended") audio.resume();
+        const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + ms / 1000);
+        g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + ms / 1000);
+        o.connect(g).connect(audio.destination); o.start(t); o.stop(t + ms / 1000 + 0.02);
+    } catch { /* no sound, no harm */ }
+}
+
+function feedback(kind) {
+    if (reduced) return;
+    try { navigator.vibrate?.(kind === "draw" ? [18, 40, 12] : 14); } catch { }
+    if (kind === "draw") { tone(900, 70, "square", 0.05, 300); setTimeout(() => tone(2400, 40, "triangle", 0.04, 1800), 90); }
+    else if (kind === "inspect") { tone(2600, 45, "triangle", 0.05, 1500); setTimeout(() => tone(380, 160, "sawtooth", 0.015, 220), 60); setTimeout(() => tone(2000, 35, "triangle", 0.035, 1300), 700); }
+    else tone(520, 110, "sine", 0.03, 260);
 }
 
 // ---- Putting the skin on the model ----
@@ -350,6 +441,7 @@ async function applySkin(model, imageUrl) {
     if (!best || best.iou < 0.35) return false;   // the outlines do not look alike (gloves, say), so the skin is not forced on
 
     bleed(pic, 14);
+    wearify(pic, shown.wear, shown.seed);
     const tex = new THREE.CanvasTexture(pic);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
@@ -365,6 +457,7 @@ async function applySkin(model, imageUrl) {
         mesh.geometry = mesh.geometry.clone();
         mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
         mesh.material = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.5, roughness: 0.42, side: THREE.DoubleSide, flatShading: !mesh.geometry.attributes.normal });
+        finish(mesh.material, shown.wear);
     }
     return true;
 }
@@ -375,9 +468,10 @@ function fail(reason) {
     return { ok: false, clips: [], tricks: [], gameClips: [], reason };
 }
 
-export async function init(elementId, url, colorHex, imageUrl, match, slug) {
+export async function init(elementId, url, colorHex, imageUrl, match, slug, floatValue, patternSeed) {
     dispose();
-    shown = { slug: slug || "", imageUrl: imageUrl || "", match: !!match, color: colorHex || "#ffffff" };
+    shown = { slug: slug || "", imageUrl: imageUrl || "", match: !!match, color: colorHex || "#ffffff", wear: wearOf(floatValue), seed: patternSeed | 0 };
+    gloves = /gloves$|wraps$/.test(slug || "");
     el = document.getElementById(elementId);
     if (!el) return fail("Hittar inte rutan för 3D.");
 
@@ -399,9 +493,14 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug) {
     scene.environment = env;
 
     const accent = new THREE.Color(colorHex || "#ffffff");
-    const light = new THREE.DirectionalLight(accent.clone().lerp(new THREE.Color("#ffffff"), 0.75), 1.4);   // mostly white, so the metal keeps its look
+    const light = new THREE.DirectionalLight(accent.clone().lerp(new THREE.Color("#ffffff"), 0.75), 1.5);   // mostly white, so the metal keeps its look
     light.position.set(2, 3, 4);
-    scene.add(light);
+    const rim = new THREE.DirectionalLight(accent.clone().lerp(new THREE.Color("#ffffff"), 0.3), 1.1);       // from behind, so the edge stands out
+    rim.position.set(-3, 1.5, -3);
+    const fill = new THREE.DirectionalLight(0xbfd4ff, 0.35);
+    fill.position.set(-3, 0, 3);
+    scene.add(light, rim, fill);
+    scene.environmentIntensity = 1.15;
 
     // centre the model and back the camera off until all of it fits
     const model = gltf.scene;
@@ -425,14 +524,33 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug) {
 
     camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const radius = Math.max(extent.x, extent.y, extent.z) / 2;
-    camera.position.set(0, 0, radius / Math.tan(THREE.MathUtils.degToRad(16)) * 1.25);
-    camera.lookAt(0, 0, 0);
+    camDist = radius / Math.tan(THREE.MathUtils.degToRad(16)) * (gloves ? 0.95 : 1.25);   // gloves are shown larger
+    camLift = 0.2; zoom = 1;
+    placeCamera();
+
+    // a soft glow of the rarity colour behind, and a blurred shadow on the "floor" under it
+    const radial = (inner, outer, a) => {
+        const c = document.createElement("canvas"); c.width = c.height = 128;
+        const x = c.getContext("2d"), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+        g.addColorStop(0, inner); g.addColorStop(1, outer); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    };
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(radius * 5, radius * 5),
+        new THREE.MeshBasicMaterial({ map: radial("rgba(" + [accent.r, accent.g, accent.b].map(v => Math.round(v * 255)).join(",") + ",0.28)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }));
+    glow.position.set(0, 0, -radius * 1.5);
+    const floorY = -extent.y / 2 - radius * 0.12;
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(radius * 3.2, radius * 3.2),
+        new THREE.MeshBasicMaterial({ map: radial("rgba(0,0,0,0.55)", "rgba(0,0,0,0)"), transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(0, floorY, 0);
+    shadow.scale.set(1, extent.x > extent.y ? 0.5 : 0.35, 1);
+    scene.add(glow, shadow);
 
     // a faint glow of the rarity colour, since the paint of the skin itself is not part of the model
     if (!matched) model.traverse(o => {
         if (!o.isMesh) return;
         const m = Array.isArray(o.material) ? o.material : [o.material];
-        m.forEach(mat => { if (mat && "emissive" in mat) { mat.emissive = accent.clone(); mat.emissiveIntensity = 0.02; } });
+        m.forEach(mat => { if (mat && "emissive" in mat) { mat.emissive = accent.clone(); mat.emissiveIntensity = 0.02; } if (mat) finish(mat, shown.wear); });
     });
 
     clock = new THREE.Clock();
@@ -476,7 +594,8 @@ export function play(name) {
 export function dispose() {
     cancelAnimationFrame(raf);
     if (ro) { ro.disconnect(); ro = null; }
-    if (el) { el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = null; }
+    if (el) { el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onwheel = el.ondblclick = null; }
+    pointers.clear(); zoom = 1; gloves = false;
     if (scene) scene.traverse(o => {
         if (o.geometry) o.geometry.dispose();
         const m = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];

@@ -126,7 +126,7 @@
             try
             {
                 knife = await JS.InvokeAsync<IJSObjectReference>("import", "/js/knife3d.js");
-                var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color, Model.ImageUrl, Model.CanProjectSkin, slug);
+                var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color, Model.ImageUrl, Model.CanProjectSkin, slug, Model.IsSkin ? Model.Float : 0, Model.PatternSeed ?? 0);
                 modelNote = result.Ok ? null : result.Reason;
                 if (result.Ok) { has3d = true; clips = result.Clips; modelTricks = result.GameClips.Length > 0 ? result.GameClips : result.Tricks; usesGameClips = result.GameClips.Length > 0; StateHasChanged(); }
             }
