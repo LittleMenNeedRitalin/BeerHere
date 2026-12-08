@@ -28,7 +28,7 @@ function principalAxes(positions) {
 }
 
 /** Turns the mesh so the long axis is Y (tip up), the thin direction is Z (towards the camera), centred and one unit long. */
-function orient(mesh) {
+function orient(mesh, options = {}) {
     const { axes, mean } = principalAxes(mesh.positions);
     let [up, side, thin] = axes;
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -69,7 +69,22 @@ function orient(mesh) {
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { min[k] = Math.min(min[k], mesh.positions[i * 3 + k]); max[k] = Math.max(max[k], mesh.positions[i * 3 + k]); }
     const mid = min.map((m, k) => (m + max[k]) / 2);
     for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) mesh.positions[i * 3 + k] -= mid[k];
-    return { min: min.map((m, k) => m - mid[k]), max: max.map((m, k) => m - mid[k]) };
+    let bounds = { min: min.map((m, k) => m - mid[k]), max: max.map((m, k) => m - mid[k]) };
+
+    if (options.horizontal) {
+        // a gun lies on its side: the thin end (the muzzle) to the left, and the grip and magazine down
+        const turn = f => { for (let i = 0; i < n; i++) for (const arr of [mesh.positions, mesh.normals]) { const [x, y, z] = [arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]]; arr.set(f(x, y, z), i * 3); } };
+        turn((x, y, z) => [-y, x, z]);
+        let sum = 0, lo2 = 1e9, hi2 = -1e9;
+        for (let i = 0; i < n; i++) { const y = mesh.positions[i * 3 + 1]; sum += y; lo2 = Math.min(lo2, y); hi2 = Math.max(hi2, y); }
+        if (sum / n < (lo2 + hi2) / 2) turn((x, y, z) => [x, -y, -z]);   // the body sits above the middle of the box, since the magazine and grip hang down from it
+        const min2 = [1e9, 1e9, 1e9], max2 = [-1e9, -1e9, -1e9];
+        for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { min2[k] = Math.min(min2[k], mesh.positions[i * 3 + k]); max2[k] = Math.max(max2[k], mesh.positions[i * 3 + k]); }
+        const mid2 = min2.map((m, k) => (m + max2[k]) / 2);
+        for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) mesh.positions[i * 3 + k] -= mid2[k];
+        bounds = { min: min2.map((m, k) => m - mid2[k]), max: max2.map((m, k) => m - mid2[k]) };
+    }
+    return bounds;
 }
 
 function toGlb(mesh, bounds, name) {

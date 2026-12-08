@@ -52,12 +52,67 @@ function writeGlb(json, bin) {
     return Buffer.concat([head, jh, j, bh, b]);
 }
 
+/**
+ * Throws away what the scene does not use (the heavier copy of a body, the game's own reload and shoot animations) and packs the rest, so the file
+ * only holds what is shown. The accessors, buffer views and meshes that are left are numbered again.
+ */
+function compact(json, bin) {
+    const reachable = new Set();
+    const visit = i => { if (reachable.has(i)) return; reachable.add(i); (json.nodes[i].children ?? []).forEach(visit); };
+    json.scenes[json.scene ?? 0].nodes.forEach(visit);
+
+    const usedMeshes = [...new Set([...reachable].map(i => json.nodes[i].mesh).filter(m => m !== undefined))];
+    const usedSkins = [...new Set([...reachable].map(i => json.nodes[i].skin).filter(k => k !== undefined))];
+    json.nodes.forEach((n, i) => { if (!reachable.has(i)) { delete n.mesh; delete n.skin; } });
+
+    const meshMap = new Map(usedMeshes.map((m, k) => [m, k])), skinMap = new Map(usedSkins.map((m, k) => [m, k]));
+    json.nodes.forEach(n => { if (n.mesh !== undefined) n.mesh = meshMap.get(n.mesh); if (n.skin !== undefined) n.skin = skinMap.get(n.skin); });
+    json.meshes = usedMeshes.map(m => json.meshes[m]);
+    json.skins = usedSkins.map(k => json.skins[k]);
+
+    // the accessors in use
+    const accessors = new Map();
+    const use = i => { if (i === undefined) return undefined; if (!accessors.has(i)) accessors.set(i, accessors.size); return accessors.get(i); };
+    for (const mesh of json.meshes) for (const prim of mesh.primitives) {
+        for (const k of Object.keys(prim.attributes)) prim.attributes[k] = use(prim.attributes[k]);
+        if (prim.indices !== undefined) prim.indices = use(prim.indices);
+    }
+    for (const skin of json.skins) if (skin.inverseBindMatrices !== undefined) skin.inverseBindMatrices = use(skin.inverseBindMatrices);
+    for (const anim of json.animations ?? []) for (const smp of anim.samplers) { smp.input = use(smp.input); smp.output = use(smp.output); }
+
+    // the buffer views those accessors sit in, copied one after the other
+    const oldAccessors = json.accessors, oldViews = json.bufferViews;
+    const views = new Map(), chunks = [];
+    let length = 0;
+    const newAccessors = [];
+    for (const [oldIndex, newIndex] of accessors) {
+        const acc = { ...oldAccessors[oldIndex] };
+        if (!views.has(acc.bufferView)) {
+            const v = oldViews[acc.bufferView];
+            const pad = (4 - length % 4) % 4;
+            if (pad) { chunks.push(Buffer.alloc(pad)); length += pad; }
+            chunks.push(bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength));
+            views.set(acc.bufferView, { ...v, byteOffset: length });
+            length += v.byteLength;
+        }
+        newAccessors[newIndex] = acc;
+    }
+    const order = [...views.keys()];
+    const viewIndex = new Map(order.map((old, k) => [old, k]));
+    json.bufferViews = order.map(old => views.get(old));
+    newAccessors.forEach(a => { a.bufferView = viewIndex.get(a.bufferView); });
+    json.accessors = newAccessors;
+    return Buffer.concat(chunks);
+}
+
 const nodePose = n => ({ t: n.translation ?? [0, 0, 0], q: n.rotation ?? [0, 0, 0, 1] });
 
 /** The knife with the animations on it. Returns null if the knife has no skeleton to animate. */
-function addAnimations(glbFile, anim) {
+function addAnimations(glbFile, anim, options = {}) {
     const { json, bin } = readGlb(glbFile);
     if (!json.skins?.length) return null;
+    // a model can come with a heavier copy of its body: it is left out of the scene
+    if (options.drop) json.scenes[json.scene ?? 0].nodes = json.scenes[json.scene ?? 0].nodes.filter(i => !(json.nodes[i].mesh !== undefined && options.drop(json.meshes[json.nodes[i].mesh].name ?? json.nodes[i].name ?? "")));
     const byName = new Map(json.nodes.map((n, i) => [n.name, i]));
     const parentOf = new Map();
     json.nodes.forEach((n, i) => (n.children ?? []).forEach(c => parentOf.set(c, i)));
@@ -146,7 +201,7 @@ function addAnimations(glbFile, anim) {
         }
         json.animations.push({ name: clip.name, samplers, channels });
     }
-    return writeGlb(json, Buffer.concat(chunks));
+    return writeGlb(json, compact(json, Buffer.concat(chunks)));
 }
 
 module.exports = { addAnimations };

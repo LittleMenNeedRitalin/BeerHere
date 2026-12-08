@@ -96,5 +96,137 @@
   "draw2",
   "lookat01",
   "lookat02"
+ ],
+ "ak-47": [
+  "draw",
+  "lookat01",
+  "lookat03"
+ ],
+ "aug": [
+  "draw",
+  "lookat01"
+ ],
+ "awp": [
+  "draw",
+  "lookat01"
+ ],
+ "pp-bizon": [
+  "draw",
+  "lookat01"
+ ],
+ "cz75-auto": [
+  "draw",
+  "draw2",
+  "lookat01"
+ ],
+ "desert-eagle": [
+  "draw",
+  "lookat01",
+  "lookat02"
+ ],
+ "dual-berettas": [
+  "draw",
+  "lookat01"
+ ],
+ "famas": [
+  "draw",
+  "lookat01"
+ ],
+ "five-seven": [
+  "draw",
+  "lookat01"
+ ],
+ "g3sg1": [
+  "draw",
+  "lookat01"
+ ],
+ "galil-ar": [
+  "draw",
+  "lookat01"
+ ],
+ "m249": [
+  "draw",
+  "lookat01"
+ ],
+ "m4a1-s": [
+  "draw",
+  "lookat01"
+ ],
+ "m4a4": [
+  "draw",
+  "lookat01"
+ ],
+ "mac-10": [
+  "draw",
+  "lookat01"
+ ],
+ "mag-7": [
+  "draw",
+  "lookat01"
+ ],
+ "mp5-sd": [
+  "draw",
+  "draw2",
+  "lookat01"
+ ],
+ "mp7": [
+  "draw",
+  "lookat01"
+ ],
+ "mp9": [
+  "draw",
+  "lookat01"
+ ],
+ "negev": [
+  "draw",
+  "lookat01"
+ ],
+ "nova": [
+  "draw",
+  "lookat01"
+ ],
+ "p250": [
+  "draw",
+  "lookat01"
+ ],
+ "p90": [
+  "draw",
+  "lookat01"
+ ],
+ "r8-revolver": [
+  "draw",
+  "lookat01"
+ ],
+ "sawed-off": [
+  "draw",
+  "lookat01"
+ ],
+ "scar-20": [
+  "draw",
+  "lookat01"
+ ],
+ "sg-553": [
+  "draw",
+  "lookat01"
+ ],
+ "ssg-08": [
+  "draw",
+  "lookat01"
+ ],
+ "tec-9": [
+  "draw",
+  "lookat01"
+ ],
+ "ump-45": [
+  "draw",
+  "lookat01"
+ ],
+ "usp-s": [
+  "draw",
+  "lookat01"
+ ],
+ "xm1014": [
+  "draw",
+  "lookat01"
  ]
 }

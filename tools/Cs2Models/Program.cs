@@ -1,9 +1,13 @@
-// Reads the knife models straight out of an installed Counter-Strike 2 and writes them as .glb files.
+// Reads weapon models straight out of an installed Counter-Strike 2 and writes them as .glb files.
 //
-//   dotnet run --project tools/Cs2Models -- "<Counter-Strike folder>" <output folder>
+//   dotnet run --project tools/Cs2Models -- "<Counter-Strike folder>" <output folder> [--animations | --weapons]
+//
+//   (no option)    the knives, as <output>/<knife>.glb
+//   --weapons      the guns (with their magazines) and the gloves, as <output>/weapons/*.glb and <output>/gloves/*.glb
+//   --animations   the inspect and draw animations of the knives and the guns, as JSON
 //
 // Only the shape is exported (no textures): the inspect view lays the skin picture over it. The shapes are then turned and
-// scaled by tools/export-knives.js, which runs this program.
+// scaled by the scripts in tools/ (export-knives.js, export-weapons.js), which run this program.
 using SteamDatabase.ValvePak;
 using ValveResourceFormat;
 using ValveResourceFormat.IO;
@@ -18,11 +22,7 @@ if (!File.Exists(vpk)) { Console.Error.WriteLine($"Cannot find {vpk}"); return 1
 using var package = new Package();
 package.Read(vpk);
 using var loader = new GameFileLoader(package, vpk);
-
-var models = package.Entries.SelectMany(e => e.Value)
-    .Where(e => e.TypeName == "vmdl_c" && e.DirectoryName!.StartsWith("weapons/models/knife/") && e.DirectoryName.Count(c => c == '/') == 3)
-    .OrderBy(e => e.DirectoryName)
-    .ToList();
+var entries = package.Entries.SelectMany(e => e.Value ?? []).ToList();
 
 if (args.Contains("--animations"))
 {
@@ -30,22 +30,44 @@ if (args.Contains("--animations"))
     return 0;
 }
 
-foreach (var entry in models)
+void Export(PackageEntry entry, string file, string label)
 {
-    var knife = entry.DirectoryName!.Split('/')[^1].Replace("knife_", "");
     try
     {
         using var resource = loader.LoadFile(entry.GetFullPath());
-        if (resource is null) { Console.WriteLine($"{knife,-14} could not be read"); continue; }
-
-        var exporter = new GltfModelExporter(loader) { ExportMaterials = false, ProgressReporter = new Progress<string>(_ => { }) };
-        var file = Path.Combine(output, knife + ".glb");
-        exporter.Export(resource, file);
-        Console.WriteLine($"{knife,-14} {new FileInfo(file).Length / 1024,5} KB");
+        if (resource is null) { Console.WriteLine($"{label,-22} could not be read"); return; }
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        new GltfModelExporter(loader) { ExportMaterials = false, ProgressReporter = new Progress<string>(_ => { }) }.Export(resource, file);
+        Console.WriteLine($"{label,-22} {new FileInfo(file).Length / 1024,5} KB");
     }
     catch (Exception ex)
     {
-        Console.WriteLine($"{knife,-14} failed: {ex.Message}");
+        Console.WriteLine($"{label,-22} failed: {ex.Message}");
     }
+}
+
+if (args.Contains("--weapons"))
+{
+    // a gun is its body and, apart from it, its magazine: weapons/models/<gun>/weapon_*.vmdl_c and weapon_*_mag.vmdl_c
+    var skip = new[] { "knife", "grenade", "shared", "c4", "defuser", "healthshot", "eholster" };
+    foreach (var entry in entries.Where(e => e.TypeName == "vmdl_c" && e.DirectoryName!.StartsWith("weapons/models/") && e.DirectoryName.Count(c => c == '/') == 2 && e.FileName!.StartsWith("weapon_"))
+                                 .Where(e => !skip.Contains(e.DirectoryName!.Split('/')[2]))
+                                 .OrderBy(e => e.DirectoryName).ThenBy(e => e.FileName))
+    {
+        var gun = entry.DirectoryName!.Split('/')[2];
+        var part = entry.FileName!.EndsWith("_mag") ? "mag" : "body";
+        Export(entry, Path.Combine(output, "weapons", gun + (part == "mag" ? "_mag" : "") + ".glb"), $"{gun} {part}");
+    }
+
+    // the gloves are the arms with the glove on them
+    foreach (var entry in entries.Where(e => e.TypeName == "vmdl_c" && e.DirectoryName!.StartsWith("agents/models/shared/arms/glove_") && e.DirectoryName.Count(c => c == '/') == 4).OrderBy(e => e.DirectoryName))
+        Export(entry, Path.Combine(output, "gloves", entry.DirectoryName!.Split('/')[^1].Replace("glove_", "") + ".glb"), "glove " + entry.DirectoryName.Split('/')[^1]);
+    return 0;
+}
+
+foreach (var entry in entries.Where(e => e.TypeName == "vmdl_c" && e.DirectoryName!.StartsWith("weapons/models/knife/") && e.DirectoryName.Count(c => c == '/') == 3).OrderBy(e => e.DirectoryName))
+{
+    var knife = entry.DirectoryName!.Split('/')[^1].Replace("knife_", "");
+    Export(entry, Path.Combine(output, knife + ".glb"), knife);
 }
 return 0;

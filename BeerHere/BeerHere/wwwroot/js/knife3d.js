@@ -64,18 +64,19 @@ async function loadIndex() {
 
 /** Plays one of the game's animations for the knife that is shown, in front of the player's eye. Returns false when this knife has none. */
 export async function playGame(clipName) {
-    if (!renderer || !shown.slug || game) return false;
+    if (!renderer || !shown.slug) return "3D-vyn är inte igång.";
+    if (game) return "";
     try {
         if (!gameModel) {
-            const gltf = await new GLTFLoader().loadAsync(`/models/${shown.slug}.anim.glb`);
+            const gltf = await new GLTFLoader().loadAsync(`/models/anim/${shown.slug}.glb`);
             // the skin picture is laid over this one too (it is found from the shape alone, so it fits the same way)
             if (shown.match && shown.imageUrl) { try { await applySkin(gltf.scene, shown.imageUrl); } catch { /* the plain steel is shown */ } }
             gameModel = gltf;
         }
-        if (!renderer) return false;   // closed while it loaded
+        if (!renderer) return "";   // closed while it loaded
 
         const clip = gameModel.animations.find(c => c.name === clipName);
-        if (!clip) return false;
+        if (!clip) return "Den animationen finns inte för den här kniven.";
 
         const scene2 = new THREE.Scene();
         scene2.environment = env;
@@ -97,8 +98,8 @@ export async function playGame(clipName) {
 
         pendingTrick = null; trick = null;
         game = { scene: scene2, camera: camera2, mixer: mixer2 };
-        return true;
-    } catch { gameModel = null; return false; }
+        return "";
+    } catch (e) { gameModel = null; console.warn("3D:", e); return "Animationen kunde inte laddas (" + (e && e.message ? String(e.message).slice(0, 90) : "okänt fel") + ")."; }
 }
 
 function stopGame() {
@@ -369,18 +370,23 @@ async function applySkin(model, imageUrl) {
 }
 
 /** Shows the model in the element. Resolves to { ok, clips } where clips are the names of the animations in the file. */
+function fail(reason) {
+    if (reason) console.warn("3D:", reason);
+    return { ok: false, clips: [], tricks: [], gameClips: [], reason };
+}
+
 export async function init(elementId, url, colorHex, imageUrl, match, slug) {
     dispose();
     shown = { slug: slug || "", imageUrl: imageUrl || "", match: !!match, color: colorHex || "#ffffff" };
     el = document.getElementById(elementId);
-    if (!el) return { ok: false, clips: [] };
+    if (!el) return fail("Hittar inte rutan för 3D.");
 
     let gltf;
     try { gltf = await new GLTFLoader().loadAsync(url); }
-    catch { el = null; return { ok: false, clips: [] }; }     // no file for this weapon
+    catch (e) { el = null; return fail("Ingen 3D-modell för " + (slug || "det här vapnet") + " (" + (e && e.message ? String(e.message).slice(0, 90) : "kunde inte laddas") + ")."); }     // no file for this weapon
 
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
-    catch { el = null; return { ok: false, clips: [] }; }     // no WebGL on this device
+    catch { el = null; return fail("Webbläsaren kan inte visa 3D (WebGL)."); }     // no WebGL on this device
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -415,7 +421,7 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug) {
     // the skin itself, when the picture can be matched to the model
     let matched = false;
     if (match && imageUrl) { try { matched = await applySkin(model, imageUrl); } catch { matched = false; } }
-    if (!renderer) return { ok: false, clips: [] };   // closed while the picture was being matched
+    if (!renderer) return fail("");   // closed while the picture was being matched
 
     camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
     const radius = Math.max(extent.x, extent.y, extent.z) / 2;

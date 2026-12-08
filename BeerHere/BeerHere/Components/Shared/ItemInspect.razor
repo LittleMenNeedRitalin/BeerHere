@@ -11,6 +11,7 @@
         <button type="button" class="inspect__close" @onclick="CloseAsync" aria-label="Stäng">✕</button>
 
         <div class="inspect__3d" id="inspect-3d" hidden="@(!has3d)"></div>
+        @if (modelNote is not null) { <p class="small muted" role="status">@modelNote</p> }
         @if (has3d && (clips.Count > 0 || modelTricks.Count > 0))
         {
             <div class="inspect__tricks" role="group" aria-label="Animationer">
@@ -93,10 +94,11 @@
     private IReadOnlyList<Trick> flatTricks = [new("inspect", "🔍 Inspect"), new("spin", "🌀 Snurra"), new("toss", "🤹 Kasta"), new("twirl", "⚡ Twirl")];
     private IReadOnlyList<string> clips = [];
     private IReadOnlyList<Trick> modelTricks = [];
+    private string? modelNote;   // why there is no 3D view or animation, in a few words
     private bool usesGameClips;   // the buttons play the game's own animations (otherwise they are movements made up by the app)
     private IJSObjectReference? knife;
 
-    private sealed record ModelResult(bool Ok, string[] Clips, Trick[] Tricks, Trick[] GameClips);
+    private sealed record ModelResult(bool Ok, string[] Clips, Trick[] Tricks, Trick[] GameClips, string? Reason);
 
     /// <summary>"lookat01" becomes "Lookat 01", "draw" becomes "Draw".</summary>
     private static string Pretty(string clip) => System.Text.RegularExpressions.Regex.Replace(clip.Replace('_', ' '), @"(?<=[a-zA-Z])(?=\d)", " ") is { Length: > 0 } t ? char.ToUpperInvariant(t[0]) + t[1..] : clip;
@@ -125,6 +127,7 @@
             {
                 knife = await JS.InvokeAsync<IJSObjectReference>("import", "/js/knife3d.js");
                 var result = await knife.InvokeAsync<ModelResult>("init", "inspect-3d", $"/models/{slug}.glb", Model.Color, Model.ImageUrl, Model.CanProjectSkin, slug);
+                modelNote = result.Ok ? null : result.Reason;
                 if (result.Ok) { has3d = true; clips = result.Clips; modelTricks = result.GameClips.Length > 0 ? result.GameClips : result.Tricks; usesGameClips = result.GameClips.Length > 0; StateHasChanged(); }
             }
             catch (JSException) { }
@@ -142,7 +145,7 @@
         if (knife is null) return;
         try
         {
-            if (usesGameClips) await knife.InvokeAsync<bool>("playGame", id);
+            if (usesGameClips) modelNote = await knife.InvokeAsync<string>("playGame", id) is { Length: > 0 } why ? why : null;
             else await knife.InvokeVoidAsync("trickPlay", id);
         }
         catch (JSException) { }

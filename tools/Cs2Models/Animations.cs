@@ -23,28 +23,44 @@ internal static class Animations
         var wpn = Array.IndexOf(viewmodelSkeleton.Names, "wpn");
         if (wpn < 0) throw new InvalidOperationException("The viewmodel skeleton has no wpn bone.");
 
-        var folders = package.Entries.SelectMany(e => e.Value ?? [])
-            .Where(e => e.TypeName == "vnmclip_c" && e.DirectoryName!.StartsWith("animation/anims/viewmodel/knife/knife_"))
-            .GroupBy(e => e.DirectoryName!)
-            .OrderBy(g => g.Key);
+        var clipEntries = package.Entries.SelectMany(e => e.Value ?? []).Where(e => e.TypeName == "vnmclip_c").ToList();
 
-        foreach (var folder in folders)
+        // the knives: animation/anims/viewmodel/knife/knife_<name>/<clip>_<name>
+        foreach (var folder in clipEntries.Where(e => e.DirectoryName!.StartsWith("animation/anims/viewmodel/knife/knife_")).GroupBy(e => e.DirectoryName!).OrderBy(g => g.Key))
         {
             var knife = folder.Key.Split('/')[^1].Replace("knife_", "");
-            var clips = new List<object>();
-            foreach (var entry in folder.Where(e => Wanted.Any(w => e.FileName!.StartsWith(w))).OrderBy(e => e.FileName))
-            {
-                try
-                {
-                    using var resource = loader.LoadFile(entry.GetFullPath());
-                    if (resource?.DataBlock is not AnimationClip clip || clip.NumFrames < 2) continue;
-                    clips.Add(Read(loader, clip, entry.FileName!.Replace("_" + knife, ""), viewmodelSkeleton, wpn));
-                }
-                catch (Exception ex) { Console.WriteLine($"  {knife}/{entry.FileName}: {ex.Message}"); }
-            }
-            File.WriteAllText(Path.Combine(output, knife + ".json"), JsonSerializer.Serialize(new { knife, clips }));
-            Console.WriteLine($"{knife,-14} {clips.Count} animations");
+            ExportFolder(loader, folder, knife, "_" + knife, viewmodelSkeleton, wpn, output);
         }
+
+        // the guns: .../rifle/rifle_<gun>/<clip>_<gun> (and _default_rifle, _default_pistol for the guns that share them). The gun is named by its own skeleton.
+        foreach (var folder in clipEntries.Where(e => e.DirectoryName!.StartsWith("animation/anims/viewmodel/rifle/") || e.DirectoryName.StartsWith("animation/anims/viewmodel/pistol/")).GroupBy(e => e.DirectoryName!).OrderBy(g => g.Key))
+        {
+            var tail = folder.Key.Split('/')[^1].TrimStart('_');
+            var suffix = "_" + tail[(tail.IndexOf('_') + 1)..];
+            var first = folder.FirstOrDefault(e => e.FileName!.StartsWith("lookat"));
+            if (first is null) continue;
+            using var probe = loader.LoadFile(first.GetFullPath());
+            if (probe?.DataBlock is not AnimationClip c || c.SecondaryAnimations.Length == 0) continue;
+            var gun = c.SecondaryAnimations[0].SkeletonName.Split('/')[^1].Replace(".vnmskel", "");
+            ExportFolder(loader, folder, gun, suffix, viewmodelSkeleton, wpn, output);
+        }
+    }
+
+    private static void ExportFolder(GameFileLoader loader, IEnumerable<PackageEntry> folder, string name, string suffix, Skeleton viewmodelSkeleton, int wpn, string output)
+    {
+        var clips = new List<object>();
+        foreach (var entry in folder.Where(e => Wanted.Any(w => e.FileName!.StartsWith(w))).OrderBy(e => e.FileName))
+        {
+            try
+            {
+                using var resource = loader.LoadFile(entry.GetFullPath());
+                if (resource?.DataBlock is not AnimationClip clip || clip.NumFrames < 2) continue;
+                clips.Add(Read(loader, clip, entry.FileName!.Replace(suffix, ""), viewmodelSkeleton, wpn));
+            }
+            catch (Exception ex) { Console.WriteLine($"  {name}/{entry.FileName}: {ex.Message}"); }
+        }
+        File.WriteAllText(Path.Combine(output, name + ".json"), JsonSerializer.Serialize(new { knife = name, clips }));
+        Console.WriteLine($"{name,-14} {clips.Count} animations");
     }
 
     private sealed record Skeleton(string[] Names, int[] Parents, float[][] Rest);

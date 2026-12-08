@@ -120,7 +120,7 @@ app.MapGet("/models/anim-index.json", (IWebHostEnvironment env, IConfiguration c
     return Results.File(file, "application/json");
 }).RequireAuthorization();
 
-app.MapGet("/models/{slug}.anim.glb", (string slug, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+app.MapGet("/models/anim/{slug}.glb",(string slug, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
 {
     if (!System.Text.RegularExpressions.Regex.IsMatch(slug, "^[a-z0-9][a-z0-9-]{0,39}$")) return Results.NotFound();
     var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), slug + ".anim.glb");
