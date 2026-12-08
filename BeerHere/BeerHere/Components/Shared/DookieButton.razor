@@ -1,0 +1,41 @@
+@using BeerHere.Application.Fun
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+@if (involved)
+{
+    <div class="dookie">
+        <button type="button" class="btn btn--ghost" @onclick="SendAsync" disabled="@busy">💩 Dookie</button>
+        @if (note is not null) { <span class="small muted" role="status">@note</span> }
+    </div>
+}
+
+@code {
+    private bool involved, busy;
+    private string? note;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            involved = await Run.UseAsync<DookieService, bool>(s => s.IsInvolvedAsync(me));
+        }
+        catch (DomainException) { involved = false; }
+    }
+
+    private async Task SendAsync()
+    {
+        busy = true;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var to = await Run.UseAsync<DookieService, string>(s => s.SendAsync(me));
+            note = $"{to} fick veta.";
+        }
+        catch (DomainException ex) { note = ex.Message; }
+        finally { busy = false; }
+    }
+}

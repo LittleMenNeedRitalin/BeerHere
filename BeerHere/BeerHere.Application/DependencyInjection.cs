@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<Items.InventoryService>();
         services.AddScoped<Items.ItemTradeService>();
         services.AddScoped<Items.AdminGiftService>();
+        services.AddScoped<Fun.DookieService>();
         services.AddScoped<Items.ShowcaseService>();
         services.AddScoped<Items.TradeUpService>();
         services.AddScoped<Stout.StoutService>();
