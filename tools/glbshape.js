@@ -73,4 +73,40 @@ function readShape(glb, keep = () => true) {
     return { positions: Float32Array.from(positions), normals: Float32Array.from(normals), uvs: Float32Array.from(uvs), triangles: Uint32Array.from(triangles), corners: positions.length / 3 };
 }
 
-module.exports = { readGlb, readShape };
+/**
+ * Removes small loose pieces that float away from the main body (spent shells, a cylinder lying beside a revolver). The pieces are found by
+ * welding vertices that share a position; a piece goes if it is small and its middle lies outside the box of the biggest piece.
+ */
+function dropLoosePieces(mesh) {
+    const n = mesh.corners, key = i => Math.round(mesh.positions[i * 3] * 2e4) + "," + Math.round(mesh.positions[i * 3 + 1] * 2e4) + "," + Math.round(mesh.positions[i * 3 + 2] * 2e4);
+    const root = new Int32Array(n).map((_, i) => i), seen = new Map();
+    const find = i => { while (root[i] !== i) { root[i] = root[root[i]]; i = root[i]; } return i; };
+    const join = (a, b) => { a = find(a); b = find(b); if (a !== b) root[a] = b; };
+    for (let i = 0; i < n; i++) { const k = key(i); if (seen.has(k)) join(i, seen.get(k)); else seen.set(k, i); }
+    const t = mesh.triangles;
+    for (let i = 0; i + 2 < t.length; i += 3) { join(t[i], t[i + 1]); join(t[i], t[i + 2]); }
+
+    const pieces = new Map();
+    for (let i = 0; i + 2 < t.length; i += 3) {
+        const r = find(t[i]);
+        let c = pieces.get(r); if (!c) pieces.set(r, c = { tris: 0, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] });
+        c.tris++;
+        for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) { const v = mesh.positions[t[i + k] * 3 + a]; c.min[a] = Math.min(c.min[a], v); c.max[a] = Math.max(c.max[a], v); }
+    }
+    if (pieces.size < 2) return mesh;
+    const main = [...pieces.values()].reduce((a, b) => (b.tris > a.tris ? b : a));
+    const total = [...pieces.values()].reduce((a, c) => a + c.tris, 0);
+    const outside = c => [0, 1, 2].some(a => { const mid = (c.min[a] + c.max[a]) / 2; return mid < main.min[a] || mid > main.max[a]; });
+    const gone = new Set([...pieces].filter(([, c]) => c !== main && c.tris < total * 0.06 && outside(c)).map(([r]) => r));
+    if (gone.size === 0) return mesh;
+
+    const kept = [];
+    for (let i = 0; i + 2 < t.length; i += 3) if (!gone.has(find(t[i]))) kept.push(t[i], t[i + 1], t[i + 2]);
+    const map = new Int32Array(n).fill(-1), order = [];
+    for (const v of kept) if (map[v] < 0) { map[v] = order.length; order.push(v); }
+    const out = { positions: new Float32Array(order.length * 3), normals: new Float32Array(order.length * 3), uvs: new Float32Array(order.length * 2), triangles: Uint32Array.from(kept, v => map[v]), corners: order.length };
+    order.forEach((v, j) => { for (let a = 0; a < 3; a++) { out.positions[j * 3 + a] = mesh.positions[v * 3 + a]; out.normals[j * 3 + a] = mesh.normals[v * 3 + a]; } out.uvs[j * 2] = mesh.uvs[v * 2]; out.uvs[j * 2 + 1] = mesh.uvs[v * 2 + 1]; });
+    return out;
+}
+
+module.exports = { readGlb, readShape, dropLoosePieces };

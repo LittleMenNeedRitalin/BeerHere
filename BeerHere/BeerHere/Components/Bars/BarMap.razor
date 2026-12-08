@@ -89,7 +89,7 @@
                 @if (bar.BeerFocused) { <span class="chip chip--hl">Öl</span> }
                 @if (StoutReports(bar) > 0) { <span class="chip chip--hl" title="Här finns Guinness eller annan stout">🖤 Guinness@(StoutReports(bar) > 1 ? $" · {StoutReports(bar)} har bekräftat" : "")@(menuEvidence.ContainsKey(bar.ExternalId) ? " · står på menyn" : "")</span> }
                 @if (menuEvidence.GetValueOrDefault(bar.ExternalId) is { } menuWords) { <div class="muted small">Från menyn: ”@menuWords”</div> }
-                @if (beerPrices.TryGetValue(bar.ExternalId, out var beerPrice)) { <span class="chip" title="@(beerPrice.FromGuests ? "Vad gäster säger att en vanlig öl (cirka 40 cl) kostar" : "Billigaste vanliga ölen på barens egen meny (cirka 40 cl)")">@PriceChip(beerPrice)@(beerPrice.FromGuests ? $" · {beerPrice.Reports} gäst{(beerPrice.Reports == 1 ? "" : "er")}" : "")</span> }
+                @if (beerPrices.TryGetValue(bar.ExternalId, out var beerPrice)) { <span class="chip" title="@(beerPrice.Estimated ? "Vi vet inte än vad en öl kostar här, det här är en uppskattning från andra barer. Skriv in det riktiga priset så rättar vi det." : beerPrice.FromGuests ? "Vad gäster säger att en vanlig öl (cirka 40 cl) kostar" : "Billigaste vanliga ölen på barens egen meny (cirka 40 cl)")">@PriceChip(beerPrice)@(beerPrice.FromGuests ? $" · {beerPrice.Reports} gäst{(beerPrice.Reports == 1 ? "" : "er")}" : "")</span> }
                 @if (bar.OpeningHours is not null) { <span class="chip">🕒 @bar.OpeningHours</span> }
             </div>
             @if (bar.Address is not null) { <div class="muted small">📍 @bar.Address</div> }
@@ -119,7 +119,7 @@
                 @if (unopenedHere > 0) { <a class="small" href="/inventory">📦 @unopenedHere oöppnade från den här baren väntar</a> }
             </div>
             <div class="barprice">
-                <label class="small muted" for="beer-price">@(beerPrices.ContainsKey(bar.ExternalId) ? "Stämmer det inte? Vad kostar en öl här?" : "Vad kostar en vanlig öl här?")</label>
+                <label class="small muted" for="beer-price">@(beerPrices.TryGetValue(bar.ExternalId, out var shownPrice) && !shownPrice.Estimated ? "Stämmer det inte? Vad kostar en öl här?" : "Vad kostar en vanlig öl här?")</label>
                 <div class="barprice__row">
                     <input id="beer-price" type="number" inputmode="numeric" min="25" max="250" placeholder="kr" @bind="priceDraft" @bind:event="oninput" @onkeydown="@(e => e.Key == "Enter" ? SavePriceAsync() : Task.CompletedTask)" />
                     <button type="button" class="secondary sm" @onclick="SavePriceAsync" disabled="@string.IsNullOrWhiteSpace(priceDraft)">Spara</button>
@@ -217,7 +217,7 @@
     private string priceDraft = "";
     private string? priceMessage;
 
-    private static string PriceChip(BeerHere.Application.Stout.BeerPriceView price) => BeerHere.Domain.Stout.MenuText.TierOf(price.Sek) switch
+    private static string PriceChip(BeerHere.Application.Stout.BeerPriceView price) => price.Estimated ? $"🍺 Öl ca {price.Sek} kr (uppskattat)" : BeerHere.Domain.Stout.MenuText.TierOf(price.Sek) switch
     {
         BeerHere.Domain.Stout.PriceTier.Cheap => $"💸 Öl ca {price.Sek} kr · billigt",
         BeerHere.Domain.Stout.PriceTier.Dear => $"💎 Öl ca {price.Sek} kr · dyrt",

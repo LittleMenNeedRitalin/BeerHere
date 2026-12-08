@@ -11,7 +11,7 @@ const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { orient, toGlb } = require("./knifeglb.js");
-const { readGlb, readShape } = require("./glbshape.js");
+const { readGlb, readShape, dropLoosePieces } = require("./glbshape.js");
 const { addAnimations } = require("./knifeanim.js");
 
 const game = process.argv.find((a, i) => i >= 2 && !a.startsWith("--")) ?? "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive";
@@ -46,14 +46,14 @@ const indexFile = path.join(out, "anim-index.json");
 const index = fs.existsSync(indexFile) ? JSON.parse(fs.readFileSync(indexFile, "utf8")) : {};
 
 // the plain body of a gun, not the heavier copy of it (the "hd" one) and not the first-person copy
-const lighter = name => !/_hd$|viewmodel/.test(name);
+const lighter = name => !/_hd$|viewmodel|holster/.test(name);
 // the gloves: the world model, not the first-person arms
 const glove = name => /worldmodel/.test(name);
 
 for (const [folder, name] of Object.entries(GUNS)) {
     const file = path.join(raw, "weapons", folder + ".glb");
     if (!fs.existsSync(file)) { console.log("missing", folder); continue; }
-    const mesh = readShape(readGlb(file), lighter);
+    const mesh = dropLoosePieces(readShape(readGlb(file), lighter));
     if (mesh.corners === 0) { console.log(name.padEnd(16), "has no mesh"); continue; }
     const bounds = orient(mesh, { horizontal: true });
     const glb = toGlb(mesh, bounds, name);

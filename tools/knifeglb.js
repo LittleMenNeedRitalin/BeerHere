@@ -75,6 +75,16 @@ function orient(mesh, options = {}) {
         // a gun lies on its side: the thin end (the muzzle) to the left, and the grip and magazine down
         const turn = f => { for (let i = 0; i < n; i++) for (const arr of [mesh.positions, mesh.normals]) { const [x, y, z] = [arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]]; arr.set(f(x, y, z), i * 3); } };
         turn((x, y, z) => [-y, x, z]);
+        // a short, square gun (a pistol) has no clear long axis, so the principal axes can leave it tilted: turn the side view until its box is smallest
+        let bestDeg = 0, bestArea = 1e18;
+        for (let deg = -80; deg <= 80; deg++) {
+            const c = Math.cos(deg * Math.PI / 180), sn = Math.sin(deg * Math.PI / 180);
+            let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+            for (let i = 0; i < n; i += 3) { const x = mesh.positions[i * 3], y = mesh.positions[i * 3 + 1]; const u = x * c - y * sn, v = x * sn + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+            const area = (x1 - x0) * (y1 - y0);
+            if (area < bestArea - 1e-9) { bestArea = area; bestDeg = deg; }
+        }
+        if (bestDeg !== 0) { const c = Math.cos(bestDeg * Math.PI / 180), sn = Math.sin(bestDeg * Math.PI / 180); turn((x, y, z) => [x * c - y * sn, x * sn + y * c, z]); }
         let sum = 0, lo2 = 1e9, hi2 = -1e9;
         for (let i = 0; i < n; i++) { const y = mesh.positions[i * 3 + 1]; sum += y; lo2 = Math.min(lo2, y); hi2 = Math.max(hi2, y); }
         if (sum / n < (lo2 + hi2) / 2) turn((x, y, z) => [x, -y, -z]);   // the body sits above the middle of the box, since the magazine and grip hang down from it

@@ -31,7 +31,7 @@ public sealed record DuelInvite(Guid Id, string BarName, UserSummary Challenger,
 public sealed record DuelRecord(int Wins, int Losses, int Draws);
 
 /// <summary>What an ordinary beer costs at a bar. <see cref="Reports"/> is how many guests said so (0 when it comes from the bar's own menu).</summary>
-public sealed record BeerPriceView(int Sek, int Reports)
+public sealed record BeerPriceView(int Sek, int Reports, bool Estimated = false)
 {
     public bool FromGuests => Reports > 0;
 }
@@ -155,10 +155,28 @@ public sealed class StoutService(
         barIds.Count == 0 ? new Dictionary<string, string>()
             : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Evidence is not null).ToDictionary(x => x.Key, x => x.Value.Evidence!);
 
-    /// <summary>What an ordinary beer costs at each of these bars, in kronor, for the ones whose own menu says so.</summary>
-    public async Task<IReadOnlyDictionary<string, BeerPriceView>> BeerPricesAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default) =>
-        barIds.Count == 0 ? new Dictionary<string, BeerPriceView>()
-            : (await FlagsAsync(barIds, ct)).Where(x => x.Value.Price is not null).ToDictionary(x => x.Key, x => new BeerPriceView(x.Value.Price!.Value, x.Value.PriceReports));
+    /// <summary>What a beer is taken to cost when nothing is known about the bar or the area, in kronor (draught, about 40 cl, at an ordinary bar).</summary>
+    public const int DefaultBeerSek = 75;
+
+    /// <summary>The fewest bars with a known price that an area's typical price is worked out from.</summary>
+    public const int MinBarsForAreaPrice = 3;
+
+    /// <summary>
+    /// What an ordinary beer costs at each of these bars, in kronor. The bar's own menu comes first, then what guests say. A bar with neither gets an
+    /// estimate, marked as one: the middle price of the other bars among these that do have one (three or more), or else <see cref="DefaultBeerSek"/>.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, BeerPriceView>> BeerPricesAsync(IReadOnlyCollection<string> barIds, CancellationToken ct = default)
+    {
+        if (barIds.Count == 0) return new Dictionary<string, BeerPriceView>();
+        var flags = await FlagsAsync(barIds, ct);
+        var known = flags.Where(x => x.Value.Price is not null).ToDictionary(x => x.Key, x => new BeerPriceView(x.Value.Price!.Value, x.Value.PriceReports));
+
+        var sorted = known.Values.Select(v => v.Sek).Order().ToList();
+        var guess = sorted.Count >= MinBarsForAreaPrice ? sorted[sorted.Count / 2] : DefaultBeerSek;
+        var result = new Dictionary<string, BeerPriceView>(known);
+        foreach (var id in barIds.Distinct()) if (!result.ContainsKey(id)) result[id] = new BeerPriceView(guess, 0, Estimated: true);
+        return result;
+    }
 
     /// <summary>A guest says what an ordinary beer (about 40 cl) costs here. One report per guest and bar: a new one replaces the old.</summary>
     public async Task ReportBeerPriceAsync(UserId me, string barId, string barName, int sek, CancellationToken ct = default)
