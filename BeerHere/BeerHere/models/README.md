@@ -23,3 +23,9 @@ som benrörelser, och sparar dem på kniven som `karambit.anim.glb`. `anim-index
 Inspect-vyn spelar dem från förstapersonsvinkel, som i spelet, och visar skinet på kniven. Armarna ingår inte, bara kniven.
 
 Filerna är spelets egna modeller, så de är bara för din privata app.
+
+## Smaller files
+
+After `export-knives.js` and `export-weapons.js`, run `node tools/compress-models.js` (once: `cd tools && npm install`). It stores the points in 16 bits and
+packs the meshes with meshopt, which takes the folder from about 80 MB to about 17 MB. The viewer unpacks them in the browser
+(`wwwroot/lib/three/meshopt_decoder.module.js`). Files that are already packed are skipped.

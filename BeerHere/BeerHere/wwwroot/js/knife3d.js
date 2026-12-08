@@ -3,6 +3,10 @@
 import * as THREE from "/lib/three/three.module.js";
 import { GLTFLoader } from "/lib/three/GLTFLoader.js";
 import { RoomEnvironment } from "/lib/three/RoomEnvironment.js";
+import { MeshoptDecoder } from "/lib/three/meshopt_decoder.module.js";
+
+/** A loader that can also read the packed (meshopt) models. */
+const loader = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 let renderer = null, scene = null, camera = null, mixer = null, clock = null, pivot = null, env = null;
 let raf = 0, el = null, idle = null, running = null, clips = [], dragging = false, lastX = 0, lastY = 0;
@@ -69,9 +73,12 @@ export async function playGame(clipName) {
     if (game) return "";
     try {
         if (!gameModel) {
-            const gltf = await new GLTFLoader().loadAsync(`/models/anim/${shown.slug}.glb`);
+            const gltf = await loader().loadAsync(`/models/anim/${shown.slug}.glb`);
             // the skin picture is laid over this one too (it is found from the shape alone, so it fits the same way)
             if (shown.match && shown.imageUrl) { try { await applySkin(gltf.scene, shown.imageUrl); } catch { /* the plain steel is shown */ } }
+            // A moving model is never skipped for being "out of view": the box it is tested against is worked out from the pose of the first picture,
+            // and a draw begins below the picture, so that box would be wrong for the rest of it and the weapon would never show.
+            gltf.scene.traverse(o => { o.frustumCulled = false; });
             gameModel = gltf;
         }
         if (!renderer) return "";   // closed while it loaded
@@ -496,7 +503,7 @@ export async function init(elementId, url, colorHex, imageUrl, match, slug, floa
     if (!el) return fail("Hittar inte rutan för 3D.");
 
     let gltf;
-    try { gltf = await new GLTFLoader().loadAsync(url); }
+    try { gltf = await loader().loadAsync(url); }
     catch (e) { el = null; return fail("Ingen 3D-modell för " + (slug || "det här vapnet") + " (" + (e && e.message ? String(e.message).slice(0, 90) : "kunde inte laddas") + ")."); }     // no file for this weapon
 
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); }
@@ -631,3 +638,6 @@ export function dispose() {
 
 /** Turns the model to a given angle (radians) and stops the slow turn. For looking at it from a fixed side. */
 export function view(y, p) { yaw = y; pitch = p ?? 0.1; vyaw = 0; dragging = true; }
+
+/** Jumps the game's animation to a given second (and holds it there). For looking at one moment of it. */
+export function gameAt(seconds) { if (game) { game.mixer.setTime(seconds); } }

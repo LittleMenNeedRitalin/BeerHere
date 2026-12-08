@@ -94,10 +94,15 @@ function dropLoosePieces(mesh) {
         for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) { const v = mesh.positions[t[i + k] * 3 + a]; c.min[a] = Math.min(c.min[a], v); c.max[a] = Math.max(c.max[a], v); }
     }
     if (pieces.size < 2) return mesh;
-    const main = [...pieces.values()].reduce((a, b) => (b.tris > a.tris ? b : a));
     const total = [...pieces.values()].reduce((a, c) => a + c.tris, 0);
-    const outside = c => [0, 1, 2].some(a => { const mid = (c.min[a] + c.max[a]) / 2; return mid < main.min[a] || mid > main.max[a]; });
-    const gone = new Set([...pieces].filter(([, c]) => c !== main && c.tris < total * 0.06 && outside(c)).map(([r]) => r));
+    // the body is every piece that is a real part of the gun (a barrel, a receiver, a magazine): the box round all of them
+    const main = { tris: 0, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] };
+    for (const c of pieces.values()) if (c.tris >= total * 0.06) for (let a = 0; a < 3; a++) { main.min[a] = Math.min(main.min[a], c.min[a]); main.max[a] = Math.max(main.max[a], c.max[a]); }
+    if (main.min[0] > main.max[0]) return mesh;
+    // far away: a clear gap, along some axis, between the piece and the main body (a magazine or a grip sits against it, so it stays)
+    const reach = Math.max(...[0, 1, 2].map(a => main.max[a] - main.min[a])) * 0.02;
+    const outside = c => [0, 1, 2].some(a => c.min[a] - main.max[a] > reach || main.min[a] - c.max[a] > reach);
+    const gone = new Set([...pieces].filter(([, c]) => c.tris < total * 0.06 && outside(c)).map(([r]) => r));
     if (gone.size === 0) return mesh;
 
     const kept = [];

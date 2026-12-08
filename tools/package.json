@@ -1,0 +1,11 @@
+{
+  "name": "beerhere-tools",
+  "private": true,
+  "description": "Helpers for making the 3D models. Only compress-models.js needs these packages (npm install in this folder).",
+  "dependencies": {
+    "@gltf-transform/core": "^4.1.0",
+    "@gltf-transform/extensions": "^4.1.0",
+    "@gltf-transform/functions": "^4.1.0",
+    "meshoptimizer": "^0.22.0"
+  }
+}

@@ -76,8 +76,11 @@ function orient(mesh, options = {}) {
         const turn = f => { for (let i = 0; i < n; i++) for (const arr of [mesh.positions, mesh.normals]) { const [x, y, z] = [arr[i * 3], arr[i * 3 + 1], arr[i * 3 + 2]]; arr.set(f(x, y, z), i * 3); } };
         turn((x, y, z) => [-y, x, z]);
         // a short, square gun (a pistol) has no clear long axis, so the principal axes can leave it tilted: turn the side view until its box is smallest
+        let ex0 = 1e9, ex1 = -1e9, ey0 = 1e9, ey1 = -1e9;
+        for (let i = 0; i < n; i++) { const x = mesh.positions[i * 3], y = mesh.positions[i * 3 + 1]; ex0 = Math.min(ex0, x); ex1 = Math.max(ex1, x); ey0 = Math.min(ey0, y); ey1 = Math.max(ey1, y); }
+        const squat = (ex1 - ex0) / Math.max(ey1 - ey0, 1e-6) < 2.3;   // a long gun already has a clear direction
         let bestDeg = 0, bestArea = 1e18;
-        for (let deg = -80; deg <= 80; deg++) {
+        for (let deg = squat ? -80 : 0; deg <= (squat ? 80 : 0); deg++) {
             const c = Math.cos(deg * Math.PI / 180), sn = Math.sin(deg * Math.PI / 180);
             let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
             for (let i = 0; i < n; i += 3) { const x = mesh.positions[i * 3], y = mesh.positions[i * 3 + 1]; const u = x * c - y * sn, v = x * sn + y * c; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
