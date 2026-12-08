@@ -240,7 +240,8 @@ public class GuestBeerPriceTests
         var (anna, bosse) = (await app.AddUserAsync("Anna"), await app.AddUserAsync("Bosse"));
         Task<T> Svc<T>(Func<StoutService, Task<T>> f) => app.RunAsync(sp => f(sp.GetRequiredService<StoutService>()));
 
-        Assert.Empty(await Svc(s => s.BeerPricesAsync(["osm:node/1"])));
+        var guessed = (await Svc(s => s.BeerPricesAsync(["osm:node/1"])))["osm:node/1"];   // nothing known: an estimate, marked as one
+        Assert.True(guessed.Estimated); Assert.Equal(StoutService.DefaultBeerSek, guessed.Sek);
 
         // the bar's own menu says 99
         await app.RunAsync(sp => sp.GetRequiredService<MenuScanService>().ScanAsync(new MenuTarget("osm:node/1", "Pub", "https://pub.se")));
@@ -253,7 +254,7 @@ public class GuestBeerPriceTests
         Assert.Equal((99, 0, false), (stays.Sek, stays.Reports, stays.FromGuests));
 
         // a bar with no menu price gets the guests' price: the middle one, and a guest changing their mind replaces their old report
-        Assert.Empty(await Svc(s => s.BeerPricesAsync(["osm:node/2"])));
+        Assert.True((await Svc(s => s.BeerPricesAsync(["osm:node/2"])))["osm:node/2"].Estimated);
         await app.RunAsync(sp => sp.GetRequiredService<StoutService>().ReportBeerPriceAsync(anna, "osm:node/2", "Bar", 79));
         var one = (await Svc(s => s.BeerPricesAsync(["osm:node/2"])))["osm:node/2"];
         Assert.Equal((79, 1, true), (one.Sek, one.Reports, one.FromGuests));
