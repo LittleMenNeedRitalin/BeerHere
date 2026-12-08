@@ -413,8 +413,9 @@ async function applySkin(model, imageUrl) {
     probe.width = iw; probe.height = ih;
     const qctx = probe.getContext("2d", { willReadFrequently: true });
     let best = null;
+    const views = [0, 1, 2].map(axis => silhouette(points, axis)), real = v => (v.m ? v.m.area / (v.scale * v.scale) : 0), biggest = Math.max(...views.map(real), 1e-9);   // the real area (each view is drawn at its own size)
     for (let axis = 0; axis < 3; axis++) {
-        const sil = silhouette(points, axis);
+        const sil = views[axis];
         if (!sil.m) continue;
         for (const k of [0, 1]) for (const mirror of [1, -1]) {
             const sc = pm.length / sil.m.length;
@@ -435,10 +436,18 @@ async function applySkin(model, imageUrl) {
                 if (a | b) union++;
             }
             const iou = union ? inter / union : 0;
-            if (!best || iou > best.iou) best = { iou, sil, A, bx, by };
+            // The right side to look from also has about the same area as the picture once it is the same size. A view from the end (thin, with
+            // the same length) can overlap by luck and then smears the skin, so it is marked down by how far the areas are apart.
+            const ratio = (sil.m.area * sc * sc) / pm.area, score = iou * Math.min(ratio, 1 / ratio) * (real(sil) / biggest);   // the side of a long thing is also the one that shows the most
+            if (!best || score > best.score) best = { iou, score, sil, A, bx, by };
         }
     }
     if (!best || best.iou < 0.35) return false;   // the outlines do not look alike (gloves, say), so the skin is not forced on
+
+    // the average colour of the picture, for the surfaces the picture cannot reach (see below)
+    let ar = 0, ag = 0, ab = 0, an = 0;
+    for (let i = 0; i < picMask.length; i++) if (picMask[i]) { ar += alpha[i * 4]; ag += alpha[i * 4 + 1]; ab += alpha[i * 4 + 2]; an++; }
+    const average = new THREE.Color(ar / an / 255, ag / an / 255, ab / an / 255).multiplyScalar(0.6);
 
     bleed(pic, 14);
     wearify(pic, shown.wear, shown.seed);
@@ -456,8 +465,19 @@ async function applySkin(model, imageUrl) {
         }
         mesh.geometry = mesh.geometry.clone();
         mesh.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        // A picture seen from the side smears over surfaces that face up, down or forwards (every pixel is stretched along the way of looking).
+        // How much each point faces the viewer is kept, and the smeared parts fade to the picture's average colour instead of streaks.
+        if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
+        const nrm = mesh.geometry.attributes.normal, face = new Float32Array(n), nv = new THREE.Vector3(), nmat = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+        for (let i = 0; i < n; i++) { nv.fromBufferAttribute(nrm, i).applyMatrix3(nmat).normalize(); face[i] = Math.abs(nv.getComponent(sil.axis)); }
+        mesh.geometry.setAttribute("facing", new THREE.BufferAttribute(face, 1));
         mesh.material = new THREE.MeshStandardMaterial({ map: tex, metalness: 0.5, roughness: 0.42, side: THREE.DoubleSide, flatShading: !mesh.geometry.attributes.normal });
         finish(mesh.material, shown.wear);
+        mesh.material.onBeforeCompile = sh => {
+            sh.uniforms.smearColor = { value: average };
+            sh.vertexShader = "attribute float facing;\nvarying float vFacing;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvFacing = facing;");
+            sh.fragmentShader = "uniform vec3 smearColor;\nvarying float vFacing;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(smearColor, diffuseColor.rgb, smoothstep(0.25, 0.7, vFacing));");
+        };
     }
     return true;
 }
@@ -608,3 +628,6 @@ export function dispose() {
     game = null; gameModel = null;
     clips = []; dragging = false; vyaw = 0;
 }
+
+/** Turns the model to a given angle (radians) and stops the slow turn. For looking at it from a fixed side. */
+export function view(y, p) { yaw = y; pitch = p ?? 0.1; vyaw = 0; dragging = true; }
