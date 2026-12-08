@@ -2578,3 +2578,8 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 @media (max-width: 640px) {
     :root[data-gothic="on"] body::after { opacity: .55; bottom: 3.6rem; width: 36vw; }
 }
+
+/* the girl steps aside when something opens on top of the page: a bar's card, the inspect view, the reel, a picture */
+:root[data-gothic="on"] body::after { transition: opacity .2s; }
+:root[data-gothic="on"]:has(.sheet, .inspect, .reel, .viewer, .welcome, .rankup) body::after,
+:root[data-gothic="on"]:has(.sheet, .inspect, .reel, .viewer, .welcome, .rankup) body::before { opacity: 0; }

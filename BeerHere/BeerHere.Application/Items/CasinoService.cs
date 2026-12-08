@@ -22,7 +22,10 @@ public sealed class CasinoService(
     TimeProvider clock)
 {
     public const int CratePrice = 60;
-    public const int SpinPrice = 15;
+    public const int SpinPrice = 25;
+
+    /// <summary>The highest grade a pair still pays for. Higher grades need three of a kind, which keeps winning rare (about 38 % of spins).</summary>
+    public const SkinGrade HighestPairGrade = SkinGrade.Industrial;
     public const string CrateSource = "crate";
     public const string SlotSource = "slots";
 
@@ -47,8 +50,8 @@ public sealed class CasinoService(
     }
 
     /// <summary>
-    /// Three of a kind gives a skin of that grade. Two of a kind gives a skin one grade lower (a Consumer pair gives a Consumer skin).
-    /// Anything else gives nothing. Null means nothing.
+    /// Three of a kind gives a skin of that grade. Two of a kind gives a skin one grade lower (a Consumer pair gives a Consumer skin), but only
+    /// for the lowest grades (<see cref="HighestPairGrade"/> and below). Anything else gives nothing. Null means nothing.
     /// </summary>
     public static SkinGrade? Prize(IReadOnlyList<SkinGrade> symbols)
     {
@@ -56,12 +59,27 @@ public sealed class CasinoService(
         return groups[0].Count() switch
         {
             3 => groups[0].Key,
-            2 => groups[0].Key == SkinGrade.Consumer ? SkinGrade.Consumer : groups[0].Key - 1,
+            2 when groups[0].Key <= HighestPairGrade => groups[0].Key == SkinGrade.Consumer ? SkinGrade.Consumer : groups[0].Key - 1,
             _ => null,
         };
     }
 
-    public async Task<CrateBuy> BuyCrateAsync(UserId user, CancellationToken ct = default)
+    // One purchase at a time per person: two quick taps (or two tabs) must not both be paid from the same coins.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<UserId, SemaphoreSlim> Gates = new();
+
+    private static async Task<T> OneAtATimeAsync<T>(UserId user, Func<Task<T>> action, CancellationToken ct)
+    {
+        var gate = Gates.GetOrAdd(user, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try { return await action(); }
+        finally { gate.Release(); }
+    }
+
+    public Task<CrateBuy> BuyCrateAsync(UserId user, CancellationToken ct = default) => OneAtATimeAsync(user, () => BuyCrateCoreAsync(user, ct), ct);
+
+    public Task<SlotSpin> SpinAsync(UserId user, CancellationToken ct = default) => OneAtATimeAsync(user, () => SpinCoreAsync(user, ct), ct);
+
+    private async Task<CrateBuy> BuyCrateCoreAsync(UserId user, CancellationToken ct)
     {
         var all = await CatalogAsync(ct);
         var account = await PayAsync(user, CratePrice, ct);
@@ -71,7 +89,7 @@ public sealed class CasinoService(
         return new CrateBuy(item.Id, account.Coins);
     }
 
-    public async Task<SlotSpin> SpinAsync(UserId user, CancellationToken ct = default)
+    private async Task<SlotSpin> SpinCoreAsync(UserId user, CancellationToken ct)
     {
         var all = await CatalogAsync(ct);
         var account = await PayAsync(user, SpinPrice, ct);
