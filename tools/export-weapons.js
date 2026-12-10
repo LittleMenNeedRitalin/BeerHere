@@ -11,7 +11,7 @@ const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { orient, toGlb } = require("./knifeglb.js");
-const { readGlb, readShape, dropLoosePieces } = require("./glbshape.js");
+const { readGlb, readShape, dropLoosePieces, keepOneOfPair } = require("./glbshape.js");
 const { addAnimations } = require("./knifeanim.js");
 
 const game = process.argv.find((a, i) => i >= 2 && !a.startsWith("--")) ?? "C:\\Program Files (x86)\\Steam\\steamapps\\common\\Counter-Strike Global Offensive";
@@ -53,7 +53,9 @@ const glove = name => /worldmodel/.test(name);
 for (const [folder, name] of Object.entries(GUNS)) {
     const file = path.join(raw, "weapons", folder + ".glb");
     if (!fs.existsSync(file)) { console.log("missing", folder); continue; }
-    const mesh = dropLoosePieces(readShape(readGlb(file), lighter));
+    const whole = readShape(readGlb(file), lighter);
+    // the model of the Dual Berettas holds both pistols: one is shown (and gets the skin). The others are cleaned of loose pieces such as shells.
+    const mesh = folder === "elite" && whole.corners > 0 ? keepOneOfPair(whole) : dropLoosePieces(whole);
     if (mesh.corners === 0) { console.log(name.padEnd(16), "has no mesh"); continue; }
     const bounds = orient(mesh, { horizontal: true });
     const glb = toGlb(mesh, bounds, name);

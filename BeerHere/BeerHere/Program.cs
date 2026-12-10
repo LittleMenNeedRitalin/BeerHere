@@ -121,6 +121,24 @@ app.MapGet("/models/anim-index.json", (IWebHostEnvironment env, IConfiguration c
 }).RequireAuthorization();
 
 // The game's own paint of the weapon skins (written by tools/export-weapons.js --paint): an index by skin name, and the pictures of each paint.
+// The game's own weapon sounds (written by tools/export-sounds.js): an index, and the files.
+app.MapGet("/models/sound/index.json", (IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+{
+    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "sounds", "index.json");
+    if (!File.Exists(file)) return Results.Json(new { });
+    http.Response.Headers.CacheControl = "private, max-age=86400";
+    return Results.File(file, "application/json");
+}).RequireAuthorization();
+
+app.MapGet("/models/sound/{folder}/{name}", (string folder, string name, IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
+{
+    if (!System.Text.RegularExpressions.Regex.IsMatch(folder, "^[a-z0-9-]{1,30}$") || !System.Text.RegularExpressions.Regex.IsMatch(name, "^[a-z0-9_]{1,60}\\.(wav|mp3)$")) return Results.NotFound();
+    var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "sounds", folder, name);
+    if (!File.Exists(file)) return Results.NotFound();
+    http.Response.Headers.CacheControl = "private, max-age=604800";
+    return Results.File(file, name.EndsWith(".mp3", StringComparison.Ordinal) ? "audio/mpeg" : "audio/wav");
+}).RequireAuthorization();
+
 app.MapGet("/models/paint/index.json", (IWebHostEnvironment env, IConfiguration config, HttpContext http) =>
 {
     var file = Path.Combine(config["Models:Directory"] ?? Path.Combine(env.ContentRootPath, "models"), "paintkits", "index.json");

@@ -110,12 +110,13 @@ export async function playGame(clipName) {
 
         pendingTrick = null; trick = null;
         game = { scene: scene2, camera: camera2, mixer: mixer2 };
-        feedback(clipName.startsWith("draw") ? "draw" : "inspect");
+        gameSounds(clipName);
         return "";
     } catch (e) { gameModel = null; console.warn("3D:", e); return "Animationen kunde inte laddas (" + (e && e.message ? String(e.message).slice(0, 90) : "okänt fel") + ")."; }
 }
 
 function stopGame() {
+    stopSounds();
     if (!game) return;
     game.mixer.stopAllAction();
     game.scene.remove(gameModel.scene);
@@ -722,6 +723,80 @@ export function play(name) {
     mixer.addEventListener("finished", done);
 }
 
+// ---- The game's own sounds ----
+// models/sounds (tools/export-sounds.js) holds the shots, the draw and the inspect sounds of the weapons as the game has them. They are played with the
+// animations and the spray. Anything without a file keeps the small synthetic sounds above.
+
+let soundIndex = null, soundTimers = [];
+const soundBuffers = new Map();
+
+async function loadSoundIndex() {
+    if (soundIndex) return soundIndex;
+    try { const r = await fetch("/models/sound/index.json", { credentials: "same-origin" }); soundIndex = r.ok ? await r.json() : {}; }
+    catch { soundIndex = {}; }
+    return soundIndex;
+}
+
+function audioContext() {
+    sprayAudio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (sprayAudio.state === "suspended") sprayAudio.resume();
+    return sprayAudio;
+}
+
+/** The decoded sound of a file, fetched once. Null when it cannot be had. */
+async function soundBuffer(file) {
+    if (soundBuffers.has(file)) return soundBuffers.get(file);
+    const job = (async () => {
+        try {
+            const r = await fetch("/models/sound/" + file, { credentials: "same-origin" });
+            if (!r.ok) return null;
+            return await audioContext().decodeAudioData(await r.arrayBuffer());
+        } catch { return null; }
+    })();
+    soundBuffers.set(file, job);
+    return job;
+}
+
+/** Plays a sound; with a length it fades out after that many seconds (a shot has a long tail that would pile up in a spray). */
+async function playBuffer(buffer, gain = 0.8, rate = 1, seconds = 0) {
+    if (!buffer || reduced) return;
+    try {
+        const ctx = audioContext(), src = ctx.createBufferSource(), g = ctx.createGain();
+        src.buffer = buffer; src.playbackRate.value = rate; g.gain.value = gain;
+        if (seconds > 0) { g.gain.setValueAtTime(gain, ctx.currentTime + seconds * 0.6); g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + seconds); }
+        src.connect(g).connect(ctx.destination); src.start(); if (seconds > 0) src.stop(ctx.currentTime + seconds + 0.02);
+    } catch { /* silent */ }
+}
+
+function stopSounds() { soundTimers.forEach(clearTimeout); soundTimers = []; }
+
+/** The sounds that go with one of the game's animations: the draw, and the clicks of the inspect at the frames they belong to (30 to the second). */
+async function gameSounds(clipName) {
+    const all = await loadSoundIndex(), own = all[shown.slug];
+    const knife = !own && /knife|bayonet|karambit|dagger/.test(shown.slug) ? all.knife : null;
+    stopSounds();
+    if (clipName.startsWith("draw")) {
+        const files = own?.draw ? [own.draw] : knife?.drawAll ?? [];
+        if (files.length === 0) { feedback("draw"); return; }
+        playBuffer(await soundBuffer(files[(shown.seed | 0) % files.length]));
+        try { navigator.vibrate?.([18, 40, 12]); } catch { }
+        return;
+    }
+    if (clipName === "lookat01" && own?.inspect?.length) {
+        for (const e of own.inspect) soundTimers.push(setTimeout(async () => playBuffer(await soundBuffer(e.file)), Math.max(0, e.frame / 30 * 1000)));
+        for (const e of own.inspect) soundBuffer(e.file);   // fetched now, so each is ready when its time comes
+        try { navigator.vibrate?.(14); } catch { }
+        return;
+    }
+    feedback("inspect");
+}
+
+/** The shots of a weapon, loaded before the spray starts. */
+async function loadFire(slug) {
+    const files = (await loadSoundIndex())[slug]?.fire ?? [];
+    return (await Promise.all(files.map(soundBuffer))).filter(Boolean);
+}
+
 // ---- Spray ----
 // Empties the magazine the way the weapon sprays in Counter-Strike: the weapon kicks and flashes at its real rate of fire while the hits build up
 // on a wall, following the weapon's spray pattern. The patterns are drawn from memory of how the weapons behave (not read from the game), so they are
@@ -750,6 +825,7 @@ function sprayShots(def, seed) {
 
 function shotSound() {
     if (reduced) return;
+    if (spray?.fire?.length) { playBuffer(spray.fire[Math.floor(Math.random() * spray.fire.length)], 0.7, 0.97 + Math.random() * 0.06, 0.55); return; }
     try {
         sprayAudio ??= new (window.AudioContext || window.webkitAudioContext)();
         if (sprayAudio.state === "suspended") sprayAudio.resume();
@@ -813,8 +889,9 @@ export function sprayStart() {
     }
     const ex = sprayExtent;
     sprayFlash.position.set(-ex.x / 2 - 0.03, ex.y * 0.12, 0); sprayFlash.scale.setScalar(0.22);
-    spray = { def, wall, shots: sprayShots(def, shown.seed), fired: 0, next: performance.now() + 350, kick: 0, flashUntil: 0, endAt: 0 };
+    spray = { def, wall, fire: [], shots: sprayShots(def, shown.seed), fired: 0, next: performance.now() + 700, kick: 0, flashUntil: 0, endAt: 0 };
     sprayDraw(false);
+    loadFire(shown.slug).then(f => { if (spray) spray.fire = f; });   // the real shots, as soon as they are loaded
     return "";
 }
 
@@ -848,7 +925,7 @@ function sprayFrame(dt, now) {
 }
 
 export function dispose() {
-    sprayStop(); sprayFlash = null;
+    sprayStop(); sprayFlash = null; stopSounds();
     cancelAnimationFrame(raf);
     if (ro) { ro.disconnect(); ro = null; }
     if (el) { el.onpointerdown = el.onpointermove = el.onpointerup = el.onpointercancel = el.onwheel = el.ondblclick = null; }

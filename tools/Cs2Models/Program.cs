@@ -64,6 +64,21 @@ if (args.Contains("--vmat"))
     return 0;
 }
 
+if (args.Contains("--sounds"))
+{
+    Sounds.Export(package, Path.Combine(output, "sounds"));
+    return 0;
+}
+
+if (args.Contains("--sounds-list"))
+{
+    var words = args.SkipWhile(a => a != "--sounds-list").Skip(1).ToArray();
+    var found = entries.Where(e => e.TypeName is "vsnd_c" or "vsndevts_c" && words.All(w => e.GetFullPath().Contains(w, StringComparison.OrdinalIgnoreCase))).ToList();
+    Console.WriteLine("sound entries: " + found.Count);
+    foreach (var e in found.Take(60)) Console.WriteLine("  " + e.GetFullPath() + "  " + e.TotalLength);
+    return 0;
+}
+
 if (args.Contains("--probe"))
 {
     foreach (var e in entries.Where(e => e.FileName == "items_game" || e.FileName!.StartsWith("csgo_english") || e.FileName == "items_game_cdn")) Console.WriteLine("file: " + e.GetFullPath());

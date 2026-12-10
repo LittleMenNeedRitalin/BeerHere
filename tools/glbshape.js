@@ -73,11 +73,8 @@ function readShape(glb, keep = () => true) {
     return { positions: Float32Array.from(positions), normals: Float32Array.from(normals), uvs: Float32Array.from(uvs), triangles: Uint32Array.from(triangles), corners: positions.length / 3 };
 }
 
-/**
- * Removes small loose pieces that float away from the main body (spent shells, a cylinder lying beside a revolver). The pieces are found by
- * welding vertices that share a position; a piece goes if it is small and its middle lies outside the box of the biggest piece.
- */
-function dropLoosePieces(mesh) {
+/** The loose pieces of a mesh (parts that share no vertex position), each with its triangle count and box, and a way to find the piece of a vertex. */
+function piecesOf(mesh) {
     const n = mesh.corners, key = i => Math.round(mesh.positions[i * 3] * 2e4) + "," + Math.round(mesh.positions[i * 3 + 1] * 2e4) + "," + Math.round(mesh.positions[i * 3 + 2] * 2e4);
     const root = new Int32Array(n).map((_, i) => i), seen = new Map();
     const find = i => { while (root[i] !== i) { root[i] = root[root[i]]; i = root[i]; } return i; };
@@ -93,25 +90,54 @@ function dropLoosePieces(mesh) {
         c.tris++;
         for (let k = 0; k < 3; k++) for (let a = 0; a < 3; a++) { const v = mesh.positions[t[i + k] * 3 + a]; c.min[a] = Math.min(c.min[a], v); c.max[a] = Math.max(c.max[a], v); }
     }
-    if (pieces.size < 2) return mesh;
-    const total = [...pieces.values()].reduce((a, c) => a + c.tris, 0);
-    // the body is every piece that is a real part of the gun (a barrel, a receiver, a magazine): the box round all of them
-    const main = { tris: 0, min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] };
-    for (const c of pieces.values()) if (c.tris >= total * 0.06) for (let a = 0; a < 3; a++) { main.min[a] = Math.min(main.min[a], c.min[a]); main.max[a] = Math.max(main.max[a], c.max[a]); }
-    if (main.min[0] > main.max[0]) return mesh;
-    // far away: a clear gap, along some axis, between the piece and the main body (a magazine or a grip sits against it, so it stays)
-    const reach = Math.max(...[0, 1, 2].map(a => main.max[a] - main.min[a])) * 0.02;
-    const outside = c => [0, 1, 2].some(a => c.min[a] - main.max[a] > reach || main.min[a] - c.max[a] > reach);
-    const gone = new Set([...pieces].filter(([, c]) => c.tris < total * 0.06 && outside(c)).map(([r]) => r));
-    if (gone.size === 0) return mesh;
+    return { find, pieces };
+}
 
-    const kept = [];
-    for (let i = 0; i + 2 < t.length; i += 3) if (!gone.has(find(t[i]))) kept.push(t[i], t[i + 1], t[i + 2]);
-    const map = new Int32Array(n).fill(-1), order = [];
+/** A new mesh with only the triangles of the pieces that <paramref name="keep"/> says yes to (by the root of the piece). */
+function keepPieces(mesh, find, keep) {
+    const t = mesh.triangles, kept = [];
+    for (let i = 0; i + 2 < t.length; i += 3) if (keep(find(t[i]))) kept.push(t[i], t[i + 1], t[i + 2]);
+    const map = new Int32Array(mesh.corners).fill(-1), order = [];
     for (const v of kept) if (map[v] < 0) { map[v] = order.length; order.push(v); }
     const out = { positions: new Float32Array(order.length * 3), normals: new Float32Array(order.length * 3), uvs: new Float32Array(order.length * 2), triangles: Uint32Array.from(kept, v => map[v]), corners: order.length };
     order.forEach((v, j) => { for (let a = 0; a < 3; a++) { out.positions[j * 3 + a] = mesh.positions[v * 3 + a]; out.normals[j * 3 + a] = mesh.normals[v * 3 + a]; } out.uvs[j * 2] = mesh.uvs[v * 2]; out.uvs[j * 2 + 1] = mesh.uvs[v * 2 + 1]; });
     return out;
 }
 
-module.exports = { readGlb, readShape, dropLoosePieces };
+/**
+ * Removes small loose pieces that float away from the gun (spent shells, a cylinder lying beside a revolver). The body is the biggest piece
+ * and every piece that touches it (a magazine or a grip sits against it, a rail on a rail), grown until nothing more joins. What is left outside
+ * is dropped when it is small.
+ */
+function dropLoosePieces(mesh) {
+    const { find, pieces } = piecesOf(mesh);
+    if (pieces.size < 2) return mesh;
+    const list = [...pieces.entries()], total = list.reduce((a, [, c]) => a + c.tris, 0);
+    const first = list.reduce((a, b) => (b[1].tris > a[1].tris ? b : a));
+    const body = { min: [...first[1].min], max: [...first[1].max] }, inBody = new Set([first[0]]);
+    const size = () => Math.max(...[0, 1, 2].map(a => body.max[a] - body.min[a]));
+    for (let grew = true; grew;) {
+        grew = false;
+        const reach = size() * 0.02;
+        for (const [r, c] of list) {
+            if (inBody.has(r)) continue;
+            if ([0, 1, 2].some(a => c.min[a] - body.max[a] > reach || body.min[a] - c.max[a] > reach)) continue;   // a clear gap: not part of the body
+            inBody.add(r); grew = true;
+            for (let a = 0; a < 3; a++) { body.min[a] = Math.min(body.min[a], c.min[a]); body.max[a] = Math.max(body.max[a], c.max[a]); }
+        }
+    }
+    const gone = new Set(list.filter(([r, c]) => !inBody.has(r) && c.tris < total * 0.08).map(([r]) => r));
+    return gone.size === 0 ? mesh : keepPieces(mesh, find, r => !gone.has(r));
+}
+
+/** Of a pair of the same thing side by side (the two pistols of the Dual Berettas), keeps the one on the low side of the long axis. */
+function keepOneOfPair(mesh) {
+    const { find, pieces } = piecesOf(mesh);
+    const all = { min: [1e9, 1e9, 1e9], max: [-1e9, -1e9, -1e9] };
+    for (const c of pieces.values()) for (let a = 0; a < 3; a++) { all.min[a] = Math.min(all.min[a], c.min[a]); all.max[a] = Math.max(all.max[a], c.max[a]); }
+    const axis = [0, 1, 2].reduce((best, a) => (all.max[a] - all.min[a] > all.max[best] - all.min[best] ? a : best), 0);
+    const cut = (all.min[axis] + all.max[axis]) / 2;
+    return keepPieces(mesh, find, r => (pieces.get(r).min[axis] + pieces.get(r).max[axis]) / 2 < cut);
+}
+
+module.exports = { readGlb, readShape, dropLoosePieces, keepOneOfPair };
