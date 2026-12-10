@@ -31,6 +31,17 @@ public sealed class SprayDuelService(
 {
     private const string Link = "/spray";
 
+    // One answer at a time per duel: accepting and taking it back at the same moment must not both be paid out.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, SemaphoreSlim> Gates = new();
+
+    private static async Task<T> OneAtATimeAsync<T>(Guid duelId, Func<Task<T>> action, CancellationToken ct)
+    {
+        var gate = Gates.GetOrAdd(duelId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try { return await action(); }
+        finally { gate.Release(); }
+    }
+
     /// <summary>The user's own opened skins of a weapon that can be used.</summary>
     public async Task<IReadOnlyList<SprayWeapon>> MyWeaponsAsync(UserId me, CancellationToken ct = default) =>
         (await items.ListForUserAsync(me, ct)).Where(i => i.IsSkin && i.IsOpen && !i.IsLocked && SprayShooting.SlugOf(i.SkinName) is not null)
@@ -65,7 +76,9 @@ public sealed class SprayDuelService(
     }
 
     /// <summary>Takes the challenge with a weapon of one's own: the stake is paid, both magazines are emptied and the winner gets both stakes.</summary>
-    public async Task<SprayDuelView> AcceptAsync(UserId me, Guid duelId, Guid itemId, CancellationToken ct = default)
+    public Task<SprayDuelView> AcceptAsync(UserId me, Guid duelId, Guid itemId, CancellationToken ct = default) => OneAtATimeAsync(duelId, () => AcceptCoreAsync(me, duelId, itemId, ct), ct);
+
+    private async Task<SprayDuelView> AcceptCoreAsync(UserId me, Guid duelId, Guid itemId, CancellationToken ct)
     {
         var duel = await duels.GetAsync(duelId, ct) ?? throw new DomainException("Vi hittar inte utmaningen.");
         if (duel.OpponentId != me) throw new DomainException("Den utmaningen är inte till dig.");
@@ -93,14 +106,18 @@ public sealed class SprayDuelService(
         return await ViewAsync(duel, me, ct);
     }
 
-    public async Task DeclineAsync(UserId me, Guid duelId, CancellationToken ct = default)
+    public Task DeclineAsync(UserId me, Guid duelId, CancellationToken ct = default) => OneAtATimeAsync(duelId, async () => { await DeclineCoreAsync(me, duelId, ct); return true; }, ct);
+
+    private async Task DeclineCoreAsync(UserId me, Guid duelId, CancellationToken ct)
     {
         var duel = await duels.GetAsync(duelId, ct) ?? throw new DomainException("Vi hittar inte utmaningen.");
         if (duel.OpponentId != me) throw new DomainException("Den utmaningen är inte till dig.");
         await RefundAsync(duel, SprayDuelStatus.Declined, ct);
     }
 
-    public async Task CancelAsync(UserId me, Guid duelId, CancellationToken ct = default)
+    public Task CancelAsync(UserId me, Guid duelId, CancellationToken ct = default) => OneAtATimeAsync(duelId, async () => { await CancelCoreAsync(me, duelId, ct); return true; }, ct);
+
+    private async Task CancelCoreAsync(UserId me, Guid duelId, CancellationToken ct)
     {
         var duel = await duels.GetAsync(duelId, ct) ?? throw new DomainException("Vi hittar inte utmaningen.");
         if (duel.ChallengerId != me) throw new DomainException("Det är inte din utmaning.");

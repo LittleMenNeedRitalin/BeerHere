@@ -63,13 +63,13 @@ function draw(w, hits, upTo) {
     w.sc.textContent = upTo >= hits.length ? "snitt " + w.score.toFixed(2) + " från mitten" : upTo + "/" + hits.length;
 }
 
-let timer = 0;
+const timers = new Map();   // one running replay per element, so showing one duel does not stop another
 
 /** Shows both walls in the element. With animate, the shots land one by one (and sound); without, the finished walls are drawn at once. */
 export async function show(elementId, a, b, animate) {
     const el = document.getElementById(elementId);
     if (!el) return;
-    clearInterval(timer);
+    clearInterval(timers.get(elementId));
     el.replaceChildren();
     el.style.cssText = "display:flex;gap:.6rem;align-items:flex-start";
     const wa = wall(el, a.name, a.score, a.winner), wb = wall(el, b.name, b.score, b.winner);
@@ -81,12 +81,13 @@ export async function show(elementId, a, b, animate) {
     const most = Math.max(a.hits.length, b.hits.length);
     let i = 0;
     draw(wa, a.hits, 0); draw(wb, b.hits, 0);
-    timer = setInterval(() => {
+    const timer = setInterval(() => {
         i++;
         if (i <= a.hits.length) { draw(wa, a.hits, i); if (fa.length) play(fa[Math.floor(Math.random() * fa.length)]); }
         if (i <= b.hits.length) { draw(wb, b.hits, i); if (fb.length) play(fb[Math.floor(Math.random() * fb.length)]); }
         if (i >= most) clearInterval(timer);
     }, 110);
+    timers.set(elementId, timer);
 }
 
-export function dispose() { clearInterval(timer); }
+export function dispose() { for (const t of timers.values()) clearInterval(t); timers.clear(); }

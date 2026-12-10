@@ -904,6 +904,60 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("Reports", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Shorts.Short", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BarName")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Caption")
+                        .IsRequired()
+                        .HasMaxLength(140)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.ToTable("Shorts", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Shorts.ShortLike", b =>
+                {
+                    b.Property<Guid>("ShortId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("ShortId", "UserId");
+
+                    b.ToTable("ShortLikes", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Social.FriendGroup", b =>
                 {
                     b.Property<Guid>("Id")

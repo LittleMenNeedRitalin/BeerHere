@@ -85,6 +85,9 @@ public static class SwedenTime
 
     public static int Hour(DateTimeOffset now) => TimeZoneInfo.ConvertTime(now, Zone).Hour;
 
+    /// <summary>The calendar year in Sweden, which is what people mean by "this year" (a game won just after midnight on New Year's Day is the new year's).</summary>
+    public static int Year(DateTimeOffset now) => TimeZoneInfo.ConvertTime(now, Zone).Year;
+
     private static TimeZoneInfo Find()
     {
         try { return TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm"); }

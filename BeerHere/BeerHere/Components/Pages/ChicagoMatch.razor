@@ -92,6 +92,20 @@ else
         </section>
     }
 
+    @if (view.Phase == ChicagoPhase.Play && view.LastTrick is { } lastTrick)
+    {
+        @* the trick is cleared as soon as it is taken, so the one before is shown here: otherwise whoever played last never sees what the others played *@
+        <section class="card">
+            <h3>Förra sticket · @view.Seats[lastTrick.WinnerSeat].User.DisplayName tog det</h3>
+            <div class="chi-trick">
+                @for (var i = 0; i < view.Seats.Count; i++)
+                {
+                    <div class="chi-played"><small>@view.Seats[i].User.DisplayName</small>@if (lastTrick.Cards[i] is { } lc) { <CardFace Code="@lc" /> } else { <span class="chi-empty"></span> }</div>
+                }
+            </div>
+        </section>
+    }
+
     @if (view.Phase is ChicagoPhase.RoundOver or ChicagoPhase.Finished && view.RoundLog.Count > 0)
     {
         <section class="card">

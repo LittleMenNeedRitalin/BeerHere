@@ -108,28 +108,3 @@ window.beerGothic = {
         if (on) document.documentElement.dataset.gothic = 'on'; else delete document.documentElement.dataset.gothic;
     },
 };
-
-// Wrapped: numbers that count up when a screen appears, and sharing the summary.
-window.beerCountUp = function (id) {
-    const root = document.getElementById(id);
-    if (!root) return;
-    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    root.querySelectorAll('[data-count]').forEach(function (el) {
-        const to = parseInt(el.dataset.count, 10) || 0;
-        if (reduce || to <= 1) { el.textContent = to; return; }
-        const start = performance.now(), ms = 1500;
-        (function step(now) {
-            const t = Math.min(1, (now - start) / ms), eased = 1 - Math.pow(1 - t, 3);
-            el.textContent = Math.round(to * eased);
-            if (t < 1) requestAnimationFrame(step);
-        })(start);
-    });
-};
-
-window.beerShare = async function (text) {
-    try {
-        if (navigator.share) { await navigator.share({ text: text }); return ''; }
-        await navigator.clipboard.writeText(text);
-        return 'Kopierat. Klistra in där du vill dela det.';
-    } catch (e) { return ''; }
-};

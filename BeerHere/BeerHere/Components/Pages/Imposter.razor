@@ -90,11 +90,18 @@ else
         <h3>Imposter var @string.Join(" och ", deal!.Imposters.Select(i => players[i]))</h3>
         <p>Ordet var <b>@deal.Word</b> (@deal.Category).</p>
         <p class="small muted">Vad blev det?</p>
-        <div class="actions">
-            <button type="button" class="btn" @onclick="Caught">Imposter pekades ut</button>
-            <button type="button" class="btn btn--ghost" @onclick="Escaped">Imposter klarade sig</button>
-        </div>
-        @if (verdict is not null) { <p class="imp-verdict">@verdict</p> }
+        @if (verdict is null)
+        {
+            <div class="actions">
+                <button type="button" class="btn" @onclick="Caught">Imposter pekades ut</button>
+                <button type="button" class="btn btn--ghost" @onclick="Escaped">Imposter klarade sig</button>
+            </div>
+        }
+        else
+        {
+            <p class="imp-verdict">@verdict</p>
+            <div class="actions"><button type="button" class="btn" @onclick="NewRound">Ny runda</button></div>
+        }
     </section>
 }
 
