@@ -50,14 +50,22 @@
 @code {
     [CascadingParameter] private HttpContext? HttpContext { get; set; }
 
-    // the owner, Hampusstonemountain and Bantman always get the gothic look, see the gothic section in app.css.
+    // The gothic look (see the gothic section in app.css) is for the owner, Hampusstonemountain and Bantman, who switch it on and off in the settings (a cookie).
+    // Until they have chosen, Hampusstonemountain has it on and the others have it off.
     private bool Gothic;
 
     protected override async Task OnInitializedAsync()
     {
         var raw = HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (Guid.TryParse(raw, out var id))
-            Gothic = await Dookie.SeesGothicAsync(new BeerHere.Domain.Users.UserId(id));
+        {
+            var user = new BeerHere.Domain.Users.UserId(id);
+            if (await Dookie.CanChooseGothicAsync(user))
+            {
+                var chosen = HttpContext?.Request.Cookies["beerhere-gothic"];
+                Gothic = chosen == "on" || (chosen is null && await Dookie.GothicByDefaultAsync(user));
+            }
+        }
     }
 
     // The saved colour theme (set by the theme button, see js/fun.js). Dark when there is none.

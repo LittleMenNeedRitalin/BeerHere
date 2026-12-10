@@ -96,3 +96,15 @@ window.beerScrollEnd = function (id) {
     const el = document.getElementById(id);
     if (el) el.scrollTop = el.scrollHeight;
 };
+
+// The gothic look is a choice kept in a cookie (the server reads it when the page is made). Without a choice the given default is used.
+window.beerGothic = {
+    get: function (defaultOn) {
+        const m = document.cookie.match(/(?:^|;\s*)beerhere-gothic=(on|off)/);
+        return m ? m[1] === 'on' : !!defaultOn;
+    },
+    set: function (on) {
+        document.cookie = 'beerhere-gothic=' + (on ? 'on' : 'off') + '; path=/; max-age=31536000; SameSite=Lax';
+        if (on) document.documentElement.dataset.gothic = 'on'; else delete document.documentElement.dataset.gothic;
+    },
+};

@@ -48,6 +48,14 @@ else
         </div>
     </section>
 
+    @if (canGothic)
+    {
+        <section class="card">
+            <div class="card__title"><h2>🦇 Goth</h2></div>
+            <label class="small"><input type="checkbox" checked="@gothicOn" @onchange="SetGothicAsync" /> Goth-tema</label>
+        </section>
+    }
+
     <section class="card">
         <div class="card__title"><h2>🎄 Jul</h2></div>
         <div class="choices" role="group" aria-label="Julstämning">
@@ -209,8 +217,9 @@ else
     [
         (NotificationCategory.Friends, "Vänner"), (NotificationCategory.Pings, "Pingar"), (NotificationCategory.Games, "Spel"),
         (NotificationCategory.Items, "Föremål"), (NotificationCategory.Chat, "Chatt"), (NotificationCategory.FriendsAtBars, "Vänner som är på bar"),
-        (NotificationCategory.Challenge, "Utmaningar"),
+        (NotificationCategory.Challenge, "Utmaningar"), (NotificationCategory.Fun, "Skämt (dookie)"),
     ];
+    private bool canGothic, gothicOn;
     private IReadOnlyList<UserSummary> blocked = [];
     private string? pushKey;
     private PushState? push;
@@ -228,6 +237,7 @@ else
         if (!firstRender) return;
         pushModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/push.js");
         push = await pushModule.InvokeAsync<PushState>("getState");
+        try { gothicOn = await JS.InvokeAsync<bool>("beerGothic.get", gothicDefault); } catch (JSException) { }
         StateHasChanged();
     }
 
@@ -239,6 +249,16 @@ else
         pushKey = await Run.UseAsync<ProfileService, string?>(s => Task.FromResult(s.PushPublicKey));
         deviceCount = await Run.UseAsync<ProfileService, int>(s => s.CountPushDevicesAsync(me));
         blocked = await Run.UseAsync<SafetyService, IReadOnlyList<UserSummary>>(s => s.ListBlockedAsync(me));
+        canGothic = await Run.UseAsync<BeerHere.Application.Fun.DookieService, bool>(s => s.CanChooseGothicAsync(me));
+        gothicDefault = await Run.UseAsync<BeerHere.Application.Fun.DookieService, bool>(s => s.GothicByDefaultAsync(me));
+    }
+
+    private bool gothicDefault;
+
+    private async Task SetGothicAsync(ChangeEventArgs e)
+    {
+        gothicOn = e.Value is true;
+        try { await JS.InvokeVoidAsync("beerGothic.set", gothicOn); } catch (JSException) { }
     }
 
     // ---- Notifications (web push) ----

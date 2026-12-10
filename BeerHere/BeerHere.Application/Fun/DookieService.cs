@@ -16,6 +16,9 @@ public sealed class DookieService(IUserRepository users, NotificationService not
 
 
 
+    /// <summary>The user who has the gothic look switched on from the start.</summary>
+    public const string GothicName = "Hampusstonemountain";
+
     /// <summary>The same alert is not sent again within this time.</summary>
     public static readonly TimeSpan Cooldown = TimeSpan.FromMinutes(1);
 
@@ -41,9 +44,13 @@ public sealed class DookieService(IUserRepository users, NotificationService not
         return admins.Count == 1 ? [admins[0]] : [];
     }
 
-    /// <summary>Whether this user always gets the gothic look: the owner of the app and the chosen users (Hampusstonemountain and Bantman).</summary>
-    public async Task<bool> SeesGothicAsync(UserId me, CancellationToken ct = default) =>
+    /// <summary>Whether this user can switch the gothic look on and off in the settings: the owner of the app and the chosen users (Hampusstonemountain and Bantman).</summary>
+    public async Task<bool> CanChooseGothicAsync(UserId me, CancellationToken ct = default) =>
         await users.GetAsync(me, ct) is { } self && (self.IsSuperAdmin || PartnerNames.Any(name => IsNamed(self, name)));
+
+    /// <summary>Whether the gothic look is on from the start, until the user chooses otherwise: only for Hampusstonemountain.</summary>
+    public async Task<bool> GothicByDefaultAsync(UserId me, CancellationToken ct = default) =>
+        await users.GetAsync(me, ct) is { } self && IsNamed(self, GothicName);
 
     private static bool IsNamed(User user, string name) => string.Equals(user.DisplayName, name, StringComparison.OrdinalIgnoreCase);
 

@@ -15,7 +15,8 @@ public enum NotificationCategory
     Chat = 16,
     FriendsAtBars = 32,   // a friend who is at a bar
     Challenge = 64,       // the weekly Guinness challenge and duels
-    All = Friends | Pings | Games | Items | Chat | FriendsAtBars | Challenge,
+    Fun = 128,            // jokes between friends (the dookie alert)
+    All = Friends | Pings | Games | Items | Chat | FriendsAtBars | Challenge | Fun,
 }
 
 public static class NotificationCategories
@@ -35,6 +36,7 @@ public static class NotificationCategories
         if (At(link, "/pool") || At(link, "/chess") || At(link, "/chicago") || At(link, "/spray")) return NotificationCategory.Games;
         if (At(link, "/inventory") || At(link, "/trades") || At(link, "/tradeup")) return NotificationCategory.Items;
         if (At(link, "/splitg")) return NotificationCategory.Challenge;
+        if (At(link, "/dookie")) return NotificationCategory.Fun;
         if (At(link, "/checkin") || At(link, "/pings")) return NotificationCategory.Pings;
         if (At(link, "/friends")) return NotificationCategory.Friends;
         return NotificationCategory.None;

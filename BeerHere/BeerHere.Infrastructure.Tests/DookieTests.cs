@@ -64,11 +64,16 @@ public sealed class DookieTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_owner_and_the_chosen_ones_get_the_gothic_look()
+    public async Task The_owner_and_the_chosen_ones_can_choose_the_gothic_look_but_only_Hampus_has_it_from_the_start()
     {
-        Assert.True(await Run(s => s.SeesGothicAsync(_abbe)));
-        Assert.True(await Run(s => s.SeesGothicAsync(_hampus)));
-        Assert.True(await Run(s => s.SeesGothicAsync(_bantman)));
-        Assert.False(await Run(s => s.SeesGothicAsync(_other)));
+        Assert.True(await Run(s => s.CanChooseGothicAsync(_abbe)));
+        Assert.True(await Run(s => s.CanChooseGothicAsync(_hampus)));
+        Assert.True(await Run(s => s.CanChooseGothicAsync(_bantman)));
+        Assert.False(await Run(s => s.CanChooseGothicAsync(_other)));
+
+        Assert.True(await Run(s => s.GothicByDefaultAsync(_hampus)));
+        Assert.False(await Run(s => s.GothicByDefaultAsync(_abbe)));
+        Assert.False(await Run(s => s.GothicByDefaultAsync(_bantman)));
+        Assert.False(await Run(s => s.GothicByDefaultAsync(_other)));
     }
 }
