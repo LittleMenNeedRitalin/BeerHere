@@ -2593,3 +2593,25 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .imp-secret__text small { font-size: .9rem; opacity: .8; }
 .imp-secret:active .imp-secret__text, .imp-secret:focus-visible .imp-secret__text { filter: none; }
 .imp-verdict { margin-top: .6rem; font-weight: 600; }
+
+/* Chicago, the card game */
+.chi-seats { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chi-seat { flex: 1 1 7rem; display: grid; gap: .1rem; padding: .5rem .7rem; border-radius: .8rem; background: var(--bg-sunken); border: 2px solid transparent; }
+.chi-seat--me { border-color: var(--line); }
+.chi-seat--turn { border-color: rgb(var(--brand-rgb)); box-shadow: 0 0 10px rgb(var(--brand-rgb) / .45); }
+.chi-points { font-size: 1.6rem; font-weight: 800; }
+.chi-points small { font-size: .8rem; font-weight: 500; opacity: .6; }
+.chi-win { text-align: center; }
+.chi-trick { display: flex; flex-wrap: wrap; gap: .6rem; justify-content: center; }
+.chi-played { display: grid; justify-items: center; gap: .2rem; }
+.chi-empty { display: block; width: 3.1rem; height: 4.4rem; border: 2px dashed var(--line); border-radius: .5rem; }
+.chi-hand { display: flex; flex-wrap: wrap; gap: .45rem; justify-content: center; margin: .6rem 0; }
+.chi-card { padding: 0; border: 0; background: none; cursor: pointer; transition: transform .12s; }
+.chi-card:disabled { cursor: default; }
+.chi-card--swap { transform: translateY(-.7rem); }
+.chi-card--swap .pcard { outline: 3px solid rgb(var(--brand-rgb)); }
+.chi-card--dim { opacity: .45; }
+.pcard { display: inline-grid; justify-items: center; align-content: center; width: 3.1rem; height: 4.4rem; border-radius: .5rem; background: #fdfdfb; color: #16161a; border: 1px solid #999; box-shadow: 0 2px 5px rgb(0 0 0 / .35); line-height: 1; }
+.pcard--red { color: #c4122f; }
+.pcard__rank { font-size: 1.3rem; font-weight: 800; }
+.pcard__suit { font-size: 1.5rem; }

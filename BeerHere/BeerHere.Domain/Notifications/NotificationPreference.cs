@@ -32,7 +32,7 @@ public static class NotificationCategories
         }
 
         static bool At(string link, string prefix) => link == prefix || link.StartsWith(prefix + "/", StringComparison.Ordinal) || link.StartsWith(prefix + "?", StringComparison.Ordinal);
-        if (At(link, "/pool") || At(link, "/chess")) return NotificationCategory.Games;
+        if (At(link, "/pool") || At(link, "/chess") || At(link, "/chicago") || At(link, "/spray")) return NotificationCategory.Games;
         if (At(link, "/inventory") || At(link, "/trades") || At(link, "/tradeup")) return NotificationCategory.Items;
         if (At(link, "/splitg")) return NotificationCategory.Challenge;
         if (At(link, "/checkin") || At(link, "/pings")) return NotificationCategory.Pings;

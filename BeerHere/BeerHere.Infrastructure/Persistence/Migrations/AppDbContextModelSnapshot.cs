@@ -93,6 +93,43 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("StampPhotos", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Cards.ChicagoTable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GameJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("HostId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InvitedIds")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("JoinedIds")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HostId");
+
+                    b.ToTable("ChicagoTables", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Chat.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")

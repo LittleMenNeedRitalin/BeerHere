@@ -1,0 +1,208 @@
+@page "/chicago/{Id:guid}"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Application.Cards
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Cards
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IGameEvents Events
+@inject NavigationManager Nav
+
+<PageTitle>Chicago</PageTitle>
+
+<div class="card__title"><h2>🃏 Chicago</h2><a class="linkbtn small" href="/chicago">← Borden</a></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    <p class="muted">@(loaded ? "Vi hittar inte bordet." : "Laddar…")</p>
+}
+else if (view.Status == ChicagoTableStatus.Cancelled)
+{
+    <p class="muted">Bordet är stängt.</p>
+}
+else if (view.Phase is null)
+{
+    @* the lobby *@
+    <section class="card">
+        <h3>@view.Host.DisplayName bjuder in</h3>
+        <ul class="plain">
+            @foreach (var p in view.Lobby)
+            {
+                <li>@(p.Joined ? "✅" : "⏳") @p.User.DisplayName @if (p.IsHost) { <span class="chip">värd</span> }</li>
+            }
+        </ul>
+        @if (!view.IJoined)
+        {
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.JoinAsync(me, Id))" disabled="@busy">Vara med</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">Nej tack</button></div>
+        }
+        else if (view.IAmHost)
+        {
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.StartAsync(me, Id))" disabled="@(busy || view.Lobby.Count(l => l.Joined) < ChicagoGame.MinPlayers)">Starta spelet</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.CancelAsync(me, Id))" disabled="@busy">Stäng bordet</button></div>
+            @if (view.Lobby.Count(l => l.Joined) < ChicagoGame.MinPlayers) { <p class="small muted">Vänta tills någon har sagt ja.</p> }
+        }
+        else { <p class="small muted">Väntar på att @view.Host.DisplayName startar.</p> }
+    </section>
+}
+else
+{
+    @* the table: scores, the trick, and your own cards *@
+    <section class="card chi-score">
+        <div class="chi-seats">
+            @foreach (var s in view.Seats)
+            {
+                <div class="chi-seat @(s.IsTurn ? "chi-seat--turn" : "") @(s.IsMe ? "chi-seat--me" : "")">
+                    <b>@s.User.DisplayName@(s.IsDealer ? " 🂠" : "")</b>
+                    <span class="chi-points">@s.Score <small>/ @ChicagoGame.Target</small></span>
+                    <small class="muted">@Status(s)</small>
+                </div>
+            }
+        </div>
+        <p class="small muted">Runda @view.Round@(view.TrickNo > 0 && view.Phase == ChicagoPhase.Play ? $" · stick {view.TrickNo} av 5" : "") · @view.DeckLeft kort kvar i leken</p>
+    </section>
+
+    @if (view.Phase == ChicagoPhase.Finished)
+    {
+        <section class="card chi-win">
+            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName vann!</h3>
+            <p class="small muted">Först till @ChicagoGame.Target poäng.</p>
+        </section>
+    }
+
+    @if (view.Phase is ChicagoPhase.Play or ChicagoPhase.RoundOver or ChicagoPhase.Finished)
+    {
+        <section class="card">
+            <h3>@(view.Phase == ChicagoPhase.Play ? "Sticket" : "Sista sticket")</h3>
+            <div class="chi-trick">
+                @foreach (var s in view.Seats)
+                {
+                    <div class="chi-played"><small>@s.User.DisplayName</small>@if (s.Played is { } c) { <CardFace Code="@c" /> } else { <span class="chi-empty"></span> }</div>
+                }
+            </div>
+        </section>
+    }
+
+    @if (view.Phase is ChicagoPhase.RoundOver or ChicagoPhase.Finished && view.RoundLog.Count > 0)
+    {
+        <section class="card">
+            <h3>Rundan gav</h3>
+            <ul class="plain">
+                @foreach (var l in view.RoundLog) { <li>@l.Name <b>@(l.Points > 0 ? "+" : "")@l.Points</b> <span class="muted">@l.Text</span></li> }
+            </ul>
+            @if (view.Phase == ChicagoPhase.RoundOver) { <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.NextRoundAsync(me, Id))" disabled="@busy">Nästa runda</button></div> }
+        </section>
+    }
+
+    @if (view.MySeat >= 0)
+    {
+        <section class="card">
+            <h3>Dina kort</h3>
+            @if (view.CanExchange)
+            {
+                <p class="small muted">Tryck på de kort du vill byta bort, eller behåll alla.</p>
+            }
+            else if (view.CanAnnounce)
+            {
+                <p>Säg Chicago om du tror att du tar alla fem stick: +@ChicagoGame.ChicagoPoints om det går, −@ChicagoGame.ChicagoPoints om inte.</p>
+            }
+            else if (view.Phase == ChicagoPhase.Exchange) { <p class="small muted">Du har bytt. Väntar på de andra.</p> }
+            else if (view.Phase == ChicagoPhase.Announce) { <p class="small muted">Du har bestämt dig. Väntar på de andra.</p> }
+            else if (view.MyTurn) { <p><b>Din tur.</b> @(view.Legal.Count < view.MyHand.Count ? "Du måste följa färg." : "")</p> }
+            else if (view.Phase == ChicagoPhase.Play) { <p class="small muted">Väntar på @view.Seats.First(s => s.IsTurn).User.DisplayName.</p> }
+
+            <div class="chi-hand">
+                @foreach (var c in view.MyHand)
+                {
+                    var card = c;
+                    var legal = view.MyTurn && view.Legal.Contains(card);
+                    <button type="button" class="chi-card @(swap.Contains(card) ? "chi-card--swap" : "") @(view.MyTurn && !legal ? "chi-card--dim" : "")"
+                            @onclick="() => Pick(card)" disabled="@(busy || !(view.CanExchange || legal))" aria-label="@card">
+                        <CardFace Code="@card" />
+                    </button>
+                }
+            </div>
+
+            @if (view.CanExchange)
+            {
+                <div class="actions"><button type="button" class="btn" @onclick="ExchangeAsync" disabled="@busy">@(swap.Count == 0 ? "Behåll alla" : $"Byt {swap.Count}")</button></div>
+            }
+            @if (view.CanAnnounce)
+            {
+                <div class="actions">
+                    <button type="button" class="btn" @onclick="() => Do(s => s.AnnounceAsync(me, Id, true))" disabled="@busy">Chicago!</button>
+                    <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.AnnounceAsync(me, Id, false))" disabled="@busy">Nej</button>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ChicagoTableView? view;
+    private bool loaded, busy;
+    private string? error;
+    private BeerHere.Domain.Users.UserId me;
+    private readonly HashSet<string> swap = [];
+    private IDisposable? subscription;
+
+    protected override async Task OnParametersSetAsync() => await ReloadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        // a move by somebody else shows up at once
+        subscription = Events.Subscribe(Id, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            me = await CurrentUser.RequireIdAsync();
+            view = await Run.UseAsync<ChicagoService, ChicagoTableView>(s => s.GetAsync(me, Id));
+            swap.IntersectWith(view.MyHand);
+            await Run.UseAsync<NotificationService>(s => s.MarkReadForLinkAsync(me, "/chicago/" + Id));
+        }
+        catch (DomainException ex) { view = null; error = ex.Message; }
+        loaded = true;
+    }
+
+    private static string Status(ChicagoSeatView s) => s.IsTurn ? "spelar" : s.Chicago == true ? "Chicago!" : s.TricksWon > 0 ? s.TricksWon + " stick" : s.Decided ? "klar" : s.Exchanged ? "har bytt" : "";
+
+    private void Pick(string card)
+    {
+        if (view is null) return;
+        if (view.CanExchange) { if (!swap.Remove(card)) swap.Add(card); return; }
+        _ = Do(s => s.PlayAsync(me, Id, card));
+    }
+
+    private Task ExchangeAsync()
+    {
+        var cards = swap.ToList();
+        swap.Clear();
+        return Do(s => s.ExchangeAsync(me, Id, cards));
+    }
+
+    private async Task Do(Func<ChicagoService, Task> move)
+    {
+        busy = true; error = null;
+        try { await Run.UseAsync<ChicagoService>(move); await ReloadAsync(); }
+        catch (DomainException ex) { error = ex.Message; await ReloadAsync(); }
+        busy = false;
+        StateHasChanged();
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}

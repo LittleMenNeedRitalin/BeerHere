@@ -1,0 +1,17 @@
+@using BeerHere.Domain.Cards
+
+@* A playing card face: the rank and the suit, red for hearts and diamonds. *@
+<span class="pcard @(Red ? "pcard--red" : "")" aria-label="@Label">
+    <span class="pcard__rank">@Rank</span>
+    <span class="pcard__suit">@Symbol</span>
+</span>
+
+@code {
+    [Parameter, EditorRequired] public string Code { get; set; } = "";
+
+    private Card Parsed => Card.Parse(Code);
+    private bool Red => Parsed.Suit is Suit.Hearts or Suit.Diamonds;
+    private string Symbol => Parsed.Suit switch { Suit.Clubs => "♣", Suit.Diamonds => "♦", Suit.Hearts => "♥", _ => "♠" };
+    private string Rank => Parsed.Rank switch { 11 => "J", 12 => "Q", 13 => "K", 14 => "A", var r => r.ToString() };
+    private string Label => Rank + " " + Parsed.Suit;
+}

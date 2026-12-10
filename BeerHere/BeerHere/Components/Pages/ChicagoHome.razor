@@ -1,0 +1,102 @@
+@page "/chicago"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Application.Cards
+@using BeerHere.Application.Friends
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Cards
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IRealtimeHub Hub
+@inject NavigationManager Nav
+
+<PageTitle>Chicago</PageTitle>
+
+<div class="card__title"><h2>🃏 Chicago</h2></div>
+<p class="small muted">Kortspelet till 52 poäng, med poker-händer, ett byte och fem stick. Två till fem spelare, alla på sin egen telefon.</p>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@foreach (var t in tables)
+{
+    var table = t;
+    <div class="cgame @(table.Status == ChicagoTableStatus.Lobby && !table.IJoined ? "cgame--hot" : "")">
+        <a class="cgame__who" href="/chicago/@table.Id">
+            <span><b>@table.Host.DisplayName</b>s bord
+                <span class="small muted"> · @(table.Status == ChicagoTableStatus.Lobby ? "väntar på spelare" : "pågår") · @string.Join(", ", table.Lobby.Where(l => l.Joined).Select(l => l.User.DisplayName))</span></span></a>
+        @if (table.Status == ChicagoTableStatus.Lobby && !table.IJoined)
+        {
+            <button class="sm" @onclick="() => JoinAsync(table.Id)" disabled="@busy">Vara med</button>
+            <button class="sm btn--ghost" @onclick="() => LeaveAsync(table.Id)" disabled="@busy">Nej tack</button>
+        }
+        else { <a class="sm" href="/chicago/@table.Id">Öppna</a> }
+    </div>
+}
+
+<section class="card">
+    <h3>Nytt bord</h3>
+    <FriendPicker Friends="friends" Selected="picked" IsOnline="id => Hub.IsOnline(id)" SelectionChanged="StateHasChangedAsync" />
+    <div class="actions"><button type="button" class="btn" @onclick="CreateAsync" disabled="@(busy || picked.Count == 0 || picked.Count > ChicagoGame.MaxPlayers - 1)">Bjud in @picked.Count @(picked.Count == 1 ? "vän" : "vänner")</button></div>
+    @if (picked.Count > ChicagoGame.MaxPlayers - 1) { <p class="small muted">Högst @(ChicagoGame.MaxPlayers - 1) vänner kan vara med.</p> }
+</section>
+
+@code {
+    private IReadOnlyList<ChicagoTableView> tables = [];
+    private IReadOnlyList<UserSummary> friends = [];
+    private readonly HashSet<Guid> picked = [];
+    private string? error;
+    private bool busy;
+    private IDisposable? subscription;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        subscription = Hub.Subscribe(me, n => n.Link.StartsWith("/chicago") ? InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }) : Task.CompletedTask);
+        await ReloadAsync();
+    }
+
+    private Task StateHasChangedAsync() { StateHasChanged(); return Task.CompletedTask; }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            friends = (await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me))).Friends;
+            tables = await Run.UseAsync<ChicagoService, IReadOnlyList<ChicagoTableView>>(s => s.ListAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task CreateAsync()
+    {
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var ids = picked.Select(g => new BeerHere.Domain.Users.UserId(g)).ToList();
+            var id = await Run.UseAsync<ChicagoService, Guid>(s => s.CreateAsync(me, ids));
+            Nav.NavigateTo("/chicago/" + id);
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private Task JoinAsync(Guid id) => Answer(me => Run.UseAsync<ChicagoService>(s => s.JoinAsync(me, id)));
+    private Task LeaveAsync(Guid id) => Answer(me => Run.UseAsync<ChicagoService>(s => s.LeaveAsync(me, id)));
+
+    private async Task Answer(Func<BeerHere.Domain.Users.UserId, Task> action)
+    {
+        busy = true; error = null;
+        try { await action(await CurrentUser.RequireIdAsync()); await ReloadAsync(); }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}
