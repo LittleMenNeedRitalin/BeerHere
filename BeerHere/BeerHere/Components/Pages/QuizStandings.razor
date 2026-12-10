@@ -1,0 +1,29 @@
+﻿@using BeerHere.Quiz
+@implements IDisposable
+@inject QuizHub Hub
+
+@{ var list = Hub.Standings(); }
+@if (list.Count == 0)
+{
+    <p class="muted">Inga lag ännu.</p>
+}
+else
+{
+    <ol class="quiz-standings">
+        @foreach (var (team, score) in list)
+        {
+            <li class="@(team.Name == Highlight ? "quiz-standings--me" : "")">
+                <span>@team.Name</span><strong>@score p</strong>
+            </li>
+        }
+    </ol>
+    <p class="small muted">Max @QuizData.MaxPoints p + 4 bonus.</p>
+}
+
+@code {
+    [Parameter] public string? Highlight { get; set; }
+
+    protected override void OnInitialized() => Hub.Changed += OnChanged;
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => Hub.Changed -= OnChanged;
+}

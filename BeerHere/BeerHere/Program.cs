@@ -9,6 +9,8 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Threading.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -41,6 +43,8 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<UnreadState>();
 builder.Services.AddSingleton<ServiceRunner>();
+builder.Services.AddSingleton<BeerHere.Quiz.QuizHub>();
+builder.Services.AddScoped<BeerHere.Quiz.QuizRoles>();
 builder.Services.AddScoped<PresenceState>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, PresenceCircuitHandler>();
 var authentication = builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme);
@@ -72,7 +76,44 @@ if (!string.IsNullOrWhiteSpace(google["ClientId"]) && !string.IsNullOrWhiteSpace
 }
 builder.Services.AddAuthorization();
 
+// The app runs behind Caddy (deploy/docker-compose.yml) and is only reachable inside the Docker network,
+// so the client address and https scheme that Caddy passes on can be trusted (one hop only).
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+	o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+	o.ForwardLimit = 1;
+	o.KnownIPNetworks.Clear();
+	o.KnownProxies.Clear();
+});
+
+// Limits per client address: tight for sign-in/registration (on top of the lockout per account), moderate for uploads,
+// generous for everything else (only against flooding).
+builder.Services.AddRateLimiter(o =>
+{
+	o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+	o.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+		PartitionedRateLimiter.Create<HttpContext, string>(http =>
+		{
+			var path = http.Request.Path;
+			var isAuth = HttpMethods.IsPost(http.Request.Method) &&
+				(path.StartsWithSegments("/login") || path.StartsWithSegments("/register") || path.StartsWithSegments("/auth") || path.StartsWithSegments("/Account"));
+			return isAuth
+				? RateLimitPartition.GetFixedWindowLimiter("auth:" + ClientIp(http), _ => new() { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) })
+				: RateLimitPartition.GetNoLimiter("-");
+		}),
+		PartitionedRateLimiter.Create<HttpContext, string>(http =>
+			HttpMethods.IsPost(http.Request.Method) && http.Request.Path.StartsWithSegments("/checkin")
+				? RateLimitPartition.GetFixedWindowLimiter("upload:" + ClientIp(http), _ => new() { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) })
+				: RateLimitPartition.GetNoLimiter("-")),
+		PartitionedRateLimiter.Create<HttpContext, string>(http =>
+			RateLimitPartition.GetFixedWindowLimiter("all:" + ClientIp(http), _ => new() { PermitLimit = 1200, Window = TimeSpan.FromMinutes(1) })));
+
+	static string ClientIp(HttpContext http) => http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 // Apply database migrations at start-up (default on). Fine for a single instance with SQLite;
 // set Database:MigrateOnStartup=false if you run several instances or move to a server database.
@@ -99,11 +140,18 @@ app.Use(async (context, next) =>
     var headers = context.Response.Headers;
     headers["X-Content-Type-Options"] = "nosniff";
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-    headers["X-Frame-Options"] = "DENY";
+	headers["X-Frame-Options"] = "DENY";
+	// Blazor needs 'wasm-unsafe-eval' for WebAssembly and inline styles; map tiles and pictures may come from other https hosts.
+	headers["Content-Security-Policy"] =
+		"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://open.spotify.com; frame-src https://open.spotify.com; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; " +
+		"connect-src 'self' wss: https:; worker-src 'self' blob:; frame-ancestors 'none'; " +
+		"base-uri 'self'; form-action 'self' https://accounts.google.com; object-src 'none'";
     headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=(self)";   // the camera is used for check-in photos
     await next();
 });
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();

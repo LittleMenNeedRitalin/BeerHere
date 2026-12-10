@@ -52,6 +52,19 @@ public sealed class OsmOptions
             Website = "https://www.lykkenytorget.se/",
             BeerFocused = true,
         },
+        new()
+        {
+            // OpenStreetMap has it as a restaurant, so the search does not find it as a bar
+            Id = "osm:node/1814837305",
+            Name = "Riggan",
+            Kind = "Bar",
+            Address = "Kungsgatan 16, Stockholm",
+            Latitude = 59.3361298,
+            Longitude = 18.0682310,
+            OpeningHours = "We,Th 16:00-02:00; Fr 16:00-03:00; Sa 19:00-03:00",
+            Website = "https://riggansthlm.se",
+            BeerFocused = true,
+        },
     ];
 
     public sealed class ExtraPlace

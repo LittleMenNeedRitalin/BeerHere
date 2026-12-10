@@ -1,0 +1,274 @@
+﻿@page "/quiz/host"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@using BeerHere.Quiz
+@using BeerHere.Services
+@inject QuizHub Hub
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IJSRuntime JS
+
+<PageTitle>Quiz · Värd</PageTitle>
+
+@if (role is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (role == QuizRoles.Role.Player)
+{
+    <section class="card">
+        <h2>🎤 Quizvärd</h2>
+        <p>Den här sidan är bara för quizvärdar. Be en administratör att göra dig till värd.</p>
+        <a class="btn" href="/quiz">Till quizet</a>
+    </section>
+}
+else
+{
+    var q = Hub.Current;
+    <div class="card__title">
+        <h2>🎤 Musikquiz · Värd</h2>
+        <a class="linkbtn small" href="/quiz" target="_blank">Spelarvy ↗</a>
+        <span class="chip">@StateText</span>
+    </div>
+
+    @if (Hub.State == QuizHub.Phase.Lobby)
+    {
+        <section class="card quiz-hero">
+            <h3>Väntar på start</h3>
+            <p>@Hub.Standings().Count lag har gått med. Lagen går in på <strong>/quiz</strong> i BeerHere och skriver sitt lagnamn.</p>
+            <button class="btn quiz-big" @onclick="StartAsync">▶ Starta quizet</button>
+        </section>
+    }
+    else
+    {
+        <section class="card quiz-stage">
+            <div class="quiz-stage__head">
+                <span class="quiz-round">Runda @Hub.CurrentRound.Number · @Hub.CurrentRound.Title</span>
+                <span class="quiz-num">Fråga @q.Number / @QuizData.Questions.Length</span>
+            </div>
+            <p class="quiz-ask">@q.Ask</p>
+            <p class="small muted">@Hub.CurrentRound.Help</p>
+
+            <div class="quiz-player" @ref="playerHost"></div>
+            @if (q.Tracks.Length > 1)
+            {
+                <div class="quiz-tracks">
+                    @for (var i = 0; i < q.Tracks.Length; i++)
+                    {
+                        var n = i;
+                        <button class="btn btn--sm @(track == n ? "" : "secondary")" @onclick="() => LoadTrackAsync(n, true)">Låt @(n + 1)</button>
+                    }
+                </div>
+            }
+            <div class="quiz-controls">
+                <button class="btn" @onclick='() => JsAsync("beerQuiz.toggle")'>⏯ Spela / Pausa</button>
+                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.restart")'>⏮ Starta om</button>
+                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.skip", 30)'>⏩ Till 0:30</button>
+                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.skip", 60)'>⏩ Till 1:00</button>
+                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.stop")'>⏹ Stopp</button>
+            </div>
+
+            <div class="quiz-answer @(Hub.ShowAnswers ? "quiz-answer--shown" : "")">
+                <span class="small muted">Rätt svar @(q.Points > 1 ? $"({q.Points} p)" : "")</span>
+                <strong>@q.Answer</strong>
+                @if (q.Note is not null) { <span class="small muted">@q.Note</span> }
+            </div>
+
+            <div class="quiz-nav">
+                <button class="btn secondary" disabled="@(Hub.Index == 0)" @onclick="() => GoAsync(Hub.Index - 1)">← Föregående</button>
+                @if (Hub.State == QuizHub.Phase.Question)
+                {
+                    <button class="btn secondary" @onclick="Hub.Lock">🔒 Stäng svar</button>
+                }
+                else if (Hub.State == QuizHub.Phase.Locked)
+                {
+                    <button class="btn secondary" @onclick="Hub.Unlock">🔓 Öppna svar</button>
+                }
+                <button class="btn secondary" @onclick="() => Hub.Reveal(!Hub.ShowAnswers)">@(Hub.ShowAnswers ? "🙈 Dölj svar" : "👁 Visa svar för alla")</button>
+                @if (Hub.Index < QuizData.Questions.Length - 1)
+                {
+                    <button class="btn" @onclick="() => GoAsync(Hub.Index + 1)">Nästa →</button>
+                }
+                else
+                {
+                    <button class="btn" @onclick="FinishAsync">🏁 Avsluta & visa resultat</button>
+                }
+            </div>
+
+            <label class="small muted quiz-jump">Hoppa till fråga
+                <select value="@Hub.Index" @onchange="e => GoAsync(int.Parse(e.Value!.ToString()!))">
+                    @foreach (var r in QuizData.Rounds)
+                    {
+                        <optgroup label="Runda @r.Number · @r.Title">
+                            @foreach (var x in QuizData.Questions.Where(x => x.Round == r.Number))
+                            {
+                                <option value="@(x.Number - 1)">@x.Number. @x.Ask</option>
+                            }
+                        </optgroup>
+                    }
+                </select>
+            </label>
+        </section>
+
+        <section class="card">
+            <h3>Lagens svar på fråga @q.Number</h3>
+            @if (Hub.Standings().Count == 0) { <p class="muted">Inga lag ännu.</p> }
+            <div class="quiz-marks">
+                @foreach (var (team, score) in Hub.Standings())
+                {
+                    var answer = Hub.AnswerOf(team.Name, q.Number);
+                    var points = Hub.PointsFor(team, q);
+                    var overridden = team.Overrides.ContainsKey(q.Number);
+                    <div class="quiz-mark @(points > 0 ? "quiz-mark--ok" : answer is null ? "" : "quiz-mark--no")">
+                        <div><strong>@team.Name</strong> <span class="small muted">@score p</span></div>
+                        <div class="quiz-mark__answer">@(answer ?? "—")</div>
+                        <div class="quiz-mark__btns">
+                            @for (var p = 0; p <= q.Points; p++)
+                            {
+                                var v = p;
+                                <button class="btn btn--sm @(points == v ? "" : "secondary")" title="Sätt poäng" @onclick="() => Hub.SetPoints(team.Name, q.Number, v)">@v p</button>
+                            }
+                            @if (overridden) { <button class="btn btn--sm secondary" title="Tillbaka till automatisk rättning" @onclick="() => Hub.SetPoints(team.Name, q.Number, null)">Auto</button> }
+                            @if (HasBonus(q.Number))
+                            {
+                                <button class="btn btn--sm @(team.Bonus.ContainsKey(q.Number) ? "" : "secondary")" @onclick="() => Hub.ToggleBonus(team.Name, q.Number)">⭐ Bonus</button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <section class="card">
+        <h3>🏆 Ställning</h3>
+        <QuizStandings />
+        @if (Hub.Standings().Count > 0)
+        {
+            <details class="small">
+                <summary>Ta bort lag</summary>
+                @foreach (var (team, _) in Hub.Standings())
+                {
+                    <button class="btn btn--sm secondary" @onclick="() => Hub.RemoveTeam(team.Name)">✕ @team.Name</button>
+                }
+            </details>
+        }
+    </section>
+
+    @if (role == QuizRoles.Role.Owner)
+    {
+        <section class="card">
+            <h3>👥 Quizvärdar</h3>
+            <p class="small muted">Administratörer är alltid värdar. Här kan du göra fler personer till värdar.</p>
+            <ul class="quiz-hosts">
+                @foreach (var h in hosts)
+                {
+                    <li>@h.DisplayName <button class="btn btn--sm secondary" @onclick="() => SetHostAsync(h.Id.Value, false)">Ta bort</button></li>
+                }
+            </ul>
+            <input class="input" placeholder="Sök användare…" @bind="search" @bind:event="oninput" @bind:after="SearchAsync" />
+            @foreach (var u in found)
+            {
+                <div><button class="btn btn--sm secondary" @onclick="() => SetHostAsync(u.Id.Value, true)">+ @u.DisplayName</button></div>
+            }
+            <hr />
+            <button class="btn secondary" @onclick="ResetAsync">♻ Nollställ quizet (tar bort alla lag och svar)</button>
+        </section>
+    }
+}
+
+@code {
+    private QuizRoles.Role? role;
+    private ElementReference playerHost;
+    private int track;
+    private string? loaded;
+    private string search = "";
+    private IReadOnlyList<BeerHere.Domain.Users.User> found = [];
+    private IReadOnlyList<BeerHere.Domain.Users.User> hosts = [];
+
+    private static readonly HashSet<int> BonusQuestions = [13, 23, 41, 44];
+    private static bool HasBonus(int n) => BonusQuestions.Contains(n);
+
+    private string StateText => Hub.State switch
+    {
+        QuizHub.Phase.Lobby => "Lobby",
+        QuizHub.Phase.Question => "🟢 Svar öppna",
+        QuizHub.Phase.Locked => "🔒 Svar stängda",
+        _ => "🏁 Klart",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        role = await Run.UseAsync<QuizRoles, QuizRoles.Role>(r => r.RoleOfAsync(me));
+        if (role == QuizRoles.Role.Owner) await LoadHostsAsync();
+        Hub.Changed += OnChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (role is null or QuizRoles.Role.Player || Hub.State is QuizHub.Phase.Lobby or QuizHub.Phase.Finished) return;
+        var id = Hub.Current.Tracks[Math.Min(track, Hub.Current.Tracks.Length - 1)];
+        if (loaded != id)
+        {
+            loaded = id;
+            await JS.InvokeVoidAsync("beerQuiz.load", playerHost, id, false);
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task StartAsync() { Hub.Start(); track = 0; await Task.CompletedTask; }
+
+    private async Task GoAsync(int index)
+    {
+        await JsAsync("beerQuiz.pause");
+        track = 0;
+        Hub.Go(index);
+    }
+
+    private async Task FinishAsync()
+    {
+        await JsAsync("beerQuiz.pause");
+        Hub.Finish();
+    }
+
+    private async Task LoadTrackAsync(int n, bool play)
+    {
+        track = n;
+        loaded = Hub.Current.Tracks[n];
+        await JS.InvokeVoidAsync("beerQuiz.load", playerHost, loaded, play);
+    }
+
+    private async Task JsAsync(string fn, params object[] args)
+    {
+        try { await JS.InvokeVoidAsync(fn, args); } catch (JSException) { }
+    }
+
+    private async Task SearchAsync() => found = await Run.UseAsync<QuizRoles, IReadOnlyList<BeerHere.Domain.Users.User>>(r => r.SearchAsync(search));
+
+    private async Task LoadHostsAsync() => hosts = await Run.UseAsync<QuizRoles, IReadOnlyList<BeerHere.Domain.Users.User>>(r => r.HostsAsync());
+
+    private async Task SetHostAsync(Guid id, bool on)
+    {
+        if (role != QuizRoles.Role.Owner) return;
+        Hub.SetHost(id, on);
+        search = ""; found = [];
+        await LoadHostsAsync();
+    }
+
+    private async Task ResetAsync()
+    {
+        if (role != QuizRoles.Role.Owner) return;
+        if (!await JS.InvokeAsync<bool>("confirm", "Nollställa quizet? Alla lag och svar försvinner.")) return;
+        await JsAsync("beerQuiz.stop");
+        loaded = null;
+        Hub.Reset();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Hub.Changed -= OnChanged;
+        try { await JS.InvokeVoidAsync("beerQuiz.dispose"); } catch { }
+    }
+}

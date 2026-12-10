@@ -120,6 +120,8 @@ public static class DependencyInjection
         services.AddScoped<BeerHere.Domain.Fun.ISprayDuelRepository, SprayDuelRepository>();
         services.AddScoped<BeerHere.Domain.Cards.IChicagoTableRepository, ChicagoTableRepository>();
         services.AddScoped<BeerHere.Domain.Shorts.IShortRepository, ShortRepository>();
+        services.AddScoped<BeerHere.Domain.Bars.IBarProfileRepository, BarProfileRepository>();
+        services.AddHostedService<BeerHere.Infrastructure.Bars.KnownBarsRefresher>();
         services.AddSingleton<BeerHere.Application.Shorts.IShortStorage, BeerHere.Infrastructure.Shorts.LocalShortStorage>();
         services.AddSingleton<IGameEvents, InProcessGameEvents>();
         services.AddHostedService<ChessClockService>();

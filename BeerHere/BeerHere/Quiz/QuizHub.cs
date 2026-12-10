@@ -1,0 +1,202 @@
+﻿using System.Collections.Concurrent;
+using System.Text.Json;
+
+namespace BeerHere.Quiz;
+
+/// <summary>
+/// The live quiz night. One game at a time (the app runs as a single instance): the host moves between questions and plays the music, the teams type
+/// their answers on their phones. The state is kept in memory and also saved to a file after every change, so that a restart or a new version in the middle
+/// of the evening does not lose the teams, the answers, the points or the hosts.
+/// </summary>
+public sealed class QuizHub
+{
+    public enum Phase { Lobby, Question, Locked, Finished }
+
+    public sealed class Team(string name)
+    {
+        public string Name { get; } = name;
+        // concurrent, since the pages read them while the teams are typing
+        public ConcurrentDictionary<int, string> Answers { get; } = [];
+        /// <summary>Host decisions that override the automatic marking.</summary>
+        public ConcurrentDictionary<int, int> Overrides { get; } = [];
+        public ConcurrentDictionary<int, bool> Bonus { get; } = [];
+    }
+
+    private readonly Lock gate = new();
+    private readonly Dictionary<string, Team> teams = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<Guid, string> members = [];
+    private readonly HashSet<Guid> hosts = [];
+    private readonly string? file;
+
+    public QuizHub(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<QuizHub>? logger = null)
+    {
+        this.logger = logger;
+        file = configuration?["Quiz:StateFile"] is { Length: > 0 } path ? path : configuration is null ? null : Path.Combine(AppContext.BaseDirectory, "App_Data", "quiz-state.json");
+        Load();
+    }
+
+    private readonly Microsoft.Extensions.Logging.ILogger<QuizHub>? logger;
+
+    // ---- Saved between runs ----
+
+    private sealed record SavedTeam(string Name, Dictionary<int, string> Answers, Dictionary<int, int> Overrides, List<int> Bonus);
+    private sealed record Saved(List<Guid> Hosts, List<SavedTeam> Teams, Dictionary<Guid, string> Members, Phase State, int Index, bool ShowAnswers);
+
+    private void Save()
+    {
+        if (file is null) return;
+        try
+        {
+            Saved saved;
+            lock (gate)
+                saved = new(hosts.ToList(), teams.Values.Select(t => new SavedTeam(t.Name, new(t.Answers), new(t.Overrides), t.Bonus.Keys.ToList())).ToList(), new(members), State, Index, ShowAnswers);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var temp = file + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(saved));
+            File.Move(temp, file, overwrite: true);
+        }
+        catch (Exception ex) { logger?.LogWarning(ex, "Could not save the quiz state"); }
+    }
+
+    private void Load()
+    {
+        if (file is null || !File.Exists(file)) return;
+        try
+        {
+            var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file));
+            if (saved is null) return;
+            lock (gate)
+            {
+                foreach (var h in saved.Hosts) hosts.Add(h);
+                foreach (var st in saved.Teams)
+                {
+                    var t = new Team(st.Name);
+                    foreach (var (k, v) in st.Answers) t.Answers[k] = v;
+                    foreach (var (k, v) in st.Overrides) t.Overrides[k] = v;
+                    foreach (var k in st.Bonus) t.Bonus[k] = true;
+                    teams[st.Name] = t;
+                }
+                foreach (var (user, team) in saved.Members) if (teams.ContainsKey(team)) members[user] = team;
+                State = saved.State; Index = Math.Clamp(saved.Index, 0, QuizData.Questions.Length - 1); ShowAnswers = saved.ShowAnswers;
+            }
+        }
+        catch (Exception ex) { logger?.LogWarning(ex, "Could not read the saved quiz state; starting fresh"); }
+    }
+
+    public bool IsHost(Guid user) { lock (gate) return hosts.Contains(user); }
+    public IReadOnlyList<Guid> Hosts() { lock (gate) return hosts.ToList(); }
+    public void SetHost(Guid user, bool on) { lock (gate) { if (on) hosts.Add(user); else hosts.Remove(user); } Raise(); }
+
+    public event Action? Changed;
+
+    public Phase State { get; private set; } = Phase.Lobby;
+    public int Index { get; private set; }
+    public bool ShowAnswers { get; private set; }
+    public QuizQuestion Current => QuizData.Questions[Index];
+    public QuizRound CurrentRound => QuizData.Rounds[Current.Round - 1];
+
+    public string? TeamOf(Guid user) { lock (gate) return members.GetValueOrDefault(user); }
+
+    public void Join(Guid user, string teamName)
+    {
+        var name = teamName.Trim();
+        if (name.Length is < 1 or > 40) throw new ArgumentException("Lagnamnet ska vara 1–40 tecken.");
+        lock (gate)
+        {
+            if (!teams.ContainsKey(name)) teams[name] = new Team(name);
+            members[user] = teams[name].Name;
+        }
+        Raise();
+    }
+
+    public void Leave(Guid user) { lock (gate) members.Remove(user); Raise(); }
+
+    public void Answer(Guid user, string text)
+    {
+        lock (gate)
+        {
+            if (State != Phase.Question) throw new InvalidOperationException("Frågan är stängd.");
+            if (!members.TryGetValue(user, out var t)) throw new InvalidOperationException("Gå med i ett lag först.");
+            var value = text.Trim();
+            if (value.Length > 120) value = value[..120];
+            teams[t].Answers[Current.Number] = value;
+        }
+        Raise();
+    }
+
+    public string? AnswerOf(string team, int number)
+    {
+        lock (gate) return teams.TryGetValue(team, out var t) ? t.Answers.GetValueOrDefault(number) : null;
+    }
+
+    public int PointsFor(Team t, QuizQuestion q)
+    {
+        if (t.Overrides.TryGetValue(q.Number, out var p)) return p;
+        return QuizData.IsCorrect(q, t.Answers.GetValueOrDefault(q.Number)) ? q.Points : 0;
+    }
+
+    public int Score(Team t) => QuizData.Questions.Sum(q => PointsFor(t, q)) + t.Bonus.Count;   // the collections are concurrent, so this can be read from a page without the lock
+
+    public IReadOnlyList<(Team Team, int Score)> Standings()
+    {
+        lock (gate) return teams.Values.Select(t => (t, Score(t))).OrderByDescending(x => x.Item2).ThenBy(x => x.t.Name).ToList();
+    }
+
+    // ---- Host ----
+
+    public void Start() { lock (gate) { State = Phase.Question; Index = 0; ShowAnswers = false; } Raise(); }
+    public void Go(int index)
+    {
+        lock (gate)
+        {
+            Index = Math.Clamp(index, 0, QuizData.Questions.Length - 1);
+            State = Phase.Question;
+            ShowAnswers = false;
+        }
+        Raise();
+    }
+    public void Lock() { lock (gate) if (State == Phase.Question) State = Phase.Locked; Raise(); }
+    public void Unlock() { lock (gate) if (State == Phase.Locked) State = Phase.Question; Raise(); }
+    public void Reveal(bool on) { lock (gate) ShowAnswers = on; Raise(); }
+    public void Finish() { lock (gate) { State = Phase.Finished; ShowAnswers = true; } Raise(); }
+
+    public void SetPoints(string team, int number, int? points)
+    {
+        lock (gate)
+        {
+            if (!teams.TryGetValue(team, out var t)) return;
+            if (points is null) t.Overrides.TryRemove(number, out _); else t.Overrides[number] = points.Value;
+        }
+        Raise();
+    }
+
+    public void ToggleBonus(string team, int number)
+    {
+        lock (gate)
+        {
+            if (!teams.TryGetValue(team, out var t)) return;
+            if (!t.Bonus.TryRemove(number, out _)) t.Bonus[number] = true;
+        }
+        Raise();
+    }
+
+    public void RemoveTeam(string team)
+    {
+        lock (gate)
+        {
+            teams.Remove(team);
+            foreach (var m in members.Where(m => string.Equals(m.Value, team, StringComparison.OrdinalIgnoreCase)).ToList()) members.Remove(m.Key);
+        }
+        Raise();
+    }
+
+    public void Reset()
+    {
+        lock (gate) { teams.Clear(); members.Clear(); State = Phase.Lobby; Index = 0; ShowAnswers = false; }
+        Raise();
+    }
+
+    public int MembersIn(string team) { lock (gate) return members.Values.Count(v => string.Equals(v, team, StringComparison.OrdinalIgnoreCase)); }
+
+    private void Raise() { Save(); Changed?.Invoke(); }
+}

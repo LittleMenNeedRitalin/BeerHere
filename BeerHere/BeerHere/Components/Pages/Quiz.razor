@@ -1,0 +1,143 @@
+﻿@page "/quiz"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Quiz
+@using BeerHere.Services
+@inject QuizHub Hub
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Musikquiz</PageTitle>
+
+<div class="card__title">
+    <h2>🎵 Musikquiz</h2>
+    @if (role is QuizRoles.Role.Host or QuizRoles.Role.Owner) { <a class="linkbtn small" href="/quiz/host">🎤 Värdvy</a> }
+</div>
+
+@if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
+
+@if (team is null)
+{
+    <section class="card quiz-hero">
+        <h3>Gå med i ett lag</h3>
+        <p class="small muted">Skriv ert lagnamn. Alla i laget skriver samma namn, så delar ni svaren.</p>
+        <input class="input quiz-input" maxlength="40" placeholder="Lagnamn" @bind="teamName" @bind:event="oninput" @onkeydown="JoinOnEnter" />
+        <button class="btn quiz-big" disabled="@string.IsNullOrWhiteSpace(teamName)" @onclick="Join">Gå med</button>
+    </section>
+}
+else
+{
+    <p class="small">Lag: <strong>@team</strong> · <button class="linkbtn small" @onclick="LeaveTeam">byt lag</button></p>
+
+    @switch (Hub.State)
+    {
+        case QuizHub.Phase.Lobby:
+            <section class="card quiz-hero">
+                <h3>⏳ Snart börjar vi!</h3>
+                <p>Quizet startar när värden trycker på start. Håll sidan öppen.</p>
+            </section>
+            break;
+
+        case QuizHub.Phase.Finished:
+            <section class="card quiz-hero">
+                <h3>🏁 Tack för i kväll!</h3>
+                <p>Slutställning:</p>
+            </section>
+            break;
+
+        default:
+            var q = Hub.Current;
+            var saved = Hub.AnswerOf(team, q.Number);
+            <section class="card quiz-stage">
+                <div class="quiz-stage__head">
+                    <span class="quiz-round">Runda @Hub.CurrentRound.Number · @Hub.CurrentRound.Title</span>
+                    <span class="quiz-num">Fråga @q.Number / @QuizData.Questions.Length</span>
+                </div>
+                <p class="quiz-ask">@q.Ask @(q.Points > 1 ? $"({q.Points} p)" : "")</p>
+                <p class="small muted">@Hub.CurrentRound.Help</p>
+
+                @if (Hub.State == QuizHub.Phase.Question)
+                {
+                    <input class="input quiz-input" maxlength="120" placeholder="Ert svar" @bind="draft" @bind:event="oninput" @onkeydown="SendOnEnter" />
+                    <button class="btn quiz-big" disabled="@string.IsNullOrWhiteSpace(draft)" @onclick="Send">@(saved is null ? "Skicka svar" : "Ändra svar")</button>
+                }
+                else
+                {
+                    <p class="chip">🔒 Svaren är stängda</p>
+                }
+                @if (saved is not null) { <p class="quiz-saved">✔ Ert svar: <strong>@saved</strong></p> }
+
+                @if (Hub.ShowAnswers)
+                {
+                    <div class="quiz-answer quiz-answer--shown">
+                        <span class="small muted">Rätt svar</span>
+                        <strong>@q.Answer</strong>
+                    </div>
+                }
+            </section>
+            break;
+    }
+
+    <section class="card">
+        <h3>🏆 Ställning</h3>
+        <QuizStandings Highlight="@team" />
+    </section>
+}
+
+@code {
+    private QuizRoles.Role? role;
+    private Guid me;
+    private string? team;
+    private string teamName = "";
+    private string draft = "";
+    private int draftFor = -1;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var id = await CurrentUser.RequireIdAsync();
+        me = id.Value;
+        role = await Run.UseAsync<QuizRoles, QuizRoles.Role>(r => r.RoleOfAsync(id));
+        team = Hub.TeamOf(me);
+        Hub.Changed += OnChanged;
+    }
+
+    protected override void OnParametersSet() => SyncDraft();
+
+    private void SyncDraft()
+    {
+        if (team is null || Hub.State is QuizHub.Phase.Lobby or QuizHub.Phase.Finished) return;
+        if (draftFor != Hub.Current.Number)
+        {
+            draftFor = Hub.Current.Number;
+            draft = Hub.AnswerOf(team, draftFor) ?? "";
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(() =>
+    {
+        team = Hub.TeamOf(me);
+        SyncDraft();
+        StateHasChanged();
+    });
+
+    private void Join()
+    {
+        try { Hub.Join(me, teamName); team = Hub.TeamOf(me); error = null; draftFor = -1; SyncDraft(); }
+        catch (ArgumentException e) { error = e.Message; }
+    }
+
+    private void JoinOnEnter(KeyboardEventArgs e) { if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(teamName)) Join(); }
+
+    private void LeaveTeam() { Hub.Leave(me); team = null; }
+
+    private void Send()
+    {
+        try { Hub.Answer(me, draft); error = null; }
+        catch (InvalidOperationException e) { error = e.Message; }
+    }
+
+    private void SendOnEnter(KeyboardEventArgs e) { if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(draft)) Send(); }
+
+    public void Dispose() => Hub.Changed -= OnChanged;
+}

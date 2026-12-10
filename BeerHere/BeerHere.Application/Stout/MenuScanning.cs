@@ -99,11 +99,12 @@ public static partial class MenuHtml
             var href = WebUtility.HtmlDecode(m.Groups[1].Value).Trim();
             if (href.StartsWith('#') || href.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) || href.StartsWith("tel:", StringComparison.OrdinalIgnoreCase) || href.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase)) continue;
             if (!Uri.TryCreate(page, href, out var uri) || uri.Scheme is not ("http" or "https")) continue;
-            if (!string.Equals(uri.Host, page.Host, StringComparison.OrdinalIgnoreCase)) continue;   // only the bar's own site
+            // only the bar's own site, but a menu that is a PDF often lives with the site builder's files, so a PDF on another public host is let through
+            if (!string.Equals(uri.Host, page.Host, StringComparison.OrdinalIgnoreCase) && !IsPdf(uri)) continue;
             if (NotAPage().IsMatch(uri.AbsolutePath)) continue;
 
             var label = Tags().Replace(m.Groups[2].Value, " ");
-            if (!MenuWord().IsMatch(uri.AbsolutePath) && !MenuWord().IsMatch(label)) continue;
+            if (!MenuWord().IsMatch(uri.AbsolutePath) && !MenuWord().IsMatch(label) && !IsPdf(uri)) continue;
 
             var clean = new UriBuilder(uri) { Fragment = "" }.Uri;
             if (clean != page && !found.Contains(clean)) found.Add(clean);
