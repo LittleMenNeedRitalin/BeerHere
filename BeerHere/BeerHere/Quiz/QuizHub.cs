@@ -89,6 +89,30 @@ public sealed class QuizHub
 
     public event Action? Changed;
 
+    // ---- The music can play on the TV page instead of on the host's own device ----
+
+    /// <summary>A command from the host to the player on the TV page: "load" (with a track), "toggle", "play", "pause", "restart", "skip" (to a second) or "stop".</summary>
+    public sealed record PlayerCommand(string Kind, double Arg = 0, string? TrackId = null, bool Autoplay = false);
+
+    public event Action<PlayerCommand>? Command;
+
+    /// <summary>True when the music is played by the TV page, which is the one that is connected to the speakers. The host then only steers it.</summary>
+    public bool AudioOnTv { get; private set; }
+
+    /// <summary>Which of the tracks of the question is loaded (a question can have three).</summary>
+    public int Track { get; private set; }
+
+    public void SetAudioOnTv(bool on) { AudioOnTv = on; Changed?.Invoke(); }
+
+    public void Send(string kind, double arg = 0) => Command?.Invoke(new PlayerCommand(kind, arg));
+
+    public void LoadTrack(int n, bool autoplay)
+    {
+        lock (gate) Track = Math.Clamp(n, 0, Current.Tracks.Length - 1);
+        Command?.Invoke(new PlayerCommand("load", 0, Current.Tracks[Track], autoplay));
+        Changed?.Invoke();
+    }
+
     public Phase State { get; private set; } = Phase.Lobby;
     public int Index { get; private set; }
     public bool ShowAnswers { get; private set; }

@@ -1,0 +1,161 @@
+@page "/quiz/tv"
+@layout Layout.TvLayout
+@attribute [Authorize]
+@implements IAsyncDisposable
+@using BeerHere.Quiz
+@inject QuizHub Hub
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Riggan Musikquiz</PageTitle>
+
+@* The big screen for the quiz night. It has its own look, after the website of the bar (deep green, cream and amber, Jost), and not BeerHere's. *@
+@{
+    var standings = Hub.Standings();
+    var playing = Hub.State is QuizHub.Phase.Question or QuizHub.Phase.Locked;
+}
+
+<div class="tv @(Hub.State == QuizHub.Phase.Locked ? "tv--locked" : "")">
+    <div class="tv__disc" aria-hidden="true"></div>
+    <div class="tv__glow" aria-hidden="true"></div>
+    <div class="tv__grain" aria-hidden="true"></div>
+
+    @* the music: played here when the host has chosen it (this page is the one connected to the speakers). The browser wants one tap before it lets a page play sound. *@
+    <div class="tv__player" @ref="playerHost" hidden="@(!Hub.AudioOnTv || !unlocked)"></div>
+    @if (Hub.AudioOnTv && !unlocked)
+    {
+        <button type="button" class="tv__unlock" @onclick="UnlockAsync">🔊 Tryck här för att starta ljudet</button>
+    }
+
+    <div class="tv__bug"><span>RIGGAN</span><i></i><span>MUSIKQUIZ</span></div>
+    @if (playing) { <div class="tv__live">@(Hub.State == QuizHub.Phase.Locked ? "SVAREN STÄNGDA" : "SVARA NU")</div> }
+
+    <main class="tv__stage">
+        @switch (Hub.State)
+        {
+            case QuizHub.Phase.Lobby:
+                <p class="tv__kicker">Cocktailbar · Restaurang · Klubb</p>
+                <h1 class="tv__title"><span>MUSIK</span><span>QUIZ</span></h1>
+                <p class="tv__join">Gå med på <b>@JoinAddress</b></p>
+                <div class="tv__teams">
+                    @foreach (var (team, _) in standings) { <span class="tv__team" style="--i:@IndexOf(standings, team.Name)">@team.Name</span> }
+                    @if (standings.Count == 0) { <span class="tv__hint">Väntar på första laget…</span> }
+                </div>
+                break;
+
+            case QuizHub.Phase.Finished:
+                <p class="tv__kicker">Tack för i kväll</p>
+                <h1 class="tv__title tv__title--small"><span>SLUT</span><span>STÄLLNING</span></h1>
+                <ol class="tv__podium">
+                    @for (var i = 0; i < Math.Min(3, standings.Count); i++)
+                    {
+                        var (team, score) = standings[i];
+                        <li class="tv__place tv__place--@(i + 1)" style="--i:@i"><span class="tv__rank">@(i + 1)</span><span class="tv__name">@team.Name</span><span class="tv__pts">@score p</span></li>
+                    }
+                </ol>
+                @if (standings.Count > 3)
+                {
+                    <p class="tv__rest">@string.Join("  ·  ", standings.Skip(3).Take(8).Select((s, k) => $"{k + 4}. {s.Team.Name} {s.Score} p"))</p>
+                }
+                break;
+
+            default:
+                var q = Hub.Current;
+                <div class="tv__round"><span>RUNDA @Hub.CurrentRound.Number</span> @Hub.CurrentRound.Title</div>
+                <div class="tv__number" @key="q.Number"><span>@q.Number.ToString("00")</span><small>/ @QuizData.Questions.Length</small></div>
+                <p class="tv__ask" @key="q.Number">@q.Ask@(q.Points > 1 ? $" ({q.Points} p)" : "")</p>
+                <p class="tv__help">@Hub.CurrentRound.Help</p>
+                @if (Hub.ShowAnswers)
+                {
+                    <div class="tv__answer" @key="@("a" + q.Number)"><small>RÄTT SVAR</small><b>@q.Answer</b></div>
+                }
+                break;
+        }
+    </main>
+
+    <div class="tv__eq" aria-hidden="true">
+        @for (var i = 0; i < 36; i++) { <span style="--d:@((i * 37 % 100) / 100.0 + 0.2)s; --h:@(25 + (i * 53 % 70))%"></span> }
+    </div>
+
+    @if (playing && !Hub.ShowAnswers)
+    {
+        <div class="tv__lower" @key="Hub.Current.Number"><span class="tv__lower-tag">NU SPELAS</span><span class="tv__lower-text">Fråga @Hub.Current.Number · @Hub.CurrentRound.Title</span></div>
+    }
+
+    @if (standings.Count > 0 && Hub.State != QuizHub.Phase.Finished)
+    {
+        <div class="tv__ticker" aria-hidden="true">
+            <div class="tv__ticker-track">
+                @for (var pass = 0; pass < 2; pass++)
+                {
+                    <span>@foreach (var (team, score) in standings.Take(10)) { <em>@team.Name <b>@score p</b></em><i>◆</i> }</span>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string JoinAddress => new Uri(Nav.BaseUri).Host + "/quiz";
+
+    private static int IndexOf(IReadOnlyList<(QuizHub.Team Team, int Score)> list, string name)
+    {
+        for (var i = 0; i < list.Count; i++) if (list[i].Team.Name == name) return i;
+        return 0;
+    }
+
+    private ElementReference playerHost;
+    private bool unlocked;
+    private string? loaded;
+
+    protected override void OnInitialized()
+    {
+        Hub.Changed += OnChanged;
+        Hub.Command += OnCommand;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // the host's buttons arrive here when the sound is played on this page
+    private void OnCommand(QuizHub.PlayerCommand c) => _ = InvokeAsync(async () =>
+    {
+        if (!Hub.AudioOnTv || !unlocked) return;
+        try
+        {
+            switch (c.Kind)
+            {
+                case "load": loaded = c.TrackId; await JS.InvokeVoidAsync("beerQuiz.load", playerHost, c.TrackId, c.Autoplay); break;
+                case "skip": await JS.InvokeVoidAsync("beerQuiz.skip", c.Arg); break;
+                default: await JS.InvokeVoidAsync("beerQuiz." + c.Kind); break;
+            }
+        }
+        catch (JSException) { }
+    });
+
+    private async Task UnlockAsync()
+    {
+        unlocked = true;
+        StateHasChanged();
+        await Task.Yield();
+        await LoadCurrentAsync();
+    }
+
+    // when the page opens (or the question changed while it was away), the track of the question is made ready
+    private async Task LoadCurrentAsync()
+    {
+        if (!Hub.AudioOnTv || !unlocked || Hub.State is not (QuizHub.Phase.Question or QuizHub.Phase.Locked)) return;
+        var id = Hub.Current.Tracks[Math.Min(Hub.Track, Hub.Current.Tracks.Length - 1)];
+        if (loaded == id) return;
+        loaded = id;
+        try { await JS.InvokeVoidAsync("beerQuiz.load", playerHost, id, false); } catch (JSException) { }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender) => await LoadCurrentAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        Hub.Changed -= OnChanged;
+        Hub.Command -= OnCommand;
+        try { await JS.InvokeVoidAsync("beerQuiz.dispose"); } catch (Exception) { }
+    }
+}

@@ -28,6 +28,7 @@ else
     <div class="card__title">
         <h2>🎤 Musikquiz · Värd</h2>
         <a class="linkbtn small" href="/quiz" target="_blank">Spelarvy ↗</a>
+        <a class="linkbtn small" href="/quiz/tv" target="_blank" title="Visa på storbilden">📺 TV-vy ↗</a>
         <span class="chip">@StateText</span>
     </div>
 
@@ -49,7 +50,9 @@ else
             <p class="quiz-ask">@q.Ask</p>
             <p class="small muted">@Hub.CurrentRound.Help</p>
 
-            <div class="quiz-player" @ref="playerHost"></div>
+            <label class="small quiz-audio"><input type="checkbox" checked="@Hub.AudioOnTv" @onchange="e => SetAudioOnTvAsync(e.Value is true)" /> Spela musiken på TV-vyn (den som är kopplad till högtalarna)</label>
+            <div class="quiz-player" @ref="playerHost" hidden="@Hub.AudioOnTv"></div>
+            @if (Hub.AudioOnTv) { <p class="small muted">Ljudet spelas på /quiz/tv. Öppna den där och tryck "Starta ljudet" en gång. Knapparna här styr den.</p> }
             @if (q.Tracks.Length > 1)
             {
                 <div class="quiz-tracks">
@@ -61,11 +64,11 @@ else
                 </div>
             }
             <div class="quiz-controls">
-                <button class="btn" @onclick='() => JsAsync("beerQuiz.toggle")'>⏯ Spela / Pausa</button>
-                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.restart")'>⏮ Starta om</button>
-                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.skip", 30)'>⏩ Till 0:30</button>
-                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.skip", 60)'>⏩ Till 1:00</button>
-                <button class="btn secondary" @onclick='() => JsAsync("beerQuiz.stop")'>⏹ Stopp</button>
+                <button class="btn" @onclick='() => AudioAsync("toggle")'>⏯ Spela / Pausa</button>
+                <button class="btn secondary" @onclick='() => AudioAsync("restart")'>⏮ Starta om</button>
+                <button class="btn secondary" @onclick='() => AudioAsync("skip", 30)'>⏩ Till 0:30</button>
+                <button class="btn secondary" @onclick='() => AudioAsync("skip", 60)'>⏩ Till 1:00</button>
+                <button class="btn secondary" @onclick='() => AudioAsync("stop")'>⏹ Stopp</button>
             </div>
 
             <div class="quiz-answer @(Hub.ShowAnswers ? "quiz-answer--shown" : "")">
@@ -207,7 +210,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (role is null or QuizRoles.Role.Player || Hub.State is QuizHub.Phase.Lobby or QuizHub.Phase.Finished) return;
+        if (role is null or QuizRoles.Role.Player || Hub.State is QuizHub.Phase.Lobby or QuizHub.Phase.Finished || Hub.AudioOnTv) return;
         var id = Hub.Current.Tracks[Math.Min(track, Hub.Current.Tracks.Length - 1)];
         if (loaded != id)
         {
@@ -222,22 +225,39 @@ else
 
     private async Task GoAsync(int index)
     {
-        await JsAsync("beerQuiz.pause");
+        await AudioAsync("pause");
         track = 0;
         Hub.Go(index);
+        if (Hub.AudioOnTv) Hub.LoadTrack(0, false);   // the TV page gets the first track of the new question ready
     }
 
     private async Task FinishAsync()
     {
-        await JsAsync("beerQuiz.pause");
+        await AudioAsync("pause");
         Hub.Finish();
     }
 
     private async Task LoadTrackAsync(int n, bool play)
     {
         track = n;
+        if (Hub.AudioOnTv) { Hub.LoadTrack(n, play); return; }
         loaded = Hub.Current.Tracks[n];
         await JS.InvokeVoidAsync("beerQuiz.load", playerHost, loaded, play);
+    }
+
+    private void SetAudioOnTvAsync(bool on)
+    {
+        if (on) _ = JsAsync("beerQuiz.pause");   // the sound on this device stops, the TV page takes over
+        Hub.SetAudioOnTv(on);
+        if (on && Hub.State is QuizHub.Phase.Question or QuizHub.Phase.Locked) Hub.LoadTrack(track, false);
+        else loaded = null;
+    }
+
+    // a button of the player: it goes to the TV page when the music is played there, otherwise to the player on this page
+    private async Task AudioAsync(string kind, double arg = 0)
+    {
+        if (Hub.AudioOnTv) { Hub.Send(kind, arg); return; }
+        await JsAsync("beerQuiz." + kind, kind == "skip" ? [arg] : []);
     }
 
     private async Task JsAsync(string fn, params object[] args)
@@ -261,7 +281,7 @@ else
     {
         if (role != QuizRoles.Role.Owner) return;
         if (!await JS.InvokeAsync<bool>("confirm", "Nollställa quizet? Alla lag och svar försvinner.")) return;
-        await JsAsync("beerQuiz.stop");
+        await AudioAsync("stop");
         loaded = null;
         Hub.Reset();
     }

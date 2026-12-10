@@ -1,0 +1,101 @@
+/* The big screen for the quiz night (QuizTv.razor). It has a look of its own, after the website of the bar Riggan:
+   deep green, cream and amber, in Jost. Nothing here uses BeerHere's colours or themes. */
+@font-face { font-family: "Jost"; font-weight: 300; font-display: swap; src: url("/fonts/jost-300.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 400; font-display: swap; src: url("/fonts/jost-400.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 500; font-display: swap; src: url("/fonts/jost-500.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 700; font-display: swap; src: url("/fonts/jost-700.ttf") format("truetype"); }
+@font-face { font-family: "Jost"; font-weight: 800; font-display: swap; src: url("/fonts/jost-800.ttf") format("truetype"); }
+
+.tv {
+    --green: #0c2015; --green-deep: #08160e; --cream: #ffe6cb; --amber: #c58516; --amber-deep: #b07104; --white: #f7f7f7;
+    position: fixed; inset: 0; z-index: 6000; overflow: hidden; display: grid; place-items: center; text-align: center;
+    background: radial-gradient(120% 100% at 50% 40%, #153524 0%, var(--green) 45%, var(--green-deep) 100%);
+    color: var(--cream); font-family: "Jost", "Ubuntu", system-ui, sans-serif; text-transform: uppercase; letter-spacing: .08em;
+}
+.tv * { box-sizing: border-box; }
+
+/* the room: a slow record, a glow and a little grain, so it moves like a music channel */
+.tv__disc { position: absolute; width: 130vmin; height: 130vmin; left: 50%; top: 50%; margin: -65vmin 0 0 -65vmin; border-radius: 50%; opacity: .5; animation: tv-spin 24s linear infinite;
+    background: repeating-radial-gradient(circle at center, transparent 0 7px, rgb(197 133 22 / .07) 7px 8px), radial-gradient(circle at center, transparent 0 19%, rgb(197 133 22 / .35) 19.5% 20.3%, transparent 21%, transparent 100%); }
+.tv__disc::after { content: ""; position: absolute; inset: 41%; border-radius: 50%; background: radial-gradient(circle, var(--amber) 0 22%, var(--amber-deep) 23% 60%, #5a3a02 61%); box-shadow: 0 0 0 6px rgb(0 0 0 / .25); }
+@keyframes tv-spin { to { transform: rotate(360deg); } }
+.tv__glow { position: absolute; inset: 0; background: radial-gradient(60% 50% at 20% 90%, rgb(197 133 22 / .22), transparent 70%), radial-gradient(50% 45% at 85% 10%, rgb(255 230 203 / .08), transparent 70%); animation: tv-breathe 6s ease-in-out infinite alternate; }
+@keyframes tv-breathe { from { opacity: .7; } to { opacity: 1; } }
+.tv__grain { position: absolute; inset: -50%; opacity: .07; pointer-events: none; background-image: repeating-conic-gradient(#fff 0 25%, #000 0 50%); background-size: 3px 3px; animation: tv-grain .6s steps(4) infinite; }
+@keyframes tv-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -2%); } 100% { transform: translate(3%, 3%); } }
+
+/* the corner mark of the channel and the "on air" tag */
+.tv__bug { position: absolute; top: 3.2vmin; left: 4vmin; display: flex; align-items: center; gap: 1.4vmin; font-weight: 800; font-size: 2.6vmin; letter-spacing: .32em; color: var(--cream); z-index: 3; }
+.tv__bug i { width: 6vmin; height: .5vmin; background: var(--amber); display: block; }
+.tv__bug span:last-child { font-weight: 300; color: var(--amber); }
+.tv__live { position: absolute; top: 3.2vmin; right: 4vmin; z-index: 3; padding: 1vmin 2.4vmin; border: .35vmin solid var(--amber); color: var(--amber); font-weight: 700; font-size: 2.4vmin; letter-spacing: .3em; animation: tv-pulse 1.6s ease-in-out infinite; }
+.tv--locked .tv__live { border-color: var(--cream); color: var(--cream); animation: none; }
+@keyframes tv-pulse { 50% { background: rgb(197 133 22 / .18); } }
+
+.tv__stage { position: relative; z-index: 2; width: min(92vw, 150vmin); display: grid; gap: 2.6vmin; justify-items: center; padding-bottom: 14vmin; }
+.tv__kicker { margin: 0; font-weight: 300; font-size: 3vmin; letter-spacing: .5em; color: var(--amber); animation: tv-in .8s both; }
+.tv__title { margin: 0; display: grid; font-size: 17vmin; line-height: .9; font-weight: 800; letter-spacing: .06em; color: var(--cream); text-shadow: 0 1vmin 5vmin rgb(0 0 0 / .45); }
+.tv__title span:last-child { color: var(--amber); animation: tv-slide 1s .25s both cubic-bezier(.2, .8, .2, 1); }
+.tv__title span:first-child { animation: tv-slide 1s both cubic-bezier(.2, .8, .2, 1); }
+.tv__title--small { font-size: 11vmin; }
+.tv__join { margin: 0; font-size: 3.6vmin; font-weight: 400; letter-spacing: .16em; }
+.tv__join b { color: var(--amber); font-weight: 800; text-transform: none; letter-spacing: .06em; }
+.tv__hint { font-weight: 300; font-size: 2.6vmin; opacity: .7; }
+.tv__teams { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.6vmin; max-width: 120vmin; }
+.tv__team { padding: 1vmin 2.6vmin; border: .3vmin solid var(--cream); font-weight: 500; font-size: 3vmin; animation: tv-pop .5s calc(var(--i) * .12s) both cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes tv-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* a question */
+.tv__round { font-weight: 300; font-size: 3.2vmin; letter-spacing: .34em; animation: tv-in .6s both; }
+.tv__round span { color: var(--amber); font-weight: 800; margin-right: 1.4vmin; }
+.tv__number { display: flex; align-items: baseline; gap: 2vmin; line-height: .85; animation: tv-number .8s both cubic-bezier(.2, .9, .2, 1.2); }
+.tv__number span { font-size: 34vmin; font-weight: 800; color: var(--cream); text-shadow: 0 0 6vmin rgb(197 133 22 / .45), 0 1.2vmin 0 rgb(176 113 4 / .55); }
+.tv__number small { font-size: 5vmin; font-weight: 300; color: var(--amber); letter-spacing: .2em; }
+@keyframes tv-number { from { transform: translateY(6vmin) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.tv__ask { margin: 0; font-size: 7vmin; font-weight: 700; letter-spacing: .1em; color: var(--white); animation: tv-in .7s .15s both; }
+.tv__help { margin: 0; max-width: 110vmin; font-size: 3vmin; font-weight: 300; text-transform: none; letter-spacing: .04em; opacity: .85; animation: tv-in .7s .3s both; }
+.tv__answer { display: grid; gap: 1vmin; padding: 2.6vmin 7vmin; margin-top: 1vmin; background: var(--cream); color: var(--green); border: .8vmin solid var(--amber); animation: tv-reveal .8s both cubic-bezier(.2, .9, .2, 1.1); box-shadow: 0 2vmin 8vmin rgb(0 0 0 / .5); }
+.tv__answer small { font-weight: 500; font-size: 2.6vmin; letter-spacing: .5em; color: var(--amber-deep); }
+.tv__answer b { font-size: 8.5vmin; font-weight: 800; line-height: 1; letter-spacing: .06em; }
+@keyframes tv-reveal { from { transform: scale(.6) rotate(-3deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* the end */
+.tv__podium { list-style: none; margin: 1vmin 0 0; padding: 0; display: grid; gap: 1.6vmin; width: min(100%, 120vmin); }
+.tv__place { display: grid; grid-template-columns: 11vmin 1fr auto; align-items: center; gap: 3vmin; padding: 2vmin 4vmin; border: .35vmin solid rgb(255 230 203 / .5); animation: tv-slide .8s calc(var(--i) * .25s + .3s) both cubic-bezier(.2, .8, .2, 1); }
+.tv__place--1 { border-color: var(--amber); background: rgb(197 133 22 / .2); font-size: 7vmin; }
+.tv__place--2 { font-size: 5.6vmin; }
+.tv__place--3 { font-size: 4.8vmin; }
+.tv__rank { font-weight: 800; color: var(--amber); }
+.tv__name { text-align: left; font-weight: 700; }
+.tv__pts { font-weight: 300; }
+.tv__rest { margin: 1vmin 0 0; font-size: 2.6vmin; font-weight: 300; opacity: .8; }
+
+/* the equalizer along the bottom, standing still when the answers are closed */
+.tv__eq { position: absolute; left: 0; right: 0; bottom: 6vmin; height: 16vmin; display: flex; align-items: flex-end; justify-content: center; gap: .9vmin; z-index: 1; opacity: .55; }
+.tv__eq span { width: 1.7vmin; height: var(--h); background: linear-gradient(to top, var(--amber-deep), var(--amber) 60%, var(--cream)); transform-origin: bottom; animation: tv-eq var(--d) ease-in-out infinite alternate; }
+.tv--locked .tv__eq span { animation-play-state: paused; opacity: .4; }
+@keyframes tv-eq { from { transform: scaleY(.18); } to { transform: scaleY(1); } }
+
+/* the name plate at the lower left, as on a music channel */
+.tv__lower { position: absolute; left: 0; bottom: 10.5vmin; z-index: 4; display: flex; align-items: stretch; animation: tv-lower .7s .2s both cubic-bezier(.2, .8, .2, 1); }
+.tv__lower-tag { background: var(--amber); color: var(--green-deep); font-weight: 800; padding: 1.2vmin 2.6vmin; font-size: 2.6vmin; letter-spacing: .3em; }
+.tv__lower-text { background: var(--cream); color: var(--green); font-weight: 700; padding: 1.2vmin 3.4vmin 1.2vmin 2.4vmin; font-size: 2.6vmin; letter-spacing: .14em; }
+@keyframes tv-lower { from { transform: translateX(-110%); } to { transform: none; } }
+
+/* the ticker with the scores */
+.tv__ticker { position: absolute; left: 0; right: 0; bottom: 0; height: 6vmin; z-index: 5; overflow: hidden; display: flex; align-items: center; background: var(--cream); color: var(--green); }
+.tv__ticker-track { display: flex; white-space: nowrap; animation: tv-ticker 38s linear infinite; font-size: 2.6vmin; font-weight: 500; letter-spacing: .14em; }
+.tv__ticker-track span { display: inline-flex; align-items: center; }
+.tv__ticker-track em { font-style: normal; padding: 0 2vmin; }
+.tv__ticker-track b { color: var(--amber-deep); margin-left: 1vmin; }
+.tv__ticker-track i { font-style: normal; color: var(--amber); }
+@keyframes tv-ticker { to { transform: translateX(-50%); } }
+
+@keyframes tv-in { from { opacity: 0; transform: translateY(2vmin); } to { opacity: 1; transform: none; } }
+@keyframes tv-slide { from { opacity: 0; transform: translateX(-8vmin); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tv *, .tv { animation: none !important; } }
+
+/* the player of the music, small in a corner, and the tap that starts the sound */
+.tv__player { position: absolute; right: 2vmin; bottom: 8vmin; width: min(34vw, 420px); z-index: 6; border-radius: 12px; overflow: hidden; opacity: .92; }
+.tv__unlock { position: absolute; inset: 0; z-index: 9000; border: 0; cursor: pointer; background: rgb(8 22 14 / .92); color: var(--cream); font: 800 5vmin "Jost", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.tv__unlock:hover { color: var(--amber); }
