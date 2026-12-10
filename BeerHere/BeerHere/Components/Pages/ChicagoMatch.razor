@@ -68,7 +68,7 @@ else
                 </div>
             }
         </div>
-        <p class="small muted">Runda @view.Round@(view.TrickNo > 0 && view.Phase == ChicagoPhase.Play ? $" · stick {view.TrickNo} av 5" : "") · @view.DeckLeft kort kvar i leken</p>
+        <p class="small muted">Runda @view.Round@(view.Phase == ChicagoPhase.Exchange ? $" · byte {view.ExchangeNo} av {ChicagoGame.Exchanges}" : "")@(view.TrickNo > 0 && view.Phase == ChicagoPhase.Play ? $" · stick {view.TrickNo} av 5" : "") · @view.DeckLeft kort kvar i leken</p>
     </section>
 
     @if (view.Phase == ChicagoPhase.Finished)
@@ -109,7 +109,7 @@ else
             <h3>Dina kort</h3>
             @if (view.CanExchange)
             {
-                <p class="small muted">Tryck på de kort du vill byta bort, eller behåll alla.</p>
+                <p class="small muted">Byte @view.ExchangeNo av @ChicagoGame.Exchanges. Tryck på de kort du vill byta bort, eller behåll alla.</p>
             }
             else if (view.CanAnnounce)
             {

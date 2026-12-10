@@ -22,7 +22,7 @@ public sealed record ChicagoLastTrick(int WinnerSeat, IReadOnlyList<string?> Car
 
 public sealed record ChicagoTableView(
     Guid Id, ChicagoTableStatus Status, UserSummary Host, bool IAmHost, bool IAmInvited, bool IJoined, IReadOnlyList<ChicagoLobbyPlayer> Lobby,
-    ChicagoPhase? Phase, int Round, int TrickNo, int DeckLeft, IReadOnlyList<ChicagoSeatView> Seats, int MySeat,
+    ChicagoPhase? Phase, int Round, int ExchangeNo, int TrickNo, int DeckLeft, IReadOnlyList<ChicagoSeatView> Seats, int MySeat,
     IReadOnlyList<string> MyHand, IReadOnlyList<string> Legal, bool MyTurn, bool CanExchange, bool CanAnnounce,
     ChicagoLastTrick? LastTrick, IReadOnlyList<ChicagoLogLine> RoundLog, int? WinnerSeat);
 
@@ -107,7 +107,7 @@ public sealed class ChicagoService(
     // ---- The moves ----
 
     public Task ExchangeAsync(UserId me, Guid id, IReadOnlyCollection<string> discards, CancellationToken ct = default) =>
-        MoveAsync(me, id, (g, seat) => g.Exchange(seat, discards), ct);
+        MoveAsync(me, id, (g, seat) => g.Exchange(seat, discards, Random.Shared), ct);
 
     public Task AnnounceAsync(UserId me, Guid id, bool chicago, CancellationToken ct = default) =>
         MoveAsync(me, id, (g, seat) => g.Announce(seat, chicago), ct);
@@ -165,7 +165,7 @@ public sealed class ChicagoService(
 
         var lobby = table.Invited.Select(u => new ChicagoLobbyPlayer(Who(u), table.Joined.Contains(u), u == table.HostId)).ToList();
         if (table.GameJson is null)
-            return new ChicagoTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, true, table.Joined.Contains(me), lobby, null, 0, 0, 0, [], -1, [], [], false, false, false, null, [], null);
+            return new ChicagoTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, true, table.Joined.Contains(me), lobby, null, 0, 1, 0, 0, [], -1, [], [], false, false, false, null, [], null);
 
         var game = table.Game();
         var mySeat = game.SeatOf(me.Value);
@@ -178,7 +178,7 @@ public sealed class ChicagoService(
         ChicagoLastTrick? last = null;
         if (game.LastTrick is { } lt) { var parts = lt.Split(':'); last = new ChicagoLastTrick(int.Parse(parts[0]), parts[1].Split(',').Select(c => c.Length == 0 ? null : c).ToList()); }
 
-        return new ChicagoTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, true, true, lobby, game.Phase, game.Round, game.TrickNo, game.Deck.Count, seats, mySeat,
+        return new ChicagoTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, true, true, lobby, game.Phase, game.Round, game.ExchangeNo, game.TrickNo, game.Deck.Count, seats, mySeat,
             mySeat >= 0 ? game.Hands[mySeat] : [], mySeat >= 0 ? game.LegalCards(mySeat) : [], game.Phase == ChicagoPhase.Play && mySeat == game.Turn,
             game.Phase == ChicagoPhase.Exchange && mySeat >= 0 && !game.Exchanged[mySeat], game.Phase == ChicagoPhase.Announce && mySeat >= 0 && game.Announced[mySeat] == -1,
             last, log, game.WinnerSeat);

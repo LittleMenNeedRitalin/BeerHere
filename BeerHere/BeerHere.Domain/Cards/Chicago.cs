@@ -66,8 +66,8 @@ public static class PokerHand
 public enum ChicagoPhase { Exchange, Announce, Play, RoundOver, Finished }
 
 /// <summary>
-/// The card game Chicago, for two to five players, to 52 points. Each round: five cards each, one exchange (everyone swaps any of their cards for new ones),
-/// then everyone may announce "Chicago" (a promise to take all five tricks), then five tricks are played (follow the suit if you can, the highest card of
+/// The card game Chicago, for two to five players, to 52 points. Each round: five cards each, three exchanges (each time everyone swaps any of their cards for new
+/// ones; when the deck runs out the cards that were swapped away are shuffled and used again), then everyone may announce "Chicago" (a promise to take all five tricks), then five tricks are played (follow the suit if you can, the highest card of
 /// the suit led wins, there is no trump). Poker hands score for everyone, the last trick gives 5 points (10 if it is won with the spade 2), and a Chicago
 /// gives 15 points if it holds and takes 15 off if it does not. A royal flush is worth 52 and so wins the game. The first to 52 wins.
 /// The whole game is plain data, so it can be saved as JSON between moves.
@@ -79,6 +79,9 @@ public sealed class ChicagoGame
     public const int MaxPlayers = 5;
     public const int ChicagoPoints = 15;
 
+    /// <summary>How many times everyone may swap cards before the tricks.</summary>
+    public const int Exchanges = 3;
+
     // the state (public so that it can be saved as JSON)
     public List<Guid> Players { get; set; } = [];
     public List<int> Scores { get; set; } = [];
@@ -87,7 +90,9 @@ public sealed class ChicagoGame
     public ChicagoPhase Phase { get; set; }
     public List<List<string>> Hands { get; set; } = [];
     public List<string> Deck { get; set; } = [];
-    public List<bool> Exchanged { get; set; } = [];
+    public List<bool> Exchanged { get; set; } = [];          // who has swapped in the exchange that is going on
+    public int ExchangeNo { get; set; } = 1;                  // which exchange that is, from 1 to Exchanges
+    public List<string> Discards { get; set; } = [];          // cards swapped away, used again if the deck runs out
     public List<int> Announced { get; set; } = [];          // -1 not decided, 0 no, 1 Chicago
     public List<List<string>> Kept { get; set; } = [];       // the hands after the exchange, which the poker points are counted on
     public int Leader { get; set; }
@@ -118,6 +123,8 @@ public sealed class ChicagoGame
         Hands = [.. Players.Select(_ => new List<string>())];
         for (var i = 0; i < 5; i++) foreach (var hand in Hands) { hand.Add(Deck[^1]); Deck.RemoveAt(Deck.Count - 1); }
         Exchanged = [.. Players.Select(_ => false)];
+        ExchangeNo = 1;
+        Discards = [];
         Announced = [.. Players.Select(_ => -1)];
         Kept = [];
         TricksWon = [.. Players.Select(_ => 0)];
@@ -128,20 +135,38 @@ public sealed class ChicagoGame
         Phase = ChicagoPhase.Exchange;
     }
 
-    /// <summary>A player swaps some of their cards (none is also fine) for new ones from the deck. Everyone does this once, in any order.</summary>
-    public void Exchange(int seat, IReadOnlyCollection<string> discards)
+    /// <summary>
+    /// A player swaps some of their cards (none is also fine) for new ones from the deck. In each exchange everyone does this once, in any order; when all
+    /// have, the next exchange begins, and after the last one it is time to announce.
+    /// </summary>
+    public void Exchange(int seat, IReadOnlyCollection<string> discards, Random? random = null)
     {
         if (Phase != ChicagoPhase.Exchange) throw new DomainException("Det är inte dags att byta kort.");
-        if (Exchanged[seat]) throw new DomainException("Du har redan bytt.");
+        if (Exchanged[seat]) throw new DomainException("Du har redan bytt den här gången.");
         var hand = Hands[seat];
         var drop = discards.Distinct().ToList();
         if (drop.Count != discards.Count || drop.Any(c => !hand.Contains(c))) throw new DomainException("Du kan bara byta kort som du har.");
-        if (drop.Count > Deck.Count) throw new DomainException("Det finns inte så många kort kvar i leken.");
 
-        foreach (var c in drop) hand.Remove(c);
-        foreach (var _ in drop) { hand.Add(Deck[^1]); Deck.RemoveAt(Deck.Count - 1); }
+        // the new cards come first, so that nobody gets back what they swap away this time
+        var drawn = new List<string>();
+        while (drawn.Count < drop.Count)
+        {
+            if (Deck.Count == 0)
+            {
+                if (Discards.Count == 0) throw new DomainException("Det finns inte så många kort kvar i leken.");
+                Deck = [.. Discards.OrderBy(_ => (random ?? Random.Shared).Next())];
+                Discards = [];
+            }
+            drawn.Add(Deck[^1]);
+            Deck.RemoveAt(Deck.Count - 1);
+        }
+        foreach (var c in drop) { hand.Remove(c); Discards.Add(c); }
+        hand.AddRange(drawn);
+
         Exchanged[seat] = true;
-        if (Exchanged.All(x => x)) Phase = ChicagoPhase.Announce;
+        if (!Exchanged.All(x => x)) return;
+        if (ExchangeNo < Exchanges) { ExchangeNo++; Exchanged = [.. Players.Select(_ => false)]; }
+        else Phase = ChicagoPhase.Announce;
     }
 
     /// <summary>Says "Chicago" (a promise to take all five tricks) or not. When everyone has said, the tricks begin.</summary>

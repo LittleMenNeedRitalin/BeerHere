@@ -28,6 +28,13 @@ public sealed class ChicagoServiceTests : IAsyncLifetime
     private Task<T> Chicago<T>(Func<ChicagoService, Task<T>> f) => _app.RunAsync(sp => f(sp.GetRequiredService<ChicagoService>()));
     private Task Chicago(Func<ChicagoService, Task> f) => _app.RunAsync(sp => f(sp.GetRequiredService<ChicagoService>()));
 
+    /// <summary>Everyone keeps their cards in all three exchanges.</summary>
+    private async Task ExchangeAll(Guid id)
+    {
+        for (var round = 0; round < ChicagoGame.Exchanges; round++)
+            foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
+    }
+
     private async Task<Guid> StartedTable()
     {
         var id = await Chicago(s => s.CreateAsync(_anna, [_bosse, _cilla]));
@@ -81,10 +88,13 @@ public sealed class ChicagoServiceTests : IAsyncLifetime
         Assert.True(anna.CanExchange);
 
         await Chicago(s => s.ExchangeAsync(_anna, id, anna.MyHand.Take(2).ToList()));
-        await Assert.ThrowsAsync<DomainException>(() => Chicago(s => s.ExchangeAsync(_anna, id, [])));                   // only once
+        await Assert.ThrowsAsync<DomainException>(() => Chicago(s => s.ExchangeAsync(_anna, id, [])));                   // only once in each exchange
         await Assert.ThrowsAsync<DomainException>(() => Chicago(s => s.ExchangeAsync(_bosse, id, anna.MyHand.Take(1).ToList())));   // somebody else's cards
         await Chicago(s => s.ExchangeAsync(_bosse, id, []));
         await Chicago(s => s.ExchangeAsync(_cilla, id, []));
+        Assert.Equal(2, (await Chicago(s => s.GetAsync(_anna, id))).ExchangeNo);                                            // the second of three
+        foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
+        foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
 
         await Chicago(s => s.AnnounceAsync(_anna, id, true));
         var during = await Chicago(s => s.GetAsync(_bosse, id));
@@ -103,7 +113,7 @@ public sealed class ChicagoServiceTests : IAsyncLifetime
     public async Task A_whole_round_can_be_played_through_the_service_and_scores_are_kept()
     {
         var id = await StartedTable();
-        foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
+        await ExchangeAll(id);
         foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.AnnounceAsync(who, id, false));
 
         var people = new Dictionary<int, UserId>();
@@ -139,7 +149,7 @@ public sealed class ChicagoServiceTests : IAsyncLifetime
     public async Task Only_the_one_whose_turn_it_is_can_play_and_the_host_can_close_the_table()
     {
         var id = await StartedTable();
-        foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
+        await ExchangeAll(id);
         foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.AnnounceAsync(who, id, false));
 
         var all = new[] { _anna, _bosse, _cilla };

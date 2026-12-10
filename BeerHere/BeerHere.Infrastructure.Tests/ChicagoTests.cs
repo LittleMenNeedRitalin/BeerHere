@@ -40,9 +40,15 @@ public sealed class ChicagoTests
 
     private static ChicagoGame NewGame(int players, int seed = 1) => ChicagoGame.Start(Enumerable.Range(0, players).Select(_ => Guid.NewGuid()).ToList(), new Random(seed));
 
+    /// <summary>Everyone keeps their cards in all three exchanges.</summary>
+    private static void ExchangeAll(ChicagoGame g)
+    {
+        for (var round = 0; round < ChicagoGame.Exchanges; round++) for (var s = 0; s < g.Count; s++) g.Exchange(s, []);
+    }
+
     private static void PlayThrough(ChicagoGame g, Func<int, bool>? chicago = null)
     {
-        for (var s = 0; s < g.Count; s++) g.Exchange(s, []);
+        ExchangeAll(g);
         for (var s = 0; s < g.Count; s++) g.Announce(s, chicago?.Invoke(s) ?? false);
         while (g.Phase == ChicagoPhase.Play) g.Play(g.Turn, g.LegalCards(g.Turn)[0]);
     }
@@ -54,11 +60,12 @@ public sealed class ChicagoTests
         Assert.All(g.Hands, h => Assert.Equal(5, h.Count));
         Assert.Equal(52, g.Hands.Sum(h => h.Count) + g.Deck.Count);
         Assert.Equal(52, g.Hands.SelectMany(h => h).Concat(g.Deck).Distinct().Count());
+        Assert.Equal(1, g.ExchangeNo);
         Assert.Equal(ChicagoPhase.Exchange, g.Phase);
     }
 
     [Fact]
-    public void Everyone_swaps_once_and_only_cards_they_hold()
+    public void Everyone_swaps_three_times_and_only_cards_they_hold()
     {
         var g = NewGame(3);
         var mine = g.Hands[0].ToList();
@@ -67,18 +74,43 @@ public sealed class ChicagoTests
         g.Exchange(0, swap);
         Assert.Equal(5, g.Hands[0].Count);
         Assert.All(swap, c => Assert.DoesNotContain(c, g.Hands[0]));                      // the swapped cards are gone from the hand
-        Assert.Throws<DomainException>(() => g.Exchange(0, []));                          // only once
+        Assert.Throws<DomainException>(() => g.Exchange(0, []));                          // only once in each exchange
         Assert.Throws<DomainException>(() => g.Announce(1, false));                       // not yet
         g.Exchange(1, []); g.Exchange(2, []);
-        Assert.Equal(ChicagoPhase.Announce, g.Phase);
-        Assert.Equal(52 - swap.Count, g.Hands.Sum(h => h.Count) + g.Deck.Count);          // the cards that were swapped away are out of play
+
+        Assert.Equal(ChicagoPhase.Exchange, g.Phase);                                     // that was the first of three
+        Assert.Equal(2, g.ExchangeNo);
+        g.Exchange(0, []); g.Exchange(1, []); g.Exchange(2, []);
+        Assert.Equal(3, g.ExchangeNo);
+        for (var s = 0; s < 3; s++) g.Exchange(s, []);
+        Assert.Equal(ChicagoPhase.Announce, g.Phase);                                     // and now it is time to say Chicago
+        Assert.Equal(52, g.Hands.Sum(h => h.Count) + g.Deck.Count + g.Discards.Count);   // no card is lost
+    }
+
+    [Fact]
+    public void Swapping_everything_every_time_never_runs_out_of_cards_because_the_swapped_ones_are_shuffled_back()
+    {
+        foreach (var players in new[] { 2, 3, 4, 5 })
+        {
+            var g = NewGame(players, seed: players);
+            var random = new Random(players);
+            for (var round = 0; round < ChicagoGame.Exchanges; round++)
+                for (var s = 0; s < players; s++)
+                {
+                    g.Exchange(s, g.Hands[s].ToList(), random);
+                    Assert.Equal(5, g.Hands[s].Count);
+                    Assert.Equal(52, g.Hands.Sum(h => h.Count) + g.Deck.Count + g.Discards.Count);
+                    Assert.Equal(52, g.Hands.SelectMany(h => h).Concat(g.Deck).Concat(g.Discards).Distinct().Count());
+                }
+            Assert.Equal(ChicagoPhase.Announce, g.Phase);
+        }
     }
 
     [Fact]
     public void The_tricks_follow_the_suit_and_the_round_ends_after_five()
     {
         var g = NewGame(3, seed: 7);
-        for (var s = 0; s < 3; s++) g.Exchange(s, []);
+        ExchangeAll(g);
         for (var s = 0; s < 3; s++) g.Announce(s, false);
         Assert.Equal(ChicagoPhase.Play, g.Phase);
         Assert.Equal((g.Dealer + 1) % 3, g.Turn);
