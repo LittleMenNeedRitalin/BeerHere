@@ -2583,3 +2583,13 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 :root[data-gothic="on"] body::after { transition: opacity .2s; }
 :root[data-gothic="on"]:has(.sheet, .inspect, .reel, .viewer, .welcome, .rankup) body::after,
 :root[data-gothic="on"]:has(.sheet, .inspect, .reel, .viewer, .welcome, .rankup) body::before { opacity: 0; }
+
+/* Imposter, the drinking game: the secret word is blurred until the button is held down */
+.imp-row { display: flex; gap: .4rem; align-items: center; margin-bottom: .35rem; }
+.imp-row input { flex: 1; }
+.imp-pass { text-align: center; }
+.imp-secret { display: block; width: 100%; min-height: 9rem; margin: .6rem 0; padding: 1rem; border-radius: 1rem; border: 2px dashed var(--line); background: var(--bg-sunken); color: var(--ink); cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+.imp-secret__text { display: grid; gap: .3rem; place-items: center; font-size: 1.6rem; filter: blur(14px); transition: filter .08s; }
+.imp-secret__text small { font-size: .9rem; opacity: .8; }
+.imp-secret:active .imp-secret__text, .imp-secret:focus-visible .imp-secret__text { filter: none; }
+.imp-verdict { margin-top: .6rem; font-weight: 600; }

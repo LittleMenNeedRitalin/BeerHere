@@ -266,6 +266,79 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("SecretPins", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Fun.SprayDuel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("ChallengerFloat")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ChallengerHits")
+                        .HasMaxLength(1200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ChallengerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ChallengerItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("ChallengerScore")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ChallengerWeapon")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Draw")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("FinishedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("OpponentFloat")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("OpponentHits")
+                        .HasMaxLength(1200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OpponentId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("OpponentItemId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("OpponentScore")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("OpponentWeapon")
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Stake")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("WinnerId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChallengerId");
+
+                    b.HasIndex("OpponentId");
+
+                    b.ToTable("SprayDuels", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Items.InventoryItem", b =>
                 {
                     b.Property<Guid>("Id")

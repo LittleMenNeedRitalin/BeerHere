@@ -1,0 +1,168 @@
+@page "/imposter"
+@attribute [Authorize]
+@using BeerHere.Application.Fun
+@implements IDisposable
+
+<PageTitle>Imposter</PageTitle>
+
+@* A drinking game for one phone that is passed round: everyone gets a secret word, except the imposter, who has to bluff. Nothing is saved on the server. *@
+<div class="card__title"><h2>🕵️ Imposter</h2></div>
+
+@if (step == Step.Setup)
+{
+    <section class="card">
+        <p class="small muted">Alla får samma hemliga ord, utom imposter som bara vet kategorin. Säg ett ord var som passar, rösta fram vem som bluffar. Mobilen går runt bordet.</p>
+
+        <label class="field-label">Spelare (@names.Count)</label>
+        @for (var i = 0; i < names.Count; i++)
+        {
+            var at = i;
+            <div class="imp-row">
+                <input type="text" maxlength="20" value="@names[at]" @onchange="e => names[at] = ((string?)e.Value ?? string.Empty).Trim()" aria-label="Spelare @(at + 1)" />
+                @if (names.Count > ImposterDeal.MinPlayers) { <button type="button" class="linkbtn" @onclick="() => names.RemoveAt(at)" aria-label="Ta bort">✕</button> }
+            </div>
+        }
+        @if (names.Count < ImposterDeal.MaxPlayers) { <button type="button" class="btn btn--ghost sm" @onclick="() => names.Add(string.Empty)">+ Spelare</button> }
+
+        <label class="field-label" for="imp-cat">Kategori</label>
+        <select id="imp-cat" @bind="category">
+            <option value="">Slumpa</option>
+            @foreach (var c in ImposterWords.Names) { <option value="@c">@c</option> }
+        </select>
+
+        <label class="field-label" for="imp-n">Imposters</label>
+        <select id="imp-n" @bind="imposterCount">
+            @for (var n = 1; n <= ImposterDeal.MaxImposters(Math.Max(names.Count, ImposterDeal.MinPlayers)); n++) { <option value="@n">@n</option> }
+        </select>
+
+        <label class="small"><input type="checkbox" @bind="hint" /> Imposter får se kategorin</label>
+
+        <label class="field-label" for="imp-sips">Klunkar när någon förlorar</label>
+        <input id="imp-sips" type="number" min="1" max="10" @bind="sips" />
+
+        @if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
+        <div class="actions"><button type="button" class="btn" @onclick="Start">Dela ut orden</button></div>
+    </section>
+}
+else if (step == Step.Reveal)
+{
+    <section class="card imp-pass">
+        <p class="small muted">Runda @round · @(shown + 1) av @players.Count</p>
+        <h3>@players[shown]</h3>
+        @if (!ready)
+        {
+            <p>Ge mobilen till <b>@players[shown]</b>. Ingen annan får titta.</p>
+            <div class="actions"><button type="button" class="btn" @onclick="() => ready = true">Jag är @players[shown]</button></div>
+        }
+        else
+        {
+            <p class="small muted">Håll nedtryckt för att se. Släpp när du läst.</p>
+            <button type="button" class="imp-secret" aria-label="Håll nedtryckt för att se ditt ord">
+                <span class="imp-secret__text">
+                    @if (deal!.Imposters.Contains(shown))
+                    {
+                        <b>DU ÄR IMPOSTER</b>
+                        @if (hint) { <small>Kategori: @deal.Category</small> }
+                    }
+                    else
+                    {
+                        <small>@deal.Category</small>
+                        <b>@deal.Word</b>
+                    }
+                </span>
+            </button>
+            <div class="actions"><button type="button" class="btn" @onclick="Next">@(shown + 1 < players.Count ? "Klart, nästa" : "Klart, börja spela")</button></div>
+        }
+    </section>
+}
+else if (step == Step.Play)
+{
+    <section class="card">
+        <h3>Prata och rösta</h3>
+        <p><b>@players[deal!.Starter]</b> börjar. Säg ett ord var som visar att du känner till ordet, men utan att avslöja det för imposter. Sedan pekar alla ut en misstänkt samtidigt.</p>
+        <p class="small muted">Kategori: @deal.Category · @deal.Imposters.Count imposter@(deal.Imposters.Count > 1 ? "s" : "")</p>
+        <div class="actions"><button type="button" class="btn" @onclick="() => step = Step.Result">Avslöja</button></div>
+    </section>
+}
+else
+{
+    <section class="card">
+        <h3>Imposter var @string.Join(" och ", deal!.Imposters.Select(i => players[i]))</h3>
+        <p>Ordet var <b>@deal.Word</b> (@deal.Category).</p>
+        <p class="small muted">Vad blev det?</p>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="Caught">Imposter pekades ut</button>
+            <button type="button" class="btn btn--ghost" @onclick="Escaped">Imposter klarade sig</button>
+        </div>
+        @if (verdict is not null) { <p class="imp-verdict">@verdict</p> }
+    </section>
+}
+
+@if (tally.Count > 0 && step != Step.Reveal)
+{
+    <section class="card">
+        <h3>Klunkar</h3>
+        <ul class="plain">
+            @foreach (var (name, count) in tally.OrderByDescending(t => t.Value)) { <li>@name <b>@count</b></li> }
+        </ul>
+    </section>
+}
+
+@code {
+    private enum Step { Setup, Reveal, Play, Result }
+
+    private Step step = Step.Setup;
+    private readonly List<string> names = ["", "", ""];
+    private List<string> players = [];
+    private string category = "";
+    private int imposterCount = 1, sips = 3, shown, round;
+    private bool hint = true, ready;
+    private ImposterDeal? deal;
+    private string? error, verdict;
+    private readonly Dictionary<string, int> tally = [];
+    private readonly List<string> recentWords = [];
+
+    private void Start()
+    {
+        error = null;
+        players = names.Select((n, i) => string.IsNullOrWhiteSpace(n) ? "Spelare " + (i + 1) : n.Trim()).ToList();
+        if (players.Distinct(StringComparer.OrdinalIgnoreCase).Count() != players.Count) { error = "Två spelare heter samma sak. Ge dem olika namn."; return; }
+        if (imposterCount > ImposterDeal.MaxImposters(players.Count)) imposterCount = ImposterDeal.MaxImposters(players.Count);
+        sips = Math.Clamp(sips, 1, 10);
+        foreach (var p in players) tally.TryAdd(p, 0);
+        NewRound();
+    }
+
+    private void NewRound()
+    {
+        round++;
+        deal = ImposterDeal.Create(players.Count, imposterCount, category == "" ? null : category, Random.Shared, recentWords);
+        recentWords.Add(deal.Word);
+        if (recentWords.Count > 12) recentWords.RemoveAt(0);
+        (shown, ready, verdict, step) = (0, false, null, Step.Reveal);
+    }
+
+    private void Next()
+    {
+        ready = false;
+        if (shown + 1 < players.Count) shown++;
+        else step = Step.Play;
+    }
+
+    // the one who was pointed out drinks: the imposters, who also get to guess the word to escape the penalty
+    private void Caught()
+    {
+        var who = deal!.Imposters.Select(i => players[i]).ToList();
+        foreach (var p in who) tally[p] += sips;
+        verdict = $"{string.Join(" och ", who)} dricker {sips} klunkar. Men får imposter gissa ordet rätt delas straffet ut till alla andra i stället.";
+    }
+
+    private void Escaped()
+    {
+        var others = players.Where((_, i) => !deal!.Imposters.Contains(i)).ToList();
+        foreach (var p in others) tally[p] += Math.Max(1, sips / 2);
+        verdict = $"Alla andra dricker {Math.Max(1, sips / 2)} klunkar. Imposter delar ut {sips} klunkar till vem hen vill.";
+    }
+
+    public void Dispose() { }
+}

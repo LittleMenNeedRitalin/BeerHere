@@ -1,0 +1,192 @@
+@page "/spray"
+@attribute [Authorize]
+@using BeerHere.Application.Friends
+@using BeerHere.Application.Fun
+@using BeerHere.Application.Items
+@using BeerHere.Domain.Fun
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@implements IAsyncDisposable
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IJSRuntime JS
+
+<PageTitle>Spray-duell</PageTitle>
+
+<div class="card__title"><h2>🔫 Spray-duell</h2><a class="linkbtn small" href="/inventory">← Förråd</a>@if (coins is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @coins mynt</span> }</div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+<section class="card">
+    <h3>Utmana en vän</h3>
+    <p class="small muted">Båda tömmer ett magasin mot samma vägg. Den vars träffar ligger närmast mitten tar båda insatserna. Det mesta är tur, men ett rent skin sprider lite mindre.</p>
+    @if (weapons.Count == 0)
+    {
+        <p class="small muted">Du behöver ett öppnat skin av AK-47, M4A4, M4A1-S eller Desert Eagle. Hitta eller köp ett i <a href="/casino">casinot</a>.</p>
+    }
+    else if (friends.Count == 0)
+    {
+        <p class="small muted">Du har inga vänner än. Bjud in någon under <a href="/friends">Vänner</a>.</p>
+    }
+    else
+    {
+        <label class="field-label" for="duel-friend">Vem?</label>
+        <select id="duel-friend" @bind="friendId">
+            <option value="">Välj vän</option>
+            @foreach (var f in friends) { <option value="@f.Id.Value">@f.DisplayName</option> }
+        </select>
+        <label class="field-label" for="duel-weapon">Ditt vapen</label>
+        <select id="duel-weapon" @bind="weaponId">
+            @foreach (var w in weapons) { <option value="@w.ItemId">@w.Name · float @w.Float.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)</option> }
+        </select>
+        <label class="field-label" for="duel-stake">Insats (mynt)</label>
+        <input id="duel-stake" type="number" min="@SprayDuel.MinStake" max="@SprayDuel.MaxStake" @bind="stake" />
+        <div class="actions"><button type="button" class="btn" @onclick="ChallengeAsync" disabled="@(busy || friendId == "" || weaponId == "")">Utmana · 🪙 @stake</button></div>
+    }
+</section>
+
+@foreach (var d in duels.Where(d => d.Status == SprayDuelStatus.Open))
+{
+    var duel = d;
+    <section class="card">
+        @if (duel.IAmChallenger)
+        {
+            <p>Väntar på <b>@duel.Opponent.DisplayName</b> · insats 🪙 @duel.Stake · ditt vapen: @duel.ChallengerWeapon</p>
+            <button type="button" class="btn btn--ghost" @onclick="() => CancelAsync(duel.Id)" disabled="@busy">Ta tillbaka</button>
+        }
+        else
+        {
+            <p><b>@duel.Challenger.DisplayName</b> utmanar dig · insats 🪙 @duel.Stake · hans vapen: @duel.ChallengerWeapon</p>
+            @if (weapons.Count > 0)
+            {
+                <label class="field-label" for="@("acc-" + duel.Id)">Ditt vapen</label>
+                <select id="@("acc-" + duel.Id)" @onchange="e => accepting[duel.Id] = Guid.Parse((string)e.Value!)">
+                    @foreach (var w in weapons) { <option value="@w.ItemId">@w.Name · float @w.Float.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)</option> }
+                </select>
+                <div class="actions">
+                    <button type="button" class="btn" @onclick="() => AcceptAsync(duel.Id)" disabled="@busy">Ta duellen · 🪙 @duel.Stake</button>
+                    <button type="button" class="btn btn--ghost" @onclick="() => DeclineAsync(duel.Id)" disabled="@busy">Nej tack</button>
+                </div>
+            }
+            else { <p class="small muted">Du har inget vapen att använda. <button type="button" class="linkbtn" @onclick="() => DeclineAsync(duel.Id)">Tacka nej</button></p> }
+        }
+    </section>
+}
+
+@foreach (var d in duels.Where(d => d.Status == SprayDuelStatus.Finished).Take(5))
+{
+    var duel = d;
+    var mine = duel.IAmChallenger ? duel.Challenger : duel.Opponent;
+    <section class="card">
+        <p>
+            <b>@duel.Challenger.DisplayName</b> mot <b>@duel.Opponent.DisplayName</b> · 🪙 @duel.Stake ·
+            @if (duel.Draw) { <span>oavgjort</span> }
+            else if (duel.WinnerId == mine.Id) { <span class="slots__result--win">du vann</span> }
+            else { <span class="muted">du förlorade</span> }
+        </p>
+        <div id="@("replay-" + duel.Id)"></div>
+        <button type="button" class="btn btn--ghost" @onclick="() => ReplayAsync(duel, true)">▶ Spela upp</button>
+    </section>
+}
+
+@code {
+    private int? coins;
+    private string? error;
+    private bool busy;
+    private IReadOnlyList<UserSummary> friends = [];
+    private IReadOnlyList<SprayWeapon> weapons = [];
+    private IReadOnlyList<SprayDuelView> duels = [];
+    private string friendId = "", weaponId = "";
+    private int stake = 20;
+    private readonly Dictionary<Guid, Guid> accepting = [];
+    private IJSObjectReference? module;
+    private readonly HashSet<Guid> drawn = [];
+
+    protected override async Task OnInitializedAsync() => await ReloadAsync();
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            coins = (await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me))).Coins;
+            friends = (await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me))).Friends;
+            weapons = await Run.UseAsync<SprayDuelService, IReadOnlyList<SprayWeapon>>(s => s.MyWeaponsAsync(me));
+            duels = await Run.UseAsync<SprayDuelService, IReadOnlyList<SprayDuelView>>(s => s.ListAsync(me));
+            if (weaponId == "" && weapons.Count > 0) weaponId = weapons[0].ItemId.ToString();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var fresh = duels.Where(d => d.Status == SprayDuelStatus.Finished).Take(5).Where(d => !drawn.Contains(d.Id)).ToList();
+        if (fresh.Count == 0) return;
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/sprayduel.js");
+            foreach (var d in fresh) { drawn.Add(d.Id); await ReplayAsync(d, animate: false); }
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task ReplayAsync(SprayDuelView d, bool animate)
+    {
+        if (module is null) return;
+        object Side(string name, string? slug, IReadOnlyList<(double X, double Y)> hits, double? score, bool winner) =>
+            new { name, slug, hits = hits.Select(h => new[] { h.X, h.Y }).ToArray(), score = score ?? 0, winner };
+        var a = Side($"{d.Challenger.DisplayName} · {d.ChallengerWeapon}", d.ChallengerSlug, d.ChallengerHits, d.ChallengerScore, d.WinnerId == d.Challenger.Id);
+        var b = Side($"{d.Opponent.DisplayName} · {d.OpponentWeapon}", d.OpponentSlug, d.OpponentHits, d.OpponentScore, d.WinnerId == d.Opponent.Id);
+        try { await module.InvokeVoidAsync("show", "replay-" + d.Id, a, b, animate); } catch (JSException) { }
+    }
+
+    private async Task ChallengeAsync()
+    {
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var (friend, weapon, amount) = (new BeerHere.Domain.Users.UserId(Guid.Parse(friendId)), Guid.Parse(weaponId), stake);
+            await Run.UseAsync<SprayDuelService, Guid>(s => s.ChallengeAsync(me, friend, weapon, amount));
+            friendId = "";
+            await ReloadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private async Task AcceptAsync(Guid id)
+    {
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var weapon = accepting.TryGetValue(id, out var w) ? w : weapons[0].ItemId;
+            await Run.UseAsync<SprayDuelService, SprayDuelView>(s => s.AcceptAsync(me, id, weapon));
+            await ReloadAsync();
+            if (duels.FirstOrDefault(d => d.Id == id) is { } done) { drawn.Add(id); StateHasChanged(); await Task.Yield(); await ReplayAsync(done, animate: true); }
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private Task DeclineAsync(Guid id) => Settle(me => Run.UseAsync<SprayDuelService>(s => s.DeclineAsync(me, id)));
+    private Task CancelAsync(Guid id) => Settle(me => Run.UseAsync<SprayDuelService>(s => s.CancelAsync(me, id)));
+
+    private async Task Settle(Func<BeerHere.Domain.Users.UserId, Task> action)
+    {
+        busy = true; error = null;
+        try { await action(await CurrentUser.RequireIdAsync()); await ReloadAsync(); }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (module is not null) { await module.InvokeVoidAsync("dispose"); await module.DisposeAsync(); } } catch (Exception) { }
+    }
+}
