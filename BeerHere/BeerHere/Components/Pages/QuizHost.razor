@@ -32,6 +32,29 @@ else
         <span class="chip">@StateText</span>
     </div>
 
+    <details class="card quiz-help" open="@(Hub.State == QuizHub.Phase.Lobby)">
+        <summary><strong>📖 Så här kör du quizet</strong></summary>
+        <h4>Innan gästerna kommer</h4>
+        <ol>
+            <li>Var inloggad i BeerHere som värd, och inloggad på Spotify (Premium) i samma webbläsare.</li>
+            <li>Finns det en storbildsskärm: kryssa i <b>Spela musiken på TV-vyn</b> längre ned, öppna <b>/quiz/tv</b> på datorn som sitter i högtalarna och tryck <b>Starta ljudet</b> en gång. Finns ingen skärm spelar den här sidan musiken själv.</li>
+            <li>Be lagen gå in på <b>/quiz</b> i BeerHere på sina telefoner och skriva ett lagnamn. Alla i ett lag skriver samma namn.</li>
+            <li>När lagen syns i listan: tryck <b>Starta quizet</b>.</li>
+        </ol>
+        <h4>För varje fråga</h4>
+        <ol>
+            <li>Läs rundan och frågan högt.</li>
+            <li>Tryck <b>Spela / Pausa</b> för låten. <b>Starta om</b>, <b>Till 0:30</b> och <b>Till 1:00</b> hjälper om du vill höra en viss del. Vid tre låtar: tryck <b>Låt 1, 2, 3</b>.</li>
+            <li>Lagen svarar på sina telefoner. Du ser svaren under <b>Lagens svar</b>.</li>
+            <li>Tryck <b>Stäng svar</b> när tiden är slut, sedan <b>Visa svar för alla</b>.</li>
+            <li>Poängen sätts automatiskt. Ändra med knapparna 0 p / 1 p, och ge bonus med ⭐ där det finns.</li>
+            <li>Tryck <b>Nästa →</b>. Du kan också hoppa till en viss fråga i listan.</li>
+        </ol>
+        <h4>Slutet</h4>
+        <p>Tryck <b>Avsluta &amp; visa resultat</b> på sista frågan. Skärmen visar de tre bästa lagen.</p>
+        <p class="small muted">Hör du ingen musik: kolla Spotify-inloggningen och ljudutgången. Stäng inte den här sidan under kvällen. <b>Nollställ quizet</b> (längst ned, bara för ägaren) tar bort alla lag och svar.</p>
+    </details>
+
     @if (Hub.State == QuizHub.Phase.Lobby)
     {
         <section class="card quiz-hero">
