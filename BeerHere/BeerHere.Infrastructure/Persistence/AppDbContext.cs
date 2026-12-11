@@ -47,6 +47,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<BeerHere.Domain.Cards.ChicagoTable> ChicagoTables => Set<BeerHere.Domain.Cards.ChicagoTable>();
     public DbSet<BeerHere.Domain.Shorts.Short> Shorts => Set<BeerHere.Domain.Shorts.Short>();
     public DbSet<BeerHere.Domain.Bars.BarProfile> BarProfiles => Set<BeerHere.Domain.Bars.BarProfile>();
+    public DbSet<BeerHere.Domain.Clips.Clip> Clips => Set<BeerHere.Domain.Clips.Clip>();
+    public DbSet<BeerHere.Domain.Clips.ClipCheer> ClipCheers => Set<BeerHere.Domain.Clips.ClipCheer>();
+    public DbSet<BeerHere.Domain.Clips.ClipReport> ClipReports => Set<BeerHere.Domain.Clips.ClipReport>();
     public DbSet<BeerHere.Domain.Shorts.ShortLike> ShortLikes => Set<BeerHere.Domain.Shorts.ShortLike>();
     public DbSet<BeerHere.Domain.Stout.MenuScan> MenuScans => Set<BeerHere.Domain.Stout.MenuScan>();
     public DbSet<BeerHere.Domain.Stout.WeeklyChallenge> WeeklyChallenges => Set<BeerHere.Domain.Stout.WeeklyChallenge>();

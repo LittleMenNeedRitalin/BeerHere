@@ -121,6 +121,9 @@ public static class DependencyInjection
         services.AddScoped<BeerHere.Domain.Cards.IChicagoTableRepository, ChicagoTableRepository>();
         services.AddScoped<BeerHere.Domain.Shorts.IShortRepository, ShortRepository>();
         services.AddScoped<BeerHere.Domain.Bars.IBarProfileRepository, BarProfileRepository>();
+        services.AddScoped<BeerHere.Domain.Clips.IClipRepository, ClipRepository>();
+        services.AddHttpClient(BeerHere.Infrastructure.Clips.YoutubeClipChecker.ClientName, c => { c.Timeout = TimeSpan.FromSeconds(10); c.DefaultRequestHeaders.UserAgent.ParseAdd("BeerHere/1.0"); });
+        services.AddScoped<BeerHere.Application.Clips.IClipChecker, BeerHere.Infrastructure.Clips.YoutubeClipChecker>();
         services.AddHostedService<BeerHere.Infrastructure.Bars.KnownBarsRefresher>();
         services.AddSingleton<BeerHere.Application.Shorts.IShortStorage, BeerHere.Infrastructure.Shorts.LocalShortStorage>();
         services.AddSingleton<IGameEvents, InProcessGameEvents>();

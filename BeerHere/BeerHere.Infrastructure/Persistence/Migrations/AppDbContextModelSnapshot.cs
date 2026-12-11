@@ -323,6 +323,71 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("BarProfiles", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Clips.Clip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AddedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("AddedBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("Provider", "ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("Clips", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Clips.ClipCheer", b =>
+                {
+                    b.Property<Guid>("ClipId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ClipId", "UserId");
+
+                    b.ToTable("ClipCheers", (string)null);
+                });
+
+            modelBuilder.Entity("BeerHere.Domain.Clips.ClipReport", b =>
+                {
+                    b.Property<Guid>("ClipId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ClipId", "UserId");
+
+                    b.ToTable("ClipReports", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Fun.SecretPin", b =>
                 {
                     b.Property<Guid>("Id")

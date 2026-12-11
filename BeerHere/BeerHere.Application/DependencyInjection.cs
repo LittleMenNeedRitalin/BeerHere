@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<Cards.ChicagoService>();
         services.AddScoped<Shorts.ShortsService>();
         services.AddScoped<Bars.BarProfileService>();
+        services.AddScoped<Clips.ClipFeedService>();
         services.AddScoped<Items.ShowcaseService>();
         services.AddScoped<Items.TradeUpService>();
         services.AddScoped<Items.CasinoService>();
