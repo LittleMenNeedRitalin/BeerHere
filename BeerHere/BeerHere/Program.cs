@@ -142,8 +142,10 @@ app.Use(async (context, next) =>
     headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
 	headers["X-Frame-Options"] = "DENY";
 	// Blazor needs 'wasm-unsafe-eval' for WebAssembly and inline styles; map tiles and pictures may come from other https hosts.
+	// Spotify's player script (the quiz) loads a second script from its CDN and evaluates code, so both are allowed. It cannot be limited to the quiz pages:
+	// the app moves between pages without loading them again, so the policy of the page that was first opened stays in force.
 	headers["Content-Security-Policy"] =
-		"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://open.spotify.com; frame-src https://open.spotify.com; style-src 'self' 'unsafe-inline'; " +
+		"default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://open.spotify.com https://embed-cdn.spotifycdn.com; frame-src https://open.spotify.com; style-src 'self' 'unsafe-inline'; " +
 		"img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; " +
 		"connect-src 'self' wss: https:; worker-src 'self' blob:; frame-ancestors 'none'; " +
 		"base-uri 'self'; form-action 'self' https://accounts.google.com; object-src 'none'";

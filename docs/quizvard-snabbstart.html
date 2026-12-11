@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Musikquiz: snabbstart för värdar</title>
+<style>
+  @page { size: A4; margin: 14mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #12251a; font-size: 11.5pt; line-height: 1.38; margin: 0; }
+  header { border-bottom: 3px solid #c58516; padding-bottom: 6px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { font-size: 22pt; margin: 0; letter-spacing: .02em; }
+  header span { color: #b07104; font-weight: 700; letter-spacing: .25em; font-size: 10pt; }
+  h2 { font-size: 13pt; margin: 14px 0 5px; background: #0c2015; color: #ffe6cb; padding: 4px 10px; letter-spacing: .06em; }
+  ol, ul { margin: 4px 0 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  .box { border: 2px solid #c58516; background: #fff7ea; padding: 7px 12px; margin: 10px 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  b.btn { background: #12251a; color: #ffe6cb; padding: 0 6px; border-radius: 3px; font-weight: 600; white-space: nowrap; }
+  .small { font-size: 9.5pt; color: #3d4d43; }
+  table { border-collapse: collapse; width: 100%; margin-top: 4px; }
+  td, th { border: 1px solid #c9b79a; padding: 3px 7px; text-align: left; vertical-align: top; }
+  th { background: #f3e7d3; }
+</style>
+</head>
+<body>
+<header><h1>Musikquiz · snabbstart för värdar</h1><span>RIGGAN</span></header>
+
+<div class="box"><b>Kort version:</b> logga in → öppna <b>/quiz/host</b> → vänta tills lagen gått med → <b class="btn">Starta quizet</b> → för varje fråga: <b class="btn">Spela</b> → <b class="btn">Stäng svar</b> → <b class="btn">Visa svar för alla</b> → <b class="btn">Nästa →</b>.</div>
+
+<h2>Adresser</h2>
+<table>
+<tr><th style="width:30%">Vad</th><th style="width:40%">Adress</th><th>Vem</th></tr>
+<tr><td>Logga in</td><td>https://beerhere.duckdns.org/login</td><td>alla</td></tr>
+<tr><td><b>Värdsidan</b> (styr quizet)</td><td><b>https://beerhere.duckdns.org/quiz/host</b></td><td>värdar och administratörer</td></tr>
+<tr><td><b>Lagens sida</b></td><td><b>https://beerhere.duckdns.org/quiz</b></td><td>alla lag, på sina telefoner</td></tr>
+<tr><td>Storbild (valfri)</td><td>https://beerhere.duckdns.org/quiz/tv</td><td>datorn kopplad till skärmen</td></tr>
+<tr><td>Spotify</td><td>https://open.spotify.com</td><td>logga in här i värdens webbläsare</td></tr>
+</table>
+
+<h2>1. Före kvällen (10 minuter)</h2>
+<ol>
+  <li>Logga in på <b>BeerHere</b> på datorn eller telefonen du ska styra från. Kontot måste vara värd. En administratör gör dig till värd under <b>/quiz/host</b> (sök ditt namn och tryck +).</li>
+  <li>Logga in på <b>Spotify</b> i samma webbläsare. Utan inloggning blir det tyst. Ett gratiskonto ger 30-sekundersklipp (räcker i quizet), Premium ger hela låtar.</li>
+  <li>Koppla datorn eller telefonen till ljudanläggningen och sätt volymen. Tillåt ljud i webbläsaren om den frågar.</li>
+  <li>Öppna <b>/quiz/host</b>. Tryck <b>Spela / Pausa</b> på en testfråga och kontrollera att det hörs. Stoppa sedan.</li>
+  <li>Har ni en storbildsskärm: öppna <b>/quiz/tv</b> på den datorn och kryssa i <b>Spela musiken på TV-vyn</b> på värdsidan. Tryck <b>Starta ljudet</b> på skärmen en gång.</li>
+  <li>Är det en omstart av ett tidigare test: tryck <b>Nollställ quizet</b> (bara administratör).</li>
+</ol>
+
+<h2>2. Starta</h2>
+<ol>
+  <li>Be alla lag öppna BeerHere på sina telefoner och gå till <b>/quiz</b>, skriva ett lagnamn och trycka <b>Gå med</b>. Alla i ett lag skriver exakt samma namn.</li>
+  <li>Lagen dyker upp i listan på värdsidan (och på storbilden). Tryck <b class="btn">▶ Starta quizet</b>.</li>
+</ol>
+
+<h2>3. För varje fråga</h2>
+<div class="grid">
+<ol>
+  <li>Läs rundans namn och frågan högt (facit-pdf:en har ledtrådarna).</li>
+  <li>Tryck <b class="btn">⏯ Spela / Pausa</b>. Behöver låten starta senare: <b class="btn">Till 0:30</b> eller <b class="btn">Till 1:00</b>. Frågor med tre låtar: <b class="btn">Låt 1 / 2 / 3</b>.</li>
+  <li>Lagen skriver svar på sina telefoner. Du ser dem under <b>Lagens svar</b>.</li>
+</ol>
+<ol start="4">
+  <li>När tiden är slut: <b class="btn">🔒 Stäng svar</b>.</li>
+  <li>Tryck <b class="btn">👁 Visa svar för alla</b>. Rätt svar visas.</li>
+  <li>Poängen sätts automatiskt. Vill du ändra: knapparna <b>0 p / 1 p</b>. Bonusfrågor: <b>⭐ Bonus</b> på laget som svarade rätt.</li>
+  <li><b class="btn">Nästa →</b>. Du kan också <b>hoppa till fråga</b> i listan längst ned i rutan.</li>
+</ol>
+</div>
+
+<h2>4. Slutet</h2>
+<p>På sista frågan: <b class="btn">🏁 Avsluta &amp; visa resultat</b>. Storbilden visar de tre bästa lagen och resten under. Kvällens paus ligger efter runda 4 (se facit-pdf:en).</p>
+
+<h2>5. Om något strular</h2>
+<table>
+<tr><th style="width:34%">Problem</th><th>Gör så här</th></tr>
+<tr><td>Ingen musik</td><td>Är du inloggad på Spotify i den här webbläsaren? Rätt ljudutgång vald? Fliken avstängd (högtalarsymbol på fliken)? Tryck <b>Spela</b> en gång till.</td></tr>
+<tr><td>Ett lag syns inte</td><td>Laget har inte tryckt <b>Gå med</b>, eller skrev lagnamnet på olika sätt. De kan byta lag på sin sida.</td></tr>
+<tr><td>Någon svarar för sent</td><td>Tryck <b>Öppna svar</b> igen så kan de skicka.</td></tr>
+<tr><td>Poängen blev fel</td><td>Sätt poängen själv med <b>0 p / 1 p</b>. Du kan alltid gå tillbaka med <b>Auto</b>.</td></tr>
+<tr><td>Sidan hänger sig</td><td>Ladda om den (F5). Lagen, svaren och poängen sparas, så inget försvinner.</td></tr>
+<tr><td>Fel lag finns kvar</td><td>Under <b>Ställning</b> finns <b>Ta bort lag</b>.</td></tr>
+</table>
+
+<p class="small">Tänk på: stäng inte värdsidan under kvällen, och driftsätt inte en ny version medan quizet pågår. Frågorna och rätt svar finns i facit-pdf:en (Facit 10-12). Låtlistan i ordning ligger i Quiz/tracklist.md.</p>
+</body>
+</html>
