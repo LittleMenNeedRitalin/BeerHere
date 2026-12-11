@@ -1,0 +1,82 @@
+@page "/flode/hantera"
+@attribute [Authorize]
+@using BeerHere.Application.Clips
+@using BeerHere.Domain.Clips
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject NavigationManager Nav
+
+<PageTitle>Hantera flödet</PageTitle>
+
+<div class="card__title"><h2>🎬 Hantera flödet</h2><a class="linkbtn small" href="/flode">← Flödet</a></div>
+
+@if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
+@if (done is not null) { <div class="toast toast--ok" role="status">@done</div> }
+
+<section class="card">
+    <h3>Lägg till ett klipp</h3>
+    <p class="small muted">Klistra in en YouTube-länk. Den visas direkt eftersom du är ägare.</p>
+    <input type="url" placeholder="https://www.youtube.com/shorts/…" @bind="link" @bind:event="oninput" />
+    <div class="actions"><button type="button" class="btn" @onclick="AddAsync" disabled="@(busy || string.IsNullOrWhiteSpace(link))">Lägg till</button></div>
+</section>
+
+<section class="card">
+    <h3>Väntar på dig (@waiting.Count)</h3>
+    @if (waiting.Count == 0) { <p class="small muted">Inget väntar.</p> }
+    @foreach (var c in waiting)
+    {
+        var clip = c;
+        <div class="feed__row">
+            <a href="https://www.youtube.com/watch?v=@clip.ExternalId" target="_blank" rel="noopener noreferrer">@(clip.Title.Length > 0 ? clip.Title : clip.ExternalId) ↗</a>
+            <span class="chip">@(clip.Status == ClipStatus.Hidden ? "dold av rapporter" : "föreslaget")</span>
+            <button type="button" class="btn btn--sm" @onclick="() => ApproveAsync(clip.Id)" disabled="@busy">Godkänn</button>
+            <button type="button" class="btn btn--sm btn--ghost" @onclick="() => RemoveAsync(clip.Id)" disabled="@busy">Ta bort</button>
+        </div>
+    }
+</section>
+
+<section class="card">
+    <h3>I flödet (@approved.Count)</h3>
+    @foreach (var c in approved)
+    {
+        var clip = c;
+        <div class="feed__row">
+            <a href="https://www.youtube.com/watch?v=@clip.ExternalId" target="_blank" rel="noopener noreferrer">@(clip.Title.Length > 0 ? clip.Title : clip.ExternalId) ↗</a>
+            <button type="button" class="btn btn--sm btn--ghost" @onclick="() => RemoveAsync(clip.Id)" disabled="@busy">Ta bort</button>
+        </div>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<ClipView> waiting = [], approved = [];
+    private string link = "";
+    private string? error, done;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { await LoadAsync(); }
+        catch (DomainException) { Nav.NavigateTo("/flode", replace: true); }   // not the owner
+    }
+
+    private async Task LoadAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        waiting = await Run.UseAsync<ClipFeedService, IReadOnlyList<ClipView>>(s => s.WaitingAsync(me));
+        approved = await Run.UseAsync<ClipFeedService, IReadOnlyList<ClipView>>(s => s.ApprovedAsync(me));
+    }
+
+    private async Task DoAsync(Func<BeerHere.Domain.Users.UserId, Task> action, string? message = null)
+    {
+        busy = true; error = null; done = null;
+        try { await action(await CurrentUser.RequireIdAsync()); done = message; await LoadAsync(); }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private Task AddAsync() { var l = link; link = ""; return DoAsync(me => Run.UseAsync<ClipFeedService, ClipView>(s => s.SuggestAsync(me, l)), "Klippet är tillagt."); }
+    private Task ApproveAsync(Guid id) => DoAsync(me => Run.UseAsync<ClipFeedService>(s => s.ApproveAsync(me, id)), "Godkänt.");
+    private Task RemoveAsync(Guid id) => DoAsync(me => Run.UseAsync<ClipFeedService>(s => s.RemoveAsync(me, id)), "Borttaget.");
+}

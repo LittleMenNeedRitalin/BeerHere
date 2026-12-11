@@ -2615,3 +2615,20 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .pcard--red { color: #c4122f; }
 .pcard__rank { font-size: 1.3rem; font-weight: 800; }
 .pcard__suit { font-size: 1.5rem; }
+
+/* The feed of short films: one film fills the screen, swipe up for the next */
+.feed { position: fixed; inset: var(--topbar-h) 0 calc(var(--nav-h) + 1.2rem + var(--safe-bottom, 0px)) 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; background: #000; z-index: 1; }
+@media (min-width: 720px) { .feed { inset: var(--topbar-h) 0 0 0; } }
+.feed__item { position: relative; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; display: grid; place-items: center; }
+.feed__frame { width: min(100%, calc((100vh - var(--topbar-h)) * 9 / 16)); height: 100%; background: #111; }
+.feed__frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+.feed__side { position: absolute; right: .6rem; bottom: 18%; display: grid; gap: .8rem; z-index: 3; }
+.feed__btn { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 0; background: rgb(0 0 0 / .55); color: #fff; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.feed__btn span { font-size: .7rem; margin-top: -.15rem; }
+.feed__btn--on { background: rgb(var(--brand-rgb) / .85); }
+.feed__title { position: absolute; left: .8rem; right: 4.6rem; bottom: .7rem; margin: 0; color: #fff; text-shadow: 0 1px 4px #000; font-size: .95rem; z-index: 3; pointer-events: none; }
+.feed__empty, .feed__more { display: grid; place-content: center; gap: .8rem; text-align: center; color: #fff; padding: 2rem; }
+.feed__add { position: fixed; right: 1rem; top: calc(var(--topbar-h) + .8rem); z-index: 5; width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 0; background: rgb(0 0 0 / .55); color: #fff; font-size: 1.4rem; cursor: pointer; }
+.feed__sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1300; padding: 1.2rem; background: var(--bg-elev); color: var(--ink); border-radius: 1.2rem 1.2rem 0 0; box-shadow: 0 -10px 30px rgb(0 0 0 / .5); display: grid; gap: .6rem; }
+.feed__row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.feed__row a { flex: 1 1 14rem; overflow-wrap: anywhere; }

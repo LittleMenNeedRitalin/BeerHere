@@ -1,0 +1,153 @@
+@page "/flode"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@using BeerHere.Application.Clips
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IJSRuntime JS
+
+<PageTitle>Flödet</PageTitle>
+
+@* A feed of short films from the internet, one at a time: swipe up for the next. The films are shown with the video site's own player. *@
+<div class="feed" id="feed">
+    @if (!loaded)
+    {
+        <div class="feed__empty"><p class="muted">Laddar…</p></div>
+    }
+    else if (clips.Count == 0)
+    {
+        <div class="feed__empty">
+            <p>🎬 Inga klipp än.</p>
+            <p class="small muted">Klistra in en YouTube-länk så kommer den hit när ägaren godkänt den.</p>
+            <button type="button" class="btn" @onclick="() => adding = true">＋ Föreslå ett klipp</button>
+        </div>
+    }
+    else
+    {
+        @foreach (var c in clips)
+        {
+            var clip = c;
+            <article class="feed__item" @key="clip.Id">
+                <div class="feed__frame" data-id="@clip.ExternalId" aria-label="@clip.Title"></div>
+                <div class="feed__side">
+                    <button type="button" class="feed__btn @(clip.CheeredByMe ? "feed__btn--on" : "")" @onclick="() => CheerAsync(clip.Id)" aria-label="Skål">🍻<span>@clip.Cheers</span></button>
+                    <button type="button" class="feed__btn" @onclick="() => ReportAsync(clip.Id)" aria-label="Rapportera klippet" title="Rapportera">🚩</button>
+                </div>
+                @if (clip.Title.Length > 0) { <p class="feed__title">@clip.Title</p> }
+            </article>
+        }
+        <div class="feed__item feed__more">
+            @if (more) { <button type="button" class="btn" @onclick="LoadMoreAsync" disabled="@busy">Visa fler</button> }
+            else { <p class="muted">Det var alla klipp för nu.</p> }
+            <button type="button" class="btn btn--ghost" @onclick="() => adding = true">＋ Föreslå ett klipp</button>
+        </div>
+    }
+</div>
+
+<button type="button" class="feed__add" @onclick="() => adding = true" aria-label="Föreslå ett klipp">＋</button>
+
+@if (adding)
+{
+    <div class="feed__sheet" role="dialog" aria-label="Föreslå ett klipp">
+        <h3>Föreslå ett klipp</h3>
+        <p class="small muted">Klistra in länken till ett YouTube-klipp (Shorts går bra). Ägaren godkänner det innan det visas.</p>
+        <input type="url" placeholder="https://www.youtube.com/shorts/…" @bind="link" @bind:event="oninput" />
+        @if (message is not null) { <p class="small" role="status">@message</p> }
+        <div class="actions">
+            <button type="button" class="btn" @onclick="SuggestAsync" disabled="@(busy || string.IsNullOrWhiteSpace(link))">Skicka</button>
+            <button type="button" class="btn btn--ghost" @onclick="CloseSheet">Stäng</button>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly List<ClipView> clips = [];
+    private bool loaded, more, busy, adding, started;
+    private int page;
+    private string link = "";
+    private string? message;
+    private bool owner;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var p = page;
+            var rows = await Run.UseAsync<ClipFeedService, IReadOnlyList<ClipView>>(s => s.FeedAsync(me, p));
+            clips.AddRange(rows);
+            more = rows.Count == ClipFeedService.PageSize;
+        }
+        catch (DomainException ex) { message = ex.Message; }
+        loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!loaded) return;
+        try
+        {
+            if (!started) { started = true; await JS.InvokeVoidAsync("beerFeed.init", "feed"); }
+            else await JS.InvokeVoidAsync("beerFeed.refresh", "feed");
+        }
+        catch (JSException) { }
+        catch (InvalidOperationException) { }
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        busy = true;
+        page++;
+        await LoadAsync();
+        busy = false;
+    }
+
+    private async Task CheerAsync(Guid id)
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var (count, mine) = await Run.UseAsync<ClipFeedService, (int, bool)>(s => s.ToggleCheerAsync(me, id));
+            var i = clips.FindIndex(c => c.Id == id);
+            if (i >= 0) clips[i] = clips[i] with { Cheers = count, CheeredByMe = mine };
+        }
+        catch (DomainException ex) { message = ex.Message; }
+    }
+
+    private async Task ReportAsync(Guid id)
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<ClipFeedService>(s => s.ReportAsync(me, id));
+            clips.RemoveAll(c => c.Id == id);   // gone from this person's feed at once
+        }
+        catch (DomainException ex) { message = ex.Message; }
+    }
+
+    private async Task SuggestAsync()
+    {
+        busy = true; message = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var l = link;
+            var clip = await Run.UseAsync<ClipFeedService, ClipView>(s => s.SuggestAsync(me, l));
+            message = clip.Status == BeerHere.Domain.Clips.ClipStatus.Approved ? "Klart! Klippet är med i flödet." : "Tack! Ägaren tittar på det innan det visas.";
+            link = "";
+        }
+        catch (DomainException ex) { message = ex.Message; }
+        busy = false;
+    }
+
+    private void CloseSheet() { adding = false; message = null; }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("beerFeed.dispose"); } catch (Exception) { }
+    }
+}
