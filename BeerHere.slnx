@@ -2,6 +2,7 @@
   <Project Path="BeerHere/BeerHere.Application/BeerHere.Application.csproj" />
   <Project Path="BeerHere/BeerHere.Client/BeerHere.Client.csproj" />
   <Project Path="BeerHere/BeerHere.Domain.Tests/BeerHere.Domain.Tests.csproj" />
+  <Project Path="BeerHere/BeerHere.Web.Tests/BeerHere.Web.Tests.csproj" />
   <Project Path="BeerHere/BeerHere.Domain/BeerHere.Domain.csproj" />
   <Project Path="BeerHere/BeerHere.Infrastructure.Tests/BeerHere.Infrastructure.Tests.csproj" />
   <Project Path="BeerHere/BeerHere.Infrastructure/BeerHere.Infrastructure.csproj" />

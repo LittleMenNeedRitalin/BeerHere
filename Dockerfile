@@ -41,6 +41,7 @@ ENV ASPNETCORE_URLS=http://+:8080 \
     DataProtection__KeysPath=/data/keys \
     WebPush__KeyStorePath=/data \
     Quiz__StateFile=/data/quiz-state.json \
+    Quiz__LibraryFile=/data/quizzes.json \
     Shorts__Directory=/data/shorts
 
 # The database and the login-cookie keys live here. Mount a volume, or they are lost with the container.
