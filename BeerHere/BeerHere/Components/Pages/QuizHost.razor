@@ -4,6 +4,7 @@
 @using BeerHere.Quiz
 @using BeerHere.Services
 @inject QuizHub Hub
+@inject QuizLibrary Library
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 @inject IJSRuntime JS
@@ -26,9 +27,10 @@ else
 {
     var q = Hub.Current;
     <div class="card__title">
-        <h2>🎤 Musikquiz · Värd</h2>
+        <h2>🎤 @QuizData.Active.Title · Värd</h2>
         <a class="linkbtn small" href="/quiz" target="_blank">Spelarvy ↗</a>
         <a class="linkbtn small" href="/quiz/tv" target="_blank" title="Visa på storbilden">📺 TV-vy ↗</a>
+        <a class="linkbtn small" href="/quiz/editor">✏️ Skapa & ändra quiz</a>
         <span class="chip">@StateText</span>
     </div>
 
@@ -59,6 +61,15 @@ else
     {
         <section class="card quiz-hero">
             <h3>Väntar på start</h3>
+            <label class="small quiz-pick">Quiz att köra
+                <select value="@QuizData.Active.Id" @onchange="e => PickQuiz(e.Value?.ToString())">
+                    @foreach (var d in Library.All())
+                    {
+                        <option value="@d.Id">@d.Title (@d.Questions.Length frågor)</option>
+                    }
+                </select>
+            </label>
+            <label class="small quiz-lenient"><input type="checkbox" checked="@Hub.Lenient" @onchange="e => Hub.SetLenient(e.Value is true)" /> 🔤 Dyslexi-läge för alla lag: stavfel godtas mer</label>
             <p>@Hub.Standings().Count lag har gått med. Lagen går in på <strong>/quiz</strong> i BeerHere och skriver sitt lagnamn.</p>
             <button class="btn quiz-big" @onclick="StartAsync">▶ Starta quizet</button>
         </section>
@@ -73,6 +84,8 @@ else
             <p class="quiz-ask">@q.Ask</p>
             <p class="small muted">@Hub.CurrentRound.Help</p>
 
+            @if (q.Hint is not null) { <p class="small muted">🎵 @q.Hint</p> }
+            @if (q.Tracks.Length == 0) { <p class="small muted">Ingen låt till den här frågan.</p> }
             <label class="small quiz-audio"><input type="checkbox" checked="@Hub.AudioOnTv" @onchange="e => SetAudioOnTvAsync(e.Value is true)" /> Spela musiken på TV-vyn (den som är kopplad till högtalarna)</label>
             <div class="quiz-player" @ref="playerHost" hidden="@Hub.AudioOnTv"></div>
             @if (Hub.AudioOnTv) { <p class="small muted">Ljudet spelas på /quiz/tv. Öppna den där och tryck "Starta ljudet" en gång. Knapparna här styr den.</p> }
@@ -86,7 +99,7 @@ else
                     }
                 </div>
             }
-            <div class="quiz-controls">
+            <div class="quiz-controls" hidden="@(q.Tracks.Length == 0)">
                 <button class="btn" @onclick='() => AudioAsync("toggle")'>⏯ Spela / Pausa</button>
                 <button class="btn secondary" @onclick='() => AudioAsync("restart")'>⏮ Starta om</button>
                 <button class="btn secondary" @onclick='() => AudioAsync("skip", 30)'>⏩ Till 0:30</button>
@@ -233,7 +246,7 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (role is null or QuizRoles.Role.Player || Hub.State is QuizHub.Phase.Lobby or QuizHub.Phase.Finished || Hub.AudioOnTv) return;
+        if (role is null or QuizRoles.Role.Player || Hub.State is QuizHub.Phase.Lobby or QuizHub.Phase.Finished || Hub.AudioOnTv || Hub.Current.Tracks.Length == 0) return;
         var id = Hub.Current.Tracks[Math.Min(track, Hub.Current.Tracks.Length - 1)];
         if (loaded != id)
         {
@@ -243,6 +256,8 @@ else
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void PickQuiz(string? id) { try { if (id is not null) Hub.SelectQuiz(id); } catch (Exception) { } }
 
     private async Task StartAsync() { Hub.Start(); track = 0; await Task.CompletedTask; }
 
@@ -263,6 +278,7 @@ else
     private async Task LoadTrackAsync(int n, bool play)
     {
         track = n;
+        if (Hub.Current.Tracks.Length == 0) return;
         if (Hub.AudioOnTv) { Hub.LoadTrack(n, play); return; }
         loaded = Hub.Current.Tracks[n];
         await JS.InvokeVoidAsync("beerQuiz.load", playerHost, loaded, play);

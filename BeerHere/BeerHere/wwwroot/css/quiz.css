@@ -38,3 +38,14 @@
 .quiz-help summary { cursor: pointer; }
 .quiz-help h4 { margin: 1rem 0 .3rem; }
 .quiz-help ol { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+
+/* quiz editor + start options */
+.quiz-edit__row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between; padding: .5rem 0; border-bottom: 1px solid var(--border, #ffffff22); }
+.quiz-edit__btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.quiz-edit__head { display: grid; grid-template-columns: auto 1fr 1.4fr auto; gap: .5rem; align-items: center; margin-bottom: .6rem; }
+.quiz-edit__q { display: grid; gap: .4rem; padding: .7rem 0; border-top: 1px solid var(--border, #ffffff22); }
+.quiz-edit__qhead { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.quiz-edit__pts { width: 4.2rem; }
+.quiz-pick, .quiz-lenient { display: block; margin: .6rem 0; }
+.quiz-pick select { margin-left: .4rem; }
+@media (max-width: 640px) { .quiz-edit__head { grid-template-columns: 1fr; } }

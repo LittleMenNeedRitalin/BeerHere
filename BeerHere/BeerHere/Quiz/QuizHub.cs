@@ -20,6 +20,8 @@ public sealed class QuizHub
         /// <summary>Host decisions that override the automatic marking.</summary>
         public ConcurrentDictionary<int, int> Overrides { get; } = [];
         public ConcurrentDictionary<int, bool> Bonus { get; } = [];
+        /// <summary>Dyslexia mode for this team: misspellings are forgiven more.</summary>
+        public volatile bool Lenient;
     }
 
     private readonly Lock gate = new();
@@ -28,19 +30,21 @@ public sealed class QuizHub
     private readonly HashSet<Guid> hosts = [];
     private readonly string? file;
 
-    public QuizHub(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<QuizHub>? logger = null)
+    public QuizHub(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<QuizHub>? logger = null, QuizLibrary? library = null)
     {
         this.logger = logger;
+        this.library = library ?? new QuizLibrary();
         file = configuration?["Quiz:StateFile"] is { Length: > 0 } path ? path : configuration is null ? null : Path.Combine(AppContext.BaseDirectory, "App_Data", "quiz-state.json");
         Load();
     }
 
     private readonly Microsoft.Extensions.Logging.ILogger<QuizHub>? logger;
+    private readonly QuizLibrary library;
 
     // ---- Saved between runs ----
 
-    private sealed record SavedTeam(string Name, Dictionary<int, string> Answers, Dictionary<int, int> Overrides, List<int> Bonus);
-    private sealed record Saved(List<Guid> Hosts, List<SavedTeam> Teams, Dictionary<Guid, string> Members, Phase State, int Index, bool ShowAnswers);
+    private sealed record SavedTeam(string Name, Dictionary<int, string> Answers, Dictionary<int, int> Overrides, List<int> Bonus, bool Lenient = false);
+    private sealed record Saved(List<Guid> Hosts, List<SavedTeam> Teams, Dictionary<Guid, string> Members, Phase State, int Index, bool ShowAnswers, string? QuizId = null, bool Lenient = false);
 
     private void Save()
     {
@@ -49,7 +53,7 @@ public sealed class QuizHub
         {
             Saved saved;
             lock (gate)
-                saved = new(hosts.ToList(), teams.Values.Select(t => new SavedTeam(t.Name, new(t.Answers), new(t.Overrides), t.Bonus.Keys.ToList())).ToList(), new(members), State, Index, ShowAnswers);
+                saved = new(hosts.ToList(), teams.Values.Select(t => new SavedTeam(t.Name, new(t.Answers), new(t.Overrides), t.Bonus.Keys.ToList(), t.Lenient)).ToList(), new(members), State, Index, ShowAnswers, QuizData.Active.Id, Lenient);
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var temp = file + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(saved));
@@ -65,12 +69,14 @@ public sealed class QuizHub
         {
             var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(file));
             if (saved is null) return;
+            QuizData.Activate(library.Get(saved.QuizId) ?? QuizData.Builtin);
             lock (gate)
             {
+                Lenient = saved.Lenient;
                 foreach (var h in saved.Hosts) hosts.Add(h);
                 foreach (var st in saved.Teams)
                 {
-                    var t = new Team(st.Name);
+                    var t = new Team(st.Name) { Lenient = st.Lenient };
                     foreach (var (k, v) in st.Answers) t.Answers[k] = v;
                     foreach (var (k, v) in st.Overrides) t.Overrides[k] = v;
                     foreach (var k in st.Bonus) t.Bonus[k] = true;
@@ -108,16 +114,61 @@ public sealed class QuizHub
 
     public void LoadTrack(int n, bool autoplay)
     {
+        if (Current.Tracks.Length == 0) return;   // a question without music
         lock (gate) Track = Math.Clamp(n, 0, Current.Tracks.Length - 1);
         Command?.Invoke(new PlayerCommand("load", 0, Current.Tracks[Track], autoplay));
         Changed?.Invoke();
+    }
+
+    // ---- Which quiz, and dyslexia mode ----
+
+    /// <summary>Dyslexia mode for everyone, set by the host: misspellings are forgiven more.</summary>
+    public bool Lenient { get; private set; }
+
+    public void SetLenient(bool on) { Lenient = on; Raise(); }
+
+    public void SetTeamLenient(string team, bool on)
+    {
+        lock (gate) { if (teams.TryGetValue(team, out var t)) t.Lenient = on; }
+        Raise();
+    }
+
+    public bool IsLenient(string team) { lock (gate) return Lenient || (teams.TryGetValue(team, out var t) && t.Lenient); }
+
+    public bool InPlay => State is Phase.Question or Phase.Locked;
+
+    /// <summary>Picks which quiz to run. The answers belong to the questions of one quiz, so they are cleared; the teams stay.</summary>
+    public void SelectQuiz(string id)
+    {
+        var quiz = library.Get(id) ?? throw new ArgumentException("Quizet finns inte.");
+        if (quiz.Questions.Length == 0) throw new InvalidOperationException("Quizet har inga frågor än.");
+        lock (gate)
+        {
+            QuizData.Activate(quiz);
+            foreach (var t in teams.Values) { t.Answers.Clear(); t.Overrides.Clear(); t.Bonus.Clear(); }
+            State = Phase.Lobby; Index = 0; ShowAnswers = false; Track = 0;
+        }
+        Raise();
+    }
+
+    /// <summary>Picks up an edit of the quiz that is being run (only while no question is open).</summary>
+    public void ReloadActive()
+    {
+        var quiz = library.Get(QuizData.Active.Id);
+        if (quiz is null) return;
+        lock (gate)
+        {
+            QuizData.Activate(quiz);
+            Index = Math.Clamp(Index, 0, quiz.Questions.Length - 1);
+        }
+        Raise();
     }
 
     public Phase State { get; private set; } = Phase.Lobby;
     public int Index { get; private set; }
     public bool ShowAnswers { get; private set; }
     public QuizQuestion Current => QuizData.Questions[Index];
-    public QuizRound CurrentRound => QuizData.Rounds[Current.Round - 1];
+    public QuizRound CurrentRound => QuizData.Rounds.FirstOrDefault(r => r.Number == Current.Round) ?? QuizData.Rounds[0];
 
     public string? TeamOf(Guid user) { lock (gate) return members.GetValueOrDefault(user); }
 
@@ -156,7 +207,7 @@ public sealed class QuizHub
     public int PointsFor(Team t, QuizQuestion q)
     {
         if (t.Overrides.TryGetValue(q.Number, out var p)) return p;
-        return QuizData.IsCorrect(q, t.Answers.GetValueOrDefault(q.Number)) ? q.Points : 0;
+        return QuizData.IsCorrect(q, t.Answers.GetValueOrDefault(q.Number), Lenient || t.Lenient) ? q.Points : 0;
     }
 
     public int Score(Team t) => QuizData.Questions.Sum(q => PointsFor(t, q)) + t.Bonus.Count;   // the collections are concurrent, so this can be read from a page without the lock

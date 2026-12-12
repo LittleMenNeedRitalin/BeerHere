@@ -143,7 +143,7 @@
     // when the page opens (or the question changed while it was away), the track of the question is made ready
     private async Task LoadCurrentAsync()
     {
-        if (!Hub.AudioOnTv || !unlocked || Hub.State is not (QuizHub.Phase.Question or QuizHub.Phase.Locked)) return;
+        if (!Hub.AudioOnTv || !unlocked || Hub.State is not (QuizHub.Phase.Question or QuizHub.Phase.Locked) || Hub.Current.Tracks.Length == 0) return;
         var id = Hub.Current.Tracks[Math.Min(Hub.Track, Hub.Current.Tracks.Length - 1)];
         if (loaded == id) return;
         loaded = id;

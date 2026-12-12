@@ -1,0 +1,262 @@
+@page "/quiz/editor"
+@attribute [Authorize]
+@using BeerHere.Quiz
+@using BeerHere.Services
+@inject QuizHub Hub
+@inject QuizLibrary Library
+@inject QuizAssistant Assistant
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Quiz · Skapa</PageTitle>
+
+@if (role is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (role == QuizRoles.Role.Player)
+{
+    <section class="card">
+        <h2>✏️ Skapa quiz</h2>
+        <p>Den här sidan är bara för quizvärdar. Be en administratör att göra dig till värd.</p>
+        <a class="btn" href="/quiz">Till quizet</a>
+    </section>
+}
+else if (edit is null)
+{
+    <div class="card__title">
+        <h2>✏️ Mina quiz</h2>
+        <a class="linkbtn small" href="/quiz/host">🎤 Värdvy</a>
+    </div>
+    @if (message is not null) { <div class="toast" role="status">@message</div> }
+
+    <section class="card">
+        @foreach (var d in Library.All())
+        {
+            var isActive = d.Id == QuizData.Active.Id;
+            <div class="quiz-edit__row">
+                <div>
+                    <strong>@d.Title</strong> @if (isActive) { <span class="chip">valt</span> }
+                    <div class="small muted">@d.Questions.Length frågor · @d.Rounds.Length rundor@(d.Author is null ? "" : " · " + d.Author)</div>
+                </div>
+                <div class="quiz-edit__btns">
+                    <button class="btn btn--sm" disabled="@(isActive || Hub.InPlay)" title="@(Hub.InPlay ? "Ett quiz pågår" : "")" @onclick="() => Pick(d)">Välj att köra</button>
+                    @if (!d.BuiltIn) { <button class="btn btn--sm secondary" @onclick="() => Open(d)">Ändra</button> }
+                    <button class="btn btn--sm secondary" @onclick="() => Copy(d)">Kopiera</button>
+                    @if (!d.BuiltIn) { <button class="btn btn--sm secondary" disabled="@isActive" @onclick="() => Remove(d)">Ta bort</button> }
+                </div>
+            </div>
+        }
+        <div class="quiz-edit__row">
+            <button class="btn" @onclick="NewQuiz">＋ Nytt quiz</button>
+            <span class="small muted">eller kopiera ett och ändra</span>
+        </div>
+    </section>
+
+    <section class="card">
+        <h3>🤖 Be Claude göra ett quiz</h3>
+        @if (!Assistant.IsConfigured)
+        {
+            <p class="small muted">Hjälpen är inte påslagen än. Ägaren behöver lägga in en Anthropic-nyckel på servern.</p>
+        }
+        else
+        {
+            <p class="small muted">Beskriv quizet, till exempel "90-talshits, 4 rundor med 6 frågor, lite svårt". Du får ett utkast som du läser igenom och ändrar innan du sparar.</p>
+            <textarea class="input" rows="3" maxlength="2000" placeholder="Vad ska quizet handla om?" @bind="brief" @bind:event="oninput"></textarea>
+            <button class="btn" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(false)">@(busy ? "Claude tänker…" : "Skapa utkast")</button>
+            @if (error is not null) { <p class="toast toast--err" role="alert">@error</p> }
+        }
+    </section>
+}
+else
+{
+    <div class="card__title">
+        <h2>✏️ @(edit.Title.Length == 0 ? "Nytt quiz" : edit.Title)</h2>
+        <button class="linkbtn small" @onclick="Close">← Tillbaka</button>
+    </div>
+    @if (message is not null) { <div class="toast" role="status">@message</div> }
+    @if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
+
+    <section class="card">
+        <label class="small muted">Namn på quizet
+            <input class="input" maxlength="80" @bind="edit.Title" />
+        </label>
+        <p class="small muted">Låtar: klistra in Spotify-länkar (Spotify → ⋯ → Dela → Kopiera länk till låt), en per rad. Flera rader ger flera låtar till samma fråga. Tomt = ingen musik.</p>
+    </section>
+
+    @if (Assistant.IsConfigured)
+    {
+        <section class="card">
+            <h3>🤖 Be Claude ändra quizet</h3>
+            <textarea class="input" rows="2" maxlength="2000" placeholder="Till exempel: lägg till en runda om 80-tal, gör frågorna lite lättare" @bind="brief" @bind:event="oninput"></textarea>
+            <button class="btn secondary" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(true)">@(busy ? "Claude tänker…" : "Ändra utkastet")</button>
+            <span class="small muted">Ändringen ersätter det du ser nedan, men sparas inte förrän du trycker Spara.</span>
+        </section>
+    }
+
+    @for (var ri = 0; ri < edit.Rounds.Count; ri++)
+    {
+        var r = edit.Rounds[ri];
+        var number = ri + 1;
+        <section class="card quiz-edit__round">
+            <div class="quiz-edit__head">
+                <strong>Runda @number</strong>
+                <input class="input" maxlength="80" placeholder="Rundans namn" @bind="r.Title" />
+                <input class="input" maxlength="200" placeholder="Hjälptext till lagen (valfri)" @bind="r.Help" />
+                <button class="btn btn--sm secondary" disabled="@(edit.Rounds.Count == 1)" title="Ta bort rundan" @onclick="() => RemoveRound(number)">🗑</button>
+            </div>
+
+            @foreach (var q in edit.Questions.Where(q => q.Round == number).ToList())
+            {
+                var idx = edit.Questions.IndexOf(q);
+                <div class="quiz-edit__q">
+                    <div class="quiz-edit__qhead">
+                        <span class="quiz-num">Fråga @(idx + 1)</span>
+                        <select value="@q.Round" @onchange="e => q.Round = int.Parse(e.Value!.ToString()!)">
+                            @for (var k = 1; k <= edit.Rounds.Count; k++) { <option value="@k">Runda @k</option> }
+                        </select>
+                        <input class="input quiz-edit__pts" type="number" min="0" max="10" title="Poäng" @bind="q.Points" />
+                        <span class="small muted">p</span>
+                        <button class="btn btn--sm secondary" disabled="@(idx == 0)" title="Flytta upp" @onclick="() => Move(q, -1)">↑</button>
+                        <button class="btn btn--sm secondary" disabled="@(idx == edit.Questions.Count - 1)" title="Flytta ned" @onclick="() => Move(q, 1)">↓</button>
+                        <button class="btn btn--sm secondary" title="Ta bort frågan" @onclick="() => edit.Questions.Remove(q)">🗑</button>
+                    </div>
+                    <input class="input" maxlength="160" placeholder="Frågan (t.ex. Artist / band)" @bind="q.Ask" />
+                    <input class="input" maxlength="120" placeholder="Rätt svar" @bind="q.Answer" />
+                    <input class="input" placeholder="Godkända svar, med komma emellan (t.ex. wu tang, wutang)" @bind="q.Accepted" />
+                    <textarea class="input" rows="@Math.Max(1, q.Tracks.Split('\n').Length)" placeholder="Spotify-länk(ar), en per rad" @bind="q.Tracks"></textarea>
+                    @if (!string.IsNullOrWhiteSpace(q.Hint)) { <p class="small muted">🎵 Förslag: @q.Hint</p> }
+                </div>
+            }
+            <button class="btn btn--sm secondary" @onclick="() => AddQuestion(number)">＋ Fråga i runda @number</button>
+        </section>
+    }
+
+    <section class="card">
+        <button class="btn secondary" @onclick="AddRound">＋ Ny runda</button>
+        <button class="btn" disabled="@(edit.Questions.Count == 0)" @onclick="Save">💾 Spara</button>
+        <button class="btn secondary" @onclick="Close">Stäng</button>
+    </section>
+}
+
+@code {
+    private sealed class EditRound { public string Title = ""; public string Help = ""; }
+    private sealed class EditQuestion
+    {
+        public int Round = 1; public string Ask = ""; public string Answer = ""; public string Accepted = ""; public string Tracks = ""; public string? Hint; public int Points = 1; public string? Note;
+    }
+    private sealed class EditDoc { public string Id = ""; public string Title = ""; public string? Author; public List<EditRound> Rounds = []; public List<EditQuestion> Questions = []; }
+
+    private QuizRoles.Role? role;
+    private EditDoc? edit;
+    private string brief = "";
+    private string? message, error;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        role = await Run.UseAsync<QuizRoles, QuizRoles.Role>(r => r.RoleOfAsync(me));
+    }
+
+    private static EditDoc ToEdit(QuizDefinition d) => new()
+    {
+        Id = d.Id, Title = d.Title, Author = d.Author,
+        Rounds = d.Rounds.Select(r => new EditRound { Title = r.Title, Help = r.Help }).ToList(),
+        Questions = d.Questions.Select(q => new EditQuestion
+        {
+            Round = q.Round, Ask = q.Ask, Answer = q.Answer, Accepted = string.Join(", ", q.Accepted), Tracks = string.Join("\n", q.Tracks.Select(t => "https://open.spotify.com/track/" + t)),
+            Hint = q.Hint, Points = q.Points, Note = q.Note,
+        }).ToList(),
+    };
+
+    private QuizDefinition ToDefinition() => new(edit!.Id, edit.Title, edit.Author,
+        edit.Rounds.Select((r, i) => new QuizRound(i + 1, r.Title, r.Help)).ToArray(),
+        edit.Questions.Select((q, i) => new QuizQuestion(i + 1, q.Round, q.Ask, q.Answer,
+            q.Accepted.Split([',', ';', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
+            q.Tracks.Split(['\n', ',', ' '], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), q.Points, q.Note, q.Hint)).ToArray());
+
+    private void Open(QuizDefinition d) { edit = ToEdit(d); message = error = null; }
+
+    private void NewQuiz()
+    {
+        edit = new EditDoc { Id = QuizLibrary.NewId(), Rounds = [new EditRound { Title = "Runda 1" }], Questions = [new EditQuestion()] };
+        message = error = null;
+    }
+
+    private void Copy(QuizDefinition d)
+    {
+        var copy = ToEdit(d);
+        copy.Id = QuizLibrary.NewId(); copy.Title = d.Title + " (kopia)";
+        edit = copy; message = error = null;
+    }
+
+    private void Close() { edit = null; error = null; }
+
+    private void Pick(QuizDefinition d)
+    {
+        try { Hub.SelectQuiz(d.Id); message = $"Valde \"{d.Title}\". Lagen finns kvar, svaren är nollställda."; }
+        catch (Exception ex) { error = ex.Message; }
+    }
+
+    private void Remove(QuizDefinition d) { Library.Delete(d.Id); message = $"Tog bort \"{d.Title}\"."; }
+
+    private void AddRound() => edit!.Rounds.Add(new EditRound { Title = $"Runda {edit.Rounds.Count + 1}" });
+
+    private void RemoveRound(int number)
+    {
+        if (edit!.Rounds.Count <= 1) return;
+        edit.Rounds.RemoveAt(number - 1);
+        foreach (var q in edit.Questions) q.Round = q.Round == number ? 1 : q.Round > number ? q.Round - 1 : q.Round;
+    }
+
+    private void AddQuestion(int round)
+    {
+        var last = edit!.Questions.LastOrDefault(q => q.Round == round);
+        var at = last is null ? edit.Questions.Count : edit.Questions.IndexOf(last) + 1;
+        edit.Questions.Insert(at, new EditQuestion { Round = round });
+    }
+
+    private void Move(EditQuestion q, int by)
+    {
+        var i = edit!.Questions.IndexOf(q);
+        var j = i + by;
+        if (j < 0 || j >= edit.Questions.Count) return;
+        edit.Questions.RemoveAt(i);
+        edit.Questions.Insert(j, q);
+    }
+
+    private void Save()
+    {
+        error = message = null;
+        var def = ToDefinition();
+        if (def.Questions.Any(q => string.IsNullOrWhiteSpace(q.Ask) || string.IsNullOrWhiteSpace(q.Answer)))
+        {
+            error = "Alla frågor behöver en fråga och ett rätt svar.";
+            return;
+        }
+        if (def.Id == QuizData.Active.Id && Hub.InPlay) { error = "Quizet pågår just nu. Spara när det är slut."; return; }
+        var saved = Library.Save(def);
+        if (saved.Id == QuizData.Active.Id) Hub.ReloadActive();
+        edit = ToEdit(saved);
+        message = "Sparat. Välj det under Mina quiz för att köra det.";
+    }
+
+    private async Task DraftAsync(bool revise)
+    {
+        error = message = null;
+        busy = true;
+        StateHasChanged();
+        try
+        {
+            var drafted = await Assistant.DraftAsync(brief, revise && edit is not null ? ToDefinition() : null);
+            var id = edit?.Id;
+            edit = ToEdit(drafted);
+            if (revise && id is not null) edit.Id = id;
+            brief = "";
+            message = "Här är ett utkast. Läs igenom, lägg in Spotify-länkar och tryck Spara.";
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { error = ex.Message; }
+        finally { busy = false; }
+    }
+}

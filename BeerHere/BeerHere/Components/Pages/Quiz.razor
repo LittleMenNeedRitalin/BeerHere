@@ -10,7 +10,7 @@
 <PageTitle>Musikquiz</PageTitle>
 
 <div class="card__title">
-    <h2>🎵 Musikquiz</h2>
+    <h2>🎵 @QuizData.Active.Title</h2>
     @if (role is QuizRoles.Role.Host or QuizRoles.Role.Owner) { <a class="linkbtn small" href="/quiz/host">🎤 Värdvy</a> }
 </div>
 
@@ -28,6 +28,7 @@
 else
 {
     <p class="small">Lag: <strong>@team</strong> · <button class="linkbtn small" @onclick="LeaveTeam">byt lag</button></p>
+    <label class="small muted quiz-lenient"><input type="checkbox" checked="@Hub.IsLenient(team)" disabled="@Hub.Lenient" @onchange="e => Hub.SetTeamLenient(team, e.Value is true)" /> 🔤 Dyslexi-läge: stavfel godtas mer@(Hub.Lenient ? " (värden har slagit på det för alla)" : "")</label>
 
     @switch (Hub.State)
     {

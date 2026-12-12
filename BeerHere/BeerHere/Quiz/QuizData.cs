@@ -3,10 +3,13 @@ using System.Text;
 
 namespace BeerHere.Quiz;
 
-/// <summary>A question in the music quiz: the Spotify tracks to play, what to answer and which answers count.</summary>
-public sealed record QuizQuestion(int Number, int Round, string Ask, string Answer, string[] Accepted, string[] Tracks, int Points = 1, string? Note = null);
+/// <summary>A question in a quiz: the Spotify tracks to play, what to answer and which answers count.</summary>
+public sealed record QuizQuestion(int Number, int Round, string Ask, string Answer, string[] Accepted, string[] Tracks, int Points = 1, string? Note = null, string? Hint = null);
 
 public sealed record QuizRound(int Number, string Title, string Help);
+
+/// <summary>A whole quiz: the built-in one or one made in the app.</summary>
+public sealed record QuizDefinition(string Id, string Title, string? Author, QuizRound[] Rounds, QuizQuestion[] Questions, bool BuiltIn = false);
 
 /// <summary>
 /// "Musikquiz 10/12" by Johan Pahlbäck: the questions follow the participant booklet,
@@ -38,7 +41,7 @@ public static class QuizData
     // Track numbers are 1-based, as in the playlist.
     private static string[] Tr(params int[] n) => n.Select(i => T[i - 1]).ToArray();
 
-    public static readonly QuizRound[] Rounds =
+    private static readonly QuizRound[] BuiltinRounds =
     [
         new(1, "Vem är artisten?", "Skriv artisten eller bandet."),
         new(2, "Vad heter låten?", "Skriv låtens titel."),
@@ -51,7 +54,7 @@ public static class QuizData
         new(9, "Final: film & covers", "Vilken film? Och vem gjorde originalet?"),
     ];
 
-    public static readonly QuizQuestion[] Questions =
+    private static readonly QuizQuestion[] BuiltinQuestions =
     [
         new(1, 1, "Artist / band", "The Police", ["police", "the police"], Tr(1)),
         new(2, 1, "Artist / band", "Wu-Tang Clan", ["wu tang clan", "wu tang", "wutang"], Tr(2)),
@@ -128,10 +131,34 @@ public static class QuizData
         new(65, 9, "Originalartist", "Chuck Berry", ["chuck berry"], Tr(73)),
     ];
 
+    public const string BuiltinId = "musikquiz-10-12";
+
+    public static readonly QuizDefinition Builtin = new(BuiltinId, "Musikquiz 10/12", "Johan Pahlbäck", BuiltinRounds, BuiltinQuestions, BuiltIn: true);
+
+    /// <summary>The quiz that is being run. The app runs as one instance with one quiz night at a time, so this is shared.</summary>
+    public static QuizDefinition Active { get; private set; } = Builtin;
+
+    public static void Activate(QuizDefinition quiz) => Active = quiz;
+
+    public static QuizRound[] Rounds => Active.Rounds;
+    public static QuizQuestion[] Questions => Active.Questions;
     public static int MaxPoints => Questions.Sum(q => q.Points);
 
-    /// <summary>Whether the typed answer counts: forgiving about case, accents, punctuation and small typos.</summary>
-    public static bool IsCorrect(QuizQuestion q, string? typed)
+    /// <summary>Takes a Spotify track id out of a pasted link (open.spotify.com/track/..., spotify:track:...) or a bare id. Null if it is neither.</summary>
+    public static string? ParseTrack(string? text)
+    {
+        var t = text?.Trim();
+        if (string.IsNullOrEmpty(t)) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(t, @"(?:track[/:])([A-Za-z0-9]{22})");
+        if (m.Success) return m.Groups[1].Value;
+        return System.Text.RegularExpressions.Regex.IsMatch(t, "^[A-Za-z0-9]{22}$") ? t : null;
+    }
+
+    /// <summary>
+    /// Whether the typed answer counts: forgiving about case, accents, punctuation and small typos. With <paramref name="lenient"/> (dyslexia mode) it also forgives
+    /// swapped and doubled letters, letters that sound alike, missing spaces and larger slips.
+    /// </summary>
+    public static bool IsCorrect(QuizQuestion q, string? typed, bool lenient = false)
     {
         var a = Normalize(typed);
         if (a.Length == 0) return false;
@@ -141,8 +168,33 @@ public static class QuizData
             if (a == ok) return true;
             if (ok.Length >= 4 && (a.Contains(ok) || (a.Length >= 4 && ok.Contains(a) && a.Length * 2 >= ok.Length))) return true;
             if (ok.Length >= 5 && Distance(a, ok) <= (ok.Length >= 10 ? 2 : 1)) return true;
+            if (lenient && LenientMatch(a, ok)) return true;
         }
         return false;
+    }
+
+    private static bool LenientMatch(string typed, string accepted)
+    {
+        var a = Sound(typed);
+        var b = Sound(accepted);
+        if (a.Length < 2 || b.Length < 2) return a == b;
+        if (a == b) return true;
+        if (b.Length >= 5 && (a.Contains(b) || (a.Length >= 5 && b.Contains(a) && a.Length * 2 >= b.Length))) return true;
+        if (b.Length < 3) return false;
+        var allowed = b.Length switch { <= 4 => 1, <= 7 => 2, <= 12 => 3, _ => 4 };
+        return Distance(a, b, transpositions: true) <= allowed;
+    }
+
+    /// <summary>A rough "how it sounds" key: no spaces, letters that sound alike merged, doubled letters collapsed, vowels that are easily mixed up merged.</summary>
+    public static string Sound(string normalized)
+    {
+        var s = normalized.Replace(" ", "")
+            .Replace("ph", "f").Replace("ck", "k").Replace("ch", "k").Replace("sch", "sj").Replace("sh", "sj").Replace("tj", "sj")
+            .Replace("kj", "sj").Replace("th", "t").Replace("qu", "kv").Replace("x", "ks").Replace("w", "v").Replace("z", "s")
+            .Replace("c", "k").Replace("q", "k").Replace("y", "i").Replace("ee", "i").Replace("ea", "i").Replace("oo", "u").Replace("ou", "u");
+        var b = new StringBuilder(s.Length);
+        foreach (var c in s) if (b.Length == 0 || b[^1] != c) b.Append(c);
+        return b.ToString();
     }
 
     public static string Normalize(string? s)
@@ -160,18 +212,17 @@ public static class QuizData
         return r.StartsWith("the ") ? r[4..] : r;
     }
 
-    private static int Distance(string a, string b)
+    private static int Distance(string a, string b, bool transpositions = false)
     {
-        var prev = new int[b.Length + 1];
-        var cur = new int[b.Length + 1];
-        for (var j = 0; j <= b.Length; j++) prev[j] = j;
+        var d = new int[a.Length + 1, b.Length + 1];
+        for (var i = 0; i <= a.Length; i++) d[i, 0] = i;
+        for (var j = 0; j <= b.Length; j++) d[0, j] = j;
         for (var i = 1; i <= a.Length; i++)
-        {
-            cur[0] = i;
             for (var j = 1; j <= b.Length; j++)
-                cur[j] = Math.Min(Math.Min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            (prev, cur) = (cur, prev);
-        }
-        return prev[b.Length];
+            {
+                d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+                if (transpositions && i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 1);
+            }
+        return d[a.Length, b.Length];
     }
 }
