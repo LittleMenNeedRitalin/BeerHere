@@ -224,3 +224,16 @@ details p{padding-top:12px;max-width:62ch}
   .arc{stroke-dashoffset:0}
   .js .reveal{opacity:1;transform:none}
 }
+
+/* extras */
+.progress{position:fixed;top:0;left:0;height:5px;width:0;z-index:60;background:linear-gradient(90deg,#e85d8a,#e5443d,#f28b2b,#f6c730)}
+.strip{overflow:hidden;background:var(--ink);padding:26px 0}
+.strip__track{display:flex;gap:18px;width:max-content;animation:strip 60s linear infinite}
+.strip:hover .strip__track{animation-play-state:paused}
+.strip img{height:clamp(160px,22vw,280px);width:auto;aspect-ratio:4/3;object-fit:cover;border-radius:18px;border:4px solid var(--cream)}
+.strip img:nth-child(odd){transform:rotate(-1.5deg)}.strip img:nth-child(even){transform:rotate(1.5deg) translateY(8px)}
+@keyframes strip{to{transform:translateX(-50%)}}
+.next{display:inline-flex;flex-direction:column;gap:2px;background:var(--sun);color:var(--ink);border-radius:18px;padding:14px 22px;margin-top:6px;transform:rotate(-1.5deg)}
+.next small{font-size:12px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
+.next b{font-size:30px;line-height:1.1;text-transform:uppercase}
+.next span{font-size:15px}

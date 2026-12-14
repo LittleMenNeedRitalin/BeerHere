@@ -19,7 +19,7 @@
       "menu.eyebrow": "Meny", "menu.title": "Det här är vi sugna på",
       "menu.lead": "Maten serveras 11.00 till sent. Kaffe och fika hela tiden. Menyn är på engelska, precis som hos oss.",
       "menu.fine": "Priser i SEK. Fråga oss om allergier.",
-      "live.eyebrow": "Lykke Live", "live.title": "Små scener. Stora ögonblick.",
+      "next.label": "Nästa livekväll", "next.doors": "Dörrar 19.00 · konsert 20.00", "next.today": "Ikväll", "live.eyebrow": "Lykke Live", "live.title": "Små scener. Stora ögonblick.",
       "live.p1": "Varje torsdag och fredag bjuder vi på intima konserter som sätter spår. Du kanske går hem med en ny favoritartist, en ny genre eller en förälskelse i basisten.",
       "live.f1": "dörrarna öppnar", "live.f2": "konserten startar", "live.f3": "sittande och stående", "live.f4": "leg krävs",
       "live.p2": "Platserna är inte numrerade, så kom i tid om du vill sitta. Du kan äta middag före eller under konserten.",
@@ -60,7 +60,7 @@
       "menu.eyebrow": "Menu", "menu.title": "What we're craving",
       "menu.lead": "Food is served 11 am until late. Coffee and fika all the time.",
       "menu.fine": "Prices in SEK. Ask us about allergies.",
-      "live.eyebrow": "Lykke Live", "live.title": "Small stages. Big moments.",
+      "next.label": "Next live night", "next.doors": "Doors 7 pm · concert 8 pm", "next.today": "Tonight", "live.eyebrow": "Lykke Live", "live.title": "Small stages. Big moments.",
       "live.p1": "Every Thursday and Friday we host intimate concerts that leave a mark. You might go home with a new favourite artist, a new genre or a crush on the bass player.",
       "live.f1": "doors open", "live.f2": "concert starts", "live.f3": "seated and standing", "live.f4": "ID required",
       "live.p2": "Seats are not numbered, so come early if you want to sit. You can have dinner before or during the concert.",
@@ -139,6 +139,17 @@
     $("span", el).textContent = txt;
   }
 
+  function renderNext() {
+    var n = sthlm(), t = T[lang], best = null;
+    for (var d = 0; d < 8 && best === null; d++) {
+      var wd = (n.wd + d) % 7;
+      if ((wd === 4 || wd === 5) && !(d === 0 && n.h >= 22)) best = d;
+    }
+    var wd2 = (n.wd + best) % 7;
+    $("#nextWhen").textContent = best === 0 ? t.today : t.day[wd2];
+    $("#nextDoors").textContent = t["next.doors"];
+  }
+
   function renderHours() {
     var t = T[lang], n = sthlm(), rows = [[1, 2], [3, 6], [0]];
     var labels = lang === "sv" ? ["Måndag – Tisdag", "Onsdag – Lördag", "Söndag"] : ["Monday – Tuesday", "Wednesday – Saturday", "Sunday"];
@@ -172,7 +183,7 @@
     document.documentElement.lang = lang;
     $$("[data-i18n]").forEach(function (el) { var v = t[el.getAttribute("data-i18n")]; if (v != null) el.innerHTML = v; });
     $$("[data-lang]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang") === lang); });
-    renderTabs(); renderMenu(); renderOpen(); renderHours();
+    renderTabs(); renderMenu(); renderOpen(); renderHours(); renderNext();
   }
 
   /* ---------- events ---------- */
@@ -193,7 +204,11 @@
   $$("#nav a").forEach(function (a) { a.addEventListener("click", closeMenu); });
 
   var top = $("#top");
-  function onScroll() { top.classList.toggle("is-solid", window.scrollY > 40 || document.body.classList.contains("menu-open")); }
+  var bar = $("#progress"), heroBg = $(".hero__bg");
+  function onScroll() {
+    var max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.width = (max > 0 ? scrollY / max * 100 : 0) + "%";
+    if (heroBg && scrollY < innerHeight) heroBg.style.translate = "0 " + (scrollY * .25) + "px"; top.classList.toggle("is-solid", window.scrollY > 40 || document.body.classList.contains("menu-open")); }
   window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
 
   if ("IntersectionObserver" in window) {
