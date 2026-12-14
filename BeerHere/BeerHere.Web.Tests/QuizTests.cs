@@ -12,7 +12,7 @@ public class QuizTests
     [InlineData("wutang", true)]
     [InlineData("Wu Tgn Cln", false)]
 
-    //Hej
+    //Hejhop
     public void Normal_mode_forgives_little(string typed, bool ok) =>
         Assert.Equal(ok, QuizData.IsCorrect(Q("Wu-Tang Clan", "wu tang clan", "wutang"), typed));
 
