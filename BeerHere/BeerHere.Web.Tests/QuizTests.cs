@@ -78,6 +78,7 @@ public class QuizTests
         try
         {
             hub.SelectQuiz("t1");
+            hub.SetLenient(false);
             var user = Guid.NewGuid();
             hub.Join(user, "Lag 1");
             hub.Start();
@@ -121,5 +122,92 @@ public class VenueTests
         Assert.Throws<InvalidOperationException>(() => lib.Save(Venue.Riggan));
         Assert.Equal(Venue.DefaultId, lib.Get("finns-inte").Id);
         File.Delete(path);
+    }
+}
+
+public class DyslexiaDefaultTests
+{
+    [Fact]
+    public void Dyslexia_mode_is_on_by_default_and_understands_the_words()
+    {
+        var hub = new QuizHub();
+        Assert.True(hub.Lenient);
+        var strokes = QuizData.Builtin.Questions.First(q => q.Answer == "The Strokes");
+        foreach (var typed in new[] { "the strokkes", "Strokes", "da strouks", "The Strokess" })
+            Assert.True(QuizData.IsCorrect(strokes, typed, hub.Lenient), typed);
+        Assert.False(QuizData.IsCorrect(strokes, "The Stones", hub.Lenient));
+    }
+}
+
+public class SpeedAndHistoryTests
+{
+    private sealed class Clock : TimeProvider { public DateTimeOffset Now = new(2026, 12, 12, 20, 0, 0, TimeSpan.Zero); public override DateTimeOffset GetUtcNow() => Now; }
+
+    private static (QuizHub Hub, QuizHistory History, Clock Clock, Guid A, Guid B, Guid C) Night()
+    {
+        var lib = new QuizLibrary();
+        lib.Save(new QuizDefinition("sp1", "Fart", null, [new(1, "R", "")], [new(1, 1, "Vem?", "Queen", ["queen"], [], 1), new(2, 1, "Vem?", "Kiss", ["kiss"], [], 1)]));
+        var history = new QuizHistory();
+        var clock = new Clock();
+        var hub = new QuizHub(library: lib, history: history, time: clock);
+        hub.SelectQuiz("sp1");
+        Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid();
+        hub.Join(a, "Snabba"); hub.Join(b, "Medel"); hub.Join(c, "Fel");
+        hub.Start();
+        return (hub, history, clock, a, b, c);
+    }
+
+    [Fact]
+    public void Fastest_correct_teams_get_speed_points_and_wrong_answers_none()
+    {
+        var (hub, _, clock, a, b, c) = Night();
+        try
+        {
+            hub.Answer(c, "Abba"); clock.Now = clock.Now.AddSeconds(1);   // wrong, but first
+            hub.Answer(a, "Queen"); clock.Now = clock.Now.AddSeconds(2);
+            hub.Answer(b, "Queen");
+            var teams = hub.Standings().ToDictionary(s => s.Team.Name, s => s.Team);
+            Assert.Equal(1 + QuizHub.FirstBonus, hub.Score(teams["Snabba"]));
+            Assert.Equal(1 + QuizHub.SecondBonus, hub.Score(teams["Medel"]));
+            Assert.Equal(0, hub.Score(teams["Fel"]));
+            hub.SetSpeedBonus(false);
+            Assert.Equal(1, hub.Score(teams["Snabba"]));
+        }
+        finally { QuizData.Activate(QuizData.Builtin); }
+    }
+
+    [Fact]
+    public void Phones_only_count_questions_whose_answer_has_been_shown()
+    {
+        var (hub, _, _, a, _, _) = Night();
+        try
+        {
+            hub.Answer(a, "Queen");
+            var team = hub.Standings().First(s => s.Team.Name == "Snabba").Team;
+            Assert.Equal(0, hub.ScoreShown(team));       // not revealed yet: nobody learns early
+            hub.Reveal(true);
+            Assert.True(hub.ScoreShown(team) > 0);
+            Assert.True(hub.ResultOf("Snabba", 1).Correct);
+        }
+        finally { QuizData.Activate(QuizData.Builtin); }
+    }
+
+    [Fact]
+    public void Finishing_writes_the_night_once_and_builds_a_table()
+    {
+        var (hub, history, _, a, b, _) = Night();
+        try
+        {
+            hub.Answer(a, "Queen"); hub.Answer(b, "Abba");
+            hub.Finish(); hub.Finish();
+            var night = Assert.Single(history.All());
+            Assert.Equal("Fart", night.QuizTitle);
+            Assert.Equal("Snabba", night.Results[0].Team);
+            Assert.Equal(1, night.Results[0].Rank);
+            var table = history.Table();
+            Assert.Equal("Snabba", table[0].Team);
+            Assert.Equal(1, table[0].Wins);
+        }
+        finally { QuizData.Activate(QuizData.Builtin); }
     }
 }

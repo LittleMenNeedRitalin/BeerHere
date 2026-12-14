@@ -22,6 +22,8 @@ public sealed class QuizHub
         public ConcurrentDictionary<int, bool> Bonus { get; } = [];
         /// <summary>Dyslexia mode for this team: misspellings are forgiven more.</summary>
         public volatile bool Lenient;
+        /// <summary>When the current text of each answer was sent (ticks, UTC): the fastest correct teams get a speed bonus.</summary>
+        public ConcurrentDictionary<int, long> AnswerAt { get; } = [];
     }
 
     private readonly Lock gate = new();
@@ -30,8 +32,10 @@ public sealed class QuizHub
     private readonly HashSet<Guid> hosts = [];
     private readonly string? file;
 
-    public QuizHub(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<QuizHub>? logger = null, QuizLibrary? library = null, VenueLibrary? venues = null)
+    public QuizHub(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<QuizHub>? logger = null, QuizLibrary? library = null, VenueLibrary? venues = null, QuizHistory? history = null, TimeProvider? time = null)
     {
+        this.history = history ?? new QuizHistory();
+        this.time = time ?? TimeProvider.System;
         this.venues = venues ?? new VenueLibrary();
         this.logger = logger;
         this.library = library ?? new QuizLibrary();
@@ -42,11 +46,14 @@ public sealed class QuizHub
     private readonly Microsoft.Extensions.Logging.ILogger<QuizHub>? logger;
     private readonly QuizLibrary library;
     private readonly VenueLibrary venues;
+    private readonly QuizHistory history;
+    private readonly TimeProvider time;
+    private readonly HashSet<int> revealed = [];
 
     // ---- Saved between runs ----
 
-    private sealed record SavedTeam(string Name, Dictionary<int, string> Answers, Dictionary<int, int> Overrides, List<int> Bonus, bool Lenient = false);
-    private sealed record Saved(List<Guid> Hosts, List<SavedTeam> Teams, Dictionary<Guid, string> Members, Phase State, int Index, bool ShowAnswers, string? QuizId = null, bool Lenient = false, string? VenueId = null);
+    private sealed record SavedTeam(string Name, Dictionary<int, string> Answers, Dictionary<int, int> Overrides, List<int> Bonus, bool Lenient = false, Dictionary<int, long>? AnswerAt = null);
+    private sealed record Saved(List<Guid> Hosts, List<SavedTeam> Teams, Dictionary<Guid, string> Members, Phase State, int Index, bool ShowAnswers, string? QuizId = null, bool Lenient = true, string? VenueId = null, List<int>? Revealed = null, Guid NightId = default, bool SpeedBonus = true);
 
     private void Save()
     {
@@ -55,7 +62,7 @@ public sealed class QuizHub
         {
             Saved saved;
             lock (gate)
-                saved = new(hosts.ToList(), teams.Values.Select(t => new SavedTeam(t.Name, new(t.Answers), new(t.Overrides), t.Bonus.Keys.ToList(), t.Lenient)).ToList(), new(members), State, Index, ShowAnswers, QuizData.Active.Id, Lenient, VenueId);
+                saved = new(hosts.ToList(), teams.Values.Select(t => new SavedTeam(t.Name, new(t.Answers), new(t.Overrides), t.Bonus.Keys.ToList(), t.Lenient, new(t.AnswerAt))).ToList(), new(members), State, Index, ShowAnswers, QuizData.Active.Id, Lenient, VenueId, revealed.ToList(), NightId, SpeedBonus);
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var temp = file + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(saved));
@@ -74,7 +81,8 @@ public sealed class QuizHub
             QuizData.Activate(library.Get(saved.QuizId) ?? QuizData.Builtin);
             lock (gate)
             {
-                Lenient = saved.Lenient; VenueId = saved.VenueId;
+                VenueId = saved.VenueId; NightId = saved.NightId; SpeedBonus = saved.SpeedBonus;
+                foreach (var n in saved.Revealed ?? []) revealed.Add(n);
                 foreach (var h in saved.Hosts) hosts.Add(h);
                 foreach (var st in saved.Teams)
                 {
@@ -82,6 +90,7 @@ public sealed class QuizHub
                     foreach (var (k, v) in st.Answers) t.Answers[k] = v;
                     foreach (var (k, v) in st.Overrides) t.Overrides[k] = v;
                     foreach (var k in st.Bonus) t.Bonus[k] = true;
+                    foreach (var (k, v) in st.AnswerAt ?? []) t.AnswerAt[k] = v;
                     teams[st.Name] = t;
                 }
                 foreach (var (user, team) in saved.Members) if (teams.ContainsKey(team)) members[user] = team;
@@ -124,8 +133,8 @@ public sealed class QuizHub
 
     // ---- Which quiz, and dyslexia mode ----
 
-    /// <summary>Dyslexia mode for everyone, set by the host: misspellings are forgiven more.</summary>
-    public bool Lenient { get; private set; }
+    /// <summary>Dyslexia mode for everyone, on by default: it is enough that the answer sounds right and is understandable. The host can turn it off.</summary>
+    public bool Lenient { get; private set; } = true;
 
     public void SetLenient(bool on) { Lenient = on; Raise(); }
 
@@ -154,7 +163,8 @@ public sealed class QuizHub
         lock (gate)
         {
             QuizData.Activate(quiz);
-            foreach (var t in teams.Values) { t.Answers.Clear(); t.Overrides.Clear(); t.Bonus.Clear(); }
+            foreach (var t in teams.Values) { t.Answers.Clear(); t.Overrides.Clear(); t.Bonus.Clear(); t.AnswerAt.Clear(); }
+            revealed.Clear(); NightId = default;
             State = Phase.Lobby; Index = 0; ShowAnswers = false; Track = 0;
         }
         Raise();
@@ -203,7 +213,12 @@ public sealed class QuizHub
             if (!members.TryGetValue(user, out var t)) throw new InvalidOperationException("Gå med i ett lag först.");
             var value = text.Trim();
             if (value.Length > 120) value = value[..120];
-            teams[t].Answers[Current.Number] = value;
+            var team = teams[t];
+            if (!team.Answers.TryGetValue(Current.Number, out var before) || before != value)
+            {
+                team.Answers[Current.Number] = value;
+                team.AnswerAt[Current.Number] = time.GetUtcNow().UtcTicks;
+            }
         }
         Raise();
     }
@@ -219,7 +234,47 @@ public sealed class QuizHub
         return QuizData.IsCorrect(q, t.Answers.GetValueOrDefault(q.Number), Lenient || t.Lenient) ? q.Points : 0;
     }
 
-    public int Score(Team t) => QuizData.Questions.Sum(q => PointsFor(t, q)) + t.Bonus.Count;   // the collections are concurrent, so this can be read from a page without the lock
+    /// <summary>The fastest teams with a correct answer get extra points: 2 for the first, 1 for the second. Only counts when there is more than one team.</summary>
+    public bool SpeedBonus { get; private set; } = true;
+
+    public void SetSpeedBonus(bool on) { SpeedBonus = on; Raise(); }
+
+    public const int FirstBonus = 2, SecondBonus = 1;
+
+    public int SpeedBonusFor(Team t, QuizQuestion q)
+    {
+        if (!SpeedBonus || !t.AnswerAt.TryGetValue(q.Number, out var mine) || PointsFor(t, q) <= 0) return 0;
+        lock (gate)
+        {
+            if (teams.Count < 2) return 0;
+            var faster = teams.Values.Count(o => o != t && PointsFor(o, q) > 0 && o.AnswerAt.TryGetValue(q.Number, out var theirs)
+                && (theirs < mine || (theirs == mine && string.CompareOrdinal(o.Name, t.Name) < 0)));
+            return faster == 0 ? FirstBonus : faster == 1 ? SecondBonus : 0;
+        }
+    }
+
+    public int Score(Team t) => QuizData.Questions.Sum(q => PointsFor(t, q) + SpeedBonusFor(t, q)) + t.Bonus.Count;   // the collections are concurrent, so this can be read from a page without the lock
+
+    /// <summary>What the teams may see on their phones: only the questions whose answer has been shown, so nobody learns early whether they were right.</summary>
+    public bool IsRevealed(int number) { lock (gate) return State == Phase.Finished || revealed.Contains(number); }
+
+    public int ScoreShown(Team t) => QuizData.Questions.Where(q => IsRevealed(q.Number)).Sum(q => PointsFor(t, q) + SpeedBonusFor(t, q)) + t.Bonus.Count;
+
+    public IReadOnlyList<(Team Team, int Score)> StandingsShown()
+    {
+        lock (gate) return teams.Values.Select(t => (t, ScoreShown(t))).OrderByDescending(x => x.Item2).ThenBy(x => x.t.Name).ToList();
+    }
+
+    /// <summary>How a team did on one question, for its phone once the answer is shown.</summary>
+    public (bool Correct, int Points, int Speed) ResultOf(string team, int number)
+    {
+        lock (gate)
+        {
+            if (!teams.TryGetValue(team, out var t) || QuizData.Questions.FirstOrDefault(x => x.Number == number) is not { } q) return (false, 0, 0);
+            var p = PointsFor(t, q);
+            return (p > 0, p, SpeedBonusFor(t, q));
+        }
+    }
 
     public IReadOnlyList<(Team Team, int Score)> Standings()
     {
@@ -228,7 +283,17 @@ public sealed class QuizHub
 
     // ---- Host ----
 
-    public void Start() { lock (gate) { State = Phase.Question; Index = 0; ShowAnswers = false; } Raise(); }
+    public Guid NightId { get; private set; }
+
+    public void Start()
+    {
+        lock (gate)
+        {
+            if (State == Phase.Lobby || NightId == default) { NightId = Guid.NewGuid(); revealed.Clear(); }
+            State = Phase.Question; Index = 0; ShowAnswers = false;
+        }
+        Raise();
+    }
     public void Go(int index)
     {
         lock (gate)
@@ -241,8 +306,27 @@ public sealed class QuizHub
     }
     public void Lock() { lock (gate) if (State == Phase.Question) State = Phase.Locked; Raise(); }
     public void Unlock() { lock (gate) if (State == Phase.Locked) State = Phase.Question; Raise(); }
-    public void Reveal(bool on) { lock (gate) ShowAnswers = on; Raise(); }
-    public void Finish() { lock (gate) { State = Phase.Finished; ShowAnswers = true; } Raise(); }
+    public void Reveal(bool on) { lock (gate) { ShowAnswers = on; if (on) revealed.Add(Current.Number); } Raise(); }
+
+    public void Finish()
+    {
+        lock (gate) { State = Phase.Finished; ShowAnswers = true; if (NightId == default) NightId = Guid.NewGuid(); }
+        RecordNight();
+        Raise();
+    }
+
+    private void RecordNight()
+    {
+        try
+        {
+            var standings = Standings();
+            if (standings.Count == 0) return;
+            var venue = Venue;
+            var results = standings.Select((s, i) => new NightResult(s.Team.Name, s.Score, i + 1)).ToList();
+            history.Record(new QuizNight(NightId, time.GetUtcNow(), QuizData.Active.Title, venue.Id, venue.Name, QuizData.Questions.Length, QuizData.MaxPoints + QuizData.Questions.Length, results));
+        }
+        catch (Exception ex) { logger?.LogWarning(ex, "Could not record the quiz night"); }
+    }
 
     public void SetPoints(string team, int number, int? points)
     {
@@ -276,7 +360,7 @@ public sealed class QuizHub
 
     public void Reset()
     {
-        lock (gate) { teams.Clear(); members.Clear(); State = Phase.Lobby; Index = 0; ShowAnswers = false; }
+        lock (gate) { teams.Clear(); members.Clear(); revealed.Clear(); NightId = default; State = Phase.Lobby; Index = 0; ShowAnswers = false; }
         Raise();
     }
 

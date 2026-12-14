@@ -2,7 +2,7 @@
 @implements IDisposable
 @inject QuizHub Hub
 
-@{ var list = Hub.Standings(); }
+@{ var list = Highlight is null ? Hub.Standings() : Hub.StandingsShown(); }   @* the phones only count the questions whose answer has been shown *@
 @if (list.Count == 0)
 {
     <p class="muted">Inga lag ännu.</p>
@@ -17,7 +17,7 @@ else
             </li>
         }
     </ol>
-    <p class="small muted">Max @QuizData.MaxPoints p + 4 bonus.</p>
+    <p class="small muted">Max @QuizData.MaxPoints p + bonus@(Hub.SpeedBonus ? " + snabbhetspoäng" : "").</p>
 }
 
 @code {

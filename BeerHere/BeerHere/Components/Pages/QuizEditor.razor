@@ -62,7 +62,15 @@ else if (edit is null)
         else
         {
             <p class="small muted">Beskriv quizet, till exempel "90-talshits, 4 rundor med 6 frågor, lite svårt". Du får ett utkast som du läser igenom och ändrar innan du sparar.</p>
-            <textarea class="input" rows="3" maxlength="2000" placeholder="Vad ska quizet handla om?" @bind="brief" @bind:event="oninput"></textarea>
+            <div class="quiz-templates">
+                @foreach (var (group, items) in Templates)
+                {
+                    <div class="quiz-templates__group"><span class="small muted">@group</span>
+                        @foreach (var t in items) { <button type="button" class="btn btn--sm secondary" title="@t.Text" @onclick="() => AddToBrief(t.Text)">@t.Label</button> }
+                    </div>
+                }
+            </div>
+            <textarea class="input" rows="4" maxlength="2000" placeholder="Vad ska quizet handla om?" @bind="brief" @bind:event="oninput"></textarea>
             <button class="btn" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(false)">@(busy ? "Claude tänker…" : "Skapa utkast")</button>
             @if (error is not null) { <p class="toast toast--err" role="alert">@error</p> }
         }
@@ -88,7 +96,15 @@ else
     {
         <section class="card">
             <h3>🤖 Be Claude ändra quizet</h3>
-            <textarea class="input" rows="2" maxlength="2000" placeholder="Till exempel: lägg till en runda om 80-tal, gör frågorna lite lättare" @bind="brief" @bind:event="oninput"></textarea>
+            <div class="quiz-templates">
+                @foreach (var (group, items) in Templates)
+                {
+                    <div class="quiz-templates__group"><span class="small muted">@group</span>
+                        @foreach (var t in items) { <button type="button" class="btn btn--sm secondary" title="@t.Text" @onclick="() => AddToBrief(t.Text)">@t.Label</button> }
+                    </div>
+                }
+            </div>
+            <textarea class="input" rows="3" maxlength="2000" placeholder="Till exempel: lägg till en runda om 80-tal, gör frågorna lite lättare" @bind="brief" @bind:event="oninput"></textarea>
             <button class="btn secondary" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(true)">@(busy ? "Claude tänker…" : "Ändra utkastet")</button>
             <span class="small muted">Ändringen ersätter det du ser nedan, men sparas inte förrän du trycker Spara.</span>
         </section>
@@ -147,6 +163,40 @@ else
         public int Round = 1; public string Ask = ""; public string Answer = ""; public string Accepted = ""; public string Tracks = ""; public string Start = ""; public string? Hint; public int Points = 1; public string? Note;
     }
     private sealed class EditDoc { public string Id = ""; public string Title = ""; public string? Author; public List<EditRound> Rounds = []; public List<EditQuestion> Questions = []; }
+
+    private sealed record Template(string Label, string Text);
+
+    /// <summary>Building blocks for the brief to Claude: a tap adds a line, and the host can still write whatever else.</summary>
+    private static readonly (string Group, Template[] Items)[] Templates =
+    [
+        ("Rundor", [
+            new("Vem är artisten?", "En runda \"Vem är artisten?\": låten spelas och lagen skriver artisten eller bandet."),
+            new("Vad heter låten?", "En runda \"Vad heter låten?\": lagen skriver låtens titel."),
+            new("Film & serier", "En runda \"Film och serier\": musik utan sång från filmer eller serier, lagen skriver vilken film eller serie."),
+            new("Riktiga namn", "En runda \"Vem är detta?\": artistens riktiga namn står i frågan, lagen skriver artistnamnet."),
+            new("Gemensamt tema", "En runda \"Vad har de gemensamt?\": tre låtar per fråga, lagen skriver vad titlarna har gemensamt."),
+            new("Gäster & samples", "En runda \"Gäster och samples\": gästartister och vilken låt som samplar vilken."),
+            new("Var kommer de ifrån?", "En runda \"Var kommer de ifrån?\": land, stad eller delstat för artisten."),
+            new("Covers", "En runda \"Covers\": vem gjorde originalet och i vilken film förekommer låten."),
+        ]),
+        ("Tema", [
+            new("80-tal", "Temat är 80-talet."), new("90-tal", "Temat är 90-talet."), new("00-tal", "Temat är 00-talet."),
+            new("Hiphop", "Temat är hiphop."), new("Svensk pop", "Temat är svensk pop och svenska artister."), new("Rock", "Temat är rock."),
+            new("Alla kan det", "Välj välkända låtar som de flesta känner igen."),
+        ]),
+        ("Svårighet", [
+            new("Lätt", "Svårighetsgrad: lätt."), new("Blandat", "Svårighetsgrad: blandad, ungefär hälften lätta, en tredjedel medel och resten svåra."), new("Svårt", "Svårighetsgrad: svår, för riktiga musiknördar."),
+        ]),
+        ("Storlek", [
+            new("3 × 5", "3 rundor med 5 frågor vardera."), new("5 × 6", "5 rundor med 6 frågor vardera."), new("8 × 8", "8 rundor med 8 frågor vardera."),
+        ]),
+        ("Svar", [
+            new("Många stavningar", "Ge gärna fler godkända svar: stavningsvarianter, svensk och engelsk titel, med och utan \"feat.\"."),
+            new("Svenska frågor", "Frågorna ska vara på svenska men låttitlar och artistnamn behåller originalstavning."),
+        ]),
+    ];
+
+    private void AddToBrief(string text) => brief = brief.Length == 0 ? text : brief.TrimEnd() + "\n" + text;
 
     private QuizRoles.Role? role;
     private EditDoc? edit;

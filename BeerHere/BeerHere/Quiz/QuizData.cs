@@ -227,9 +227,15 @@ public static class QuizData
         if (a == b) return true;
         if (b.Length >= 5 && (a.Contains(b) || (a.Length >= 5 && b.Contains(a) && a.Length * 2 >= b.Length))) return true;
         if (b.Length < 3) return false;
-        var allowed = b.Length switch { <= 4 => 1, <= 7 => 2, <= 12 => 3, _ => 4 };
+        // vowels are the easiest to mix up: if the consonants are the same, the answer is understood
+        var ca = Skeleton(a); var cb = Skeleton(b);
+        if (cb.Length >= 4 && (ca == cb || ca.Contains(cb) || (ca.Length >= 4 && cb.Contains(ca) && ca.Length * 2 >= cb.Length))) return true;
+        if (cb.Length >= 5 && Distance(ca, cb, transpositions: true) <= 1) return true;
+        var allowed = b.Length switch { <= 7 => 1, <= 12 => 2, _ => 3 };
         return Distance(a, b, transpositions: true) <= allowed;
     }
+
+    private static string Skeleton(string sound) => new(sound.Where(ch => "aeiouyåäö".IndexOf(ch) < 0).ToArray());
 
     /// <summary>A rough "how it sounds" key: no spaces, letters that sound alike merged, doubled letters collapsed, vowels that are easily mixed up merged.</summary>
     public static string Sound(string normalized)

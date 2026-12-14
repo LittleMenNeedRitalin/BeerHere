@@ -1,0 +1,85 @@
+@page "/quiz/historia"
+@attribute [Authorize]
+@using BeerHere.Quiz
+@using BeerHere.Services
+@inject QuizHistory History
+@inject VenueLibrary Venues
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Quizhistorik</PageTitle>
+
+@{
+    var all = History.All();
+    var nights = venue is null ? all : all.Where(n => n.VenueId == venue).ToList();
+    var table = History.Table(venue);
+    var venueIds = all.Select(n => (n.VenueId, n.VenueName)).DistinctBy(v => v.VenueId).ToList();
+}
+
+<div class="card__title">
+    <h2>📜 Quizhistorik</h2>
+    <a class="linkbtn small" href="/quiz">🎵 Quiz</a>
+</div>
+
+@if (all.Count == 0)
+{
+    <section class="card"><p class="muted">Inga avslutade quizkvällar än. När värden trycker "Avsluta &amp; visa resultat" sparas kvällen här.</p></section>
+}
+else
+{
+    @if (venueIds.Count > 1)
+    {
+        <label class="small muted">Ställe
+            <select value="@(venue ?? "")" @onchange="e => venue = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString()">
+                <option value="">Alla ställen</option>
+                @foreach (var v in venueIds) { <option value="@v.VenueId">@v.VenueName</option> }
+            </select>
+        </label>
+    }
+
+    <section class="card">
+        <h3>🏆 Säsongens lag</h3>
+        <table class="quiz-table">
+            <thead><tr><th>Lag</th><th>Kvällar</th><th>Segrar</th><th>Poäng</th></tr></thead>
+            <tbody>
+                @foreach (var t in table)
+                {
+                    <tr><td>@t.Team</td><td>@t.Nights</td><td>@(t.Wins > 0 ? $"🥇 {t.Wins}" : "–")</td><td><strong>@t.Points</strong></td></tr>
+                }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h3>Kvällar</h3>
+        @foreach (var n in nights)
+        {
+            <details class="quiz-night">
+                <summary>
+                    <strong>@n.At.ToLocalTime().ToString("d MMM yyyy")</strong>
+                    <span>@n.QuizTitle</span>
+                    <span class="muted small">@(n.VenueName.Length > 0 ? n.VenueName + " · " : "")@n.Results.Count lag</span>
+                    @if (n.Results.Count > 0) { <span>🥇 @n.Results[0].Team (@n.Results[0].Score p)</span> }
+                </summary>
+                <ol>
+                    @foreach (var r in n.Results) { <li>@r.Team <strong>@r.Score p</strong></li> }
+                </ol>
+                @if (isHost) { <button class="btn btn--sm secondary" @onclick="() => Remove(n)">Ta bort kvällen</button> }
+            </details>
+        }
+    </section>
+}
+
+@code {
+    private string? venue;
+    private bool isHost;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        var role = await Run.UseAsync<QuizRoles, QuizRoles.Role>(r => r.RoleOfAsync(me));
+        isHost = role is QuizRoles.Role.Host or QuizRoles.Role.Owner;
+    }
+
+    private void Remove(QuizNight n) => History.Delete(n.Id);
+}

@@ -11,6 +11,7 @@
 
 <div class="card__title">
     <h2>🎵 @QuizData.Active.Title</h2>
+    <a class="linkbtn small" href="/quiz/historia">📜 Historik</a>
     @if (role is QuizRoles.Role.Host or QuizRoles.Role.Owner) { <a class="linkbtn small" href="/quiz/host">🎤 Värdvy</a> }
 </div>
 
@@ -28,7 +29,6 @@
 else
 {
     <p class="small">Lag: <strong>@team</strong> · <button class="linkbtn small" @onclick="LeaveTeam">byt lag</button></p>
-    <label class="small muted quiz-lenient"><input type="checkbox" checked="@Hub.IsLenient(team)" disabled="@Hub.Lenient" @onchange="e => Hub.SetTeamLenient(team, e.Value is true)" /> 🔤 Dyslexi-läge: stavfel godtas mer@(Hub.Lenient ? " (värden har slagit på det för alla)" : "")</label>
 
     @switch (Hub.State)
     {
@@ -70,10 +70,19 @@ else
 
                 @if (Hub.ShowAnswers)
                 {
+                    var result = Hub.ResultOf(team, q.Number);
                     <div class="quiz-answer quiz-answer--shown">
                         <span class="small muted">Rätt svar</span>
                         <strong>@q.Answer</strong>
                     </div>
+                    <p class="quiz-result @(result.Correct ? "quiz-result--yes" : "quiz-result--no")">
+                        @if (result.Correct)
+                        {
+                            <span>🎉 Rätt! +@result.Points p</span>
+                            @if (result.Speed > 0) { <span class="quiz-result__speed">⚡ +@result.Speed snabbhet</span> }
+                        }
+                        else { <span>Inte den här gången – nästa blir er!</span> }
+                    </p>
                 }
             </section>
             break;
@@ -81,11 +90,19 @@ else
 
     <section class="card">
         <h3>🏆 Ställning</h3>
+        @if (Rank() is { } rank) { <p class="quiz-rank">Ni ligger på plats <strong>@rank.Place</strong> av @rank.Of med <strong>@rank.Points p</strong></p> }
         <QuizStandings Highlight="@team" />
     </section>
 }
 
 @code {
+    private (int Place, int Of, int Points)? Rank()
+    {
+        var list = Hub.StandingsShown();
+        var i = list.ToList().FindIndex(x => x.Team.Name == team);
+        return i < 0 ? null : (i + 1, list.Count, list[i].Score);
+    }
+
     private QuizRoles.Role? role;
     private Guid me;
     private string? team;

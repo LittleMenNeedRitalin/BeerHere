@@ -21,7 +21,15 @@ public sealed class QuizAssistant(Microsoft.Extensions.Configuration.IConfigurat
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Key);
 
-    private const string System = """
+    private static readonly string SystemPrompt = Template.Replace("{EXAMPLES}", Examples());
+
+    private static string Examples() => string.Join("\n          ", QuizData.Builtin.Rounds.Take(6).Select(r =>
+    {
+        var q = QuizData.Builtin.Questions.First(x => x.Round == r.Number);
+        return $"Runda \"{r.Title}\" ({r.Help}) - fråga \"{q.Ask}\", svar \"{q.Answer}\", godkända: {string.Join('/', q.Accepted.Take(3))}";
+    }));
+
+    private const string Template = """
         Du hjälper en quizvärd att skapa quiz till en pubkväll bland vänner. Svara alltid på svenska (frågor, rundor och hjälptexter), men låttitlar och artistnamn behåller sin originalstavning.
         Regler:
         - Gör roliga, tydliga frågor med en korrekt rätt svar. Blanda svårighetsgrad om inget annat önskas. Håll frågorna korta.
@@ -30,6 +38,9 @@ public sealed class QuizAssistant(Microsoft.Extensions.Configuration.IConfigurat
         - "hint" fylls i för musikfrågor med förslaget "Artist – Låttitel" så att värden vet vilken låt som ska läggas till. Hitta aldrig på Spotify-länkar eller id:n. Lämna "hint" tom om frågan inte har musik.
         - "round" är rundans nummer (börjar på 1) och ska finnas bland rundorna.
         - "points" är normalt 1, högst 5.
+        - Om användaren inte anger antal: 5 rundor med 6 frågor. Samma runda ska ha samma sorts fråga hela vägen och en hjälptext som förklarar vad lagen ska skriva.
+        - Så här ser bra frågor ut (stilexempel från ett riktigt quiz, hitta på egna):
+          {EXAMPLES}
         - Om användaren skickar med ett befintligt quiz: ändra det efter önskemålet och returnera hela quizet, inte bara ändringarna. Behåll det som inte ska ändras.
         - Hitta inte på fakta. Är du osäker på ett svar, välj en annan fråga.
         """;
@@ -74,7 +85,7 @@ public sealed class QuizAssistant(Microsoft.Extensions.Configuration.IConfigurat
             {
                 Model = Model,
                 MaxTokens = 16000,
-                System = System,
+                System = SystemPrompt,
                 OutputConfig = new OutputConfig { Effort = Effort.Low, Format = new JsonOutputFormat { Schema = Schema } },
                 Messages = [new UserMessageParam { Content = user }],
             }, ct);
