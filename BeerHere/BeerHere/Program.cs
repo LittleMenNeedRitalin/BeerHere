@@ -231,6 +231,8 @@ app.MapGet("/models/{slug}.glb", (string slug, IWebHostEnvironment env, IConfigu
 
 // For the host's health check (used by the deployment workflow to verify the new version started).
 app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
+// Static design prototype of a friend's bar; lives under wwwroot/lykke.
+app.MapGet("/lykke", () => Results.Redirect("/lykke/index.html")).AllowAnonymous();
 
 app.MapPost("/logout", async ([FromServices] SignInManager<ApplicationUser> signInManager, [FromForm] string? returnUrl) =>
 {
