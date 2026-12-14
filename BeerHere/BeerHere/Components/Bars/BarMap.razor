@@ -405,13 +405,8 @@
     private BarSkinView? barSkin;
     private int unopenedHere;
 
-    /// <summary>Opens or closes the ping form. At a bar with a hot drop the message starts out saying so.</summary>
-    private void TogglePingForm(int dropLevel)
-    {
-        showPingForm = !showPingForm;
-        if (showPingForm && dropLevel > 0 && string.IsNullOrWhiteSpace(form.Message))
-            form.Message = dropLevel == 2 ? "Het dropp här den här veckan! 🔥" : "Varmt dropp här den här veckan ✨";
-    }
+    /// <summary>Opens or closes the ping form. The message starts out empty.</summary>
+    private void TogglePingForm(int dropLevel) => showPingForm = !showPingForm;
 
     /// <summary>What the user has already found at the selected bar, so the sheet can tick those off.</summary>
     private async Task LoadFoundAsync(string barId)

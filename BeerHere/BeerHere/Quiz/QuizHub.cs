@@ -30,8 +30,9 @@ public sealed class QuizHub
     private readonly HashSet<Guid> hosts = [];
     private readonly string? file;
 
-    public QuizHub(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<QuizHub>? logger = null, QuizLibrary? library = null)
+    public QuizHub(Microsoft.Extensions.Configuration.IConfiguration? configuration = null, Microsoft.Extensions.Logging.ILogger<QuizHub>? logger = null, QuizLibrary? library = null, VenueLibrary? venues = null)
     {
+        this.venues = venues ?? new VenueLibrary();
         this.logger = logger;
         this.library = library ?? new QuizLibrary();
         file = configuration?["Quiz:StateFile"] is { Length: > 0 } path ? path : configuration is null ? null : Path.Combine(AppContext.BaseDirectory, "App_Data", "quiz-state.json");
@@ -40,11 +41,12 @@ public sealed class QuizHub
 
     private readonly Microsoft.Extensions.Logging.ILogger<QuizHub>? logger;
     private readonly QuizLibrary library;
+    private readonly VenueLibrary venues;
 
     // ---- Saved between runs ----
 
     private sealed record SavedTeam(string Name, Dictionary<int, string> Answers, Dictionary<int, int> Overrides, List<int> Bonus, bool Lenient = false);
-    private sealed record Saved(List<Guid> Hosts, List<SavedTeam> Teams, Dictionary<Guid, string> Members, Phase State, int Index, bool ShowAnswers, string? QuizId = null, bool Lenient = false);
+    private sealed record Saved(List<Guid> Hosts, List<SavedTeam> Teams, Dictionary<Guid, string> Members, Phase State, int Index, bool ShowAnswers, string? QuizId = null, bool Lenient = false, string? VenueId = null);
 
     private void Save()
     {
@@ -53,7 +55,7 @@ public sealed class QuizHub
         {
             Saved saved;
             lock (gate)
-                saved = new(hosts.ToList(), teams.Values.Select(t => new SavedTeam(t.Name, new(t.Answers), new(t.Overrides), t.Bonus.Keys.ToList(), t.Lenient)).ToList(), new(members), State, Index, ShowAnswers, QuizData.Active.Id, Lenient);
+                saved = new(hosts.ToList(), teams.Values.Select(t => new SavedTeam(t.Name, new(t.Answers), new(t.Overrides), t.Bonus.Keys.ToList(), t.Lenient)).ToList(), new(members), State, Index, ShowAnswers, QuizData.Active.Id, Lenient, VenueId);
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             var temp = file + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(saved));
@@ -72,7 +74,7 @@ public sealed class QuizHub
             QuizData.Activate(library.Get(saved.QuizId) ?? QuizData.Builtin);
             lock (gate)
             {
-                Lenient = saved.Lenient;
+                Lenient = saved.Lenient; VenueId = saved.VenueId;
                 foreach (var h in saved.Hosts) hosts.Add(h);
                 foreach (var st in saved.Teams)
                 {
@@ -134,6 +136,13 @@ public sealed class QuizHub
     }
 
     public bool IsLenient(string team) { lock (gate) return Lenient || (teams.TryGetValue(team, out var t) && t.Lenient); }
+
+    /// <summary>Where the quiz is run: the look of the big screen and the phones.</summary>
+    public string? VenueId { get; private set; }
+
+    public Venue Venue => venues.Get(VenueId);
+
+    public void SelectVenue(string id) { VenueId = venues.Get(id).Id; Raise(); }
 
     public bool InPlay => State is Phase.Question or Phase.Locked;
 

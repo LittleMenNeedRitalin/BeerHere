@@ -9,17 +9,17 @@
 .tv {
     --green: #0c2015; --green-deep: #08160e; --cream: #ffe6cb; --amber: #c58516; --amber-deep: #b07104; --white: #f7f7f7;
     position: fixed; inset: 0; z-index: 6000; overflow: hidden; display: grid; place-items: center; text-align: center;
-    background: radial-gradient(120% 100% at 50% 40%, #153524 0%, var(--green) 45%, var(--green-deep) 100%);
-    color: var(--cream); font-family: "Jost", "Ubuntu", system-ui, sans-serif; text-transform: uppercase; letter-spacing: .08em;
+    background: radial-gradient(120% 100% at 50% 40%, color-mix(in srgb, var(--green) 82%, white) 0%, var(--green) 45%, var(--green-deep) 100%);
+    color: var(--cream); font-family: var(--tv-font, "Jost", "Ubuntu", system-ui, sans-serif); text-transform: var(--tv-case, uppercase); letter-spacing: .08em;
 }
 .tv * { box-sizing: border-box; }
 
 /* the room: a slow record, a glow and a little grain, so it moves like a music channel */
 .tv__disc { position: absolute; width: 130vmin; height: 130vmin; left: 50%; top: 50%; margin: -65vmin 0 0 -65vmin; border-radius: 50%; opacity: .5; animation: tv-spin 24s linear infinite;
-    background: repeating-radial-gradient(circle at center, transparent 0 7px, rgb(197 133 22 / .07) 7px 8px), radial-gradient(circle at center, transparent 0 19%, rgb(197 133 22 / .35) 19.5% 20.3%, transparent 21%, transparent 100%); }
+    background: repeating-radial-gradient(circle at center, transparent 0 7px, color-mix(in srgb, var(--amber) 7%, transparent) 7px 8px), radial-gradient(circle at center, transparent 0 19%, color-mix(in srgb, var(--amber) 35%, transparent) 19.5% 20.3%, transparent 21%, transparent 100%); }
 .tv__disc::after { content: ""; position: absolute; inset: 41%; border-radius: 50%; background: radial-gradient(circle, var(--amber) 0 22%, var(--amber-deep) 23% 60%, #5a3a02 61%); box-shadow: 0 0 0 6px rgb(0 0 0 / .25); }
 @keyframes tv-spin { to { transform: rotate(360deg); } }
-.tv__glow { position: absolute; inset: 0; background: radial-gradient(60% 50% at 20% 90%, rgb(197 133 22 / .22), transparent 70%), radial-gradient(50% 45% at 85% 10%, rgb(255 230 203 / .08), transparent 70%); animation: tv-breathe 6s ease-in-out infinite alternate; }
+.tv__glow { position: absolute; inset: 0; background: radial-gradient(60% 50% at 20% 90%, color-mix(in srgb, var(--amber) 22%, transparent), transparent 70%), radial-gradient(50% 45% at 85% 10%, color-mix(in srgb, var(--cream) 8%, transparent), transparent 70%); animation: tv-breathe 6s ease-in-out infinite alternate; }
 @keyframes tv-breathe { from { opacity: .7; } to { opacity: 1; } }
 .tv__grain { position: absolute; inset: -50%; opacity: .07; pointer-events: none; background-image: repeating-conic-gradient(#fff 0 25%, #000 0 50%); background-size: 3px 3px; animation: tv-grain .6s steps(4) infinite; }
 @keyframes tv-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-3%, 2%); } 50% { transform: translate(2%, -3%); } 75% { transform: translate(-2%, -2%); } 100% { transform: translate(3%, 3%); } }
@@ -30,7 +30,7 @@
 .tv__bug span:last-child { font-weight: 300; color: var(--amber); }
 .tv__live { position: absolute; top: 3.2vmin; right: 4vmin; z-index: 3; padding: 1vmin 2.4vmin; border: .35vmin solid var(--amber); color: var(--amber); font-weight: 700; font-size: 2.4vmin; letter-spacing: .3em; animation: tv-pulse 1.6s ease-in-out infinite; }
 .tv--locked .tv__live { border-color: var(--cream); color: var(--cream); animation: none; }
-@keyframes tv-pulse { 50% { background: rgb(197 133 22 / .18); } }
+@keyframes tv-pulse { 50% { background: color-mix(in srgb, var(--amber) 18%, transparent); } }
 
 .tv__stage { position: relative; z-index: 2; width: min(92vw, 150vmin); display: grid; gap: 2.6vmin; justify-items: center; padding-bottom: 14vmin; }
 .tv__kicker { margin: 0; font-weight: 300; font-size: 3vmin; letter-spacing: .5em; color: var(--amber); animation: tv-in .8s both; }
@@ -49,7 +49,7 @@
 .tv__round { font-weight: 300; font-size: 3.2vmin; letter-spacing: .34em; animation: tv-in .6s both; }
 .tv__round span { color: var(--amber); font-weight: 800; margin-right: 1.4vmin; }
 .tv__number { display: flex; align-items: baseline; gap: 2vmin; line-height: .85; animation: tv-number .8s both cubic-bezier(.2, .9, .2, 1.2); }
-.tv__number span { font-size: 34vmin; font-weight: 800; color: var(--cream); text-shadow: 0 0 6vmin rgb(197 133 22 / .45), 0 1.2vmin 0 rgb(176 113 4 / .55); }
+.tv__number span { font-size: 34vmin; font-weight: 800; color: var(--cream); text-shadow: 0 0 6vmin color-mix(in srgb, var(--amber) 45%, transparent), 0 1.2vmin 0 rgb(176 113 4 / .55); }
 .tv__number small { font-size: 5vmin; font-weight: 300; color: var(--amber); letter-spacing: .2em; }
 @keyframes tv-number { from { transform: translateY(6vmin) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 .tv__ask { margin: 0; font-size: 7vmin; font-weight: 700; letter-spacing: .1em; color: var(--white); animation: tv-in .7s .15s both; }
@@ -61,8 +61,8 @@
 
 /* the end */
 .tv__podium { list-style: none; margin: 1vmin 0 0; padding: 0; display: grid; gap: 1.6vmin; width: min(100%, 120vmin); }
-.tv__place { display: grid; grid-template-columns: 11vmin 1fr auto; align-items: center; gap: 3vmin; padding: 2vmin 4vmin; border: .35vmin solid rgb(255 230 203 / .5); animation: tv-slide .8s calc(var(--i) * .25s + .3s) both cubic-bezier(.2, .8, .2, 1); }
-.tv__place--1 { border-color: var(--amber); background: rgb(197 133 22 / .2); font-size: 7vmin; }
+.tv__place { display: grid; grid-template-columns: 11vmin 1fr auto; align-items: center; gap: 3vmin; padding: 2vmin 4vmin; border: .35vmin solid color-mix(in srgb, var(--cream) 50%, transparent); animation: tv-slide .8s calc(var(--i) * .25s + .3s) both cubic-bezier(.2, .8, .2, 1); }
+.tv__place--1 { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 20%, transparent); font-size: 7vmin; }
 .tv__place--2 { font-size: 5.6vmin; }
 .tv__place--3 { font-size: 4.8vmin; }
 .tv__rank { font-weight: 800; color: var(--amber); }
@@ -97,5 +97,9 @@
 
 /* the player of the music, small in a corner, and the tap that starts the sound */
 .tv__player { position: absolute; right: 2vmin; bottom: 8vmin; width: min(34vw, 420px); z-index: 6; border-radius: 12px; overflow: hidden; opacity: .92; }
-.tv__unlock { position: absolute; inset: 0; z-index: 9000; border: 0; cursor: pointer; background: rgb(8 22 14 / .92); color: var(--cream); font: 800 5vmin "Jost", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.tv__unlock { position: absolute; inset: 0; z-index: 9000; border: 0; cursor: pointer; background: color-mix(in srgb, var(--green-deep) 92%, transparent); color: var(--cream); font: 800 5vmin "Jost", system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
 .tv__unlock:hover { color: var(--amber); }
+
+.tv__logo { max-height: 7vmin; max-width: 26vmin; object-fit: contain; display: block; }
+.tv__logo--big { max-height: 22vmin; max-width: 70vmin; }
+.tv--nodisc .tv__disc { display: none; }

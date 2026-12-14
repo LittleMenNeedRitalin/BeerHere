@@ -12,6 +12,52 @@ public sealed record QuizRound(int Number, string Title, string Help);
 public sealed record QuizDefinition(string Id, string Title, string? Author, QuizRound[] Rounds, QuizQuestion[] Questions, bool BuiltIn = false);
 
 /// <summary>
+/// An establishment where the quiz is run, and how the night looks there (big screen and phones): the name of the place, the title, the colours, the font and a logo.
+/// Everything is checked in <see cref="Clean"/> (colours as #rrggbb, the font from a short list, the logo as a small image), so it is safe to put in a style attribute.
+/// </summary>
+public sealed record Venue(string Id, string Name, string Kicker, string TitleTop, string TitleBottom, string Background, string Text, string Accent, string Font, string? Logo, bool Disc = true, bool Uppercase = true, bool BuiltIn = false)
+{
+    public const string DefaultId = "beerhere", RigganId = "riggan";
+    public static readonly Venue Default = new(DefaultId, "BeerHere", "", "MUSIK", "QUIZ", "#0c2015", "#ffe6cb", "#c58516", "jost", null, BuiltIn: true);
+    public static readonly Venue Riggan = Default with { Id = RigganId, Name = "RIGGAN", Kicker = "Cocktailbar · Restaurang · Klubb" };
+
+    public static string NewId() => Guid.NewGuid().ToString("N")[..10];
+
+    public static readonly IReadOnlyDictionary<string, (string Label, string Css)> Fonts = new Dictionary<string, (string, string)>
+    {
+        ["jost"] = ("Jost (modern)", "\"Jost\", \"Ubuntu\", system-ui, sans-serif"),
+        ["serif"] = ("Serif (klassisk)", "Georgia, \"Times New Roman\", serif"),
+        ["rounded"] = ("Rundad (mjuk)", "ui-rounded, \"Trebuchet MS\", system-ui, sans-serif"),
+        ["impact"] = ("Tjock (affisch)", "Impact, \"Arial Black\", sans-serif"),
+        ["mono"] = ("Skrivmaskin", "\"Courier New\", ui-monospace, monospace"),
+    };
+
+    private static readonly System.Text.RegularExpressions.Regex HexColour = new("^#[0-9a-fA-F]{6}$");
+    public const int MaxLogoChars = 400_000;
+
+    public static string Colour(string? c, string fallback) => c is not null && HexColour.IsMatch(c.Trim()) ? c.Trim().ToLowerInvariant() : fallback;
+
+    public static bool IsLogo(string? l) => l is { Length: > 0 and <= MaxLogoChars } &&
+        (l.StartsWith("data:image/png;base64,") || l.StartsWith("data:image/jpeg;base64,") || l.StartsWith("data:image/webp;base64,")) &&
+        l.AsSpan(l.IndexOf(',') + 1).IndexOfAnyExcept("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=") < 0;
+
+    public Venue Clean()
+    {
+        static string T(string? s, int max) { var t = (s ?? "").Trim(); return t.Length > max ? t[..max] : t; }
+        return new(Id, T(Name, 24), T(Kicker, 60), T(TitleTop, 16), T(TitleBottom, 16), Colour(Background, Default.Background), Colour(Text, Default.Text), Colour(Accent, Default.Accent),
+            Fonts.ContainsKey(Font ?? "") ? Font : "jost", IsLogo(Logo) ? Logo : null, Disc, Uppercase, BuiltIn);
+    }
+
+    /// <summary>The CSS variables for the big screen, as the value of a style attribute.</summary>
+    public string Style()
+    {
+        var v = Clean();
+        return $"--green:{v.Background};--green-deep:color-mix(in srgb,{v.Background} 60%,black);--cream:{v.Text};--amber:{v.Accent};--amber-deep:color-mix(in srgb,{v.Accent} 85%,black);" +
+               $"--tv-font:{Fonts[v.Font].Css};--tv-case:{(v.Uppercase ? "uppercase" : "none")};";
+    }
+}
+
+/// <summary>
 /// "Musikquiz 10/12" by Johan Pahlbäck: the questions follow the participant booklet,
 /// the tracks follow the Spotify playlist "Quiz 10/12" (3GKXX7B20HV7ywERMnz1dq) in order.
 /// </summary>

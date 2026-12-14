@@ -5,6 +5,7 @@
 @using BeerHere.Services
 @inject QuizHub Hub
 @inject QuizLibrary Library
+@inject VenueLibrary Venues
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 @inject IJSRuntime JS
@@ -31,6 +32,7 @@ else
         <a class="linkbtn small" href="/quiz" target="_blank">Spelarvy ↗</a>
         <a class="linkbtn small" href="/quiz/tv" target="_blank" title="Visa på storbilden">📺 TV-vy ↗</a>
         <a class="linkbtn small" href="/quiz/editor">✏️ Skapa & ändra quiz</a>
+        <a class="linkbtn small" href="/quiz/venue">🎨 Venue</a>
         <span class="chip">@StateText</span>
     </div>
 
@@ -67,6 +69,11 @@ else
                     {
                         <option value="@d.Id">@d.Title (@d.Questions.Length frågor)</option>
                     }
+                </select>
+            </label>
+            <label class="small quiz-pick">Etablissemang (utseende) <a class="small" href="/quiz/venue">Skapa & ändra</a>
+                <select value="@Hub.Venue.Id" @onchange="PickVenue">
+                    @foreach (var v in Venues.All()) { <option value="@v.Id">@v.Name@(v.Id == Venue.DefaultId ? " (standard)" : "")</option> }
                 </select>
             </label>
             <label class="small quiz-lenient"><input type="checkbox" checked="@Hub.Lenient" @onchange="e => Hub.SetLenient(e.Value is true)" /> 🔤 Dyslexi-läge för alla lag: stavfel godtas mer</label>
@@ -256,6 +263,8 @@ else
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void PickVenue(ChangeEventArgs e) { if (e.Value?.ToString() is { Length: > 0 } id) Hub.SelectVenue(id); }
 
     private void PickQuiz(string? id) { try { if (id is not null) Hub.SelectQuiz(id); } catch (Exception) { } }
 

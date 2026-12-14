@@ -94,3 +94,32 @@ public class QuizTests
         finally { QuizData.Activate(QuizData.Builtin); }
     }
 }
+
+public class VenueTests
+{
+    [Fact]
+    public void Clean_rejects_anything_that_could_break_out_of_a_style_attribute()
+    {
+        var v = new Venue("x", "Bar", "", "A", "B", "red; background:url(x)", "#12345", "#ABCDEF", "evil; font", "data:image/svg+xml;base64,AAAA").Clean();
+        Assert.Equal(Venue.Default.Background, v.Background);
+        Assert.Equal(Venue.Default.Text, v.Text);
+        Assert.Equal("#abcdef", v.Accent);
+        Assert.Equal("jost", v.Font);
+        Assert.Null(v.Logo);
+        Assert.DoesNotContain("url(", v.Style());
+    }
+
+    [Fact]
+    public void Library_has_two_presets_and_keeps_made_venues()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "venues-" + Guid.NewGuid().ToString("N") + ".json");
+        var cfg = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Quiz:VenueFile"] = path }).Build();
+        var lib = new VenueLibrary(cfg);
+        Assert.Equal(2, lib.All().Count);
+        lib.Save(Venue.Default with { Id = "pub1", Name = "Pub Ett", BuiltIn = false });
+        Assert.Equal("Pub Ett", new VenueLibrary(cfg).Get("pub1").Name);
+        Assert.Throws<InvalidOperationException>(() => lib.Save(Venue.Riggan));
+        Assert.Equal(Venue.DefaultId, lib.Get("finns-inte").Id);
+        File.Delete(path);
+    }
+}

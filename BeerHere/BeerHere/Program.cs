@@ -44,6 +44,7 @@ builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<UnreadState>();
 builder.Services.AddSingleton<ServiceRunner>();
 builder.Services.AddSingleton<BeerHere.Quiz.QuizLibrary>();
+builder.Services.AddSingleton<BeerHere.Quiz.VenueLibrary>();
 builder.Services.AddSingleton<BeerHere.Quiz.QuizAssistant>();
 builder.Services.AddSingleton<BeerHere.Quiz.QuizHub>();
 builder.Services.AddScoped<BeerHere.Quiz.QuizRoles>();

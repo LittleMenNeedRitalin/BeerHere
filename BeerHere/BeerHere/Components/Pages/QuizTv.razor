@@ -7,15 +7,16 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
-<PageTitle>Riggan Musikquiz</PageTitle>
+<PageTitle>@(Hub.Venue.Name.Length > 0 ? Hub.Venue.Name + " " : "")@QuizData.Active.Title</PageTitle>
 
 @* The big screen for the quiz night. It has its own look, after the website of the bar (deep green, cream and amber, Jost), and not BeerHere's. *@
 @{
     var standings = Hub.Standings();
+    var venue = Hub.Venue;
     var playing = Hub.State is QuizHub.Phase.Question or QuizHub.Phase.Locked;
 }
 
-<div class="tv @(Hub.State == QuizHub.Phase.Locked ? "tv--locked" : "")">
+<div class="tv @(Hub.State == QuizHub.Phase.Locked ? "tv--locked" : "") @(venue.Disc ? "" : "tv--nodisc")" style="@venue.Style()">
     <div class="tv__disc" aria-hidden="true"></div>
     <div class="tv__glow" aria-hidden="true"></div>
     <div class="tv__grain" aria-hidden="true"></div>
@@ -27,15 +28,16 @@
         <button type="button" class="tv__unlock" @onclick="UnlockAsync">🔊 Tryck här för att starta ljudet</button>
     }
 
-    <div class="tv__bug"><span>RIGGAN</span><i></i><span>MUSIKQUIZ</span></div>
+    <div class="tv__bug">@if (venue.Logo is not null) { <img class="tv__logo" src="@venue.Logo" alt="" /> } else if (venue.Name.Length > 0) { <span>@venue.Name</span><i></i> }<span>@(venue.TitleTop + venue.TitleBottom)</span></div>
     @if (playing) { <div class="tv__live">@(Hub.State == QuizHub.Phase.Locked ? "SVAREN STÄNGDA" : "SVARA NU")</div> }
 
     <main class="tv__stage">
         @switch (Hub.State)
         {
             case QuizHub.Phase.Lobby:
-                <p class="tv__kicker">Cocktailbar · Restaurang · Klubb</p>
-                <h1 class="tv__title"><span>MUSIK</span><span>QUIZ</span></h1>
+                @if (venue.Logo is not null) { <img class="tv__logo tv__logo--big" src="@venue.Logo" alt="" /> }
+                @if (venue.Kicker.Length > 0) { <p class="tv__kicker">@venue.Kicker</p> }
+                <h1 class="tv__title"><span>@venue.TitleTop</span><span>@venue.TitleBottom</span></h1>
                 <p class="tv__join">Gå med på <b>@JoinAddress</b></p>
                 <div class="tv__teams">
                     @foreach (var (team, _) in standings) { <span class="tv__team" style="--i:@IndexOf(standings, team.Name)">@team.Name</span> }

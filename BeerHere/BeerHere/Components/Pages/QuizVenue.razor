@@ -1,0 +1,154 @@
+@page "/quiz/venue"
+@attribute [Authorize]
+@using BeerHere.Quiz
+@using BeerHere.Services
+@inject QuizHub Hub
+@inject VenueLibrary Venues
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Quiz · Venue</PageTitle>
+
+@if (role is null)
+{
+    <p class="muted">Laddar…</p>
+}
+else if (role == QuizRoles.Role.Player)
+{
+    <section class="card">
+        <h2>🎨 Venue</h2>
+        <p>Den här sidan är bara för quizvärdar.</p>
+        <a class="btn" href="/quiz">Till quizet</a>
+    </section>
+}
+else if (edit is null)
+{
+    <div class="card__title">
+        <h2>🎨 Venue</h2>
+        <a class="linkbtn small" href="/quiz/host">🎤 Värdvy</a>
+        <a class="linkbtn small" href="/quiz/editor">✏️ Quiz</a>
+    </div>
+    <p class="small muted">Ett venue är ett ställe där ni kör quizet: namn, titel, färger, typsnitt och logga på storbilden. Välj vilket som gäller i värdvyn innan ni startar.</p>
+    @if (message is not null) { <div class="toast" role="status">@message</div> }
+
+    <section class="card">
+        @foreach (var v in Venues.All())
+        {
+            <div class="quiz-edit__row">
+                <div class="venue-chip" style="@v.Style()">
+                    @if (v.Logo is not null) { <img src="@v.Logo" alt="" /> }
+                    <b>@(v.Name.Length > 0 ? v.Name : "–")</b> <span>@(v.TitleTop + v.TitleBottom)</span>
+                </div>
+                <div class="quiz-edit__btns">
+                    @if (Hub.Venue.Id == v.Id) { <span class="chip">valt</span> }
+                    else { <button class="btn btn--sm" @onclick="() => Use(v)">Använd</button> }
+                    @if (!v.BuiltIn) { <button class="btn btn--sm secondary" @onclick="() => Open(v)">Ändra</button> }
+                    <button class="btn btn--sm secondary" @onclick="() => Copy(v)">Kopiera</button>
+                    @if (!v.BuiltIn) { <button class="btn btn--sm secondary" disabled="@(Hub.Venue.Id == v.Id)" @onclick="() => Remove(v)">Ta bort</button> }
+                </div>
+            </div>
+        }
+        <div class="quiz-edit__row"><button class="btn" @onclick="NewVenue">＋ Nytt ställe</button></div>
+    </section>
+}
+else
+{
+    <div class="card__title">
+        <h2>🎨 @(edit.Name.Length == 0 ? "Nytt ställe" : edit.Name)</h2>
+        <button class="linkbtn small" @onclick="Close">← Tillbaka</button>
+    </div>
+    @if (message is not null) { <div class="toast" role="status">@message</div> }
+    @if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
+
+    <section class="card venue-preview" style="@edit.Style()">
+        @if (edit.Logo is not null) { <img class="venue-preview__logo" src="@edit.Logo" alt="" /> }
+        @if (edit.Name.Length > 0) { <small class="venue-preview__name">@edit.Name</small> }
+        @if (edit.Kicker.Length > 0) { <small>@edit.Kicker</small> }
+        <div class="venue-preview__title"><span>@edit.TitleTop</span><span>@edit.TitleBottom</span></div>
+    </section>
+
+    <section class="card venue-form">
+        <label class="small muted">Stället <input class="input" maxlength="24" @bind="edit.Name" @bind:event="oninput" /></label>
+        <label class="small muted">Rad under titeln (valfri) <input class="input" maxlength="60" @bind="edit.Kicker" @bind:event="oninput" /></label>
+        <div class="venue-form__two">
+            <label class="small muted">Titel, rad 1 <input class="input" maxlength="16" @bind="edit.TitleTop" @bind:event="oninput" /></label>
+            <label class="small muted">Titel, rad 2 <input class="input" maxlength="16" @bind="edit.TitleBottom" @bind:event="oninput" /></label>
+        </div>
+        <div class="venue-form__three">
+            <label class="small muted">Bakgrund <input type="color" @bind="edit.Background" @bind:event="oninput" /></label>
+            <label class="small muted">Text <input type="color" @bind="edit.Text" @bind:event="oninput" /></label>
+            <label class="small muted">Accent <input type="color" @bind="edit.Accent" @bind:event="oninput" /></label>
+        </div>
+        <label class="small muted">Typsnitt
+            <select value="@edit.Font" @onchange="e => edit.Font = e.Value?.ToString() ?? edit.Font">
+                @foreach (var (key, f) in Venue.Fonts) { <option value="@key">@f.Label</option> }
+            </select>
+        </label>
+        <label class="small"><input type="checkbox" checked="@edit.Disc" @onchange="e => edit.Disc = e.Value is true" /> Snurrande skiva i bakgrunden</label>
+        <label class="small"><input type="checkbox" checked="@edit.Uppercase" @onchange="e => edit.Uppercase = e.Value is true" /> Versaler</label>
+        <label class="small muted">Logga (PNG, JPG eller WebP, högst 250 kB)
+            <InputFile OnChange="LoadLogoAsync" accept="image/png,image/jpeg,image/webp" />
+        </label>
+        @if (edit.Logo is not null) { <button class="btn btn--sm secondary" @onclick="() => edit.Logo = null">Ta bort loggan</button> }
+    </section>
+
+    <section class="card">
+        <button class="btn" @onclick="Save">💾 Spara</button>
+        <button class="btn secondary" @onclick="Close">Stäng</button>
+    </section>
+}
+
+@code {
+    private sealed class EditVenue
+    {
+        public string Id = ""; public string Name = ""; public string Kicker = ""; public string TitleTop = ""; public string TitleBottom = "";
+        public string Background = "#0c2015", Text = "#ffe6cb", Accent = "#c58516", Font = "jost"; public string? Logo; public bool Disc = true, Uppercase = true;
+        public string Style() => ToVenue().Style();
+        public Venue ToVenue() => new(Id, Name, Kicker, TitleTop, TitleBottom, Background, Text, Accent, Font, Logo, Disc, Uppercase);
+    }
+
+    private QuizRoles.Role? role;
+    private EditVenue? edit;
+    private string? message, error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        role = await Run.UseAsync<QuizRoles, QuizRoles.Role>(r => r.RoleOfAsync(me));
+    }
+
+    private static EditVenue From(Venue v) => new()
+    {
+        Id = v.Id, Name = v.Name, Kicker = v.Kicker, TitleTop = v.TitleTop, TitleBottom = v.TitleBottom, Background = v.Background, Text = v.Text, Accent = v.Accent,
+        Font = v.Font, Logo = v.Logo, Disc = v.Disc, Uppercase = v.Uppercase,
+    };
+
+    private void Open(Venue v) { edit = From(v); message = error = null; }
+    private void NewVenue() { edit = From(Venue.Default with { Name = "" }); edit.Id = Venue.NewId(); message = error = null; }
+    private void Copy(Venue v) { edit = From(v); edit.Id = Venue.NewId(); edit.Name = v.Name + " (kopia)"; message = error = null; }
+    private void Close() { edit = null; error = null; }
+    private void Use(Venue v) { Hub.SelectVenue(v.Id); message = $"Använder {v.Name}."; }
+    private void Remove(Venue v) { Venues.Delete(v.Id); message = $"Tog bort {v.Name}."; }
+
+    private void Save()
+    {
+        error = null;
+        var saved = Venues.Save(edit!.ToVenue());
+        edit = From(saved);
+        message = "Sparat. Välj det i värdvyn (eller här) för att använda det.";
+    }
+
+    private async Task LoadLogoAsync(InputFileChangeEventArgs e)
+    {
+        error = null;
+        var file = e.File;
+        if (file.ContentType is not ("image/png" or "image/jpeg" or "image/webp")) { error = "Loggan ska vara PNG, JPG eller WebP."; return; }
+        if (file.Size > 250_000) { error = "Loggan är för stor. Högst 250 kB."; return; }
+        await using var stream = file.OpenReadStream(250_000);
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms);
+        var logo = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
+        if (!Venue.IsLogo(logo)) { error = "Loggan går inte att använda. Prova en mindre bild."; return; }
+        edit!.Logo = logo;
+    }
+}
