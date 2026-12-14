@@ -101,7 +101,7 @@ else
             }
             <div class="quiz-controls" hidden="@(q.Tracks.Length == 0)">
                 <button class="btn" @onclick='() => AudioAsync("toggle")'>⏯ Spela / Pausa</button>
-                <button class="btn secondary" @onclick='() => AudioAsync("restart")'>⏮ Starta om</button>
+                <button class="btn secondary" @onclick='() => AudioAsync("restart")'>⏮ Starta om@(q.Start > 0 ? $" (från {q.Start / 60}:{q.Start % 60:00})" : "")</button>
                 <button class="btn secondary" @onclick='() => AudioAsync("skip", 30)'>⏩ Till 0:30</button>
                 <button class="btn secondary" @onclick='() => AudioAsync("skip", 60)'>⏩ Till 1:00</button>
                 <button class="btn secondary" @onclick='() => AudioAsync("stop")'>⏹ Stopp</button>
@@ -251,7 +251,7 @@ else
         if (loaded != id)
         {
             loaded = id;
-            await JS.InvokeVoidAsync("beerQuiz.load", playerHost, id, false);
+            await JS.InvokeVoidAsync("beerQuiz.load", playerHost, id, false, Hub.Current.Start);
         }
     }
 
@@ -281,7 +281,7 @@ else
         if (Hub.Current.Tracks.Length == 0) return;
         if (Hub.AudioOnTv) { Hub.LoadTrack(n, play); return; }
         loaded = Hub.Current.Tracks[n];
-        await JS.InvokeVoidAsync("beerQuiz.load", playerHost, loaded, play);
+        await JS.InvokeVoidAsync("beerQuiz.load", playerHost, loaded, play, Hub.Current.Start);
     }
 
     private void SetAudioOnTvAsync(bool on)

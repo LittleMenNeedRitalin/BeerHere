@@ -4,7 +4,7 @@ using System.Text;
 namespace BeerHere.Quiz;
 
 /// <summary>A question in a quiz: the Spotify tracks to play, what to answer and which answers count.</summary>
-public sealed record QuizQuestion(int Number, int Round, string Ask, string Answer, string[] Accepted, string[] Tracks, int Points = 1, string? Note = null, string? Hint = null);
+public sealed record QuizQuestion(int Number, int Round, string Ask, string Answer, string[] Accepted, string[] Tracks, int Points = 1, string? Note = null, string? Hint = null, int Start = 0);
 
 public sealed record QuizRound(int Number, string Title, string Help);
 

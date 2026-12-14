@@ -13,7 +13,11 @@ public sealed class QuizAssistant(Microsoft.Extensions.Configuration.IConfigurat
 {
     private const string Model = "claude-opus-5-5";
 
-    private string? Key => configuration["Anthropic:ApiKey"] is { Length: > 0 } k ? k : Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
+    /// <summary>The key, whatever the setting is called: Anthropic:ApiKey, the ANTHROPIC_API_KEY variable, or any setting (user secrets, .env) whose value looks like an Anthropic key.</summary>
+    private string? Key =>
+        configuration["Anthropic:ApiKey"] is { Length: > 0 } k ? k.Trim()
+        : Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY") is { Length: > 0 } e ? e.Trim()
+        : configuration.AsEnumerable().Select(x => x.Value?.Trim()).FirstOrDefault(v => v is not null && v.StartsWith("sk-ant-", StringComparison.Ordinal));
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Key);
 

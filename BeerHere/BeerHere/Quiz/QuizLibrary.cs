@@ -64,7 +64,7 @@ public sealed class QuizLibrary
             var accepted = q.Accepted.Select(a => a.Trim()).Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (accepted.Length == 0 && answer.Length > 0) accepted = [answer];
             return new QuizQuestion(i + 1, map.GetValueOrDefault(q.Round, 1), Clip(q.Ask, 160, ""), answer, accepted, tracks, Math.Clamp(q.Points, 0, 10),
-                string.IsNullOrWhiteSpace(q.Note) ? null : Clip(q.Note, 200, ""), string.IsNullOrWhiteSpace(q.Hint) ? null : Clip(q.Hint, 160, ""));
+                string.IsNullOrWhiteSpace(q.Note) ? null : Clip(q.Note, 200, ""), string.IsNullOrWhiteSpace(q.Hint) ? null : Clip(q.Hint, 160, ""), Math.Clamp(q.Start, 0, 3600));
         }).ToArray();
         return quiz with { Title = title, Rounds = rounds.Select(r => r.Round).ToArray(), Questions = questions, BuiltIn = false };
     }

@@ -125,6 +125,7 @@ else
                     <input class="input" maxlength="120" placeholder="Rätt svar" @bind="q.Answer" />
                     <input class="input" placeholder="Godkända svar, med komma emellan (t.ex. wu tang, wutang)" @bind="q.Accepted" />
                     <textarea class="input" rows="@Math.Max(1, q.Tracks.Split('\n').Length)" placeholder="Spotify-länk(ar), en per rad" @bind="q.Tracks"></textarea>
+                    <label class="small muted">Låten startar på (min:sek, t.ex. 1:05) <input class="input quiz-edit__pts" placeholder="0:00" @bind="q.Start" /></label>
                     @if (!string.IsNullOrWhiteSpace(q.Hint)) { <p class="small muted">🎵 Förslag: @q.Hint</p> }
                 </div>
             }
@@ -143,7 +144,7 @@ else
     private sealed class EditRound { public string Title = ""; public string Help = ""; }
     private sealed class EditQuestion
     {
-        public int Round = 1; public string Ask = ""; public string Answer = ""; public string Accepted = ""; public string Tracks = ""; public string? Hint; public int Points = 1; public string? Note;
+        public int Round = 1; public string Ask = ""; public string Answer = ""; public string Accepted = ""; public string Tracks = ""; public string Start = ""; public string? Hint; public int Points = 1; public string? Note;
     }
     private sealed class EditDoc { public string Id = ""; public string Title = ""; public string? Author; public List<EditRound> Rounds = []; public List<EditQuestion> Questions = []; }
 
@@ -166,7 +167,7 @@ else
         Questions = d.Questions.Select(q => new EditQuestion
         {
             Round = q.Round, Ask = q.Ask, Answer = q.Answer, Accepted = string.Join(", ", q.Accepted), Tracks = string.Join("\n", q.Tracks.Select(t => "https://open.spotify.com/track/" + t)),
-            Hint = q.Hint, Points = q.Points, Note = q.Note,
+            Start = FormatStart(q.Start), Hint = q.Hint, Points = q.Points, Note = q.Note,
         }).ToList(),
     };
 
@@ -174,7 +175,18 @@ else
         edit.Rounds.Select((r, i) => new QuizRound(i + 1, r.Title, r.Help)).ToArray(),
         edit.Questions.Select((q, i) => new QuizQuestion(i + 1, q.Round, q.Ask, q.Answer,
             q.Accepted.Split([',', ';', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries),
-            q.Tracks.Split(['\n', ',', ' '], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), q.Points, q.Note, q.Hint)).ToArray());
+            q.Tracks.Split(['\n', ',', ' '], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), q.Points, q.Note, q.Hint, ParseStart(q.Start))).ToArray());
+
+    private static string FormatStart(int s) => s <= 0 ? "" : $"{s / 60}:{s % 60:00}";
+
+    /// <summary>"1:23" or "83" (seconds) to seconds; anything else is 0.</summary>
+    private static int ParseStart(string? t)
+    {
+        t = t?.Trim() ?? "";
+        var parts = t.Split(':');
+        if (parts.Length == 2 && int.TryParse(parts[0], out var m) && int.TryParse(parts[1], out var s) && m >= 0 && s >= 0) return m * 60 + s;
+        return parts.Length == 1 && int.TryParse(parts[0], out var sec) && sec >= 0 ? sec : 0;
+    }
 
     private void Open(QuizDefinition d) { edit = ToEdit(d); message = error = null; }
 

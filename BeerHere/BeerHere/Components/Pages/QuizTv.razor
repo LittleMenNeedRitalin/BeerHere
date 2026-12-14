@@ -124,7 +124,7 @@
         {
             switch (c.Kind)
             {
-                case "load": loaded = c.TrackId; await JS.InvokeVoidAsync("beerQuiz.load", playerHost, c.TrackId, c.Autoplay); break;
+                case "load": loaded = c.TrackId; await JS.InvokeVoidAsync("beerQuiz.load", playerHost, c.TrackId, c.Autoplay, c.Start); break;
                 case "skip": await JS.InvokeVoidAsync("beerQuiz.skip", c.Arg); break;
                 default: await JS.InvokeVoidAsync("beerQuiz." + c.Kind); break;
             }
@@ -147,7 +147,7 @@
         var id = Hub.Current.Tracks[Math.Min(Hub.Track, Hub.Current.Tracks.Length - 1)];
         if (loaded == id) return;
         loaded = id;
-        try { await JS.InvokeVoidAsync("beerQuiz.load", playerHost, id, false); } catch (JSException) { }
+        try { await JS.InvokeVoidAsync("beerQuiz.load", playerHost, id, false, Hub.Current.Start); } catch (JSException) { }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender) => await LoadCurrentAsync();

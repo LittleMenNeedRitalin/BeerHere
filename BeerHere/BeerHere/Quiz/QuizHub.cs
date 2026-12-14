@@ -98,7 +98,7 @@ public sealed class QuizHub
     // ---- The music can play on the TV page instead of on the host's own device ----
 
     /// <summary>A command from the host to the player on the TV page: "load" (with a track), "toggle", "play", "pause", "restart", "skip" (to a second) or "stop".</summary>
-    public sealed record PlayerCommand(string Kind, double Arg = 0, string? TrackId = null, bool Autoplay = false);
+    public sealed record PlayerCommand(string Kind, double Arg = 0, string? TrackId = null, bool Autoplay = false, int Start = 0);
 
     public event Action<PlayerCommand>? Command;
 
@@ -116,7 +116,7 @@ public sealed class QuizHub
     {
         if (Current.Tracks.Length == 0) return;   // a question without music
         lock (gate) Track = Math.Clamp(n, 0, Current.Tracks.Length - 1);
-        Command?.Invoke(new PlayerCommand("load", 0, Current.Tracks[Track], autoplay));
+        Command?.Invoke(new PlayerCommand("load", 0, Current.Tracks[Track], autoplay, Current.Start));
         Changed?.Invoke();
     }
 
