@@ -82,7 +82,8 @@ public sealed class QuizAssistant(Microsoft.Extensions.Configuration.IConfigurat
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "The quiz helper request failed");
-            throw new InvalidOperationException("Quiz-hjälpen svarade inte just nu. Försök igen om en stund.");
+            var detail = ex.Message.Length > 400 ? ex.Message[..400] : ex.Message;
+            throw new InvalidOperationException($"Quiz-hjälpen fick fel från Claude ({ex.GetType().Name}): {detail}");
         }
 
         var text = string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text));
