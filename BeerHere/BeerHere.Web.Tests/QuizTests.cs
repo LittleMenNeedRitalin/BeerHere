@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+﻿using Microsoft.Extensions.Configuration;
 using BeerHere.Quiz;
 
 namespace BeerHere.Web.Tests;
@@ -11,6 +11,8 @@ public class QuizTests
     [InlineData("Wu-Tang Clan", true)]
     [InlineData("wutang", true)]
     [InlineData("Wu Tgn Cln", false)]
+
+    //Hej
     public void Normal_mode_forgives_little(string typed, bool ok) =>
         Assert.Equal(ok, QuizData.IsCorrect(Q("Wu-Tang Clan", "wu tang clan", "wutang"), typed));
 
