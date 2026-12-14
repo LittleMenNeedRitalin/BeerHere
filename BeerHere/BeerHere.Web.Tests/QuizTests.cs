@@ -90,7 +90,7 @@ public class QuizTests
             hub.SetTeamLenient("Lag 1", false);
             hub.SetLenient(true);
             Assert.Equal(1, hub.Score(team));
-            Assert.Equal(1, QuizData.Questions.Length);
+            Assert.Single(QuizData.Questions);
         }
         finally { QuizData.Activate(QuizData.Builtin); }
     }
@@ -117,6 +117,7 @@ public class VenueTests
         var cfg = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Quiz:VenueFile"] = path }).Build();
         var lib = new VenueLibrary(cfg);
         Assert.Equal(2, lib.All().Count);
+        
         lib.Save(Venue.Default with { Id = "pub1", Name = "Pub Ett", BuiltIn = false });
         Assert.Equal("Pub Ett", new VenueLibrary(cfg).Get("pub1").Name);
         Assert.Throws<InvalidOperationException>(() => lib.Save(Venue.Riggan));
