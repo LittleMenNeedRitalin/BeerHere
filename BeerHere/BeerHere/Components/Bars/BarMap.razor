@@ -15,6 +15,7 @@
 @inject CurrentUser CurrentUser
 @inject TimeProvider Clock
 @inject IJSRuntime JS
+@inject IConfiguration Config
 
 <div class="mapview">
     <div id="@MapId" class="mapview__map"></div>
@@ -93,6 +94,7 @@
                 @if (bar.OpeningHours is not null) { <span class="chip">🕒 @bar.OpeningHours</span> }
             </div>
             @if (bar.Address is not null) { <div class="muted small">📍 @bar.Address</div> }
+            @if (StreetViewOn) { <button type="button" class="secondary sm" @onclick="() => OpenStreetView(bar.Position.Latitude, bar.Position.Longitude, bar.Name)">👁 Gatuvy</button> }
             @if (bar.Website is not null) { <div class="small"><a href="@bar.Website" target="_blank" rel="noopener noreferrer">Webbplats ↗</a></div> }
             @{ var dropLevel = BarDrops.LevelFor(bar.ExternalId, Clock.GetUtcNow()); }
             @if (dropLevel > 0)
@@ -182,8 +184,31 @@
     }
 </div>
 
+<StreetView Open="@(street is not null)" Latitude="@(street?.Lat ?? 0)" Longitude="@(street?.Lon ?? 0)" Title="@street?.Title" OnClosed="CloseStreetView" />
+
 @code {
     private const string MapId = "bar-map";
+
+    // Street view: from a bar, or from a pin dropped by holding a finger (or the right mouse button) on the map.
+    private (double Lat, double Lon, string Title)? street;
+    private bool StreetViewOn => !string.IsNullOrEmpty(Config["Google:MapsKey"]);
+
+    private void OpenStreetView(double lat, double lon, string title) => street = (lat, lon, title);
+
+    private async Task CloseStreetView()
+    {
+        street = null;
+        if (module is not null) await module.InvokeVoidAsync("clearDroppedPin", MapId);
+    }
+
+    [JSInvokable]
+    public async Task OnMapHeld(double lat, double lon)
+    {
+        if (!StreetViewOn) return;
+        await module!.InvokeVoidAsync("dropPin", MapId, lat, lon);
+        street = (lat, lon, "Gatuvy");
+        await InvokeAsync(StateHasChanged);
+    }
     private const int DefaultZoom = 15;
     private const double MinFetchZoom = 13;
 

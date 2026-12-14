@@ -1,0 +1,36 @@
+@inject IConfiguration Config
+@using System.Globalization
+
+@* Street level view of a place: Google's Street View in a frame. Look around by dragging, step along the street with the arrows, zoom with
+   the buttons or the scroll wheel. Only shown when a Google Maps key is set (Google:MapsKey). *@
+@if (Open && Enabled)
+{
+    <div class="streetview" role="dialog" aria-label="Gatuvy">
+        <div class="streetview__bar">
+            <b>👁 @(string.IsNullOrWhiteSpace(Title) ? "Gatuvy" : Title)</b>
+            <a class="small" href="@GoogleLink" target="_blank" rel="noopener noreferrer">Öppna i Google Maps ↗</a>
+            <button type="button" class="secondary sm" @onclick="Close">Stäng ✕</button>
+        </div>
+        <iframe class="streetview__frame" title="Gatuvy" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="@Src"></iframe>
+        <p class="small muted streetview__hint">Dra för att se dig omkring. Pilarna i bilden tar dig längs gatan.</p>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public double Latitude { get; set; }
+    [Parameter] public double Longitude { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public EventCallback OnClosed { get; set; }
+
+    private string? Key => Config["Google:MapsKey"] is { Length: > 0 } k ? k : null;
+
+    /// <summary>True when a key is set, so the pages know whether to offer the button at all.</summary>
+    public bool Enabled => Key is not null;
+
+    private string Position => $"{Latitude.ToString(CultureInfo.InvariantCulture)},{Longitude.ToString(CultureInfo.InvariantCulture)}";
+    private string Src => $"https://www.google.com/maps/embed/v1/streetview?key={Uri.EscapeDataString(Key ?? "")}&location={Position}&fov=90&pitch=0&heading=0";
+    private string GoogleLink => $"https://www.google.com/maps/@?api=1&map_action=pano&viewpoint={Position}";
+
+    private Task Close() => OnClosed.InvokeAsync();
+}

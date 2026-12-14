@@ -201,6 +201,7 @@ export async function initView(elementId, opts, dotnetRef) {
     };
     map.on('moveend', () => { clearTimeout(view.timer); view.timer = setTimeout(notify, 350); applyLabels(view); });
     map.on('zoom', () => applyLabels(view));
+    watchLongPress(map, view, dotnetRef);
     map.once('load', notify);
 
     // Switching theme or skin swaps the map style. The markers are ordinary page elements, so they stay.
@@ -210,6 +211,33 @@ export async function initView(elementId, opts, dotnetRef) {
         if (next !== current) { current = next; applySkin(map); }
     });
     view.themeWatcher.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-mapskin'] });
+}
+
+// Holding a finger (or the right mouse button) on the map drops a pin and tells the page, which can show the street view there.
+function watchLongPress(map, view, dotnetRef) {
+    let timer = null;
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    const hold = ll => { cancel(); dotnetRef.invokeMethodAsync('OnMapHeld', ll.lat, ll.lng); };
+    map.on('contextmenu', e => hold(e.lngLat));
+    map.on('touchstart', e => {
+        if (e.points && e.points.length > 1) return cancel();
+        const ll = e.lngLat;
+        cancel();
+        timer = setTimeout(() => hold(ll), 600);
+    });
+    for (const ev of ['touchend', 'touchcancel', 'touchmove', 'dragstart', 'zoomstart', 'pitchstart']) map.on(ev, cancel);
+}
+
+export function dropPin(elementId, lat, lon) {
+    const view = views.get(elementId);
+    if (!view) return;
+    view.dropped?.remove();
+    view.dropped = new maplibregl.Marker({ color: '#e0245e' }).setLngLat([lon, lat]).addTo(view.map);
+}
+
+export function clearDroppedPin(elementId) {
+    const view = views.get(elementId);
+    if (view?.dropped) { view.dropped.remove(); view.dropped = null; }
 }
 
 // bars: [{id,name,lat,lon,beer}]. Only changes what differs, so markers do not flicker while panning.

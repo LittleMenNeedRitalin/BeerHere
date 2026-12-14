@@ -17,6 +17,8 @@ public sealed record QuizDefinition(string Id, string Title, string? Author, Qui
 /// </summary>
 public sealed record Venue(string Id, string Name, string Kicker, string TitleTop, string TitleBottom, string Background, string Text, string Accent, string Font, string? Logo, bool Disc = true, bool Uppercase = true, bool BuiltIn = false)
 {
+
+    //Test
     public const string DefaultId = "beerhere", RigganId = "riggan";
     public static readonly Venue Default = new(DefaultId, "BeerHere", "", "MUSIK", "QUIZ", "#0c2015", "#ffe6cb", "#c58516", "jost", null, BuiltIn: true);
     public static readonly Venue Riggan = Default with { Id = RigganId, Name = "RIGGAN", Kicker = "Cocktailbar · Restaurang · Klubb" };

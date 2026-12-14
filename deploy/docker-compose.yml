@@ -16,6 +16,8 @@ services:
       Authentication__Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       # The quiz helper (Claude) is on when this is set.
       Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
+      # Street view on the map appears when this is set (a Google Maps key limited to the Maps Embed API and this site).
+      Google__MapsKey: ${GOOGLE_MAPS_KEY:-}
     volumes:
       - beerhere-data:/data          # database + login-cookie keys
     expose:
