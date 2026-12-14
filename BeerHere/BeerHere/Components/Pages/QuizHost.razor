@@ -6,6 +6,7 @@
 @inject QuizHub Hub
 @inject QuizLibrary Library
 @inject VenueLibrary Venues
+@inject NavigationManager Nav
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 @inject IJSRuntime JS
@@ -36,6 +37,15 @@ else
         <a class="linkbtn small" href="/quiz/historia">📜 Historik</a>
         <span class="chip">@StateText</span>
     </div>
+
+    <section class="card quiz-links">
+        <h4>🔗 Färdiga länkar</h4>
+        <ul>
+            <li>Till lagen (dela med gästerna): <a href="@Nav.ToAbsoluteUri("/quiz")" target="_blank">@Nav.ToAbsoluteUri("/quiz")</a></li>
+            <li>Storbild (datorn i högtalarna): <a href="@Nav.ToAbsoluteUri("/quiz/tv")" target="_blank">@Nav.ToAbsoluteUri("/quiz/tv")</a></li>
+            <li>Skapa quiz: <a href="@Nav.ToAbsoluteUri("/quiz/editor")" target="_blank">@Nav.ToAbsoluteUri("/quiz/editor")</a> · Venue: <a href="@Nav.ToAbsoluteUri("/quiz/venue")" target="_blank">@Nav.ToAbsoluteUri("/quiz/venue")</a> · Historik: <a href="@Nav.ToAbsoluteUri("/quiz/historia")" target="_blank">@Nav.ToAbsoluteUri("/quiz/historia")</a></li>
+        </ul>
+    </section>
 
     <details class="card quiz-help" open="@(Hub.State == QuizHub.Phase.Lobby)">
         <summary><strong>📖 Så här kör du quizet</strong></summary>

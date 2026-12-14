@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>Quizvärd i BeerHere</title>
+<style>
+  @page { size: A4; margin: 14mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; color: #12251a; font-size: 11.5pt; line-height: 1.4; margin: 0; }
+  header { border-bottom: 3px solid #c58516; padding-bottom: 6px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  h1 { font-size: 22pt; margin: 0; }
+  header span { color: #b07104; font-weight: 700; letter-spacing: .25em; font-size: 10pt; }
+  h2 { font-size: 13pt; margin: 14px 0 5px; background: #0c2015; color: #ffe6cb; padding: 4px 10px; letter-spacing: .05em; }
+  ol, ul { margin: 4px 0 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  .box { border: 2px solid #c58516; background: #fff7ea; padding: 7px 12px; margin: 10px 0; }
+  b.btn { background: #12251a; color: #ffe6cb; padding: 0 6px; border-radius: 3px; font-weight: 600; white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; margin-top: 4px; }
+  td, th { border: 1px solid #c9b79a; padding: 3px 7px; text-align: left; vertical-align: top; }
+  th { background: #f3e7d3; }
+  a { color: #8a5a00; text-decoration: underline; word-break: break-all; }
+  .small { font-size: 9.5pt; color: #3d4d43; }
+  .page2 { break-before: page; }
+</style>
+</head>
+<body>
+<header><h1>Du är quizvärd 🎤</h1><span>BEERHERE</span></header>
+
+<div class="box"><b>Kortversionen:</b> logga in → skapa eller välj ett quiz → öppna <b><a href="https://beerhere.duckdns.org/quiz/host">/quiz/host</a></b> → vänta tills lagen hoppat in → <b class="btn">Starta quizet</b> → för varje fråga: spela, <b class="btn">Stäng svar</b>, <b class="btn">Visa svar</b>, <b class="btn">Nästa</b> → <b class="btn">Avsluta</b>. That's it.</div>
+
+<h2>Dina länkar</h2>
+<table>
+<tr><th style="width:36%">Vad</th><th style="width:40%">Länk</th><th>Grejen</th></tr>
+<tr><td><b>Köra quizkvällen</b></td><td><a href="https://beerhere.duckdns.org/quiz/host">https://beerhere.duckdns.org/quiz/host</a></td><td>Starta, spela låtar, visa svar, rätta</td></tr>
+<tr><td><b>Fixa egna quiz</b></td><td><a href="https://beerhere.duckdns.org/quiz/editor">https://beerhere.duckdns.org/quiz/editor</a></td><td>Frågor, svar, låtar, rundor</td></tr>
+<tr><td><b>Ställets look</b></td><td><a href="https://beerhere.duckdns.org/quiz/venue">https://beerhere.duckdns.org/quiz/venue</a></td><td>Namn, färger, typsnitt, logga</td></tr>
+<tr><td><b>Storbild</b></td><td><a href="https://beerhere.duckdns.org/quiz/tv">https://beerhere.duckdns.org/quiz/tv</a></td><td>Visa quizet på skärmen i lokalen</td></tr>
+<tr><td><b>Historik</b></td><td><a href="https://beerhere.duckdns.org/quiz/historia">https://beerhere.duckdns.org/quiz/historia</a></td><td>Gamla kvällar och säsongens lag</td></tr>
+<tr><td><b>Logga in</b></td><td><a href="https://beerhere.duckdns.org/login">https://beerhere.duckdns.org/login</a></td><td>Börja här</td></tr>
+<tr><td><b>Lagens sida</b></td><td><a href="https://beerhere.duckdns.org/quiz">https://beerhere.duckdns.org/quiz</a></td><td>Här hoppar lagen in, på sina mobiler</td></tr>
+</table>
+
+<h2>1. Bygg ett quiz (före kvällen)</h2>
+<ol>
+<li>Öppna <b><a href="https://beerhere.duckdns.org/quiz/editor">/quiz/editor</a></b>. Tryck <b class="btn">Nytt quiz</b>, eller <b class="btn">Kopiera</b> ett som redan finns och mixtra.</li>
+<li>Skriv frågor och rätt svar. Lägg till vanliga stavningar under <i>godkända svar</i>.</li>
+<li>Låtar: klistra in Spotify-länken (Spotify → ⋯ → Dela → Kopiera länk). Flera länkar på en fråga = flera låtar. Du kan välja exakt vilken sekund låten ska starta på, typ <b>1:05</b>.</li>
+<li>Vill du ha en snabbstart? Skriv vad du är sugen på i rutan <b>Quizhjälpen</b>, eller tryck på mallknapparna (rundor, tema, svårighet, storlek). Du får ett utkast. Läs igenom, lägg in låtlänkarna och rätta det du inte köper.</li>
+<li>Tryck <b class="btn">Spara</b>. Klart.</li>
+</ol>
+
+<h2>2. Sätt looken för stället</h2>
+<p>På <b><a href="https://beerhere.duckdns.org/quiz/venue">/quiz/venue</a></b> väljer du namn, titel, färger, typsnitt och laddar upp en logga. Du ser hur det blir medan du ändrar. Spara ett ställe per lokal, så kan samma quiz köras var som helst. Det finns två färdiga: BeerHere och Riggan.</p>
+
+<h2 class="page2">3. Kvällen</h2>
+<ol>
+<li>Logga in i BeerHere <b>och</b> på <a href="https://open.spotify.com">Spotify</a> i samma webbläsare. Annars hörs bara 30 sekunder av varje låt.</li>
+<li>Gå till <b><a href="https://beerhere.duckdns.org/quiz/host">/quiz/host</a></b>. Välj <b>quiz</b> och <b>etablissemang</b> i listorna.</li>
+<li>Har ni en skärm: kryssa i <i>Spela musiken på TV-vyn</i>. Öppna <b><a href="https://beerhere.duckdns.org/quiz/tv">/quiz/tv</a></b> på datorn som sitter i högtalarna och tryck <b class="btn">Starta ljudet</b> en gång.</li>
+<li>Be lagen öppna <b><a href="https://beerhere.duckdns.org/quiz">/quiz</a></b> i BeerHere och skriva ett lagnamn. Alla i laget skriver samma namn.</li>
+<li>När lagen syns i listan: <b class="btn">Starta quizet</b>.</li>
+<li>Varje fråga: läs högt → <b class="btn">Spela / Pausa</b> → lagen svarar → <b class="btn">Stäng svar</b> → <b class="btn">Visa svar för alla</b> → <b class="btn">Nästa →</b>.</li>
+<li>Sista frågan: <b class="btn">Avsluta &amp; visa resultat</b>. Kvällen sparas i historiken.</li>
+</ol>
+
+<h2>Så rättas det</h2>
+<ul>
+<li><b>Snällt.</b> Alla kan inte stava och det är okej. Det räcker att svaret <i>låter</i> rätt: "the strokkes" duger för The Strokes. Är något fel kan du sätta poängen själv.</li>
+<li><b>Snabbhetspoäng.</b> Först med rätt svar får +2, tvåan +1. Du kan stänga av det innan start.</li>
+<li><b>Ingen spoiler.</b> Lagen ser sina poäng och sin placering först när du visat svaret.</li>
+</ul>
+
+<h2>Bra att veta</h2>
+<ul>
+<li>Stäng inte värdsidan under kvällen.</li>
+<li>Du kan inte byta quiz medan det pågår. Hoppa till en viss fråga går bra via listan.</li>
+<li>Hör du ingen musik? Kolla Spotify-inloggningen och ljudet på datorn.</li>
+<li>Strular något: hör av dig till Abbe.</li>
+</ul>
+</body>
+</html>

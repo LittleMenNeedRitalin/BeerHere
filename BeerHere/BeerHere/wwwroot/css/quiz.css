@@ -81,3 +81,4 @@
 .quiz-night ol { margin: .5rem 0 0; padding-left: 1.4rem; }
 .quiz-table { width: 100%; border-collapse: collapse; }
 .quiz-table th, .quiz-table td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--border, #ffffff22); }
+.quiz-links ul { margin: .3rem 0 0; padding-left: 1.2rem; } .quiz-links a { word-break: break-all; }
