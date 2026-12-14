@@ -41,7 +41,7 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("Default") ?? "Data Source=beerhere.db";
         EnsureSqliteDirectoryExists(connectionString);
-        services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
+        services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString).AddInterceptors(new Persistence.SqliteTuning()));
 
         services.AddIdentityCore<ApplicationUser>(o =>
             {

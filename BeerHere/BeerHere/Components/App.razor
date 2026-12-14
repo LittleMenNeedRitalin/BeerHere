@@ -23,6 +23,24 @@
         // Before the page paints: use the saved choice (cookie first, then local storage; dark if none).
         try { var m = document.cookie.match(/(?:^|;s*)beerhere-theme=(light|dark)/); document.documentElement.dataset.theme = (m ? m[1] : localStorage.getItem("beerhere-theme")) === "light" ? "light" : "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }
     </script>
+    <script>
+        // MapLibre is almost 1 MB of script and only the map pages use it, so it is fetched when a map is first opened and not on every page.
+        window.beerLoadMapLibre = (function () {
+            var pending = null;
+            return function () {
+                if (window.maplibregl) return Promise.resolve();
+                if (pending) return pending;
+                pending = new Promise(function (ok, fail) {
+                    var s = document.createElement("script");
+                    s.src = "@Assets["lib/maplibre/maplibre-gl.js"]";
+                    s.onload = function () { ok(); };
+                    s.onerror = function () { pending = null; fail(new Error("Could not load the map")); };
+                    document.head.appendChild(s);
+                });
+                return pending;
+            };
+        })();
+    </script>
     <link rel="stylesheet" href="@Assets["lib/maplibre/maplibre-gl.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["css/quiz.css"]" />
@@ -36,7 +54,6 @@
     <Routes @rendermode="PageRenderMode" />
     @* Blazor looks for this element when the connection drops; it stays hidden, see js/reconnect.js for what is shown. *@
     <div id="components-reconnect-modal" hidden></div>
-    <script src="@Assets["lib/maplibre/maplibre-gl.js"]"></script>
     <script src="@Assets["js/install.js"]"></script>
     <script src="@Assets["js/theme.js"]"></script>
     <script src="@Assets["js/fun.js"]"></script>

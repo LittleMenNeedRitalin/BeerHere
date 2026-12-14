@@ -52,8 +52,52 @@ function christmasStyle(style, light) {
     return style;
 }
 
+// Satellite view (Esri World Imagery with place names on top), a choice the user keeps on this device.
+const SAT_KEY = 'beerhere-satellite';
+const isSatellite = () => { try { return localStorage.getItem(SAT_KEY) === '1'; } catch { return false; } };
+const SATELLITE_STYLE = {
+    version: 8,
+    sources: {
+        imagery: { type: 'raster', tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
+        places: { type: 'raster', tileSize: 256, maxzoom: 19,
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}'] },
+        roads: { type: 'raster', tileSize: 256, maxzoom: 19,
+            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'] },
+    },
+    layers: [
+        { id: 'imagery', type: 'raster', source: 'imagery' },
+        { id: 'roads', type: 'raster', source: 'roads' },
+        { id: 'places', type: 'raster', source: 'places' },
+    ],
+};
+
+// A small button on the map that switches between the normal map and the satellite.
+class SatelliteControl {
+    onAdd(map) {
+        this.map = map;
+        const box = document.createElement('div');
+        box.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'satbtn';
+        const paint = () => { btn.textContent = isSatellite() ? '🗺' : '🛰'; btn.title = btn.ariaLabel = isSatellite() ? 'Vanlig karta' : 'Satellitvy'; };
+        paint();
+        btn.addEventListener('click', () => {
+            try { localStorage.setItem(SAT_KEY, isSatellite() ? '0' : '1'); } catch { }
+            applySkin(map);
+            paint();
+        });
+        box.appendChild(btn);
+        this.box = box;
+        return box;
+    }
+    onRemove() { this.box?.remove(); }
+}
+
 // Loads the wanted skin into the map.
 function applySkin(map) {
+    if (isSatellite()) { map.setStyle(SATELLITE_STYLE); return; }
     const key = styleKey();
     if (key.startsWith('jul')) map.setStyle(styleUrl(key), { transformStyle: (_prev, next) => christmasStyle(next, key === 'jul-light') });
     else map.setStyle(styleUrl(key));
@@ -131,7 +175,8 @@ function applyLabels(view) {
 }
 
 // opts: { lat, lon, zoom }
-export function initView(elementId, opts, dotnetRef) {
+export async function initView(elementId, opts, dotnetRef) {
+    await window.beerLoadMapLibre();
     const container = document.getElementById(elementId);
     if (!container) return;
     disposeView(elementId);
@@ -144,6 +189,7 @@ export function initView(elementId, opts, dotnetRef) {
         attributionControl: { compact: true },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+    map.addControl(new SatelliteControl(), 'bottom-right');
     applySkin(map);
 
     const view = { map, markers: new Map(), pingMarkers: new Map(), selectedPingId: null, selectedId: null, timer: null, me: null, dotnetRef };

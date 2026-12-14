@@ -13,7 +13,8 @@ function dot(pin, selected) {
     return el;
 }
 
-export function init(elementId, dotNetRef, pins, lat, lng) {
+export async function init(elementId, dotNetRef, pins, lat, lng) {
+    await window.beerLoadMapLibre();
     dispose();
     ref = dotNetRef;
     map = new maplibregl.Map({ container: elementId, style: STYLE, center: [lng, lat], zoom: 13, attributionControl: { compact: true } });
