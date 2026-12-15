@@ -1,0 +1,74 @@
+{
+  "_help": "Edit this file to change the menu, gigs and opening hours. Items are [name, price or null, description or omitted].",
+  "hours": { "0": [9, 18], "1": [9, 17], "2": [9, 17], "3": [9, 24], "4": [9, 24], "5": [9, 24], "6": [9, 24] },
+  "recent": [["Joel Amrén", "11 dec"], ["Joel Burman", "10 dec"], ["One Legged Gardener", "4 dec"], ["Noel Zero"], ["MÄRTA"], ["No Clüe"], ["LOVIS"], ["Casper Lewin"], ["Mi Von Ahn"]],
+  "menu": [
+    { "id": "frukost", "sv": "Frukost", "en": "Breakfast", "groups": [
+      { "g": "Frukost", "items": [["Breakfast plate", 149], ["Yoghurt bowl", 60], ["Overnight oats", 60], ["Chia pudding", 60], ["Sandwich", 59], ["Croissant", 45], ["Homemade smoothie", 65], ["Boiled egg", 15]] }
+    ]},
+    { "id": "mat", "sv": "Mat", "en": "Food", "groups": [
+      { "g": "Från 11.00", "items": [
+        ["Rueben", 179, "Levain, brisket, dijon, pickles, sauerkraut, parmesan"],
+        ["Creamy Mushroom", 169, "Levain, mushrooms, tarragon cream, västerbottens cheese, caramelized onions"],
+        ["Spicy Tuna sandwich or salad", 179, "Levain, spicy tuna, chili, mayo, pickled onion, parmesan"],
+        ["Lykkes Chèvre sallad", 169, "Mixed greens tossed in honey vinaigrette, beets, pear, chèvre, honey roasted almonds"],
+        ["Scram", 149, "Grilled levain, lettuce, scrambled eggs"],
+        ["Lykkes Pita", 199, "Marinated pork, mixed greens, onion, warm pita and lots of Lykkes secret sauce. Served with fries"],
+        ["Burrito Bowl", 199, "Crispy chicken, black beans, greens, corn salsa, avocado, rice, feta, sriracha mayo. Vegetarian option available"],
+        ["Roasted tomato soup", 149, "Served with the cheesiest grilled cheese"]
+      ]},
+      { "g": "Att dela", "items": [
+        ["Lykkes Zesty fries", 115, "Dill, parsley, chives and lots of parmesan. Herbal mayo and lemon"],
+        ["Tangy crisps", 85, "Whipped gochujang and lime crème fraîche, crispy chili oil, chives"],
+        ["Sweet n Salty", 139, "Pear on whipped feta cream, hot agave, almonds. Grilled levain"]
+      ]},
+      { "g": "Tillägg", "items": [["Avocado", 25], ["Bacon", 25], ["Hot honey", 15], ["Crispy chili oil", 15]] }
+    ]},
+    { "id": "fika", "sv": "Fika", "en": "Fika", "groups": [
+      { "g": "Sött", "items": [
+        ["Churro croissant", 125, "Cinnamon sugar, Nutella and vanilla ice cream"],
+        ["Blueberry bacon pancakes", 125, "Blueberry compote, maple syrup, bacon"],
+        ["Loaded banana bread", 75, "Warm banana bread, vanilla mascarpone, brûlée banana"],
+        ["Cookie monster", 75, "Warm home baked cookie with vanilla ice cream"]
+      ]},
+      { "g": "Bakat", "items": [["Plain croissant"], ["Chocolate ball"], ["Pie with ice cream"], ["Snickers cookie"], ["Chocolate cake with ice cream"], ["Carrot cake"], ["Chocolate chip cookie"], ["Warm cinnamoncake with ice cream"], ["Blueberry muffin"]] }
+    ]},
+    { "id": "dryck", "sv": "Kaffe & mer", "en": "Coffee & more", "groups": [
+      { "g": "Kaffe, hela dagen", "items": [["Brew coffee"], ["Tea pot"], ["Espresso"], ["Macchiato"], ["Americano"], ["Cortado"], ["Cappuccino"], ["Flat white"], ["Latte"], ["Latte macchiato"], ["Mocca latte"], ["Pour over"], ["Matcha latte"], ["Chai latte"], ["Hot chocolate"]] },
+      { "g": "Annat, hela dagen", "items": [["Ice coffee"], ["Ice tea"], ["Affogato"], ["Smoothie"], ["Limeonade"], ["Juice"], ["Ginger shot"], ["Sparkling water"], ["Soda"]] }
+    ]},
+    { "id": "cocktails", "sv": "Cocktails", "en": "Cocktails", "groups": [
+      { "g": "Mån–lör 17.00 till stängning", "items": [
+        ["Spill the Tea", null, "Earl Okey liqueur, limoncello, citrus, campari, soda"],
+        ["Lemon Meringue-tini", null, "Vodka, limoncello, lemon, meringue"],
+        ["Raspberry GT", null, "Homemade raspberry syrup, gin, tonic"],
+        ["Orange Delight", null, "Limoncello, Cointreau, lime, orange juice, grenadine"],
+        ["Dirty Negroni", null, "Coffee-infused gin, Campari, vermouth"],
+        ["Elderflower Cloud", null, "Pisco, citrus, simple syrup, elderflower foam"],
+        ["Bam Bam Martini", 145, "Vodka, coffee liqueur, BAM BAM espresso"],
+        ["Piscolicious", null, "Pisco, citrus, homemade iced tea, agave, egg white"],
+        ["Lychee Live", null, "Lychee syrup, lime, soda, vodka"],
+        ["White Sangria, 1 liter", null, "White wine, lemon soda, fruits, citrus"]
+      ]},
+      { "g": "Mocktails", "items": [
+        ["Ice Tea Sour", null, "Homemade iced tea, citrus, egg white, simple syrup"],
+        ["Raspberry Lemonade", null, "Homemade raspberry syrup, citrus, soda"],
+        ["Berry Breeze", null, "Homemade berry syrup, tonic, citrus, mint"],
+        ["Virgin Paloma", null, "Pink grape, lime, salt"]
+      ]}
+    ]},
+    { "id": "vin", "sv": "Vin", "en": "Wine", "groups": [
+      { "g": "Vitt · flaska / glas", "items": [
+        ["Valmont Blanc, Paul Mas", "575 / 120", "Fruity but dry, tropical fruits and citrus. France"],
+        ["Sankt Anna Pur Mineral Riesling", "625 / 140", "Dry, pear, herbs, citrus. Germany"],
+        ["QM Alvarinho", "695 / 150", "Exotic fruits, citrus and orange. Portugal"]
+      ]},
+      { "g": "Rött", "items": [
+        ["Valmont Rouge, Paul Mas", "575 / 120", "Plums and raspberry. France"],
+        ["Waltz Pinot Noir", "625 / 140", "Strawberries, herbs, cherries, chocolate, vanilla. France"]
+      ]},
+      { "g": "Orange", "items": [["Michi's Farm Orange", "695 / 150", "Orange zest, apricot, white flowers, minerals. Austria"]] },
+      { "g": "Bubbel", "items": [["Cava Ramiro II Ecologico Brut", "575 / 120", "Peach, citrus and red apple. Spain"]] }
+    ]}
+  ]
+}

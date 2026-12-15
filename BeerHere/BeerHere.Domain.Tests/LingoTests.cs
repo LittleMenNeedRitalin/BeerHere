@@ -1,0 +1,128 @@
+using BeerHere.Domain.Lingo;
+using Xunit;
+
+namespace BeerHere.Domain.Tests;
+
+public class LingoTests
+{
+    private static readonly DateOnly Monday = new(2026, 12, 14);
+
+    [Fact]
+    public void The_same_date_always_gives_the_same_puzzle()
+    {
+        var a = LingoGenerator.For(Monday);
+        var b = LingoGenerator.For(Monday);
+        Assert.Equal(a.LanguageName, b.LanguageName);
+        Assert.Equal(a.Examples, b.Examples);
+        Assert.Equal(a.Tasks, b.Tasks);
+    }
+
+    [Fact]
+    public void Every_day_of_two_years_is_a_different_language()
+    {
+        var seen = new HashSet<string>();
+        for (var d = Monday; d < Monday.AddDays(730); d = d.AddDays(1))
+        {
+            var p = LingoGenerator.For(d);
+            Assert.True(seen.Add(string.Join("|", p.Examples.Take(4).Select(e => e.Foreign))), $"{d:yyyy-MM-dd} repeats an earlier day");
+        }
+    }
+
+    [Theory]
+    [InlineData(DayOfWeek.Monday, 1)]
+    [InlineData(DayOfWeek.Tuesday, 2)]
+    [InlineData(DayOfWeek.Thursday, 3)]
+    [InlineData(DayOfWeek.Saturday, 4)]
+    [InlineData(DayOfWeek.Sunday, 5)]
+    public void Difficulty_follows_the_weekday(DayOfWeek day, int level)
+    {
+        var date = Monday; while (date.DayOfWeek != day) date = date.AddDays(1);
+        Assert.Equal(level, LingoGenerator.For(date).Level);
+    }
+
+    [Fact]
+    public void Every_puzzle_is_complete_and_fair()
+    {
+        for (var level = 1; level <= LingoGenerator.Levels; level++)
+            for (var d = Monday; d < Monday.AddDays(200); d = d.AddDays(1))
+            {
+                var p = LingoGenerator.For(d, level);
+                var where = $"{d:yyyy-MM-dd} level {level}";
+
+                Assert.InRange(p.Examples.Count, 8, 11);
+                Assert.Equal(5, p.Tasks.Count);
+                Assert.Equal(3, p.Tasks.Count(t => t.ToForeign));
+
+                // no task is an example, and no task repeats
+                var exampleSentences = p.Examples.Select(e => e.Foreign).ToHashSet();
+                var exampleSwedish = p.Examples.Select(e => e.Swedish).ToHashSet();
+                foreach (var t in p.Tasks)
+                {
+                    Assert.DoesNotContain(t.ToForeign ? t.Answer : t.Prompt, exampleSentences);
+                    Assert.DoesNotContain(t.ToForeign ? t.Prompt : t.Answer, exampleSwedish);
+                }
+                Assert.Equal(5, p.Tasks.Select(t => t.ToForeign ? t.Answer : t.Prompt).Distinct().Count());
+
+                // every word the tasks need has been seen in the examples
+                var exampleText = string.Join(' ', p.Examples.Select(e => e.Foreign));
+                foreach (var t in p.Tasks)
+                    foreach (var word in (t.ToForeign ? t.Answer : t.Prompt).Split(' ').Where(x => x.Length > 2))
+                    {
+                        var root = p.Words.FirstOrDefault(w => word.Contains(w.Foreign));
+                        Assert.True(root is not null, $"{where}: no known word in «{word}»");
+                        Assert.Contains(root!.Foreign, exampleText);
+                    }
+
+                // the rules match the level: order + plural, then past, object, adjective, agreement
+                Assert.Equal(new[] { 2, 3, 4, 5, 7 }[level - 1], p.Rules.Count);
+                Assert.Equal(3, p.Hints.Count);
+                Assert.Equal(level >= 4 ? 13 : 10, p.Words.Count);
+            }
+    }
+
+    [Fact]
+    public void The_correct_answer_is_accepted_and_a_wrong_one_is_not()
+    {
+        var p = LingoGenerator.For(Monday);
+        for (var i = 0; i < p.Tasks.Count; i++)
+        {
+            Assert.True(p.Check(i, p.Tasks[i].Answer));
+            Assert.False(p.Check(i, "kuplo"));
+        }
+    }
+
+    [Fact]
+    public void Answers_forgive_case_spacing_punctuation_and_swedish_articles()
+    {
+        var p = LingoGenerator.For(Monday);
+        var toSwedish = Enumerable.Range(0, p.Tasks.Count).First(i => !p.Tasks[i].ToForeign);
+        var swedish = p.Tasks[toSwedish].Answer;
+        Assert.True(p.Check(toSwedish, "  " + swedish.ToUpperInvariant().Replace(".", "") + "   "));
+        Assert.True(p.Check(toSwedish, swedish.Replace("En ", "").Replace("en ", "")));
+
+        var toForeign = Enumerable.Range(0, p.Tasks.Count).First(i => p.Tasks[i].ToForeign);
+        Assert.True(p.Check(toForeign, "  " + p.Tasks[toForeign].Answer.ToUpperInvariant() + " . "));
+        Assert.False(p.Check(toForeign, ""));
+        Assert.False(p.Check(toForeign, null));
+        Assert.False(p.Check(99, "x"));
+    }
+
+    [Fact]
+    public void Swedish_answers_may_leave_out_the_dots_on_a_a_o()
+    {
+        Assert.Equal(LingoPuzzle.Normalize("Katten såg en fågel.", swedish: true), LingoPuzzle.Normalize("katten sag fagel", swedish: true));
+    }
+
+    [Fact]
+    public void Grammar_endings_never_hide_inside_ordinary_words()
+    {
+        // every language keeps four consonants for endings; none of them may occur in a vocabulary word
+        for (var d = Monday; d < Monday.AddDays(100); d = d.AddDays(1))
+        {
+            var p = LingoGenerator.For(d, 5);
+            var rootLetters = p.Words.SelectMany(w => w.Foreign).ToHashSet();
+            var allLetters = p.Examples.SelectMany(e => e.Foreign).Where(char.IsLetter).ToHashSet();
+            Assert.True(allLetters.Except(rootLetters).Count() >= 3, $"{d:yyyy-MM-dd}: endings should use their own letters");
+        }
+    }
+}

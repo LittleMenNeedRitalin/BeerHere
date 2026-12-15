@@ -1,0 +1,22 @@
+@model Lykke.Web.SiteModel
+@* Added to every copied page: the staff's notice, and a small tag that says this is a proposal. *@
+<link rel="stylesheet" href="/css/lykke-extras.css">
+@if (Model.Banner.On && !string.IsNullOrWhiteSpace(Model.Banner.Text))
+{
+    <div class="lk-notice" id="lkNotice" role="status">
+        @if (Model.Banner.Link.Length > 0)
+        {
+            <a href="@Model.Banner.Link" target="_blank" rel="noopener">@Model.Banner.Text</a>
+        }
+        else
+        {
+            <span>@Model.Banner.Text</span>
+        }
+        <button type="button" id="lkNoticeClose" aria-label="Close">×</button>
+    </div>
+}
+@if (Model.ShowNote)
+{
+    <div class="lk-note">Förslag · inte den officiella sidan</div>
+}
+<script src="/js/lykke-extras.js" defer></script>

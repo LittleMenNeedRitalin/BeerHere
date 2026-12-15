@@ -1,0 +1,337 @@
+using System.Globalization;
+
+namespace BeerHere.Domain.Lingo;
+
+/// <summary>
+/// Makes the day's puzzle. The same date always gives the same puzzle (so every friend gets the same one), and every date gives a different language:
+/// its sounds, words and grammar are drawn from the date. The difficulty follows the weekday: Monday is gentle, Sunday has the most rules.
+/// <list type="bullet">
+/// <item>Level 1: word order, plural.</item>
+/// <item>Level 2: + past tense.</item>
+/// <item>Level 3: + a mark on the object.</item>
+/// <item>Level 4: + adjectives (before or after the noun).</item>
+/// <item>Level 5: + adjectives that agree in plural, and a verb that agrees with a plural subject.</item>
+/// </list>
+/// Each language gets its own four "grammar" consonants that never occur inside ordinary words, so where an ending starts is always possible to see.
+/// </summary>
+public static class LingoGenerator
+{
+    public const int Levels = 5;
+
+    public static int LevelFor(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => 1,
+        DayOfWeek.Tuesday => 2,
+        DayOfWeek.Wednesday => 2,
+        DayOfWeek.Thursday => 3,
+        DayOfWeek.Friday => 3,
+        DayOfWeek.Saturday => 4,
+        _ => 5,
+    };
+
+    /// <summary>The puzzle for a date. Pass <paramref name="level"/> to practise at another difficulty than the weekday's.</summary>
+    public static LingoPuzzle For(DateOnly date, int? level = null)
+    {
+        var lv = Math.Clamp(level ?? LevelFor(date.DayOfWeek), 1, Levels);
+        for (var salt = 0; salt < 60; salt++)
+            if (TryBuild(date, lv, salt) is { } puzzle) return puzzle;
+        throw new InvalidOperationException($"Could not build a lingo puzzle for {date:yyyy-MM-dd} level {lv}.");
+    }
+
+    // ----- the Swedish side -----
+
+    private sealed record Word(string Sg, string Pl);
+    private sealed record VerbSv(string Pres, string Past);
+
+    private static readonly Word[] NounsSv =
+    [
+        new("katt", "katter"), new("hund", "hundar"), new("fisk", "fiskar"), new("fågel", "fåglar"), new("bok", "böcker"),
+        new("boll", "bollar"), new("häst", "hästar"), new("kråka", "kråkor"), new("groda", "grodor"), new("björn", "björnar"),
+        new("räv", "rävar"), new("mus", "möss"), new("ko", "kor"), new("get", "getter"),
+    ];
+
+    private static readonly VerbSv[] VerbsSv =
+    [
+        new("ser", "såg"), new("jagar", "jagade"), new("hör", "hörde"), new("tar", "tog"), new("hittar", "hittade"), new("äter", "åt"), new("följer", "följde"),
+    ];
+
+    private static readonly Word[] AdjectivesSv =
+    [
+        new("stor", "stora"), new("liten", "små"), new("röd", "röda"), new("snabb", "snabba"), new("gammal", "gamla"), new("glad", "glada"), new("svart", "svarta"),
+    ];
+
+    private static readonly string[] Places =
+    [
+        "vid en lugn flodmynning", "uppe på ett blåsigt berg", "på en liten ö", "i en dal full av äppelträd", "bakom en mycket lång mur", "mitt i en stor skog",
+    ];
+
+    // ----- the made-up language -----
+
+    private enum Order { SubjectObjectVerb, SubjectVerbObject, VerbSubjectObject }
+    private enum Place { Suffix, Prefix, Reduplication, Particle }
+
+    private sealed class Rng(ulong seed)
+    {
+        private ulong state = seed;
+
+        public ulong Next()
+        {
+            state += 0x9E3779B97F4A7C15UL;
+            var z = state;
+            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+            return z ^ (z >> 31);
+        }
+
+        public int Int(int n) => (int)(Next() % (ulong)n);
+        public bool Chance(int percent) => Int(100) < percent;
+        public T Pick<T>(IReadOnlyList<T> items) => items[Int(items.Count)];
+
+        public List<T> Shuffled<T>(IEnumerable<T> items)
+        {
+            var list = items.ToList();
+            for (var i = list.Count - 1; i > 0; i--) { var j = Int(i + 1); (list[i], list[j]) = (list[j], list[i]); }
+            return list;
+        }
+    }
+
+    private sealed class Grammar
+    {
+        public int Level;
+        public Order Order;
+        public Place PluralPlace;      // Suffix, Prefix or Reduplication
+        public Place PastPlace;        // Suffix, Prefix or Particle
+        public bool Past, ObjectMark, Adjectives, AdjectiveBefore, AdjectiveAgrees, VerbAgrees;
+        public string PluralAffix = "", PastAffix = "", ObjectAffix = "", AgreeAffix = "";
+
+        public string Plural(string root, bool plural) => !plural ? root : PluralPlace switch
+        {
+            Place.Prefix => PluralAffix + root,
+            Place.Reduplication => root[..2] + root,
+            _ => root + PluralAffix,
+        };
+
+        public string Np(string root, bool plural, string? adjRoot, bool isObject)
+        {
+            var noun = Plural(root, plural);
+            if (isObject && ObjectMark) noun += ObjectAffix;
+            if (adjRoot is null) return noun;
+            var adj = AdjectiveAgrees ? Plural(adjRoot, plural) : adjRoot;
+            return AdjectiveBefore ? adj + " " + noun : noun + " " + adj;
+        }
+
+        public string Verb(string root, bool subjectPlural, bool past)
+        {
+            var form = root;
+            if (VerbAgrees && subjectPlural) form += AgreeAffix;
+            if (!past) return form;
+            return PastPlace switch
+            {
+                Place.Prefix => PastAffix + form,
+                Place.Particle => PastAffix + " " + form,
+                _ => form + PastAffix,
+            };
+        }
+
+        public string Sentence(string subject, string verb, string obj) => Order switch
+        {
+            Order.SubjectObjectVerb => $"{subject} {obj} {verb}",
+            Order.SubjectVerbObject => $"{subject} {verb} {obj}",
+            _ => $"{verb} {subject} {obj}",
+        };
+    }
+
+    /// <summary>One sentence, described by which words it uses. Roots are the made-up words, indexes point into the day's chosen vocabulary.</summary>
+    private sealed record Spec(int Subject, bool SubjectPlural, int Verb, bool Past, int Object, bool ObjectPlural, int SubjectAdj = -1, int ObjectAdj = -1);
+
+    private static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt)
+    {
+        var rng = new Rng((ulong)(date.DayNumber + 1) * 0x9E3779B1UL + (ulong)salt * 7919UL + (ulong)lv * 104729UL);
+
+        // Sounds: four consonants kept for endings, seven for words, and a few vowels.
+        var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
+        var vowels = rng.Shuffled("aeiou").Take(lv <= 2 ? 3 : 4).ToList();
+        var reserved = consonants.Take(4).ToList();
+        var wordConsonants = consonants.Skip(4).Take(7).ToList();
+
+        string Affix(int n) => reserved[n].ToString() + rng.Pick(vowels);
+
+        var g = new Grammar
+        {
+            Level = lv,
+            Order = rng.Pick(new[] { Order.SubjectObjectVerb, Order.SubjectVerbObject, Order.VerbSubjectObject }),
+            PluralPlace = rng.Pick(new[] { Place.Suffix, Place.Prefix, Place.Reduplication }),
+            PastPlace = rng.Pick(new[] { Place.Suffix, Place.Prefix, Place.Particle }),
+            Past = lv >= 2,
+            ObjectMark = lv >= 3,
+            Adjectives = lv >= 4,
+            AdjectiveBefore = rng.Chance(50),
+            AdjectiveAgrees = lv >= 5,
+            VerbAgrees = lv >= 5,
+            PluralAffix = Affix(0),
+            PastAffix = Affix(1),
+            ObjectAffix = Affix(2),
+            AgreeAffix = Affix(3),
+        };
+
+        // Words: seven nouns, three verbs and (from level 4) three adjectives, each with its own two-syllable root.
+        var usedRoots = new HashSet<string>();
+        string NewRoot()
+        {
+            for (var tries = 0; tries < 500; tries++)
+            {
+                var root = $"{rng.Pick(wordConsonants)}{rng.Pick(vowels)}{rng.Pick(wordConsonants)}{rng.Pick(vowels)}";
+                if (usedRoots.Any(r => r[..2] == root[..2] || r == root)) continue;
+                usedRoots.Add(root);
+                return root;
+            }
+            throw new InvalidOperationException("Out of roots.");
+        }
+
+        var nouns = rng.Shuffled(NounsSv).Take(7).ToList();
+        var nounRoots = nouns.Select(_ => NewRoot()).ToList();
+        var verbs = rng.Shuffled(VerbsSv).Take(3).ToList();
+        var verbRoots = verbs.Select(_ => NewRoot()).ToList();
+        var adjectives = g.Adjectives ? rng.Shuffled(AdjectivesSv).Take(3).ToList() : [];
+        var adjectiveRoots = adjectives.Select(_ => NewRoot()).ToList();
+
+        (string Foreign, string Swedish) Render(Spec s)
+        {
+            string? sa = s.SubjectAdj >= 0 ? adjectiveRoots[s.SubjectAdj] : null;
+            string? oa = s.ObjectAdj >= 0 ? adjectiveRoots[s.ObjectAdj] : null;
+            var foreign = g.Sentence(
+                g.Np(nounRoots[s.Subject], s.SubjectPlural, sa, isObject: false),
+                g.Verb(verbRoots[s.Verb], s.SubjectPlural, s.Past),
+                g.Np(nounRoots[s.Object], s.ObjectPlural, oa, isObject: true));
+
+            string SvNp(Word noun, bool pl, Word? adj) => pl
+                ? (adj is null ? noun.Pl : adj.Pl + " " + noun.Pl)
+                : "en " + (adj is null ? "" : adj.Sg + " ") + noun.Sg;
+            var v = verbs[s.Verb];
+            var swedish = SvNp(nouns[s.Subject], s.SubjectPlural, s.SubjectAdj >= 0 ? adjectives[s.SubjectAdj] : null)
+                + " " + (s.Past ? v.Past : v.Pres) + " "
+                + SvNp(nouns[s.Object], s.ObjectPlural, s.ObjectAdj >= 0 ? adjectives[s.ObjectAdj] : null) + ".";
+            return (foreign, char.ToUpper(swedish[0], CultureInfo.GetCultureInfo("sv-SE")) + swedish[1..]);
+        }
+
+        // The examples: built so that every word, and every rule, can be seen at work and compared with the same word without it.
+        var specs = new List<Spec>
+        {
+            new(0, false, 0, false, 1, false),
+            new(1, false, 0, false, 0, false),
+            new(2, false, 1, false, 3, false),
+            new(0, true,  1, false, 3, false),
+            new(4, false, 2, false, 1, true),
+            new(3, true,  0, false, 5, true),
+            new(5, false, 2, false, 6, false),
+            new(6, false, 1, false, 2, true),
+        };
+        if (g.Past)
+        {
+            specs[6] = specs[6] with { Past = true };
+            specs[7] = specs[7] with { Past = true };
+            specs.Add(new Spec(2, false, 0, true, 4, false));
+        }
+        if (g.Adjectives)
+        {
+            specs[2] = specs[2] with { SubjectAdj = 0 };
+            specs[4] = specs[4] with { ObjectAdj = 1 };
+            specs[5] = specs[5] with { SubjectAdj = 0 };
+            specs[6] = specs[6] with { SubjectAdj = 2 };
+            specs.Add(new Spec(1, false, 2, true, 6, true, ObjectAdj: 2));
+        }
+        var examples = specs.Select(s => { var (f, sv) = Render(s); return new LingoExample(f, sv); }).ToList();
+
+        // The tasks: new sentences with words and rules the examples have shown, but never a sentence that is already there.
+        var seen = new HashSet<string>(examples.Select(e => e.Foreign));
+        Spec? Make(bool subjectPlural, bool objectPlural, bool past, bool adjective)
+        {
+            for (var tries = 0; tries < 80; tries++)
+            {
+                var subject = rng.Int(7);
+                var obj = rng.Int(7);
+                if (subject == obj) continue;
+                var adjIndex = adjective && g.Adjectives ? rng.Int(3) : -1;
+                var spec = new Spec(subject, subjectPlural, rng.Int(3), past && g.Past, obj, objectPlural,
+                    SubjectAdj: adjIndex >= 0 && rng.Chance(50) ? adjIndex : -1,
+                    ObjectAdj: adjIndex >= 0 ? (adjIndex + 1) % 3 : -1);
+                if (adjective && g.Adjectives && spec.SubjectAdj < 0 && spec.ObjectAdj < 0) continue;
+                var foreign = Render(spec).Foreign;
+                if (!seen.Add(foreign)) continue;
+                return spec;
+            }
+            return null;
+        }
+
+        var wanted = new (bool SubjectPlural, bool ObjectPlural, bool Past, bool Adjective, bool ToForeign)[]
+        {
+            (true,  false, false, false, true),
+            (false, true,  g.Past, false, true),
+            (false, false, g.Past, g.Adjectives, true),
+            (true,  true,  g.Past, g.Adjectives, false),
+            (false, true,  g.Past, false, false),
+        };
+        var tasks = new List<LingoTask>();
+        foreach (var w in wanted)
+        {
+            var spec = Make(w.SubjectPlural, w.ObjectPlural, w.Past, w.Adjective);
+            if (spec is null) return null;
+            var (foreign, swedish) = Render(spec);
+            tasks.Add(w.ToForeign ? new LingoTask(swedish, true, foreign) : new LingoTask(foreign, false, swedish));
+        }
+
+        // Name, introduction, hints and the explanation shown afterwards.
+        var rawName = NewName(rng, wordConsonants, vowels);
+        var name = char.ToUpper(rawName[0], CultureInfo.InvariantCulture) + rawName[1..];
+        var intro = $"Dagens språk heter {name}. Det talas {rng.Pick(Places)} av ett folk som aldrig har träffat en svensk. "
+            + "Någon har skrivit ner några meningar åt dig. Titta noga, jämför, och översätt sedan det som saknas.";
+
+        var rules = new List<string>();
+        rules.Add(g.Order switch
+        {
+            Order.SubjectObjectVerb => "Ordföljden är subjekt, objekt, verb.",
+            Order.SubjectVerbObject => "Ordföljden är subjekt, verb, objekt.",
+            _ => "Ordföljden är verb, subjekt, objekt.",
+        });
+        rules.Add(g.PluralPlace switch
+        {
+            Place.Prefix => $"Plural: «{g.PluralAffix}» sätts framför ordet.",
+            Place.Reduplication => "Plural: ordets första stavelse sägs två gånger.",
+            _ => $"Plural: «{g.PluralAffix}» sätts sist i ordet.",
+        });
+        if (g.Past) rules.Add(g.PastPlace switch
+        {
+            Place.Prefix => $"Dåtid: «{g.PastAffix}» sätts framför verbet.",
+            Place.Particle => $"Dåtid: det lilla ordet «{g.PastAffix}» står före verbet.",
+            _ => $"Dåtid: «{g.PastAffix}» sätts sist i verbet.",
+        });
+        if (g.ObjectMark) rules.Add($"Objektet får «{g.ObjectAffix}» sist i ordet. Subjektet står utan ändelse.");
+        if (g.Adjectives) rules.Add(g.AdjectiveBefore ? "Adjektivet står före substantivet." : "Adjektivet står efter substantivet.");
+        if (g.AdjectiveAgrees) rules.Add("Adjektivet böjs i plural precis som substantivet.");
+        if (g.VerbAgrees) rules.Add($"Verbet får «{g.AgreeAffix}» sist när subjektet är i plural.");
+
+        var words = new List<LingoWord>();
+        words.AddRange(nouns.Select((n, i) => new LingoWord(nounRoots[i], n.Sg)));
+        words.AddRange(verbs.Select((v, i) => new LingoWord(verbRoots[i], v.Pres)));
+        words.AddRange(adjectives.Select((a, i) => new LingoWord(adjectiveRoots[i], a.Sg)));
+
+        var hints = new List<string>
+        {
+            "Börja med mening 1 och 2. Samma ord, men vad är det som byter plats?",
+            lv >= 2
+                ? "Leta efter ord som återkommer med något extra på. Vad betyder tillägget? Jämför med meningar där ordet saknar det."
+                : "Leta efter ord som återkommer med något extra på. Vad betyder tillägget?",
+        };
+        var clue = words[rng.Int(nouns.Count)];
+        hints.Add($"Ett ord gratis: «{clue.Foreign}» betyder «{clue.Swedish}».");
+
+        return new LingoPuzzle(date, lv, name, intro, examples, tasks, hints, rules, words);
+    }
+
+    private static string NewName(Rng rng, IReadOnlyList<char> consonants, IReadOnlyList<char> vowels)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < 3; i++) sb.Append(rng.Pick(consonants)).Append(rng.Pick(vowels));
+        return sb.ToString();
+    }
+}

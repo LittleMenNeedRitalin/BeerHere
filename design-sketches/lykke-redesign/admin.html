@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Lykke Nytorget · Redigera</title>
+<link rel="icon" href="img/logo.webp">
+<link rel="stylesheet" href="lykke.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="adm">
+<header class="adm__top">
+  <a class="brand" href="index.html"><span>LYKKE<small>NYTORGET</small></span></a>
+  <a class="btn btn--sun btn--sm" href="index.html" target="_blank" rel="noopener">Visa sidan</a>
+</header>
+
+<main class="adm__main">
+  <section id="login" class="card">
+    <h1>Redigera sidan</h1>
+    <p>Skriv lösenordet för att lägga upp konserter, events och meddelanden.</p>
+    <form id="loginForm">
+      <label>Lösenord <input id="key" type="password" autocomplete="current-password" required></label>
+      <button class="btn btn--sun" type="submit">Logga in</button>
+      <p class="msg" id="loginMsg" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="editor" hidden>
+    <section class="card">
+      <h2>Meddelande överst på sidan</h2>
+      <p class="hint">Till exempel "Stängt fredag" eller "Ny meny från måndag". Visas högst upp på startsidan.</p>
+      <label class="check"><input type="checkbox" id="bOn"> Visa meddelandet</label>
+      <label>Text <input id="bText" maxlength="160"></label>
+      <label>Länk (valfritt) <input id="bLink" type="url" placeholder="https://"></label>
+    </section>
+
+    <section class="card">
+      <div class="row row--between"><h2>Konserter och events</h2><button class="btn btn--ink btn--sm" type="button" id="add">+ Lägg till</button></div>
+      <p class="hint">Gamla poster flyttas av sig själva: konserter hamnar under "Senast på scenen", events försvinner när dagen är förbi.</p>
+      <div id="list"></div>
+    </section>
+
+    <div class="savebar">
+      <button class="btn btn--sun" type="button" id="save">Spara</button>
+      <span class="msg" id="saveMsg" role="status"></span>
+    </div>
+  </div>
+</main>
+<script src="admin.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+@model Lykke.Web.SiteModel
+@* The concerts and events the staff add in /admin. Placed on the Lykke Live page, before the ticket list. Nothing is shown when there are none. *@
+@{ var events = Model.Upcoming; }
+@if (events.Count > 0)
+{
+    <section class="lk-events" data-section-theme="black" aria-label="Upcoming">
+        <ul class="lk-events__list">
+            @foreach (var e in events)
+            {
+                <li class="lk-ev">
+                    <time class="lk-ev__date" datetime="@e.Date">
+                        <b>@SiteModel.Day(e)</b>
+                        <span>@SiteModel.Month(e)</span>
+                    </time>
+                    <div class="lk-ev__body">
+                        <small>@SiteModel.Kind(e) · @SiteModel.Weekday(e)@(e.Time.Length > 0 ? " · " + e.Time : "")</small>
+                        <h3>@e.Title</h3>
+                        @if (e.Text.Length > 0)
+                        {
+                            <p>@e.Text</p>
+                        }
+                        @if (e.Link.Length > 0)
+                        {
+                            <a href="@e.Link" target="_blank" rel="noopener">Tickets &amp; info</a>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    </section>
+}

@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+body.adm{margin:0;font:17px/1.5 "Helvetica Neue",Arial,sans-serif;background:#f2f2f2;color:#111}
+.adm__top{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:#000;color:#fff;letter-spacing:.12em}
+.adm__top a{color:#fff;font-size:14px}
+.adm__main{width:min(820px,100% - 32px);margin:32px auto 130px}
+.card{background:#fff;border:1px solid #111;padding:24px 26px;margin-bottom:24px}
+h1,h2{font-weight:400;margin:0 0 8px;line-height:1.2}
+h1{font-size:32px}h2{font-size:24px}
+.hint{font-size:15px;color:#555;margin:0 0 14px}
+label{display:block;font-weight:700;font-size:14px;margin-bottom:12px}
+input,select,textarea{display:block;width:100%;font:400 17px "Helvetica Neue",Arial,sans-serif;padding:10px 12px;border:1px solid #111;background:#fff;color:#111;margin-top:4px}
+textarea{min-height:88px;resize:vertical}
+.check{display:flex;gap:10px;align-items:center}
+.check input{width:20px;height:20px;margin:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ev-edit{border-top:1px solid #111;padding:18px 0 4px;margin-top:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.btn{font:700 14px "Helvetica Neue",Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;background:#000;color:#fff;border:2px solid #000;padding:12px 22px;cursor:pointer}
+.btn:hover{background:#fff;color:#000}
+.btn--small{padding:8px 14px;font-size:13px}
+.del,.link{background:none;border:0;font:700 14px "Helvetica Neue",Arial,sans-serif;text-decoration:underline;cursor:pointer;padding:6px 0 14px;color:#a00}
+.link{color:#fff;padding:6px 0;margin-left:auto}
+.savebar{position:fixed;left:0;right:0;bottom:0;background:#000;padding:14px 20px;display:flex;gap:16px;align-items:center;border-top:2px solid #fff}
+.savebar .btn{background:#fff;color:#000;border-color:#fff}
+.msg{font-weight:700;color:#fff}.card .msg{color:#111;margin-top:8px}
+.msg.err{color:#ffb3b3}.card .msg.err{color:#a00}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}

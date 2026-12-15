@@ -1,0 +1,55 @@
+@page
+@model Lykke.Web.Pages.Admin.IndexModel
+@{ Layout = "_AdminLayout"; ViewData["Title"] = "Redigera"; }
+
+<form method="post">
+    <section class="card">
+        <h2>Meddelande</h2>
+        <p class="hint">Till exempel "Stängt fredag" eller "Ny meny från måndag". Visas längst ner på alla sidor och kan stängas av besökaren.</p>
+        <label class="check"><input asp-for="Banner.On" type="checkbox"> Visa meddelandet</label>
+        <label>Text <input asp-for="Banner.Text" maxlength="160"></label>
+        <label>Länk (valfritt) <input asp-for="Banner.Link" type="url" placeholder="https://"></label>
+    </section>
+
+    <section class="card">
+        <div class="row">
+            <h2>Konserter och events</h2>
+            <button class="btn btn--small" type="submit" asp-page-handler="Add">+ Lägg till</button>
+        </div>
+        <p class="hint">Visas på sidan Lykke Live, före biljettlistan. Poster tas bort från sidan när dagen är förbi.</p>
+
+        @if (Model.Events.Count == 0)
+        {
+            <p class="hint">Inget upplagt än. Tryck på Lägg till.</p>
+        }
+        @for (var i = 0; i < Model.Events.Count; i++)
+        {
+            <div class="ev-edit">
+                <input type="hidden" asp-for="Events[i].Id">
+                <div class="grid">
+                    <label>Datum <input asp-for="Events[i].Date" type="date" required></label>
+                    <label>Tid <input asp-for="Events[i].Time" type="time"></label>
+                    <label>Typ
+                        <select asp-for="Events[i].Kind">
+                            <option value="concert">Konsert</option>
+                            <option value="event">Event</option>
+                        </select>
+                    </label>
+                </div>
+                <label>Titel <input asp-for="Events[i].Title" maxlength="80" placeholder="Artist eller namn på eventet"></label>
+                <label>Text <textarea asp-for="Events[i].Text" maxlength="600" placeholder="Kort beskrivning (valfritt)"></textarea></label>
+                <label>Länk <input asp-for="Events[i].Link" type="url" placeholder="https:// (biljetter eller mer information)"></label>
+                <button class="del" type="submit" asp-page-handler="Remove" asp-route-index="@i" data-confirm="Ta bort den här posten?">Ta bort</button>
+            </div>
+        }
+    </section>
+
+    <div class="savebar">
+        <button class="btn" type="submit" asp-page-handler="Save">Spara</button>
+        @if (Model.Message is not null)
+        {
+            <span class="msg @(Model.IsError ? "err" : "")" role="status">@Model.Message</span>
+        }
+        <button class="link" type="submit" asp-page-handler="Logout" formnovalidate>Logga ut</button>
+    </div>
+</form>

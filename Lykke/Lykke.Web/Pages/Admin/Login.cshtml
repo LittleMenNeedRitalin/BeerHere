@@ -1,0 +1,17 @@
+@page
+@model Lykke.Web.Pages.Admin.LoginModel
+@{ Layout = "_AdminLayout"; ViewData["Title"] = "Logga in"; }
+<section class="card">
+    <h1>Redigera sidan</h1>
+    <p>Skriv lösenordet för att lägga upp konserter, events och meddelanden.</p>
+    <form method="post">
+        <label>Lösenord
+            <input asp-for="Key" type="password" autocomplete="current-password" autofocus required>
+        </label>
+        <button class="btn" type="submit">Logga in</button>
+        @if (Model.Error is not null)
+        {
+            <p class="msg err" role="alert">@Model.Error</p>
+        }
+    </form>
+</section>

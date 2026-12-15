@@ -1,0 +1,40 @@
+.lingo { display: grid; gap: 1rem; }
+.lingo__nav { display: flex; gap: .4rem; }
+.lingo__nav button { min-width: 2.4rem; padding-inline: .6rem; }
+.lingo__title { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.lingo__lang { font-size: 2rem; font-weight: 800; letter-spacing: .01em; color: var(--brand-600); }
+.lingo__stars { font-size: 1.15rem; letter-spacing: .1em; color: var(--beer); white-space: nowrap; }
+.lingo__stars--off { color: var(--line); }
+.lingo__levels { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-top: .5rem; }
+.lingo__lv { min-width: 2.2rem; padding: .35rem .6rem; }
+
+.lingo__examples { list-style: none; counter-reset: ex; padding: 0; margin: .5rem 0 0; display: grid; gap: .1rem; }
+.lingo__examples li { counter-increment: ex; display: grid; grid-template-columns: 1.6rem 1fr; column-gap: .5rem; padding: .6rem .2rem; border-top: 1px dashed var(--line); }
+.lingo__examples li:first-child { border-top: 0; }
+.lingo__examples li::before { content: counter(ex); grid-row: span 2; color: var(--ink-soft); font-size: .85rem; padding-top: .2rem; }
+.lingo__foreign { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: var(--brand-700); font-size: 1.08rem; word-break: break-word; }
+.lingo__swedish { color: var(--ink); }
+.lingo__examples .lingo__swedish { color: var(--ink-soft); font-size: .95rem; }
+
+.lingo__task { padding: .8rem; margin-top: .6rem; border: 1.5px solid var(--line); border-radius: var(--radius-lg, 1rem); transition: border-color .2s, background .2s; }
+.lingo__task.is-ok { border-color: var(--mint); background: color-mix(in srgb, var(--mint) 12%, transparent); }
+.lingo__task.is-bad { border-color: var(--accent); animation: lingo-shake .35s; }
+.lingo__prompt { display: grid; gap: .1rem; margin-bottom: .5rem; }
+.lingo__dir { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
+.lingo__row { display: flex; gap: .5rem; }
+.lingo__row input { flex: 1; min-width: 0; }
+.lingo__answer { display: flex; gap: .5rem; align-items: center; }
+.lingo__tick { color: var(--success, var(--mint)); font-weight: 800; }
+.lingo__miss { color: var(--accent); margin: .4rem 0 0; }
+.lingo__help { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: 1rem; }
+.lingo__hint { margin: .6rem 0 0; padding: .6rem .8rem; border-radius: .8rem; background: color-mix(in srgb, var(--beer) 16%, transparent); }
+.lingo__win { margin-top: 1rem; padding: .9rem 1rem; border-radius: 1rem; font-weight: 700; background: color-mix(in srgb, var(--mint) 20%, transparent); animation: lingo-pop .4s ease; }
+.lingo__rules { padding-left: 1.2rem; display: grid; gap: .3rem; }
+.lingo__words { display: flex; flex-wrap: wrap; gap: .4rem; }
+.lingo__word { padding: .25rem .6rem; border-radius: 99px; background: var(--brand-50); font-size: .92rem; }
+.lingo__word b { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--brand-700); margin-right: .25rem; }
+.lingo__credit a { color: inherit; text-decoration: underline; }
+
+@keyframes lingo-shake { 25% { transform: translateX(-5px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+@keyframes lingo-pop { from { transform: scale(.94); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lingo__task.is-bad, .lingo__win { animation: none; } }

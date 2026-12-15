@@ -7,4 +7,6 @@
   <Project Path="BeerHere/BeerHere.Infrastructure.Tests/BeerHere.Infrastructure.Tests.csproj" />
   <Project Path="BeerHere/BeerHere.Infrastructure/BeerHere.Infrastructure.csproj" />
   <Project Path="BeerHere/BeerHere/BeerHere.csproj" />
+  <Project Path="Lykke/Lykke.Web/Lykke.Web.csproj" />
+  <Project Path="Lykke/Lykke.Web.Tests/Lykke.Web.Tests.csproj" />
 </Solution>
