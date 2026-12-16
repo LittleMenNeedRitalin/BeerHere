@@ -17,3 +17,11 @@
 .lk-notice button{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:none;border:0;color:#fff;font-size:26px;line-height:1;cursor:pointer;padding:4px 8px}
 .lk-notice[hidden]{display:none}
 .lk-note{position:fixed;left:10px;bottom:10px;z-index:9999;background:rgba(0,0,0,.78);color:#fff;font:12px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:.06em;padding:8px 12px;border-radius:2px;pointer-events:none}
+
+.lk-preview{position:fixed;left:0;right:0;top:0;z-index:10000;background:#f2b84b;color:#1a1306;font:600 13px/1.2 "Helvetica Neue",Arial,sans-serif;text-align:center;padding:9px 12px}.lk-preview a{color:inherit;margin-left:8px}
+.lk-ev__facts{font-family:"Helvetica Neue",Arial,sans-serif!important;font-size:15px!important;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.lk-ev__more{opacity:.92}
+.lk-ev__pics{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 14px}
+.lk-ev__pics a{display:block;line-height:0;text-decoration:none!important}
+.lk-ev__pics img{width:auto;height:200px;max-width:100%;object-fit:cover;display:block}
+@media(max-width:600px){.lk-ev__pics img{height:150px}}

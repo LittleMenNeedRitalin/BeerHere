@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Lykke.Web;
 
 /// <summary>One thing on the bar's calendar: a concert or another event.</summary>
-public sealed record LykkeEvent(string Id, string Date, string Time, string Kind, string Title, string Text, string Link);
+public sealed record LykkeEvent(string Id, string Date, string Time, string Kind, string Title, string Text, string Link, string Price = "", string Age = "", string More = "", List<string>? Images = null);
 
 /// <summary>A short message shown on top of the page (for example "Closed on Friday").</summary>
 public sealed record LykkeBanner(bool On, string Text, string Link);
@@ -74,7 +74,9 @@ public sealed class LykkeStore
             var time = TimeOnly.TryParseExact(e.Time?.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var t) ? t.ToString("HH:mm", CultureInfo.InvariantCulture) : "";
             var kind = e.Kind == "concert" ? "concert" : "event";
             var id = e.Id is { Length: > 0 and <= 40 } && e.Id.All(char.IsLetterOrDigit) ? e.Id : Guid.NewGuid().ToString("N")[..8];
-            events.Add(new LykkeEvent(id, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), time, kind, title, Limit(e.Text, 600), SafeLink(e.Link)));
+            events.Add(new LykkeEvent(id, date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), time, kind, title, Limit(e.Text, 600), SafeLink(e.Link),
+                Limit(e.Price, 60), Limit(e.Age, 40), Limit(e.More, 3000),
+                (e.Images ?? []).Where(ImageStore.ValidName).Distinct().Take(ImageStore.MaxPerEvent).ToList()));
         }
         return new LykkeLive(banner, events.OrderBy(e => e.Date, StringComparer.Ordinal).ThenBy(e => e.Time, StringComparer.Ordinal).ToList());
     }

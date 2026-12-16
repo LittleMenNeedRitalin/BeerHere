@@ -8,6 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LykkeStore>();
+builder.Services.AddSingleton<PreviewDraft>();
+builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddRazorPages(o =>
 {
     o.Conventions.AuthorizeFolder("/Admin");
@@ -47,6 +49,7 @@ app.UseForwardedHeaders();
 app.Use(async (http, next) =>
 {
     http.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+    http.Response.Headers["X-Content-Type-Options"] = "nosniff";
     if (http.Request.Path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase))
     {
         http.Response.Headers.CacheControl = "no-store";
@@ -71,6 +74,13 @@ app.MapGet("/scripts/{**rest}", (string rest) => Results.Redirect(scripts + rest
 app.MapGet("/api/census/{**rest}", () => Results.NoContent());
 app.MapMethods("/api/census/{**rest}", ["POST"], () => Results.NoContent());
 app.MapGet("/api/popup-overlay/{**rest}", () => Results.NoContent());
+
+// The pictures the staff have uploaded. Only names we made ourselves are served, with a fixed content type.
+app.MapGet("/uploads/{name}", (string name, ImageStore images) =>
+{
+    var path = images.PathFor(name);
+    return path is not null && File.Exists(path) ? Results.File(path, ImageStore.ContentType(name)) : Results.NotFound();
+}).AllowAnonymous();
 
 app.MapRazorPages();
 

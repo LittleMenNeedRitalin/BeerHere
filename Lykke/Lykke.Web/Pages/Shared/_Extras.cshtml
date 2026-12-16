@@ -15,6 +15,10 @@
         <button type="button" id="lkNoticeClose" aria-label="Close">×</button>
     </div>
 }
+@if (Model.IsPreview)
+{
+    <div class="lk-preview" role="status">Förhandsgranskning · inget är sparat eller publicerat än. <a href="/admin">Tillbaka</a></div>
+}
 @if (Model.ShowNote)
 {
     <div class="lk-note">Förslag · inte den officiella sidan</div>

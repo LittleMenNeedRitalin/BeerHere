@@ -2,7 +2,7 @@
 @model Lykke.Web.Pages.Admin.IndexModel
 @{ Layout = "_AdminLayout"; ViewData["Title"] = "Redigera"; }
 
-<form method="post">
+<form method="post" enctype="multipart/form-data">
     <section class="card">
         <h2>Meddelande</h2>
         <p class="hint">Till exempel "Stängt fredag" eller "Ny meny från måndag". Visas längst ner på alla sidor och kan stängas av besökaren.</p>
@@ -38,7 +38,28 @@
                 </div>
                 <label>Titel <input asp-for="Events[i].Title" maxlength="80" placeholder="Artist eller namn på eventet"></label>
                 <label>Text <textarea asp-for="Events[i].Text" maxlength="600" placeholder="Kort beskrivning (valfritt)"></textarea></label>
+                <div class="grid grid--2">
+                    <label>Pris / entré <input asp-for="Events[i].Price" maxlength="60" placeholder="Till exempel Fri entré eller 150 kr"></label>
+                    <label>Åldersgräns <input asp-for="Events[i].Age" maxlength="40" placeholder="Till exempel 18 år"></label>
+                </div>
+                <label>Mer information <textarea asp-for="Events[i].More" maxlength="3000" rows="5" placeholder="Program, dörrar, vilka som spelar, tips. Visas under beskrivningen."></textarea></label>
                 <label>Länk <input asp-for="Events[i].Link" type="url" placeholder="https:// (biljetter eller mer information)"></label>
+                <div class="pics">
+                    <span class="pics__title">Bilder (högst @ImageStore.MaxPerEvent, jpg, png, gif eller webp, upp till 5 MB)</span>
+                    @if (Model.Events[i].Images.Count > 0)
+                    {
+                        <ul class="pics__list">
+                            @foreach (var img in Model.Events[i].Images)
+                            {
+                                <li>
+                                    <img src="@SiteModel.ImageUrl(img)" alt="">
+                                    <label class="check"><input type="checkbox" name="Events[@i].Images" value="@img" checked> Behåll</label>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <input type="file" name="Events[@i].Files" accept="image/jpeg,image/png,image/gif,image/webp" multiple>
+                </div>
                 <button class="del" type="submit" asp-page-handler="Remove" asp-route-index="@i" data-confirm="Ta bort den här posten?">Ta bort</button>
             </div>
         }
@@ -46,6 +67,7 @@
 
     <div class="savebar">
         <button class="btn" type="submit" asp-page-handler="Save">Spara</button>
+        <button class="btn btn--ghost" type="submit" asp-page-handler="Preview" formtarget="_blank" formnovalidate>Förhandsgranska</button>
         @if (Model.Message is not null)
         {
             <span class="msg @(Model.IsError ? "err" : "")" role="status">@Model.Message</span>

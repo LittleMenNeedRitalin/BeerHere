@@ -19,6 +19,23 @@
                         {
                             <p>@e.Text</p>
                         }
+                        @if (e.Price.Length > 0 || e.Age.Length > 0)
+                        {
+                            <p class="lk-ev__facts">@string.Join(" · ", new[] { e.Price, e.Age }.Where(x => x.Length > 0))</p>
+                        }
+                        @if (e.More.Length > 0)
+                        {
+                            <p class="lk-ev__more">@e.More</p>
+                        }
+                        @if (e.Images is { Count: > 0 })
+                        {
+                            <div class="lk-ev__pics">
+                                @foreach (var img in e.Images)
+                                {
+                                    <a href="@SiteModel.ImageUrl(img)" target="_blank" rel="noopener"><img src="@SiteModel.ImageUrl(img)" alt="@e.Title" loading="lazy"></a>
+                                }
+                            </div>
+                        }
                         @if (e.Link.Length > 0)
                         {
                             <a href="@e.Link" target="_blank" rel="noopener">Tickets &amp; info</a>
