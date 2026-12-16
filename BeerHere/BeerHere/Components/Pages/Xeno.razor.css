@@ -7,4 +7,3 @@
 .xeno__parts .chip { cursor: pointer; font: inherit; font-weight: 600; min-height: 38px; padding: .3rem .8rem; }
 .xeno__parts .chip.is-on { background: var(--brand-500); color: var(--on-brand); }
 .xeno__info h2 { margin-bottom: .4rem; }
-.xeno__credit { max-width: 46rem; }

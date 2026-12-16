@@ -103,11 +103,11 @@ function buildAdult() {
     const body = matBody(), dome = matDome(), bone = matBone();
 
     // --- spine, torso and neck
-    const spineCurve = curveOf([V(-0.95, 1.0, 0), V(-0.45, 1.2, 0), V(0.1, 1.38, 0), V(0.55, 1.55, 0), V(0.95, 1.64, 0)]);
+    const spineCurve = curveOf([V(-0.8, 0.98, 0), V(-0.4, 1.15, 0), V(0.0, 1.42, 0), V(0.38, 1.78, 0), V(0.72, 2.05, 0)]);
     const torso = part("body", "Kropp");
     chest = new THREE.Group(); torso.add(chest);
     mesh(chest, tubeGeometry(spineCurve, t => {
-        const prof = [0.31, 0.25, 0.38, 0.29, 0.17];   // hips, waist, chest, base of the neck
+        const prof = [0.4, 0.34, 0.58, 0.46, 0.3];   // hips, waist, chest, base of the neck
         const f = t * (prof.length - 1), i = Math.min(prof.length - 2, Math.floor(f));
         const r = lerp(prof[i], prof[i + 1], smooth(f - i));
         return [r * 1.05, r * 0.8];
@@ -125,7 +125,7 @@ function buildAdult() {
     const ribs = part("ribs", "Revben");
     for (let i = 0; i < 8; i++) {
         const t = 0.3 + i * 0.075, p = spineCurve.getPointAt(t), tan = spineCurve.getTangentAt(t);
-        const r = lerp(0.38, 0.27, Math.abs(t - 0.52) * 2) * 1.0;
+        const r = lerp(0.5, 0.34, Math.abs(t - 0.55) * 2);
         const rib = mesh(ribs, new THREE.TorusGeometry(r, 0.016, 8, 28, Math.PI * 1.45), bone);
         rib.position.copy(p).add(V(0, -0.02, 0));
         rib.quaternion.setFromUnitVectors(V(0, 0, 1), tan);
@@ -141,8 +141,8 @@ function buildAdult() {
     // --- dorsal tubes
     const dorsal = part("dorsal", "Ryggrör");
     for (const s of [-1, 1]) {
-        const pts = [V(0.25, 1.55, s * 0.12), V(-0.15, 1.85, s * 0.2), V(-0.7, 2.05, s * 0.26), V(-1.2, 2.0, s * 0.3), V(-1.55, 1.82, s * 0.3)];
-        mesh(dorsal, limbGeometry(pts, 0.055, 0.04, { segs: 60, around: 12, rings: 12, ringAmp: 0.12, joint: 0 }), body);
+        const pts = [V(0.1, 1.55, s * 0.14), V(-0.3, 2.0, s * 0.24), V(-0.85, 2.4, s * 0.34), V(-1.4, 2.6, s * 0.4), V(-1.85, 2.55, s * 0.42)];
+        mesh(dorsal, limbGeometry(pts, 0.07, 0.045, { segs: 60, around: 12, rings: 12, ringAmp: 0.12, joint: 0 }), body);
         const end = pts[4], d = pts[4].clone().sub(pts[3]).normalize();
         const rim = mesh(dorsal, new THREE.TorusGeometry(0.043, 0.014, 8, 16), bone);
         rim.position.copy(end); rim.quaternion.setFromUnitVectors(V(0, 0, 1), d);
@@ -152,14 +152,14 @@ function buildAdult() {
 
     // --- head: a long smooth dome (no eyes), a lower jaw, an outer row of teeth and the hidden inner jaw
     head = part("head", "Huvud");
-    const headPivot = new THREE.Group(); headPivot.position.set(0.95, 1.64, 0); headPivot.rotation.z = -0.1; head.add(headPivot);
+    const headPivot = new THREE.Group(); headPivot.position.set(0.62, 1.92, 0); headPivot.rotation.z = -0.3; headPivot.scale.setScalar(0.8); head.add(headPivot);
     {
         // the dome is a lathe along x: a pointed back, the fullest part early, a blunt snout
         const prof = [];
-        const N = 48, L = 2.7;
+        const N = 48, L = 3.0;
         for (let i = 0; i <= N; i++) {
             const u = i / N;
-            const r = 0.012 + 0.34 * Math.pow(Math.max(0, Math.sin(Math.pow(u, 0.55) * Math.PI * 0.92)), 0.8) * (1 - 0.3 * Math.pow(u, 3));
+            const r = 0.012 + 0.4 * Math.pow(Math.max(0, Math.sin(Math.pow(u, 0.55) * Math.PI * 0.92)), 0.8) * (1 - 0.3 * Math.pow(u, 3));
             prof.push(new THREE.Vector2(Math.max(0.012, r), u * L));
         }
         const g = new THREE.LatheGeometry(prof, 48);
@@ -170,11 +170,11 @@ function buildAdult() {
             const u = x / L;
             if (y < 0) y *= 0.55;                        // flat underneath
             z *= 0.86;                                   // narrower than tall
-            y += 0.2 * Math.pow(Math.max(0, 1 - u), 2.0);            // the back sweeps up
+            y += 0.7 * Math.pow(Math.max(0, 1 - u), 2.2) - 0.1 * Math.sin(u * Math.PI);            // the back sweeps up
             y += 0.05 * Math.sin(u * Math.PI) * 0;
             // fine ribs along the dome
             const rib = 1 + 0.012 * Math.cos(u * 60) * Math.pow(Math.sin(u * Math.PI), 1);
-            p.setXYZ(i, x - 1.45, y * rib, z * rib);
+            p.setXYZ(i, x - 1.75, y * rib, z * rib);
         }
         g.computeVertexNormals();
         mesh(headPivot, g, dome);
@@ -215,22 +215,23 @@ function buildAdult() {
         }
     }
     parts.head.userData.pivot = headPivot;
+    buildDrool(headPivot);
     inner.visible = true; inner.scale.setScalar(0.001);
 
     // --- arms
     const arms = part("arms", "Armar och händer");
     for (const s of [-1, 1]) {
-        const sh = V(0.38, 1.42, s * 0.27), el = V(0.52, 0.98, s * 0.44), wr = V(1.15, 0.86, s * 0.42);
-        mesh(arms, limbGeometry([sh, V(0.46, 1.2, s * 0.37), el, V(0.85, 0.9, s * 0.43), wr], 0.075, 0.034, { segs: 40, around: 12, rings: 6, ringAmp: 0.05 }), body);
-        ball(arms, sh, 0.085, body); ball(arms, el, 0.055, body); ball(arms, wr, 0.04, body);
+        const sh = V(0.3, 1.62, s * 0.33), el = V(0.5, 1.12, s * 0.5), wr = V(1.15, 1.2, s * 0.46);
+        mesh(arms, limbGeometry([sh, V(0.4, 1.4, s * 0.42), el, V(0.85, 1.12, s * 0.48), wr], 0.095, 0.04, { segs: 40, around: 12, rings: 6, ringAmp: 0.05 }), body);
+        ball(arms, sh, 0.11, body); ball(arms, el, 0.065, body); ball(arms, wr, 0.05, body);
         hand(arms, wr, V(1, 0, 0), s, body, bone);
     }
     // --- legs (they walk on their toes)
     const legs = part("legs", "Ben och fötter");
     for (const s of [-1, 1]) {
-        const hip = V(-0.78, 1.02, s * 0.27), knee = V(-0.2, 0.82, s * 0.5), ankle = V(-0.88, 0.34, s * 0.42), ball1 = V(-0.5, 0.06, s * 0.42);
-        mesh(legs, limbGeometry([hip, V(-0.5, 0.96, s * 0.4), knee, V(-0.55, 0.55, s * 0.47), ankle], 0.19, 0.05, { segs: 50, around: 12, rings: 5, ringAmp: 0.04, joint: 0.1 }), body);
-        ball(legs, hip, 0.21, body); ball(legs, knee, 0.085, body); ball(legs, ankle, 0.05, body);
+        const hip = V(-0.75, 1.0, s * 0.32), knee = V(-0.2, 0.82, s * 0.5), ankle = V(-0.88, 0.34, s * 0.42), ball1 = V(-0.5, 0.06, s * 0.42);
+        mesh(legs, limbGeometry([hip, V(-0.5, 0.96, s * 0.4), knee, V(-0.55, 0.55, s * 0.47), ankle], 0.24, 0.065, { segs: 50, around: 12, rings: 5, ringAmp: 0.04, joint: 0.1 }), body);
+        ball(legs, hip, 0.15, body); ball(legs, knee, 0.085, body); ball(legs, ankle, 0.05, body);
         for (const [off, k] of [[0, 1], [0.1, 0.85], [-0.1, 0.85]]) {
             const toe = [ankle.clone(), V(-0.78, 0.16, s * 0.42 + off * s), V(-0.55 + 0.1 * k, 0.07, s * 0.42 + off * 1.4 * s), V(-0.28 * k - 0.1, 0.04, s * 0.42 + off * 1.8 * s)];
             mesh(legs, limbGeometry(toe, 0.034, 0.014, { segs: 24, around: 8, joint: 0.1 }), body);
@@ -259,7 +260,7 @@ function bladeGeometry() {
     g.translate(0, 0, -0.011);
     return g;
 }
-const tailCtl = [V(-0.9, 1.0, 0), V(-1.55, 0.86, 0), V(-2.4, 0.5, 0), V(-3.25, 0.38, 0), V(-4.0, 0.6, 0), V(-4.55, 1.0, 0)];
+const tailCtl = [V(-0.85, 1.0, 0), V(-1.35, 0.8, 0), V(-1.95, 0.45, 0), V(-2.6, 0.32, 0), V(-3.2, 0.55, 0), V(-3.6, 1.0, 0)];
 /** Re-bends the tail: a wave that grows towards the tip, and a whip when the tail strikes. */
 function updateTail(time) {
     const pts = tailCtl.map((p, i) => {
@@ -268,7 +269,7 @@ function updateTail(time) {
         return V(p.x + whip * k * 0.9, p.y + Math.sin(time * 1.3 + k * 3) * 0.07 * amp + whip * k * 1.1, p.z + Math.sin(time * 0.9 + k * 4) * 0.35 * amp * (1 - whip * 0.7));
     });
     const curve = curveOf(pts);
-    const g = tubeGeometry(curve, t => { const r = 0.115 * Math.pow(1 - t, 1.15) + 0.012; return [r, r * 0.9]; }, { segs: tail.N, around: 12, rings: 26, ringAmp: 0.09 });
+    const g = tubeGeometry(curve, t => { const r = 0.28 * Math.pow(1 - t, 1.3) + 0.014; return [r, r * 0.9]; }, { segs: tail.N, around: 12, rings: 22, ringAmp: 0.16 });
     tail.mesh.geometry.dispose();
     tail.mesh.geometry = g;
     const end = curve.getPointAt(1), dir = curve.getTangentAt(1);
@@ -384,7 +385,7 @@ const closeMul = () => clamp(0.95 / camera.aspect, 1, 1.8);
 function setStage(name) {
     if (!STAGES[name] || !scene) return;
     if (stageRoot) { scene.remove(stageRoot); stageRoot.traverse(o => { o.geometry?.dispose?.(); }); }
-    parts = {}; meshes = []; tail = jaw = inner = chest = head = egg = null; selected = null; jawOpen = jawGoal = 0; innerT = 0; strike = 0; eggOpen = eggGoal = 0;
+    parts = {}; meshes = []; drool = []; tail = jaw = inner = chest = head = egg = null; selected = null; jawOpen = jawGoal = 0; innerT = 0; strike = 0; eggOpen = eggGoal = 0;
     stage = name;
     stageRoot = STAGES[name].build();
     scene.add(stageRoot);
@@ -453,6 +454,143 @@ function stepDrops(dt, now) {
     }
 }
 
+// ---------- atmosphere, sound and the motion tracker ----------
+let mist = null, alarm = null, drool = [], flash = null, tracker = null, trackerOn = false, sweep = 0, blip = { a: 1, r: 0.6, lit: 0 };
+let audio = null, soundOn = false, shake = 0, screechT = 0, lastPing = 0;
+
+function softDot() {
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,0.9)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function buildAtmosphere() {
+    // drifting mist and spores
+    const n = 140, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 14; pos[i * 3 + 1] = Math.random() * 4.5; pos[i * 3 + 2] = (Math.random() - 0.5) * 14; }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    mist = new THREE.Points(g, new THREE.PointsMaterial({ map: softDot(), size: 0.9, transparent: true, opacity: 0.12, depthWrite: false, color: 0x7fe0b0, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+    scene.add(mist);
+    // a red emergency light that pulses behind the creature
+    alarm = new THREE.PointLight(0xff2a1a, 0, 14, 2); alarm.position.set(-3.5, 2.6, -3); scene.add(alarm);
+    // a red flash for the screech, over the canvas
+    flash = document.createElement("div");
+    Object.assign(flash.style, { position: "absolute", inset: "0", pointerEvents: "none", background: "radial-gradient(circle at 50% 55%, rgba(255,40,30,.55), rgba(120,0,0,.0) 70%)", opacity: "0", mixBlendMode: "screen" });
+    host.appendChild(flash);
+}
+
+function buildDrool(headPivot) {
+    const m = new THREE.MeshPhysicalMaterial({ color: 0xcfe9dc, roughness: 0.05, metalness: 0, transmission: 0, transparent: true, opacity: 0.55, clearcoat: 1 });
+    const geo = new THREE.CylinderGeometry(0.0045, 0.0035, 1, 6); geo.translate(0, -0.5, 0);
+    for (let i = 0; i < 7; i++) {
+        const s = new THREE.Mesh(geo, m); s.position.set(0.45 + i * 0.1, -0.095, (i % 2 ? 0.04 : -0.04)); s.visible = false; s.userData.k = Math.random() * 6;
+        headPivot.add(s); drool.push(s);
+    }
+}
+
+function updateDrool(time) {
+    for (const s of drool) {
+        const open = jawOpen;
+        s.visible = open > 0.25;
+        if (!s.visible) continue;
+        const len = open * (0.1 + 0.07 * Math.sin(time * 1.4 + s.userData.k)) + 0.03;
+        s.scale.set(1 - open * 0.3, len, 1 - open * 0.3);
+    }
+}
+
+function ensureAudio() {
+    if (audio) return audio;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audio = new AC();
+    return audio;
+}
+function noiseBuffer(ctx, secs) {
+    const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * secs), ctx.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return b;
+}
+function beep(freq = 1900, len = 0.07, vol = 0.12) {
+    if (!soundOn) return; const ctx = ensureAudio(); if (!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + len + 0.02);
+}
+/** A hiss (breathy noise) and optionally a rasping scream made of detuned saws through a moving filter. */
+function hiss(len = 0.9, vol = 0.18, scream = false) {
+    if (!soundOn) return; const ctx = ensureAudio(); if (!ctx) return;
+    const t = ctx.currentTime, src = ctx.createBufferSource(); src.buffer = noiseBuffer(ctx, len + 0.1);
+    const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(3500, t); bp.frequency.exponentialRampToValueAtTime(scream ? 1400 : 6500, t + len); bp.Q.value = 0.9;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(bp).connect(g).connect(ctx.destination); src.start(t); src.stop(t + len + 0.1);
+    if (scream) {
+        for (const f of [420, 433, 690]) {
+            const o = ctx.createOscillator(), og = ctx.createGain(), lp = ctx.createBiquadFilter();
+            o.type = "sawtooth"; o.frequency.setValueAtTime(f * 1.6, t); o.frequency.exponentialRampToValueAtTime(f * 0.7, t + len);
+            lp.type = "lowpass"; lp.frequency.setValueAtTime(5000, t); lp.frequency.exponentialRampToValueAtTime(700, t + len);
+            og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(vol * 0.5, t + 0.04); og.gain.exponentialRampToValueAtTime(0.0001, t + len);
+            o.connect(lp).connect(og).connect(ctx.destination); o.start(t); o.stop(t + len + 0.05);
+        }
+    }
+}
+function whoosh() { hiss(0.35, 0.12, false); }
+
+// The tracker is a little round radar in the corner: the blip is the creature, the sweep speeds up as you zoom in.
+function buildTracker() {
+    tracker = document.createElement("canvas"); tracker.width = tracker.height = 200;
+    Object.assign(tracker.style, { position: "absolute", left: "10px", bottom: "10px", width: "92px", height: "92px", borderRadius: "50%", pointerEvents: "none", opacity: "0", transition: "opacity .3s", boxShadow: "0 0 18px rgba(80,255,170,.25)" });
+    host.appendChild(tracker);
+}
+function drawTracker(dt, time) {
+    if (!tracker) return;
+    tracker.style.opacity = trackerOn ? "1" : "0";
+    if (!trackerOn) return;
+    const closeness = clamp(1 - (dist - 1.6) / 12, 0.05, 1);
+    const prev = sweep; sweep = (sweep + dt * (1.4 + closeness * 3.2)) % TAU;
+    blip.a = (time * 0.35) % TAU; blip.r = clamp(0.18 + (1 - closeness) * 0.72 + Math.sin(time * 0.9) * 0.04, 0.12, 0.92);
+    const swept = (sweep < prev) ? (blip.a >= prev || blip.a <= sweep) : (blip.a >= prev && blip.a <= sweep);
+    if (swept) { blip.lit = 1; beep(1350 + closeness * 900, 0.09, 0.14); }
+    blip.lit = Math.max(0, blip.lit - dt * 0.8);
+    const x = tracker.getContext("2d"), S = 200, c = S / 2;
+    x.clearRect(0, 0, S, S);
+    x.fillStyle = "rgba(2,16,10,.82)"; x.beginPath(); x.arc(c, c, c - 2, 0, TAU); x.fill();
+    x.strokeStyle = "rgba(90,255,170,.35)"; x.lineWidth = 2;
+    for (const r of [0.33, 0.66, 1]) { x.beginPath(); x.arc(c, c, (c - 3) * r, 0, TAU); x.stroke(); }
+    x.beginPath(); x.moveTo(c, 4); x.lineTo(c, S - 4); x.moveTo(4, c); x.lineTo(S - 4, c); x.stroke();
+    // sweep wedge
+    const grad = x.createConicGradient ? x.createConicGradient(sweep - 0.9, c, c) : null;
+    if (grad) { grad.addColorStop(0, "rgba(90,255,170,0)"); grad.addColorStop(0.14, "rgba(90,255,170,.55)"); grad.addColorStop(0.15, "rgba(90,255,170,0)"); grad.addColorStop(1, "rgba(90,255,170,0)"); x.fillStyle = grad; x.beginPath(); x.arc(c, c, c - 3, 0, TAU); x.fill(); }
+    x.strokeStyle = "rgba(160,255,210,.9)"; x.beginPath(); x.moveTo(c, c); x.lineTo(c + Math.cos(sweep - Math.PI / 2) * (c - 3), c + Math.sin(sweep - Math.PI / 2) * (c - 3)); x.stroke();
+    // the blip
+    const bx = c + Math.cos(blip.a - Math.PI / 2) * (c - 10) * blip.r, by = c + Math.sin(blip.a - Math.PI / 2) * (c - 10) * blip.r;
+    x.fillStyle = `rgba(190,255,220,${0.15 + blip.lit * 0.85})`; x.beginPath(); x.arc(bx, by, 5 + blip.lit * 5, 0, TAU); x.fill();
+    x.strokeStyle = "rgba(90,255,170,.9)"; x.lineWidth = 3; x.beginPath(); x.arc(c, c, c - 2, 0, TAU); x.stroke();
+}
+
+function updateFx(dt, time) {
+    if (mist) {
+        const p = mist.geometry.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+            p.setX(i, p.getX(i) + Math.sin(time * 0.2 + i) * dt * 0.08);
+            let y = p.getY(i) + dt * (0.05 + (i % 5) * 0.015); if (y > 4.5) y = 0; p.setY(i, y);
+        }
+        p.needsUpdate = true;
+    }
+    if (alarm) {
+        // slow pulse with the odd flicker, stronger during the screech
+        const base = (Math.sin(time * 2.2) * 0.5 + 0.5) * 2.2, flick = Math.random() < 0.02 ? 0 : 1;
+        alarm.intensity = reduced ? 1 : (base + screechT * 14) * flick;
+    }
+    if (screechT > 0) screechT = Math.max(0, screechT - dt / 1.3);
+    if (flash) flash.style.opacity = String(clamp(screechT * 1.1, 0, 1));
+    shake = Math.max(0, shake - dt * 1.4);
+    updateDrool(time);
+    drawTracker(dt, time);
+}
+
 function frame(now) {
     raf = requestAnimationFrame(frame);
     if (!visible || document.hidden) { clock.getDelta(); return; }
@@ -468,6 +606,7 @@ function frame(now) {
     dist = lerp(dist, goalDist, 1 - Math.pow(0.002, dt));
     const cp = Math.cos(pitch);
     camera.position.set(target.x + Math.sin(yaw) * cp * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * cp * dist);
+    if (shake > 0 && !reduced) camera.position.add(V((Math.random() - 0.5) * shake * 0.12, (Math.random() - 0.5) * shake * 0.12, (Math.random() - 0.5) * shake * 0.12));
     camera.lookAt(target);
 
     // life in the model
@@ -476,7 +615,8 @@ function frame(now) {
         if (parts.head) {
             const pv = parts.head.userData.pivot;
             pv.rotation.y = reduced ? 0 : Math.sin(time * 0.5) * 0.12;
-            pv.rotation.z = -0.1 + (reduced ? 0 : Math.sin(time * 0.8) * 0.015);
+            pv.rotation.z = -0.1 + (reduced ? 0 : Math.sin(time * 0.8) * 0.015) + (screechT > 0 ? Math.sin(Math.min(1, screechT * 1.4) * Math.PI) * 0.22 : 0);
+            pv.position.x = 0.95 + (screechT > 0 ? Math.sin(Math.min(1, screechT * 1.4) * Math.PI) * 0.16 : 0);
         }
         jawOpen = lerp(jawOpen, jawGoal, 1 - Math.pow(0.002, dt));
         jaw.rotation.z = -jawOpen * 0.38;
@@ -493,6 +633,7 @@ function frame(now) {
     if (stage === "facehugger" && parts.facehugger) parts.facehugger.rotation.y = 0;
     if (stage === "burster" && parts.burster) parts.burster.position.y = Math.sin(time * 2) * 0.01;
     stepDrops(dt, performance.now());
+    updateFx(dt, time);
 
     // glow on the ground follows the selection
     if (ground) ground.rotation.z += dt * 0.05;
@@ -567,6 +708,7 @@ export function init(element, dotnetRef) {
     scene.fog = new THREE.FogExp2(0x06100c, 0.045);
     camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
     clock = new THREE.Clock();
+    host.style.position ||= "relative";
 
     const pm = new THREE.PMREMGenerator(renderer);
     env = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environment = env; pm.dispose();
@@ -592,6 +734,7 @@ export function init(element, dotnetRef) {
     }
     scene.add(ground);
     dropGroup = new THREE.Group(); scene.add(dropGroup);
+    buildAtmosphere(); buildTracker();
     xrayMat = new THREE.MeshBasicMaterial({ color: 0x66ffb0, wireframe: true, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false });
 
     const el = renderer.domElement;
@@ -620,11 +763,15 @@ export function focusPart(id) { focus(id); }
 export function setScan(on) { scan = !!on; applyScan(); }
 export function setAuto(on) { auto = !!on; if (on) resumeAt = 0; }
 export function act(name) {
-    if (name === "jaw") jawGoal = jawGoal > 0.5 ? 0 : 1;
-    else if (name === "strike") strike = 1;
-    else if (name === "acid") { jawGoal = 1; spawnAcid(); setTimeout(() => { if (stage === "adult") jawGoal = 0; }, 2600); }
+    if (name === "jaw") { jawGoal = jawGoal > 0.5 ? 0 : 1; if (jawGoal) hiss(0.7, 0.12); }
+    else if (name === "strike") { strike = 1; whoosh(); }
+    else if (name === "acid") { jawGoal = 1; spawnAcid(); hiss(1.6, 0.14); setTimeout(() => { if (stage === "adult") jawGoal = 0; }, 2600); }
+    else if (name === "screech") { jawGoal = 1; screechT = 1; shake = 1; hiss(1.3, 0.3, true); setTimeout(() => { if (stage === "adult") jawGoal = 0; }, 1900); }
     else if (name === "egg") eggGoal = eggGoal > 0.5 ? 0 : 1;
 }
+
+export function setTracker(on) { trackerOn = !!on; if (on) { sweep = 0; ensureAudio()?.resume?.(); } }
+export function setSound(on) { soundOn = !!on; if (on) { ensureAudio()?.resume?.(); beep(1200, 0.08, 0.1); } }
 
 export function dispose() {
     cancelAnimationFrame(raf); raf = 0;
@@ -636,6 +783,7 @@ export function dispose() {
         renderer.dispose(); renderer.forceContextLoss?.();
         el.remove();
     }
+    flash?.remove(); tracker?.remove(); audio?.close?.(); audio = null; flash = tracker = mist = alarm = null; drool = []; trackerOn = false; soundOn = false; shake = screechT = 0;
     renderer = scene = camera = stageRoot = env = tail = jaw = inner = chest = head = egg = ground = dropGroup = null;
     parts = {}; meshes = []; drops = []; pointers.clear(); host = dotnet = null; selected = null;
 }

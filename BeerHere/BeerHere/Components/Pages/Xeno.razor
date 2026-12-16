@@ -31,12 +31,15 @@
         <button type="button" class="secondary" @onclick='() => ActAsync("jaw")'>🦷 Käften</button>
         <button type="button" class="secondary" @onclick='() => ActAsync("strike")'>🌀 Svansslag</button>
         <button type="button" class="secondary" @onclick='() => ActAsync("acid")'>🧪 Syra</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("screech")'>😱 Skrik</button>
     }
     @if (stage == "egg")
     {
         <button type="button" class="secondary" @onclick='() => ActAsync("egg")'>🥚 Öppna / stäng</button>
     }
     <button type="button" class="@(scan ? "" : "secondary")" aria-pressed="@scan" @onclick="ToggleScanAsync">📡 Skanna</button>
+    <button type="button" class="@(tracker ? "" : "secondary")" aria-pressed="@tracker" @onclick="ToggleTrackerAsync">📟 Spårare</button>
+    <button type="button" class="@(sound ? "" : "secondary")" aria-pressed="@sound" @onclick="ToggleSoundAsync">@(sound ? "🔊 Ljud på" : "🔈 Ljud av")</button>
 </div>
 
 @if (stage == "adult")
@@ -58,10 +61,6 @@
     }
 </section>
 
-<p class="muted small xeno__credit">
-    Designen är H.R. Gigers (filmen Alien, 1979). Modellen här är egenritad i kod och inte en officiell bild. Detaljerna varierar mellan filmerna,
-    och mycket av det som sägs om varelsen är fan-tolkningar snarare än fastställda fakta.
-</p>
 
 @code {
     private static readonly (string Id, string Label)[] Stages = [("adult", "Vuxen"), ("egg", "Ägg"), ("facehugger", "Facehugger"), ("burster", "Chestburster")];
@@ -87,7 +86,7 @@
     private IJSObjectReference? module;
     private DotNetObjectReference<Xeno>? self;
     private string stage = "adult", part = "";
-    private bool scan, failed;
+    private bool scan, failed, tracker, sound;
 
     private string Title => part != "" && Texts.TryGetValue(part, out var t) ? t.Title : stage switch { "egg" => "Ägget", "facehugger" => "Facehugger", "burster" => "Chestburster", _ => "Xenomorfen" };
     private string Body => part != "" && Texts.TryGetValue(part, out var t) ? t.Text : stage switch
@@ -131,6 +130,18 @@
     }
 
     private Task ActAsync(string name) => module is null ? Task.CompletedTask : module.InvokeVoidAsync("act", name).AsTask();
+
+    private async Task ToggleTrackerAsync()
+    {
+        tracker = !tracker;
+        if (module is not null) await module.InvokeVoidAsync("setTracker", tracker);
+    }
+
+    private async Task ToggleSoundAsync()
+    {
+        sound = !sound;
+        if (module is not null) await module.InvokeVoidAsync("setSound", sound);
+    }
 
     private async Task ToggleScanAsync()
     {
