@@ -107,6 +107,27 @@ public sealed class ChicagoTests
     }
 
     [Fact]
+    public void Whoever_says_Chicago_leads_the_first_trick()
+    {
+        var g = NewGame(4, seed: 3);
+        ExchangeAll(g);
+        var caller = (g.Dealer + 3) % 4;                                                  // the last seat from the dealer's left
+        for (var s = 0; s < 4; s++) g.Announce(s, s == caller);
+        Assert.Equal(caller, g.Turn);
+        Assert.Equal(caller, g.Leader);
+    }
+
+    [Fact]
+    public void With_two_Chicago_calls_the_first_from_the_dealers_left_leads()
+    {
+        var g = NewGame(4, seed: 3);
+        ExchangeAll(g);
+        var early = (g.Dealer + 2) % 4; var late = (g.Dealer + 4) % 4;
+        for (var s = 0; s < 4; s++) g.Announce(s, s == early || s == late);
+        Assert.Equal(early, g.Turn);
+    }
+
+    [Fact]
     public void The_tricks_follow_the_suit_and_the_round_ends_after_five()
     {
         var g = NewGame(3, seed: 7);

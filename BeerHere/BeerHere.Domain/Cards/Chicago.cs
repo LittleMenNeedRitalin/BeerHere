@@ -178,7 +178,9 @@ public sealed class ChicagoGame
         if (Announced.Any(a => a == -1)) return;
 
         Kept = [.. Hands.Select(h => new List<string>(h))];
-        Leader = Turn = (Dealer + 1) % Count;
+        // Whoever said Chicago leads the first trick (the first of them from the dealer's left if several did); otherwise the player after the dealer.
+        var first = Enumerable.Range(1, Count).Select(o => (Dealer + o) % Count).ToList();
+        Leader = Turn = first.FirstOrDefault(x => Announced[x] == 1, first[0]);
         TrickNo = 1;
         Phase = ChicagoPhase.Play;
     }
