@@ -1,0 +1,226 @@
+/* ==========================================================================
+   BeerHere – "Krogen"
+   Warm paper and walnut instead of neon and glass: cream and brass, tomato red, hop green.
+   Flat surfaces with a printed edge and a hard offset shadow, like a beer mat or a menu card.
+   Loaded after app.css, so it only has to say what is different. Palettes (settings) still win for the brand colour.
+   ========================================================================== */
+
+@font-face { font-family: "Fraunces"; src: url("fonts/fraunces.woff2") format("woff2"); font-weight: 400 900; font-style: normal; font-display: swap; }
+@font-face { font-family: "Familjen Grotesk"; src: url("fonts/familjen-grotesk.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+
+:root {
+    --font: "Familjen Grotesk", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+    --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+    --radius-sm: .5rem;
+    --radius: .8rem;
+    --radius-lg: 1.1rem;
+    --grad: var(--brand-500);
+    --grad-warm: var(--accent);
+}
+
+/* ---- Dark: the pub after closing, walnut and lamplight ---- */
+:root, :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #17120e;
+    --bg-elev: #221b15;
+    --bg-sunken: #2d241b;
+    --ink: #f3e9d6;
+    --ink-soft: #b5a68d;
+    --line: #473a2b;
+    --edge: #5b4a37;
+    --hard: #0a0705;
+    --accent: #e4694d;
+    --beer: #eaae3e;
+    --mint: #a0c46e;
+    --sky: #86b3c4;
+    --danger: #f0806b;
+    --success: #a0c46e;
+    --shadow-sm: 2px 2px 0 var(--hard);
+    --shadow: 4px 4px 0 var(--hard);
+    --shadow-lg: 6px 6px 0 var(--hard);
+}
+/* ---- Light: cream paper and brown ink ---- */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f1e8d6;
+    --bg-elev: #fbf6ea;
+    --bg-sunken: #e8ddc6;
+    --ink: #2b1e13;
+    --ink-soft: #7a6650;
+    --line: #d0bf9d;
+    --edge: #3b2b1c;
+    --hard: #cdb98f;
+    --accent: #c6452b;
+    --beer: #c98a1c;
+    --mint: #4f7d31;
+    --sky: #3e7088;
+    --danger: #b8392a;
+    --success: #4f7d31;
+    --shadow-sm: 2px 2px 0 var(--hard);
+    --shadow: 4px 4px 0 var(--hard);
+    --shadow-lg: 6px 6px 0 var(--hard);
+}
+
+/* Brand colour: brass. The other palettes in the settings keep their own. */
+:root[data-palette="lime"] {
+    --brand-50: #2f2516; --brand-100: #43341f; --brand-300: #c48b24; --brand-500: #eaae3e; --brand-600: #f2c05f; --brand-700: #f8d996;
+    --brand-rgb: 234 174 62; --on-brand: #231708;
+}
+:root[data-palette="lime"][data-theme="light"] {
+    --brand-50: #f7ebcd; --brand-100: #f0dba6; --brand-300: #c98a1c; --brand-500: #eaae3e; --brand-600: #8a5410; --brand-700: #6a3f0a;
+    --brand-rgb: 234 174 62; --on-brand: #2b1c09;
+}
+.palette[data-palette="lime"] { background: #eaae3e; }
+
+/* ---- Base ---- */
+html, body { background: var(--bg); }
+body {
+    font-family: var(--font);
+    font-size: 1.02rem;
+    color: var(--ink);
+    background:
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .4  0 0 0 0 .3  0 0 0 .5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+        var(--bg);
+    background-attachment: fixed;
+}
+:root[data-theme="dark"] body, body { --grain: .05; }
+*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+::selection { background: var(--brand-500); color: var(--on-brand); }
+a { color: var(--brand-600); text-decoration-thickness: 1.5px; }
+
+h1, h2, h3, .brand, .page-head h1 { font-family: var(--font-display); font-optical-sizing: auto; letter-spacing: -.015em; }
+h1, .page-head h1 { font-weight: 800; font-size: clamp(1.9rem, 5vw, 2.7rem); line-height: 1.05; }
+h2 { font-weight: 700; font-size: 1.3rem; }
+h3 { font-weight: 700; font-size: 1.12rem; }
+.muted, .small, .field-hint { color: var(--ink-soft); }
+label { font-weight: 600; }
+
+/* ---- Top bar and tab bar ---- */
+.topbar {
+    background: var(--bg);
+    border-bottom: 2px solid var(--edge);
+}
+.brand { font-weight: 800; font-size: 1.25rem; letter-spacing: -.02em; color: var(--ink); }
+.brand__logo {
+    background: var(--brand-500);
+    color: var(--on-brand);
+    border: 2px solid var(--edge);
+    border-radius: .55rem;
+    box-shadow: 2px 2px 0 var(--hard);
+    transform: rotate(-4deg);
+}
+.topnav a, .topnav .linkbtn { font-weight: 600; border-radius: .5rem; }
+.topnav a.active { color: var(--on-brand); background: var(--brand-500); box-shadow: none; }
+.theme-toggle, .topbar-settings, .bell { border: 1.5px solid var(--edge); border-radius: .6rem; background: var(--bg-elev); color: var(--ink); box-shadow: 2px 2px 0 var(--hard); }
+.theme-toggle:hover, .topbar-settings:hover { color: var(--ink); border-color: var(--edge); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--hard); }
+
+.tabbar {
+    background: var(--bg-elev);
+    border: 2px solid var(--edge);
+    border-radius: .9rem;
+    box-shadow: 4px 4px 0 var(--hard);
+}
+.tabbar a { font-weight: 600; color: var(--ink-soft); border-radius: .6rem; }
+.tabbar a.active { color: var(--on-brand); background: var(--brand-500); }
+
+/* ---- Cards: a printed card with a hard shadow ---- */
+.card, .feature, .ping, .sheet, .mapview__status, .mapview__toast, .notice {
+    background: var(--bg-elev);
+    border: 1.5px solid var(--edge);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+}
+.card { padding: clamp(1rem, 2.4vw, 1.4rem); }
+.card--alert { border-color: var(--accent); box-shadow: 2px 2px 0 var(--accent); }
+.card__title h2, .card__title h3 { margin: 0; }
+.feature:hover { transform: none; box-shadow: var(--shadow); border-color: var(--edge); }
+.feature__icon { border-radius: .6rem; border: 1.5px solid var(--edge); background: var(--bg-sunken); }
+.row { border-bottom: 1px dashed var(--line); }
+.empty { border: 2px dashed var(--line); border-radius: var(--radius); }
+.ping::before { background: var(--brand-500); width: 4px; }
+.ping__msg { background: var(--bg-sunken); border-radius: .5rem; }
+
+/* ---- Buttons: pressed brass, with a ledge that goes flat when you push it ---- */
+.btn, button {
+    font-family: var(--font);
+    font-weight: 650;
+    color: var(--on-brand);
+    background: var(--brand-500);
+    border: 1.5px solid var(--edge);
+    border-radius: .6rem;
+    box-shadow: 0 3px 0 var(--edge);
+    transition: transform .08s, box-shadow .08s, background .15s;
+}
+.btn:hover, button:hover { filter: none; background: var(--brand-600); box-shadow: 0 3px 0 var(--edge); }
+.btn:active, button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); }
+:root[data-theme="light"] .btn:hover, :root[data-theme="light"] button:hover { background: color-mix(in srgb, var(--brand-500) 88%, white); }
+.btn--ghost, button.secondary, .btn--secondary { color: var(--ink); background: var(--bg-elev); border-color: var(--edge); box-shadow: 0 3px 0 var(--edge); }
+.btn--ghost:hover, button.secondary:hover, .btn--secondary:hover { background: var(--bg-sunken); }
+button.danger { color: #fff; background: var(--accent); border-color: var(--edge); box-shadow: 0 3px 0 var(--edge); }
+button.linkbtn, .linkbtn, .seg button, .sheet__close, .searchbar__locate, .theme-toggle { box-shadow: none; }
+button.linkbtn:active, .linkbtn:active { transform: none; }
+button:disabled, .btn[disabled] { opacity: .5; box-shadow: none; transform: none; }
+.google__btn { border: 1.5px solid #1f1f1f; box-shadow: 0 3px 0 #1f1f1f; }
+
+/* ---- Chips and segmented controls ---- */
+.chip, .badge, .quickchip, .filterchip {
+    border: 1.5px solid var(--edge);
+    box-shadow: none;
+    font-weight: 600;
+    background: var(--bg-sunken);
+    color: var(--ink);
+}
+.quickchip.on, .filterchip.on { color: var(--on-brand); background: var(--brand-500); }
+.chip--going { background: color-mix(in srgb, var(--mint) 28%, var(--bg-elev)); color: var(--ink); }
+.chip--soon { background: color-mix(in srgb, var(--accent) 26%, var(--bg-elev)); color: var(--ink); }
+.chip--nearby { background: color-mix(in srgb, var(--sky) 26%, var(--bg-elev)); color: var(--ink); }
+.seg { border: 1.5px solid var(--edge); border-radius: .6rem; background: var(--bg-sunken); }
+.seg button { border-radius: 0; background: transparent; color: var(--ink-soft); border: 0; }
+.seg button + button { border-left: 1.5px solid var(--edge); }
+.seg button[aria-pressed="true"], .seg button.on, .seg button.active { background: var(--brand-500); color: var(--on-brand); }
+
+/* ---- Fields ---- */
+input[type=text], input[type=email], input[type=password], input[type=date], input[type=datetime-local], input[type=search], input:not([type]), select, textarea {
+    color: var(--ink);
+    background: var(--bg-elev);
+    border: 1.5px solid var(--edge);
+    border-radius: .55rem;
+    box-shadow: inset 2px 2px 0 color-mix(in srgb, var(--hard) 35%, transparent);
+}
+:root[data-theme="light"] input[type=text], :root[data-theme="light"] input[type=email], :root[data-theme="light"] input[type=password],
+:root[data-theme="light"] input[type=search], :root[data-theme="light"] input:not([type]), :root[data-theme="light"] select, :root[data-theme="light"] textarea { background: #fffdf6; }
+input:focus, select:focus, textarea:focus { border-color: var(--brand-500); box-shadow: 0 0 0 3px rgb(var(--brand-rgb) / .35); }
+::placeholder { color: color-mix(in srgb, var(--ink-soft) 80%, transparent); }
+.searchbar { background: var(--bg-elev); border: 1.5px solid var(--edge); border-radius: .7rem; box-shadow: 3px 3px 0 var(--hard); }
+.searchbar__locate, .sheet__close { background: var(--bg-sunken); color: var(--ink); border: 1.5px solid var(--edge); }
+.sheet__send { background: var(--brand-500); color: var(--on-brand); }
+.filterchip { box-shadow: 2px 2px 0 var(--hard); }
+
+/* ---- Map frame, sheets, avatars ---- */
+.mapview { border: 2px solid var(--edge); border-radius: var(--radius-lg); box-shadow: 5px 5px 0 var(--hard); }
+.sheet { border-radius: var(--radius-lg); box-shadow: 6px 6px 0 var(--hard); }
+.sheet::before { background: var(--edge); }
+.avatar { border: 2px solid var(--edge); }
+
+/* ---- The front page: a poster instead of a photo with a dark fade ---- */
+.hero {
+    background: var(--bg-elev);
+    border: 2px solid var(--edge);
+    border-radius: var(--radius-lg);
+    box-shadow: 6px 6px 0 var(--hard);
+}
+.hero h1 { color: var(--ink); letter-spacing: -.03em; font-weight: 900; }
+.hero p { color: var(--ink-soft); }
+.hero__glass, .bubbles { opacity: .35; filter: none; }
+.auth .card { border-radius: var(--radius-lg); box-shadow: 5px 5px 0 var(--hard); }
+.divider { color: var(--ink-soft); }
+.divider::before, .divider::after { background: var(--line); }
+
+/* ---- Messages ---- */
+.toast { border: 1.5px solid var(--edge); border-radius: .6rem; box-shadow: 2px 2px 0 var(--hard); }
+#beer-reconnect { border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--hard); }
+
+/* ---- Dagens språk ---- */
+.lingo__lang { font-family: var(--font-display); font-weight: 900; color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) { .btn:active, button:active { transform: none; } }
