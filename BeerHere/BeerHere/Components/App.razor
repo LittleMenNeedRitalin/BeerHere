@@ -3,7 +3,7 @@
 @inject TimeProvider Clock
 @inject BeerHere.Application.Fun.DookieService Dookie
 <!DOCTYPE html>
-<html lang="sv" data-gothic="@(Gothic ? "on" : null)" data-theme="@Theme" data-palette="@Palette" data-season="@(ChristmasOn ? "christmas" : null)" class="@(Theme == "light" ? "theme-light" : null)">
+<html lang="sv" data-gothic="@(Gothic ? "on" : null)" data-theme="@Theme" data-palette="@Palette" data-mode="@(Xeno ? "xeno" : null)" data-season="@(ChristmasOn ? "christmas" : null)" class="@(Theme == "light" ? "theme-light" : null)">
 
 <head>
     <meta charset="utf-8" />
@@ -44,6 +44,7 @@
     <link rel="stylesheet" href="@Assets["lib/maplibre/maplibre-gl.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["krog.css"]" />
+    <link rel="stylesheet" href="@Assets["xeno.css"]" />
     <link rel="stylesheet" href="@Assets["css/quiz.css"]" />
     <link rel="stylesheet" href="@Assets["css/quiz-tv.css"]" />
     <link rel="stylesheet" href="@Assets["BeerHere.styles.css"]" />
@@ -92,6 +93,9 @@
 
     // The saved colour theme (set by the theme button, see js/fun.js). Dark when there is none.
     private string Theme => HttpContext?.Request.Cookies["beerhere-theme"] == "light" ? "light" : "dark";
+
+    // Xenomorph mode (css/xeno.css), chosen in the settings (a cookie, set by js/theme.js). It is for everyone and does not depend on who you are.
+    private bool Xeno => HttpContext?.Request.Cookies["beerhere-mode"] == "xeno";
 
     // The saved colour palette (set on the settings page, see js/theme.js). Green when there is none.
     private static readonly string[] Palettes = ["lime", "amber", "violet", "sky", "rose", "mint"];

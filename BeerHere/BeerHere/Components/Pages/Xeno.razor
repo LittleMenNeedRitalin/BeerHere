@@ -1,0 +1,147 @@
+@page "/xeno"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<PageTitle>Xenomorph</PageTitle>
+
+@* An interactive 3D xenomorph drawn from code (js/xeno3d.js), inspired by H.R. Giger's design. The texts are about the creature of the films. *@
+<div class="page-head">
+    <h1>👽 Xenomorph</h1>
+    <p>Dra för att vrida, nyp eller rulla för att zooma, tryck på en del för att läsa om den.</p>
+</div>
+
+<div class="xeno__stages" role="tablist" aria-label="Stadium">
+    @foreach (var (id, label) in Stages)
+    {
+        <button type="button" role="tab" class="@(stage == id ? "on" : "")" aria-selected="@(stage == id)" @onclick="() => SetStageAsync(id)">@label</button>
+    }
+</div>
+
+<div class="xeno__stage" @ref="stageEl">
+    @if (failed)
+    {
+        <p class="xeno__fail">3D går inte att visa i den här webbläsaren.</p>
+    }
+</div>
+
+<div class="xeno__actions">
+    @if (stage == "adult")
+    {
+        <button type="button" class="secondary" @onclick='() => ActAsync("jaw")'>🦷 Käften</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("strike")'>🌀 Svansslag</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("acid")'>🧪 Syra</button>
+    }
+    @if (stage == "egg")
+    {
+        <button type="button" class="secondary" @onclick='() => ActAsync("egg")'>🥚 Öppna / stäng</button>
+    }
+    <button type="button" class="@(scan ? "" : "secondary")" aria-pressed="@scan" @onclick="ToggleScanAsync">📡 Skanna</button>
+</div>
+
+@if (stage == "adult")
+{
+    <div class="xeno__parts" role="group" aria-label="Delar">
+        @foreach (var (id, label) in AdultParts)
+        {
+            <button type="button" class="chip @(part == id ? "is-on" : "")" aria-pressed="@(part == id)" @onclick="() => PickAsync(id)">@label</button>
+        }
+    </div>
+}
+
+<section class="card xeno__info" aria-live="polite">
+    <h2>@Title</h2>
+    <p>@Body</p>
+    @if (part == "" && stage == "adult")
+    {
+        <p class="small muted">Fullvuxen xenomorf, en så kallad drönare. Pröva att låta den öppna käften.</p>
+    }
+</section>
+
+<p class="muted small xeno__credit">
+    Designen är H.R. Gigers (filmen Alien, 1979). Modellen här är egenritad i kod och inte en officiell bild. Detaljerna varierar mellan filmerna,
+    och mycket av det som sägs om varelsen är fan-tolkningar snarare än fastställda fakta.
+</p>
+
+@code {
+    private static readonly (string Id, string Label)[] Stages = [("adult", "Vuxen"), ("egg", "Ägg"), ("facehugger", "Facehugger"), ("burster", "Chestburster")];
+    private static readonly (string Id, string Label)[] AdultParts =
+        [("head", "Huvud"), ("inner", "Inre käke"), ("dorsal", "Ryggrör"), ("ribs", "Revben"), ("arms", "Armar"), ("legs", "Ben"), ("tail", "Svans"), ("body", "Kropp")];
+
+    private static readonly Dictionary<string, (string Title, string Text)> Texts = new()
+    {
+        ["head"] = ("Huvud", "Ett långt, slätt och svart kranium utan synliga ögon. Giger ville enligt flera källor ha en ansiktslös varelse, eftersom den då blir mer hotfull, och formen bygger på hans verk Necronom IV. I den första filmen var huvudet en mekanisk dräktdel med hundratals rörliga delar."),
+        ["inner"] = ("Inre käke", "Bakom de yttre käkarna sitter en andra mun på en kolvliknande tunga som skjuts ut blixtsnabbt. De yttre käkarna används mest för att gripa, den inre för att slå och äta. Tryck på Käften för att se den."),
+        ["dorsal"] = ("Ryggrör", "De rörformade utskotten på ryggen hör till de mest igenkännliga detaljerna. Vad de gör har aldrig förklarats entydigt, så det är öppet för tolkning."),
+        ["ribs"] = ("Revben och rör", "Revbenen och rören längs kroppen är typiska för Gigers stil, som kallas biomekanisk: det organiska och maskinen flyter ihop så att man inte ser var det ena slutar och det andra börjar."),
+        ["arms"] = ("Armar och händer", "Armarna slutar i långa, smala fingrar med vassa klor. Handen används både till att gripa och att klättra."),
+        ["legs"] = ("Ben och fötter", "Benen är digitigrada: varelsen går på tårna med hälen högt upp, som en katt eller en hund. Det ger den spänstiga, lurande rörelsen."),
+        ["tail"] = ("Svans", "Svansen är lång, ringad och slutar i ett vasst blad. Den används som vapen och för balansen. Tryck på Svansslag."),
+        ["body"] = ("Kropp", "Kroppen täcks av ett svart, glänsande yttre skelett. I filmerna blöder varelsen syra som äter sig genom metall, men blodets kemi har aldrig fastställts. Tryck på Syra."),
+        ["egg"] = ("Ägget", "Ägget är en läderartad skida som sitter på rötter. Toppen består av fyra flikar som öppnas när något levande kommer nära, och därinne väntar en facehugger. Tryck på Öppna."),
+        ["facehugger"] = ("Facehugger", "Åtta långa fingerlika ben och en kraftig svans. Den hoppar på värdens ansikte och för in en larv. Därefter dör den. Det är livscykelns andra steg."),
+        ["burster"] = ("Chestburster", "Larven växer i värden och bryter sig ut genom bröstkorgen. Den är liten, snabb och snabbväxande. Efter några timmar i filmerna har den blivit en fullvuxen varelse."),
+    };
+
+    private ElementReference stageEl;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<Xeno>? self;
+    private string stage = "adult", part = "";
+    private bool scan, failed;
+
+    private string Title => part != "" && Texts.TryGetValue(part, out var t) ? t.Title : stage switch { "egg" => "Ägget", "facehugger" => "Facehugger", "burster" => "Chestburster", _ => "Xenomorfen" };
+    private string Body => part != "" && Texts.TryGetValue(part, out var t) ? t.Text : stage switch
+    {
+        "egg" => Texts["egg"].Text,
+        "facehugger" => Texts["facehugger"].Text,
+        "burster" => Texts["burster"].Text,
+        _ => "Ett vuxet djur i en rovdjurslik hukställning: långt svart huvud, ringad svans, rör på ryggen och ett yttre skelett som ser ut att vara både djur och maskin. Tryck på en del för att läsa mer.",
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/xeno3d.js");
+            self = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("init", stageEl, self);
+        }
+        catch (JSException) { failed = true; StateHasChanged(); }
+        catch (InvalidOperationException) { }   // the connection went away while starting
+    }
+
+    [JSInvokable]
+    public void OnPartPicked(string id)
+    {
+        part = id;
+        InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SetStageAsync(string id)
+    {
+        stage = id; part = ""; scan = false;
+        if (module is not null) { await module.InvokeVoidAsync("setScan", false); await module.InvokeVoidAsync("setStageName", id); }
+    }
+
+    private async Task PickAsync(string id)
+    {
+        part = part == id ? "" : id;
+        if (module is not null) await module.InvokeVoidAsync("focusPart", part == "" ? null : part);
+    }
+
+    private Task ActAsync(string name) => module is null ? Task.CompletedTask : module.InvokeVoidAsync("act", name).AsTask();
+
+    private async Task ToggleScanAsync()
+    {
+        scan = !scan;
+        if (module is not null) await module.InvokeVoidAsync("setScan", scan);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { if (module is not null) { await module.InvokeVoidAsync("dispose"); await module.DisposeAsync(); } }
+        catch (Exception ex) when (ex is JSDisconnectedException or JSException or TaskCanceledException) { }
+        self?.Dispose();
+    }
+}

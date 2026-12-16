@@ -1,0 +1,108 @@
+/* ==========================================================================
+   Xenomorph mode (html[data-mode="xeno"], chosen in the settings, a cookie): inspired by H.R. Giger's biomechanical style.
+   Black with an oily blue-green sheen, ribbed edges, bone-coloured text and an acid-green glint. Always dark, whatever the theme is set to.
+   Loaded last so it wins over app.css, krog.css, the palettes and the Christmas look.
+   ========================================================================== */
+
+/* The active button in the settings, in both modes */
+:root[data-mode="xeno"] .choice[data-mode-opt="xeno"], :root:not([data-mode="xeno"]) .choice[data-mode-opt="normal"] { border-color: var(--brand-500); box-shadow: var(--ring); }
+
+:root[data-mode="xeno"][data-theme] {
+    color-scheme: dark;
+    --bg: #040706; --bg-elev: #0a100e; --bg-sunken: #101a16; --ink: #d8d6c4; --ink-soft: #8d9d92; --line: #1f2f28;
+    --brand-50: #0c1a14; --brand-100: #14281f; --brand-300: #3f8f6a; --brand-500: #7be3a6; --brand-600: #9cf0be; --brand-700: #c3f7d8;
+    --brand-rgb: 123 227 166; --on-brand: #04130b;
+    --accent: #c8642a; --beer: #7be3a6; --mint: #7be3a6; --sky: #6fb6c8; --danger: #e07a52; --success: #7be3a6;
+    --radius-sm: .25rem; --radius: .35rem; --radius-lg: .6rem;
+    --shadow-sm: inset 0 1px 0 rgb(255 255 255 / .03); --shadow: 0 0 0 1px #000, 0 8px 28px rgb(0 0 0 / .7); --shadow-lg: 0 0 0 1px #000, 0 18px 48px rgb(0 0 0 / .85);
+    --ring: 0 0 0 2px rgb(123 227 166 / .45);
+}
+
+/* the body: black, with two slow "breathing" glows and fine vertical ribs, like a corridor wall */
+:root[data-mode="xeno"] body {
+    background:
+        repeating-linear-gradient(90deg, rgb(255 255 255 / .012) 0 2px, transparent 2px 14px),
+        radial-gradient(60rem 40rem at 12% -10%, rgb(40 120 90 / .22), transparent 60%),
+        radial-gradient(50rem 36rem at 100% 110%, rgb(30 90 120 / .2), transparent 60%),
+        #040706;
+    background-attachment: fixed;
+}
+:root[data-mode="xeno"] body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: .5;
+    background: radial-gradient(40rem 22rem at 50% 120%, rgb(123 227 166 / .13), transparent 70%);
+    animation: xeno-breathe 7s ease-in-out infinite;
+}
+@keyframes xeno-breathe { 50% { opacity: .15; transform: scale(1.04); } }
+
+/* type: wide, spaced capitals for headings, a faint green ghost behind them */
+:root[data-mode="xeno"] h1, :root[data-mode="xeno"] h2, :root[data-mode="xeno"] h3, :root[data-mode="xeno"] .brand, :root[data-mode="xeno"] .page-head h1 {
+    text-transform: uppercase; letter-spacing: .14em; font-weight: 600; color: var(--ink);
+    text-shadow: 0 0 18px rgb(123 227 166 / .28), 1px 0 0 rgb(123 227 166 / .18);
+}
+:root[data-mode="xeno"] h1 { font-size: clamp(1.5rem, 4.5vw, 2.1rem); }
+:root[data-mode="xeno"] h2 { font-size: 1.05rem; }
+:root[data-mode="xeno"] h3 { font-size: .95rem; }
+
+/* cut corners and a ribbed edge on the cards */
+:root[data-mode="xeno"] .card, :root[data-mode="xeno"] .feature, :root[data-mode="xeno"] .ping, :root[data-mode="xeno"] .sheet {
+    position: relative; background: linear-gradient(180deg, #0c1411, #070c0a);
+    border: 1px solid #22372e; border-radius: .2rem;
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    box-shadow: inset 0 0 0 1px #000, inset 0 1px 0 rgb(180 255 215 / .05);
+}
+:root[data-mode="xeno"] .card::before {
+    content: ""; position: absolute; left: 0; right: 14px; top: 0; height: 5px; pointer-events: none;
+    background: repeating-linear-gradient(90deg, rgb(123 227 166 / .35) 0 2px, transparent 2px 7px); opacity: .55;
+}
+:root[data-mode="xeno"] .row { border-bottom: 1px solid #16241e; }
+
+/* top and bottom bars: metal with a green hairline */
+:root[data-mode="xeno"] .topbar { background: #040807; border-bottom: 1px solid #28463a; box-shadow: 0 1px 0 #000, 0 6px 22px rgb(123 227 166 / .06); }
+:root[data-mode="xeno"] .brand__logo { background: #0b1511; border: 1px solid #2c5545; border-radius: .2rem; box-shadow: 0 0 14px rgb(123 227 166 / .25); animation: xeno-pulse 3.2s ease-in-out infinite; }
+@keyframes xeno-pulse { 50% { box-shadow: 0 0 22px rgb(123 227 166 / .5); } }
+:root[data-mode="xeno"] .tabbar { background: #060b09; border: 1px solid #28463a; border-radius: .25rem; box-shadow: 0 0 0 1px #000, 0 -6px 24px rgb(0 0 0 / .7); }
+:root[data-mode="xeno"] .tabbar a.active, :root[data-mode="xeno"] .topnav a.active { color: var(--brand-600); background: rgb(123 227 166 / .1); box-shadow: inset 0 -2px 0 var(--brand-500); border-radius: .15rem; }
+
+/* buttons: gunmetal with a bright edge, a green glow on hover */
+:root[data-mode="xeno"] .btn, :root[data-mode="xeno"] button {
+    color: var(--brand-600); background: linear-gradient(180deg, #14221c, #0a110e); border: 1px solid #2f6a53; border-radius: .2rem;
+    text-transform: uppercase; letter-spacing: .08em; font-size: .86em; font-weight: 600; box-shadow: inset 0 1px 0 rgb(180 255 215 / .08);
+}
+:root[data-mode="xeno"] .btn:hover, :root[data-mode="xeno"] button:hover { background: linear-gradient(180deg, #1b3228, #0d1914); border-color: var(--brand-500); box-shadow: 0 0 16px rgb(123 227 166 / .3); }
+:root[data-mode="xeno"] button.secondary, :root[data-mode="xeno"] .btn--secondary, :root[data-mode="xeno"] .btn--ghost { color: var(--ink); background: #0b1210; border-color: #243a31; }
+:root[data-mode="xeno"] button.danger { color: #fff; background: #5a1f0c; border-color: var(--accent); }
+:root[data-mode="xeno"] button.linkbtn, :root[data-mode="xeno"] .linkbtn { background: none; border: 0; box-shadow: none; text-transform: none; letter-spacing: 0; color: var(--ink-soft); }
+:root[data-mode="xeno"] .theme-toggle, :root[data-mode="xeno"] .topbar-settings, :root[data-mode="xeno"] .bell { background: transparent; border: 0; box-shadow: none; color: var(--ink-soft); }
+:root[data-mode="xeno"] .quickchip, :root[data-mode="xeno"] .chip, :root[data-mode="xeno"] .badge, :root[data-mode="xeno"] .filterchip { background: #0b1210; border: 1px solid #24382f; color: var(--ink); border-radius: .15rem; text-transform: uppercase; letter-spacing: .06em; font-size: .78em; }
+:root[data-mode="xeno"] .quickchip.on, :root[data-mode="xeno"] .filterchip.on { background: rgb(123 227 166 / .16); color: var(--brand-600); border-color: var(--brand-500); }
+
+/* fields */
+:root[data-mode="xeno"] input[type=text], :root[data-mode="xeno"] input[type=email], :root[data-mode="xeno"] input[type=password], :root[data-mode="xeno"] input[type=date],
+:root[data-mode="xeno"] input[type=search], :root[data-mode="xeno"] input:not([type]), :root[data-mode="xeno"] select, :root[data-mode="xeno"] textarea {
+    background: #060c0a; color: var(--ink); border: 1px solid #22372e; border-radius: .15rem; box-shadow: inset 0 0 12px rgb(0 0 0 / .8);
+}
+:root[data-mode="xeno"] input:focus, :root[data-mode="xeno"] select:focus, :root[data-mode="xeno"] textarea:focus { border-color: var(--brand-500); box-shadow: inset 0 0 12px rgb(0 0 0 / .8), 0 0 0 2px rgb(123 227 166 / .25); }
+:root[data-mode="xeno"] .tabs2, :root[data-mode="xeno"] .seg { background: #060c0a; border: 1px solid #22372e; border-radius: .2rem; }
+:root[data-mode="xeno"] .tabs2 button.on { background: rgb(123 227 166 / .14); color: var(--brand-600); }
+
+/* the map becomes a green-black sonar plot */
+:root[data-mode="xeno"] .mapview .maplibregl-canvas { filter: grayscale(1) sepia(1) hue-rotate(95deg) saturate(1.7) brightness(.85) contrast(1.15); }
+:root[data-mode="xeno"] .mapview { border: 1px solid #28463a; border-radius: .3rem; box-shadow: 0 0 0 1px #000, 0 0 40px rgb(123 227 166 / .08); }
+:root[data-mode="xeno"] .searchbar { background: #060b09; border: 1px solid #28463a; border-radius: .2rem; }
+
+/* the avatars, hero and levels */
+:root[data-mode="xeno"] .avatar { background: hsl(var(--hue) 25% 22%); border: 1px solid #2f6a53; color: var(--brand-600); }
+:root[data-mode="xeno"] .hero { background: linear-gradient(180deg, #0c1411, #050908); border: 1px solid #28463a; border-radius: .3rem; }
+:root[data-mode="xeno"] .levelbar { background: #0a120f; border: 1px solid #1f2f28; border-radius: 0; }
+:root[data-mode="xeno"] .levelbar > span { background: repeating-linear-gradient(90deg, var(--brand-500) 0 6px, #2f6a53 6px 8px); border-radius: 0; }
+:root[data-mode="xeno"] a { color: var(--brand-600); }
+:root[data-mode="xeno"] .toast { border-radius: .15rem; border: 1px solid #28463a; }
+
+/* no Christmas lights and snow in this mode */
+:root[data-mode="xeno"] #snow, :root[data-mode="xeno"] .brand__hat { display: none; }
+:root[data-mode="xeno"][data-season="christmas"] .topbar { background-image: none; }
+:root[data-mode="xeno"][data-season="christmas"] .topbar::after { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    :root[data-mode="xeno"] body::before, :root[data-mode="xeno"] .brand__logo { animation: none; }
+}

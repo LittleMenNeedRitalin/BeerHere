@@ -6,10 +6,12 @@
 (() => {
     const key = "beerhere-theme";
     const paletteKey = "beerhere-palette";
+    const modeKey = "beerhere-mode";         // normal | xeno
     const seasonKey = "beerhere-season";     // auto (1-24 December) | on | off
     const skinKey = "beerhere-mapskin";      // auto | jul | liberty | bright | positron | dark | fiord
     const COLORS = { dark: "#101713", light: "#f3f5ef" };
     const PALETTES = ["lime", "amber", "violet", "sky", "rose", "mint"];
+    const MODES = ["normal", "xeno"];
     const SEASONS = ["auto", "on", "off"];
     const SKINS = ["auto", "jul", "liberty", "bright", "positron", "dark", "fiord"];
 
@@ -86,6 +88,8 @@
         const root = document.documentElement;
         if (root.dataset.theme !== theme) root.dataset.theme = theme;
         if (root.classList.contains("theme-light") !== (theme === "light")) root.classList.toggle("theme-light", theme === "light");
+        const mode = pick(modeKey, MODES, "normal");
+        if (mode === "xeno") { if (root.dataset.mode !== "xeno") root.dataset.mode = "xeno"; } else if ("mode" in root.dataset) delete root.dataset.mode;
         const palette = pick(paletteKey, PALETTES, "lime");
         if (root.dataset.palette !== palette) root.dataset.palette = palette;
 
@@ -122,6 +126,8 @@
             apply(next);
             return;
         }
+        const modeBtn = event.target.closest("[data-mode-opt]");
+        if (modeBtn && MODES.includes(modeBtn.dataset.modeOpt)) { write(modeKey, modeBtn.dataset.modeOpt); apply(preferred()); return; }
         const swatch = event.target.closest(".palette[data-palette]");
         if (swatch && PALETTES.includes(swatch.dataset.palette)) { write(paletteKey, swatch.dataset.palette); apply(preferred()); return; }
         const season = event.target.closest("[data-season-opt]");
@@ -131,7 +137,7 @@
     });
 
     new MutationObserver(() => apply(preferred())).observe(document.documentElement,
-        { attributes: true, attributeFilter: ["data-theme", "data-palette", "data-season", "data-mapskin", "class"] });
+        { attributes: true, attributeFilter: ["data-theme", "data-palette", "data-season", "data-mapskin", "data-mode", "class"] });
     // the snow layer lives in <body>; if a page swap removes it, put it back
     new MutationObserver(() => { if (snow && !snow.canvas.isConnected) { const s = snow; snow = null; s.stop(); apply(preferred()); } })
         .observe(document.body || document.documentElement, { childList: true });

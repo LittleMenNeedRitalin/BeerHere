@@ -1,0 +1,10 @@
+.xeno__stages { display: flex; gap: .3rem; padding: .25rem; margin-bottom: .8rem; border-radius: .9rem; background: var(--bg-sunken); overflow-x: auto; }
+.xeno__stages button { flex: 1; white-space: nowrap; box-shadow: none; background: transparent; color: var(--ink-soft); border-radius: .65rem; }
+.xeno__stages button.on { background: var(--bg-elev); color: var(--ink); }
+.xeno__stage { position: relative; width: 100%; height: clamp(16rem, 44vh, 38rem); border-radius: var(--radius-lg); overflow: hidden; background: #030605; border: 1px solid var(--line); }
+.xeno__fail { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: #9fb8aa; }
+.xeno__actions, .xeno__parts { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; }
+.xeno__parts .chip { cursor: pointer; font: inherit; font-weight: 600; min-height: 38px; padding: .3rem .8rem; }
+.xeno__parts .chip.is-on { background: var(--brand-500); color: var(--on-brand); }
+.xeno__info h2 { margin-bottom: .4rem; }
+.xeno__credit { max-width: 46rem; }
