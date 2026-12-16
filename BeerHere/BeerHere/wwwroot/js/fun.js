@@ -88,7 +88,29 @@
     // A short buzz on phones when something arrives (ignored where not supported).
     window.beerBuzz = function () {
         try { if (navigator.vibrate) navigator.vibrate([30, 40, 30]); } catch { /* ignore */ }
+        xenoPing();
     };
+
+    // In Xenomorph mode a new notification sounds like the motion tracker: blips that come faster and faster.
+    // Browsers only allow sound after the person has touched the page once, so this stays quiet until then.
+    let audioCtx = null;
+    function xenoPing() {
+        try {
+            if (document.documentElement.getAttribute("data-mode") !== "xeno") return;
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = audioCtx || new AC();
+            if (audioCtx.state === "suspended") audioCtx.resume();
+            let t = audioCtx.currentTime + 0.02, gap = 0.3;
+            for (let i = 0; i < 5; i++) {
+                const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+                o.type = "sine"; o.frequency.value = 1500 + i * 120;
+                g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.1, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+                o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.11);
+                t += gap; gap *= 0.7;
+            }
+        } catch { /* sound is only a bonus */ }
+    }
 })();
 
 // Scrolls a chat thread to its newest message.

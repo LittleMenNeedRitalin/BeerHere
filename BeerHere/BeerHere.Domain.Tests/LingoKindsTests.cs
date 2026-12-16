@@ -1,0 +1,117 @@
+using BeerHere.Domain.Lingo;
+using Xunit;
+
+namespace BeerHere.Domain.Tests;
+
+public class LingoKindsTests
+{
+    private static readonly DateOnly Start = new(2026, 12, 14);
+
+    [Fact]
+    public void The_three_chapters_of_a_day_are_about_the_same_people()
+    {
+        for (var d = Start; d < Start.AddDays(60); d = d.AddDays(1))
+        {
+            var names = new[] { LingoKind.Sentences, LingoKind.Numbers, LingoKind.Script }.Select(k => LingoGenerator.For(d, null, k).LanguageName).Distinct().ToList();
+            Assert.Single(names);
+        }
+    }
+
+    [Fact]
+    public void Every_number_puzzle_can_be_worked_out_from_its_examples()
+    {
+        for (var level = 1; level <= LingoGenerator.Levels; level++)
+            for (var d = Start; d < Start.AddDays(150); d = d.AddDays(1))
+            {
+                var p = LingoGenerator.For(d, level, LingoKind.Numbers);
+                var where = $"{d:yyyy-MM-dd} level {level}";
+                Assert.Equal(LingoKind.Numbers, p.Kind);
+                Assert.InRange(p.Examples.Count, 9, 11);
+                Assert.Equal(5, p.Tasks.Count);
+
+                var shownWords = p.Examples.SelectMany(e => e.Foreign.Split(' ')).ToHashSet();
+                var shownNumbers = p.Examples.Select(e => e.Swedish).ToHashSet();
+                foreach (var t in p.Tasks)
+                {
+                    var words = t.ToForeign ? t.Answer : t.Prompt;
+                    var number = t.ToForeign ? t.Prompt : t.Answer;
+                    Assert.False(shownNumbers.Contains(number), $"{where}: {number} is already an example");
+                    Assert.All(words.Split(' '), w => Assert.True(shownWords.Contains(w), $"{where}: «{w}» was never shown"));
+                }
+                // the example numbers are real and the words are unique to a number
+                Assert.Equal(p.Examples.Count, p.Examples.Select(e => e.Foreign).Distinct().Count());
+                for (var i = 0; i < p.Tasks.Count; i++) Assert.True(p.Check(i, p.Tasks[i].Answer), where);
+            }
+    }
+
+    [Fact]
+    public void Number_puzzles_forgive_spacing_and_case_but_not_wrong_numbers()
+    {
+        var p = LingoGenerator.For(Start, 2, LingoKind.Numbers);
+        var t = p.Tasks.First(x => !x.ToForeign);
+        var i = p.Tasks.ToList().IndexOf(t);
+        Assert.True(p.Check(i, "  " + t.Answer + " "));
+        Assert.False(p.Check(i, (int.Parse(t.Answer) + 1).ToString()));
+        var f = p.Tasks.First(x => x.ToForeign);
+        var j = p.Tasks.ToList().IndexOf(f);
+        Assert.True(p.Check(j, f.Answer.ToUpperInvariant().Replace(" ", "  ")));
+    }
+
+    [Fact]
+    public void Every_script_puzzle_is_fair_and_has_one_right_choice()
+    {
+        for (var level = 1; level <= LingoGenerator.Levels; level++)
+            for (var d = Start; d < Start.AddDays(150); d = d.AddDays(1))
+            {
+                var p = LingoGenerator.For(d, level, LingoKind.Script);
+                var where = $"{d:yyyy-MM-dd} level {level}";
+                Assert.Equal(LingoKind.Script, p.Kind);
+                Assert.Equal(5, p.Tasks.Count);
+                Assert.Equal(3, p.Tasks.Count(t => t.Choices is null));
+                var exampleGlyphs = p.Examples.Select(e => e.Foreign).ToHashSet();
+                foreach (var t in p.Tasks)
+                {
+                    if (t.Choices is { } c)
+                    {
+                        Assert.Equal(4, c.Count);
+                        Assert.Equal(4, c.Distinct().Count());
+                        Assert.Contains(t.Answer, c);
+                        Assert.DoesNotContain(c, exampleGlyphs.Contains);
+                    }
+                    else Assert.False(exampleGlyphs.Contains(t.Prompt), $"{where}: task is an example");
+                }
+                // levels 1-4: every syllable of every task word has been shown (a sign is learned from at least one example)
+                if (level < 5)
+                {
+                    var shown = p.Examples.SelectMany(e => e.Foreign).ToHashSet();
+                    foreach (var t in p.Tasks) foreach (var ch in t.Choices is null ? t.Prompt : t.Answer) Assert.True(shown.Contains(ch), $"{where}: sign never shown");
+                }
+                for (var i = 0; i < p.Tasks.Count; i++) Assert.True(p.Check(i, p.Tasks[i].Answer), where);
+                Assert.False(p.Check(3, "x"));
+            }
+    }
+
+    [Fact]
+    public void Script_decoding_forgives_case_and_spacing_and_choices_need_the_exact_sign()
+    {
+        var p = LingoGenerator.For(Start, 2, LingoKind.Script);
+        var read = p.Tasks.First(t => t.Choices is null);
+        var i = p.Tasks.ToList().IndexOf(read);
+        Assert.True(p.Check(i, " " + read.Answer.ToUpperInvariant() + " "));
+        var pick = p.Tasks.First(t => t.Choices is not null);
+        var j = p.Tasks.ToList().IndexOf(pick);
+        Assert.True(p.Check(j, pick.Answer));
+        Assert.False(p.Check(j, pick.Choices!.First(c => c != pick.Answer)));
+    }
+
+    [Fact]
+    public void Level_five_script_tasks_use_signs_that_were_never_shown_as_a_whole()
+    {
+        for (var d = Start; d < Start.AddDays(60); d = d.AddDays(1))
+        {
+            var p = LingoGenerator.For(d, 5, LingoKind.Script);
+            var shown = p.Examples.SelectMany(e => e.Foreign).ToHashSet();
+            Assert.Contains(p.Tasks, t => (t.Choices is null ? t.Prompt : t.Answer).Any(ch => !shown.Contains(ch)));
+        }
+    }
+}

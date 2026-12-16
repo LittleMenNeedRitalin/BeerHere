@@ -30,12 +30,20 @@ public static class LingoGenerator
     };
 
     /// <summary>The puzzle for a date. Pass <paramref name="level"/> to practise at another difficulty than the weekday's.</summary>
-    public static LingoPuzzle For(DateOnly date, int? level = null)
+    public static LingoPuzzle For(DateOnly date, int? level = null, LingoKind kind = LingoKind.Sentences)
     {
         var lv = Math.Clamp(level ?? LevelFor(date.DayOfWeek), 1, Levels);
-        for (var salt = 0; salt < 60; salt++)
-            if (TryBuild(date, lv, salt) is { } puzzle) return puzzle;
-        throw new InvalidOperationException($"Could not build a lingo puzzle for {date:yyyy-MM-dd} level {lv}.");
+        for (var salt = 0; salt < 80; salt++)
+        {
+            var puzzle = kind switch
+            {
+                LingoKind.Numbers => LingoNumbers.TryBuild(date, lv, salt),
+                LingoKind.Script => LingoScript.TryBuild(date, lv, salt),
+                _ => TryBuild(date, lv, salt),
+            };
+            if (puzzle is not null) return puzzle;
+        }
+        throw new InvalidOperationException($"Could not build a lingo puzzle for {date:yyyy-MM-dd} level {lv} ({kind}).");
     }
 
     // ----- the Swedish side -----
@@ -70,7 +78,7 @@ public static class LingoGenerator
     private enum Order { SubjectObjectVerb, SubjectVerbObject, VerbSubjectObject }
     private enum Place { Suffix, Prefix, Reduplication, Particle }
 
-    private sealed class Rng(ulong seed)
+    internal sealed class Rng(ulong seed)
     {
         private ulong state = seed;
 
@@ -281,10 +289,9 @@ public static class LingoGenerator
         }
 
         // Name, introduction, hints and the explanation shown afterwards.
-        var rawName = NewName(rng, wordConsonants, vowels);
-        var name = char.ToUpper(rawName[0], CultureInfo.InvariantCulture) + rawName[1..];
-        var intro = $"Dagens språk heter {name}. Det talas {rng.Pick(Places)} av ett folk som aldrig har träffat en svensk. "
-            + "Någon har skrivit ner några meningar åt dig. Titta noga, jämför, och översätt sedan det som saknas.";
+        var (name, place) = Identity(date);
+        var intro = $"Dagens språk heter {name}. Det talas {place} av ett folk som aldrig har träffat en svensk. "
+            + "Kapitel 1: någon har skrivit ner några meningar åt dig. Titta noga, jämför, och översätt sedan det som saknas.";
 
         var rules = new List<string>();
         rules.Add(g.Order switch
@@ -328,7 +335,17 @@ public static class LingoGenerator
         return new LingoPuzzle(date, lv, name, intro, examples, tasks, hints, rules, words);
     }
 
-    private static string NewName(Rng rng, IReadOnlyList<char> consonants, IReadOnlyList<char> vowels)
+    /// <summary>The people of the day: the same name and place for all three chapters, so they belong together.</summary>
+    internal static (string Name, string Place) Identity(DateOnly date)
+    {
+        var rng = new Rng((ulong)(date.DayNumber + 1) * 0x2545F4914F6CDD1DUL);
+        var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
+        var vowels = rng.Shuffled("aeiou").Take(4).ToList();
+        var raw = NewName(rng, consonants.Skip(4).Take(7).ToList(), vowels);
+        return (char.ToUpper(raw[0], CultureInfo.InvariantCulture) + raw[1..], rng.Pick(Places));
+    }
+
+    internal static string NewName(Rng rng, IReadOnlyList<char> consonants, IReadOnlyList<char> vowels)
     {
         var sb = new System.Text.StringBuilder();
         for (var i = 0; i < 3; i++) sb.Append(rng.Pick(consonants)).Append(rng.Pick(vowels));

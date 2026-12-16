@@ -4,7 +4,8 @@
 @using BeerHere.Domain.Notifications
 @inject TimeProvider Time
 
-@* A new made-up language every day, to work out from a few sentences. Inspired by the Swedish Linguistics Olympiad (lingolympiad.org). *@
+@* A new made-up people every day, told in three chapters: their sentences, their numbers and their writing.
+   Inspired by the Swedish Linguistics Olympiad (lingolympiad.org). *@
 <PageTitle>Dagens språk</PageTitle>
 
 <div class="lingo">
@@ -21,6 +22,21 @@
             <span class="lingo__stars" title="Svårighet @puzzle.Level av @LingoGenerator.Levels">@(new string('★', puzzle.Level))<span class="lingo__stars--off">@(new string('★', LingoGenerator.Levels - puzzle.Level))</span></span>
         </div>
         <p class="muted small">@DateLabel@(levelOverride is not null ? " · övning" : "")</p>
+
+        <div class="lingo__chapters" role="tablist" aria-label="Kapitel">
+            @foreach (var (k, label) in Chapters)
+            {
+                var kind2 = k;
+                var s = StateOf(kind2);
+                var count = s.Results.Count(r => r == true);
+                var done = count == s.Results.Length;
+                <button type="button" role="tab" class="lingo__chapter @(kind == kind2 ? "on" : "") @(done ? "is-done" : "")" aria-selected="@(kind == kind2)" @onclick="() => SetKind(kind2)">
+                    <span>@label</span>
+                    <small>@(done ? "✓" : $"{count}/{s.Results.Length}")</small>
+                </button>
+            }
+        </div>
+
         <p>@puzzle.Intro</p>
         <div class="lingo__levels" role="group" aria-label="Svårighet">
             <span class="small muted">Vill du prova en annan nivå?</span>
@@ -32,17 +48,53 @@
         </div>
     </section>
 
+    @if (AllDone)
+    {
+        <section class="card lingo__trophy" role="status">
+            <span class="lingo__trophy-icon" aria-hidden="true">🏆</span>
+            <div>
+                <strong>Du har knäckt hela @puzzle.LanguageName!</strong>
+                <p class="muted small">Meningarna, räkneorden och skriften. Kom tillbaka imorgon, då väntar ett nytt folk.</p>
+            </div>
+        </section>
+    }
+
     <section class="card">
-        <h3>Så skriver de</h3>
-        <ol class="lingo__examples">
+        <div class="card__title">
+            <h3>@puzzle.ExamplesTitle</h3>
+            <span class="small muted">Tryck på @(kind == LingoKind.Script ? "ett tecken" : "ett ord") för att följa det</span>
+        </div>
+        <ol class="lingo__examples @(kind == LingoKind.Script ? "is-script" : "")">
             @foreach (var e in puzzle.Examples)
             {
                 <li>
-                    <span class="lingo__foreign">@e.Foreign</span>
+                    <span class="lingo__foreign">@Toks(e.Foreign)</span>
                     <span class="lingo__swedish">@e.Swedish</span>
                 </li>
             }
         </ol>
+
+        @if (sel is not null)
+        {
+            <div class="lingo__note">
+                <span class="lingo__foreign lingo__note-word">@sel</span>
+                <label class="lingo__note-label">betyder
+                    <input type="text" autocomplete="off" spellcheck="false" placeholder="din gissning"
+                           @bind:get="NoteOf(sel)" @bind:set="v => SetNote(sel, v)" @bind:event="oninput" />
+                </label>
+                <button type="button" class="secondary" @onclick="() => sel = null">Klar</button>
+            </div>
+        }
+        @if (state.Notes.Count > 0)
+        {
+            <div class="lingo__notes" aria-label="Dina anteckningar">
+                @foreach (var (word, meaning) in state.Notes.OrderBy(n => n.Key))
+                {
+                    var w = word;
+                    <button type="button" class="chip lingo__notechip" @onclick="() => Select(w)"><b class="lingo__foreign">@word</b> @meaning</button>
+                }
+            </div>
+        }
     </section>
 
     <section class="card">
@@ -54,29 +106,44 @@
         {
             var index = i;
             var task = puzzle.Tasks[i];
-            <div class="lingo__task @(results[i] == true ? "is-ok" : results[i] == false ? "is-bad" : "")">
+            <div class="lingo__task @(state.Results[i] == true ? "is-ok" : state.Results[i] == false ? "is-bad" : "")">
                 <label for="lingo-@i" class="lingo__prompt">
-                    <span class="lingo__dir">@(task.ToForeign ? "Till " + puzzle.LanguageName : "Till svenska")</span>
-                    <span class="@(task.ToForeign ? "lingo__swedish" : "lingo__foreign")">@task.Prompt</span>
+                    <span class="lingo__dir">@puzzle.DirectionLabel(task)</span>
+                    <span class="@(task.ToForeign && task.Choices is null ? "lingo__swedish" : "lingo__foreign") @(kind == LingoKind.Script && !task.ToForeign ? "lingo__glyphs" : "")">@task.Prompt</span>
                 </label>
-                @if (results[i] == true || gaveUp)
+                @if (state.Results[i] == true || state.GaveUp)
                 {
                     <div class="lingo__answer">
-                        @if (results[i] == true) { <span class="lingo__tick" aria-hidden="true">✓</span> }
-                        <span class="@(task.ToForeign ? "lingo__foreign" : "lingo__swedish")">@task.Answer</span>
+                        @if (state.Results[i] == true) { <span class="lingo__tick" aria-hidden="true">✓</span> }
+                        <span class="@(task.Choices is not null ? "lingo__foreign lingo__glyphs" : task.ToForeign ? "lingo__foreign" : "lingo__swedish")">@task.Answer</span>
                     </div>
+                }
+                else if (task.Choices is { } choices)
+                {
+                    <div class="lingo__choices">
+                        @foreach (var c in choices)
+                        {
+                            var choice = c;
+                            var wrong = state.Wrong[index].Contains(choice);
+                            <button type="button" class="secondary lingo__choice lingo__glyphs @(wrong ? "is-wrong" : "")" disabled="@wrong" @onclick="() => Choose(index, choice)">@choice</button>
+                        }
+                    </div>
+                    @if (state.Results[i] == false)
+                    {
+                        <p class="lingo__miss small">Inte den. Titta på tecknen igen.</p>
+                    }
                 }
                 else
                 {
                     <div class="lingo__row">
                         <input id="lingo-@i" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
-                               placeholder="@(task.ToForeign ? "Skriv på " + puzzle.LanguageName : "Skriv på svenska")"
-                               @bind="answers[index]" @bind:event="oninput" @onkeydown="e => KeyDown(e, index)" />
-                        <button type="button" @onclick="() => Check(index)" disabled="@string.IsNullOrWhiteSpace(answers[index])">Rätta</button>
+                               placeholder="@puzzle.Placeholder(task)"
+                               @bind="state.Answers[index]" @bind:event="oninput" @onkeydown="e => KeyDown(e, index)" />
+                        <button type="button" @onclick="() => Check(index)" disabled="@string.IsNullOrWhiteSpace(state.Answers[index])">Rätta</button>
                     </div>
-                    @if (results[i] == false)
+                    @if (state.Results[i] == false)
                     {
-                        <p class="lingo__miss small">Nästan! Titta på exemplen igen.</p>
+                        <p class="lingo__miss small">@Miss(index)</p>
                     }
                 }
             </div>
@@ -84,26 +151,30 @@
 
         @if (solved == puzzle.Tasks.Count)
         {
-            <div class="lingo__win" role="status">🎉 Alla rätt@(hintsShown == 0 ? " utan en enda ledtråd" : "")! Du knäckte @puzzle.LanguageName.</div>
+            <div class="lingo__win" role="status">🎉 Alla rätt@(state.Hints == 0 ? " utan en enda ledtråd" : "")! Kapitlet är klart.</div>
+            @if (NextChapter is { } next)
+            {
+                <button type="button" class="lingo__next" @onclick="() => SetKind(next.Kind)">Nästa kapitel: @next.Label →</button>
+            }
         }
-        else if (!gaveUp)
+        else if (!state.GaveUp)
         {
             <div class="lingo__help">
-                @if (hintsShown < puzzle.Hints.Count)
+                @if (state.Hints < puzzle.Hints.Count)
                 {
-                    <button type="button" class="secondary" @onclick="() => hintsShown++">💡 Ledtråd (@(puzzle.Hints.Count - hintsShown) kvar)</button>
+                    <button type="button" class="secondary" @onclick="() => state.Hints++">💡 Ledtråd (@(puzzle.Hints.Count - state.Hints) kvar)</button>
                 }
                 <button type="button" class="secondary" @onclick="GiveUp">Visa facit</button>
             </div>
         }
 
-        @for (var h = 0; h < hintsShown; h++)
+        @for (var h = 0; h < state.Hints; h++)
         {
             <p class="lingo__hint">💡 @puzzle.Hints[h]</p>
         }
     </section>
 
-    @if (solved == puzzle.Tasks.Count || gaveUp)
+    @if (solved == puzzle.Tasks.Count || state.GaveUp)
     {
         <section class="card">
             <h3>Så fungerade @puzzle.LanguageName</h3>
@@ -113,33 +184,49 @@
                     <li>@rule</li>
                 }
             </ul>
-            <h4>Ordlista</h4>
+            <h4>@puzzle.WordsTitle</h4>
             <div class="lingo__words">
                 @foreach (var w in puzzle.Words)
                 {
-                    <span class="lingo__word"><b>@w.Foreign</b> @w.Swedish</span>
+                    <span class="lingo__word"><b class="@(kind == LingoKind.Script ? "lingo__glyphs" : "")">@w.Foreign</b> @w.Swedish</span>
                 }
             </div>
         </section>
     }
 
-    <p class="muted small lingo__credit">Ett nytt språk varje dag, samma för alla. Uppgifterna är påhittade men byggda som i <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">Lingolympiaden</a>, en tävling i lingvistik för gymnasieelever. Prova deras riktiga uppgifter där!</p>
+    <p class="muted small lingo__credit">Ett nytt folk varje dag, samma för alla, med tre kapitel. Uppgifterna är påhittade men byggda som i <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">Lingolympiaden</a>, en tävling i lingvistik för gymnasieelever. Prova deras riktiga uppgifter där!</p>
 </div>
 
 @code {
     private const int DaysBack = 14;
-    private DateOnly today;
-    private DateOnly date;
+    private static readonly (LingoKind Kind, string Label)[] Chapters =
+        [(LingoKind.Sentences, "1 Meningar"), (LingoKind.Numbers, "2 Räkneord"), (LingoKind.Script, "3 Skrift")];
+
+    /// <summary>Everything a person has typed and tried in one chapter, so switching chapter keeps it.</summary>
+    private sealed class State
+    {
+        public required string[] Answers;
+        public required bool?[] Results;
+        public required HashSet<string>[] Wrong;
+        public int Hints;
+        public bool GaveUp;
+        public Dictionary<string, string> Notes = [];
+    }
+
+    private readonly Dictionary<(DateOnly, int, LingoKind), LingoPuzzle> puzzles = [];
+    private readonly Dictionary<(DateOnly, int, LingoKind), State> states = [];
+    private DateOnly today, date;
     private int? levelOverride;
+    private LingoKind kind = LingoKind.Sentences;
     private LingoPuzzle puzzle = default!;
-    private string[] answers = [];
-    private bool?[] results = [];
-    private int hintsShown;
-    private bool gaveUp;
-    private int solved => results.Count(r => r == true);
+    private State state = default!;
+    private string? sel;
 
+    private int Level => levelOverride ?? LingoGenerator.LevelFor(date.DayOfWeek);
+    private int solved => state.Results.Count(r => r == true);
     private bool CanGoBack => date > today.AddDays(-DaysBack);
-
+    private bool AllDone => Chapters.All(c => StateOf(c.Kind).Results.All(r => r == true));
+    private (LingoKind Kind, string Label)? NextChapter => Chapters.Where(c => c.Kind != kind && StateOf(c.Kind).Results.Any(r => r != true)).Select(c => ((LingoKind, string)?)c).FirstOrDefault();
     private string DateLabel => date == today ? "Idag" : date == today.AddDays(-1) ? "Igår" : date.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
 
     protected override void OnInitialized()
@@ -149,13 +236,29 @@
         Load();
     }
 
+    private LingoPuzzle PuzzleOf(LingoKind k)
+    {
+        var key = (date, Level, k);
+        if (!puzzles.TryGetValue(key, out var p)) puzzles[key] = p = LingoGenerator.For(date, Level, k);
+        return p;
+    }
+
+    private State StateOf(LingoKind k)
+    {
+        var key = (date, Level, k);
+        if (!states.TryGetValue(key, out var s))
+        {
+            var n = PuzzleOf(k).Tasks.Count;
+            states[key] = s = new State { Answers = new string[n], Results = new bool?[n], Wrong = Enumerable.Range(0, n).Select(_ => new HashSet<string>()).ToArray() };
+        }
+        return s;
+    }
+
     private void Load()
     {
-        puzzle = LingoGenerator.For(date, levelOverride);
-        answers = new string[puzzle.Tasks.Count];
-        results = new bool?[puzzle.Tasks.Count];
-        hintsShown = 0;
-        gaveUp = false;
+        puzzle = PuzzleOf(kind);
+        state = StateOf(kind);
+        sel = null;
     }
 
     private void Move(int days)
@@ -173,10 +276,18 @@
         Load();
     }
 
+    private void SetKind(LingoKind k) { kind = k; Load(); }
+
     private void Check(int index)
     {
-        if (string.IsNullOrWhiteSpace(answers[index])) return;
-        results[index] = puzzle.Check(index, answers[index]);
+        if (string.IsNullOrWhiteSpace(state.Answers[index])) return;
+        state.Results[index] = puzzle.Check(index, state.Answers[index]);
+    }
+
+    private void Choose(int index, string choice)
+    {
+        if (puzzle.Check(index, choice)) state.Results[index] = true;
+        else { state.Wrong[index].Add(choice); state.Results[index] = false; }
     }
 
     private void KeyDown(KeyboardEventArgs e, int index)
@@ -184,5 +295,43 @@
         if (e.Key == "Enter") Check(index);
     }
 
-    private void GiveUp() => gaveUp = true;
+    private void GiveUp() => state.GaveUp = true;
+
+    /// <summary>A wrong answer tells how close it was, never what it should be.</summary>
+    private string Miss(int index)
+    {
+        var (right, total, letters) = puzzle.Match(index, state.Answers[index]);
+        if (right == 0) return "Inte riktigt. Titta på exemplen igen.";
+        return $"Nästan! {right} av {total} {(letters ? "tecken" : "ord")} på rätt plats.";
+    }
+
+    // ----- the highlighter and the notebook -----
+
+    private IEnumerable<string> TokensOf(string text) =>
+        kind == LingoKind.Script ? text.Where(c => c != ' ').Select(c => c.ToString()) : text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    private void Select(string token) => sel = sel == token ? null : token;
+
+    private string TokClass(string token)
+    {
+        if (sel is null) return "";
+        if (token == sel) return "is-sel";
+        if (kind != LingoKind.Script && sel.Length >= 2 && token.Contains(sel, StringComparison.Ordinal)) return "is-part";
+        return "";
+    }
+
+    private string NoteOf(string word) => state.Notes.TryGetValue(word, out var m) ? m : "";
+
+    private void SetNote(string word, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) state.Notes.Remove(word);
+        else state.Notes[word] = value.Trim();
+    }
+
+    // Markup (not hand-built elements) so that the scoped CSS of this page reaches the buttons.
+    private RenderFragment<string> Toks => text => @<span class="lingo__toks">@foreach (var tok in TokensOf(text))
+    {
+        var t = tok;
+        <button type="button" class="lingo__tok @TokClass(t) @(state.Notes.ContainsKey(t) ? "has-note" : "")" @onclick="() => Select(t)">@t</button>
+    }</span>;
 }

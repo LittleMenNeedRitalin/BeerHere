@@ -106,3 +106,29 @@
 @media (prefers-reduced-motion: reduce) {
     :root[data-mode="xeno"] body::before, :root[data-mode="xeno"] .brand__logo { animation: none; }
 }
+
+/* A new notification is a "contact" on the motion tracker: a small radar, a blinking edge and a label. */
+html[data-mode="xeno"] .push-toast {
+    padding-left: 4.4rem; border-radius: 0; clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+    background: #04120d; border: 1px solid #2f8f63; box-shadow: 0 0 22px rgba(123, 227, 166, .25);
+    animation: xeno-contact 1.1s steps(2, end) 4, pop .3s ease;
+}
+html[data-mode="xeno"] .push-toast strong { text-transform: uppercase; letter-spacing: .08em; }
+html[data-mode="xeno"] .push-toast::before {
+    content: ""; position: absolute; left: .8rem; top: 50%; width: 2.6rem; height: 2.6rem; margin-top: -1.3rem; border-radius: 50%;
+    background:
+        radial-gradient(circle at 62% 38%, #d4ffe6 0 3px, transparent 4px),
+        conic-gradient(from 0deg, rgba(123, 227, 166, .6), rgba(123, 227, 166, 0) 25%, transparent),
+        repeating-radial-gradient(circle, transparent 0 7px, rgba(123, 227, 166, .35) 7px 8px),
+        #021009;
+    border: 1px solid #2f8f63; animation: xeno-sweep 1.4s linear infinite;
+}
+html[data-mode="xeno"] .push-toast::after {
+    content: "KONTAKT"; position: absolute; right: 1.1rem; top: .5rem; font-size: .62rem; letter-spacing: .18em; color: #ff6b5a; animation: xeno-blink .7s steps(2, end) infinite;
+}
+@keyframes xeno-sweep { to { transform: rotate(360deg); } }
+@keyframes xeno-blink { 50% { opacity: 0; } }
+@keyframes xeno-contact { 50% { border-color: #ff6b5a; box-shadow: 0 0 26px rgba(255, 90, 70, .45); } }
+@media (prefers-reduced-motion: reduce) {
+    html[data-mode="xeno"] .push-toast, html[data-mode="xeno"] .push-toast::before, html[data-mode="xeno"] .push-toast::after { animation: none; }
+}
