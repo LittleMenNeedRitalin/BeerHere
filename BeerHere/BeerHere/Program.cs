@@ -15,6 +15,11 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Keeps the latest warnings and errors in memory for the owner's overview (/admin/oversikt).
+var recentLogs = new BeerHere.Infrastructure.Operations.RecentLogs();
+builder.Logging.AddProvider(recentLogs);
+builder.Services.AddSingleton(recentLogs);
+
 var razor = builder.Services.AddRazorComponents();
 razor.AddInteractiveServerComponents(o =>
     {
@@ -227,6 +232,21 @@ app.MapGet("/models/{slug}.glb", (string slug, IWebHostEnvironment env, IConfigu
     if (!File.Exists(file)) return Results.NotFound();
     http.Response.Headers.CacheControl = "private, max-age=86400";
     return Results.File(file, "model/gltf-binary");
+}).RequireAuthorization();
+
+// The owner downloads a database backup, to keep it somewhere that is not the server. Only the super admin gets it, and only files the backup made.
+app.MapGet("/admin/backup/{name}", async (string name, HttpContext http, CancellationToken ct) =>
+{
+    if (!Guid.TryParse(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id)) return Results.Unauthorized();
+    try
+    {
+        var opened = await http.RequestServices.GetRequiredService<BeerHere.Infrastructure.Operations.OpsService>()
+            .OpenBackupAsync(new BeerHere.Domain.Users.UserId(id), name, ct);
+        if (opened is null) return Results.NotFound();
+        http.Response.Headers.CacheControl = "no-store";
+        return Results.File(opened.Value.Stream, "application/gzip", opened.Value.Name);
+    }
+    catch (BeerHere.Domain.SharedKernel.DomainException) { return Results.NotFound(); }
 }).RequireAuthorization();
 
 // For the host's health check (used by the deployment workflow to verify the new version started).

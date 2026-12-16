@@ -41,7 +41,9 @@ public static class DependencyInjection
     {
         var connectionString = configuration.GetConnectionString("Default") ?? "Data Source=beerhere.db";
         EnsureSqliteDirectoryExists(connectionString);
-        services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString).AddInterceptors(new Persistence.SqliteTuning()));
+        services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString).AddInterceptors(new Persistence.SqliteTuning())
+            // Several collections in one query is fine at this size; the warning only drowned the real ones in the owner's overview.
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.MultipleCollectionIncludeWarning)));
 
         services.AddIdentityCore<ApplicationUser>(o =>
             {
@@ -134,6 +136,14 @@ public static class DependencyInjection
         services.AddScoped<IPingRepository, PingRepository>();
         services.Configure<SuperAdminOptions>(configuration.GetSection(SuperAdminOptions.SectionName));
         services.AddHostedService<SuperAdminSeeder>();
+
+        // Nightly copy of the database and the owner's overview (see Operations). Switch the copy off with Backup:Enabled=false.
+        services.Configure<BeerHere.Infrastructure.Operations.BackupOptions>(configuration.GetSection(BeerHere.Infrastructure.Operations.BackupOptions.SectionName));
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<IConfiguration>(services, configuration);
+        services.AddSingleton<BeerHere.Infrastructure.Operations.DatabaseBackup>();
+        services.AddHostedService<BeerHere.Infrastructure.Operations.BackupService>();
+        Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<BeerHere.Infrastructure.Operations.RecentLogs>(services);
+        services.AddScoped<BeerHere.Infrastructure.Operations.OpsService>();
         services.AddScoped<IAccountService, AccountService>();
         return services;
     }

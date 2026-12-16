@@ -1,0 +1,180 @@
+@page "/admin/oversikt"
+@attribute [Authorize]
+@using BeerHere.Domain.Notifications
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Infrastructure.Operations
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Admin · Översikt</PageTitle>
+
+<div class="card__title ops__head"><h2>🩺 Översikt</h2><span class="chip chip--warn">👑 Admin-vy</span><a class="linkbtn small" href="/settings">← Inställningar</a></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+@if (done is not null)
+{
+    <div class="toast toast--ok" role="status">@done</div>
+}
+
+@if (snap is null)
+{
+    @if (error is null) { <p class="muted">Hämtar…</p> }
+}
+else
+{
+    <section class="card ops">
+        <div class="card__title"><h3>Läge</h3><button type="button" class="secondary sm" @onclick="LoadAsync" disabled="@busy">Uppdatera</button></div>
+        <dl class="ops__grid">
+            <div><dt>Igång sedan</dt><dd>@Duration(snap.Uptime)</dd></div>
+            <div><dt>Version</dt><dd>@snap.Version</dd></div>
+            <div><dt>Minne</dt><dd>@Size(snap.MemoryBytes)</dd></div>
+            <div><dt>Klockan</dt><dd>@SwedenTime.Local(snap.Now).ToString("HH:mm")</dd></div>
+        </dl>
+    </section>
+
+    <section class="card ops">
+        <h3>Siffror</h3>
+        <dl class="ops__grid">
+            <div><dt>Användare</dt><dd>@snap.Users</dd></div>
+            <div><dt>Vänskaper</dt><dd>@snap.Friendships</dd></div>
+            <div><dt>Pingar totalt</dt><dd>@snap.Pings</dd></div>
+            <div><dt>Pingar senaste dygnet</dt><dd>@snap.PingsLast24h</dd></div>
+            <div><dt>Stämplar</dt><dd>@snap.Stamps</dd></div>
+            <div><dt>Telefoner med notiser</dt><dd>@snap.PushDevices</dd></div>
+            <div><dt>Anmälningar</dt><dd>@snap.Reports</dd></div>
+        </dl>
+    </section>
+
+    <section class="card ops">
+        <h3>Disk</h3>
+        <dl class="ops__grid">
+            <div><dt>Databasen</dt><dd>@Size(snap.DatabaseBytes)</dd></div>
+            <div><dt>Backuper</dt><dd>@Size(snap.BackupBytes)</dd></div>
+            @if (snap.DiskFreeBytes is { } free && snap.DiskTotalBytes is { } total)
+            {
+                <div><dt>Ledigt (av @Size(total))</dt><dd>@Size(free)</dd></div>
+            }
+        </dl>
+        @if (snap.DiskFreeBytes is { } f && snap.DiskTotalBytes is > 0)
+        {
+            var used = 100 - (int)Math.Round(100.0 * f / snap.DiskTotalBytes.Value);
+            <div class="levelbar" role="img" aria-label="@used % använt"><span style="width:@(used)%"></span></div>
+            @if (used >= 85) { <p class="small ops__warn">Diskarna börjar bli fulla.</p> }
+        }
+        <p class="small muted">Mapp: @snap.DataFolder</p>
+    </section>
+
+    <section class="card ops">
+        <div class="card__title"><h3>Backup</h3><button type="button" @onclick="BackupNowAsync" disabled="@busy">Ta backup nu</button></div>
+        @if (!snap.BackupEnabled)
+        {
+            <p class="ops__warn">Den nattliga backupen är avstängd (Backup:Enabled).</p>
+        }
+        else if (snap.Backups.Count == 0)
+        {
+            <p class="ops__warn">Ingen backup finns än. Den första tas en stund efter start, eller tryck på knappen.</p>
+        }
+        else
+        {
+            var age = snap.Now - snap.Backups[0].At;
+            <p class="@(age > TimeSpan.FromHours(30) ? "ops__warn" : "")">Senaste: @When(snap.Backups[0].At) (för @Duration(age) sedan)@(age > TimeSpan.FromHours(30) ? ". Det är längre än väntat." : "")</p>
+        }
+        @if (snap.LastBackup is { Succeeded: false } bad)
+        {
+            <p class="ops__warn">Sista försöket (@When(bad.At)) misslyckades: @bad.Error</p>
+        }
+        @if (snap.ExtraBackupFolder is not null)
+        {
+            <p class="small muted">Andra kopian läggs i @snap.ExtraBackupFolder.</p>
+        }
+        else
+        {
+            <p class="small muted">Ladda ner en kopia då och då, så finns den även utanför servern (eller sätt <code>Backup__CopyTo</code> till en annan disk).</p>
+        }
+        @if (snap.Backups.Count > 0)
+        {
+            <ul class="ops__list">
+                @foreach (var b in snap.Backups)
+                {
+                    <li><span>@When(b.At) · @Size(b.Bytes)</span> <a href="/admin/backup/@b.Name" download data-enhance-nav="false">Ladda ner</a></li>
+                }
+            </ul>
+        }
+    </section>
+
+    <section class="card ops">
+        <h3>Senaste varningar och fel</h3>
+        @if (snap.Problems.Count == 0)
+        {
+            <p class="muted">Inga sedan senaste start. 🎉</p>
+        }
+        else
+        {
+            <ul class="ops__log">
+                @foreach (var g in snap.Problems.GroupBy(p => (p.Category, p.Message)))
+                {
+                    var p = g.First();   // the newest, since the list is newest first
+                    <li class="@(g.Any(x => x.Level >= Microsoft.Extensions.Logging.LogLevel.Error) ? "is-err" : "")">
+                        <span class="small muted">@SwedenTime.Local(p.At).ToString("d MMM HH:mm") · @p.Level · @Short(p.Category)@(g.Count() > 1 ? $" · {g.Count()} gånger" : "")</span>
+                        <span>@p.Message</span>
+                        @if (p.Exception is not null) { <span class="small muted">@p.Exception</span> }
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    private OpsSnapshot? snap;
+    private string? error, done;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            snap = await Run.UseAsync<OpsService, OpsSnapshot>(s => s.GetAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        finally { busy = false; }
+    }
+
+    private async Task BackupNowAsync()
+    {
+        busy = true; error = done = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var file = await Run.UseAsync<OpsService, BackupFile>(s => s.BackupNowAsync(me));
+            done = $"Klart: {Size(file.Bytes)} sparades.";
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        catch (Exception) { error = "Backupen gick inte att ta. Se felen längre ned."; }
+        finally { busy = false; }
+        await LoadAsync();
+    }
+
+    private static string When(DateTimeOffset t) => SwedenTime.Local(t).ToString("d MMM HH:mm", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
+
+    private static string Duration(TimeSpan t) =>
+        t.TotalDays >= 1 ? $"{(int)t.TotalDays} d {t.Hours} h" : t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes} min" : $"{Math.Max(0, (int)t.TotalMinutes)} min";
+
+    private static string Size(long bytes) => bytes switch
+    {
+        >= 1L << 30 => $"{bytes / (double)(1L << 30):0.0} GB",
+        >= 1L << 20 => $"{bytes / (double)(1L << 20):0.0} MB",
+        >= 1L << 10 => $"{bytes / (double)(1L << 10):0} kB",
+        _ => $"{bytes} B",
+    };
+
+    private static string Short(string category) => category[(category.LastIndexOf('.') + 1)..];
+}

@@ -100,3 +100,16 @@ linked automatically to an existing password account with the same e-mail addres
   tile and Overpass source, as the public ones are not meant for heavy use.
 - **Other hosts:** anything that runs Docker works. Only the `deploy` job in `deploy.yml` is specific to
   "SSH to a server with docker compose".
+
+## Backup and overview
+- **Nightly copy.** The app makes a consistent, checked and compressed copy of the database every night (about 03:00 Swedish time),
+  and one a few minutes after start-up if the newest is older than a day. They are in `/data/backups` (`beerhere-YYYYMMDD-HHMMSS.db.gz`),
+  the newest 14 are kept. Settings: `Backup__Enabled`, `Backup__Hour`, `Backup__Keep`, `Backup__Directory`.
+- **A copy outside the server.** A copy on the same disk does not help if the disk dies. Do at least one of these:
+  - Set `Backup__CopyTo` to another disk or a mounted network folder; every copy is also written there.
+  - Download one now and then in the app: Inställningar → Översikt → Backup → Ladda ner.
+  - Pull them from your own computer (for example with a scheduled task):
+    `scp user@server:/var/lib/docker/volumes/beerhere_beerhere-data/_data/backups/$(ssh user@server ls -1 /var/lib/docker/volumes/beerhere_beerhere-data/_data/backups | tail -1) .`
+- **Restore.** Stop the app, then `gunzip -c beerhere-....db.gz > beerhere.db`, replace `/data/beerhere.db` (delete `beerhere.db-wal` and `beerhere.db-shm` next to it), start the app.
+  Try a copy on your own computer first: open it with any SQLite tool.
+- **Overview.** The owner sees users, disk, backups and the latest warnings and errors at `/admin/oversikt` (Inställningar → Översikt).

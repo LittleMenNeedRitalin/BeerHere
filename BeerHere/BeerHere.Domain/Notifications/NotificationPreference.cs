@@ -88,6 +88,9 @@ public static class SwedenTime
     /// <summary>The calendar year in Sweden, which is what people mean by "this year" (a game won just after midnight on New Year's Day is the new year's).</summary>
     public static int Year(DateTimeOffset now) => TimeZoneInfo.ConvertTime(now, Zone).Year;
 
+    /// <summary>The moment as Swedish wall-clock time, for showing to people.</summary>
+    public static DateTimeOffset Local(DateTimeOffset now) => TimeZoneInfo.ConvertTime(now, Zone);
+
     /// <summary>Today's date in Sweden.</summary>
     public static DateOnly Today(DateTimeOffset now) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, Zone).DateTime);
 
