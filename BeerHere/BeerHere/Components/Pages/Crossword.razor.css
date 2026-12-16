@@ -1,0 +1,38 @@
+.kw { display: grid; gap: 1rem; max-width: 34rem; margin-inline: auto; }
+.kw__nav { display: flex; gap: .4rem; }
+.kw__nav button { min-width: 2.4rem; padding-inline: .6rem; }
+.kw__time { font-variant-numeric: tabular-nums; }
+.kw__win { display: flex; gap: .9rem; align-items: center; animation: kw-pop .45s ease; }
+.kw__win-icon { font-size: 2.2rem; }
+.kw__play { outline: none; }
+.kw__clue { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .5rem; min-height: 3.6rem; margin-bottom: .8rem; padding: .35rem .5rem; border-radius: .9rem; background: color-mix(in srgb, var(--brand-500) 16%, transparent); }
+.kw__clue p { margin: 0; text-align: center; line-height: 1.3; }
+.kw__step { box-shadow: none; min-width: 2.2rem; padding: .3rem .5rem; }
+
+.kw__grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; width: min(100%, 22rem); margin: 0 auto; padding: 3px; border-radius: .6rem; background: #0c0b0a; }
+.kw__cell { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: .25rem; box-shadow: none; background: #f4efe6; color: #1c1a17; font: inherit; cursor: pointer; }
+.kw__cell.is-black { background: #0c0b0a; cursor: default; }
+.kw__cell.is-word { background: #f3d9a4; }
+.kw__cell.is-cursor { background: #e3a73f; color: #1c1a17; }
+.kw__cell.is-wrong .kw__letter { color: #c0392b; text-decoration: line-through; }
+.kw__cell.is-cursor.is-wrong .kw__letter { color: inherit; }
+.kw__num { position: absolute; top: .12rem; left: .25rem; font-size: .66rem; font-weight: 700; opacity: .8; line-height: 1; }
+.kw__letter { font-size: clamp(1.4rem, 7vw, 1.9rem); font-weight: 800; line-height: 1; }
+
+.kw__tools { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin: 1rem 0 .6rem; }
+.kw__keys { display: grid; gap: .35rem; }
+.kw__keyrow { display: flex; gap: .3rem; justify-content: center; }
+.kw__key { flex: 1; max-width: 2.6rem; min-width: 0; padding: .65rem 0; justify-content: center; box-shadow: none; background: var(--bg-sunken); color: var(--ink); font-weight: 700; }
+.kw__key:active { background: var(--brand-500); color: var(--on-brand, #fff); }
+
+.kw__clues { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.kw__clues h3 { margin-top: 0; }
+.kw__clues ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .2rem; }
+.kw__cluebtn { all: unset; display: block; cursor: pointer; padding: .35rem .5rem; border-radius: .6rem; font-size: .9rem; line-height: 1.3; width: calc(100% - 1rem); }
+.kw__cluebtn b { margin-right: .3rem; color: var(--brand-600); }
+.kw__cluebtn.on { background: color-mix(in srgb, var(--brand-500) 18%, transparent); }
+.kw__cluebtn:focus-visible { outline: 2px solid var(--brand-500); }
+
+@media (max-width: 520px) { .kw__clues { grid-template-columns: 1fr; } }
+@keyframes kw-pop { from { transform: scale(.94); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .kw__win { animation: none; } }

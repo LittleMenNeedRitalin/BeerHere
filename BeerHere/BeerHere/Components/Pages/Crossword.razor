@@ -1,0 +1,304 @@
+@page "/korsord"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Domain.Crossword
+@using BeerHere.Domain.Notifications
+@inject TimeProvider Time
+
+@* A small daily crossword in the style of the New York Times Mini: tap a square, type, and the clue follows. The same puzzle for everyone. *@
+<PageTitle>Dagens korsord</PageTitle>
+
+<div class="kw">
+    <section class="card kw__head">
+        <div class="card__title">
+            <h2>🧩 Dagens korsord</h2>
+            <div class="kw__nav">
+                <button type="button" class="secondary" @onclick="() => Move(-1)" disabled="@(!CanGoBack)" aria-label="Föregående dag">‹</button>
+                <button type="button" class="secondary" @onclick="() => Move(1)" disabled="@(date >= today)" aria-label="Nästa dag">›</button>
+            </div>
+        </div>
+        <p class="muted small">@DateLabel · <span class="kw__time" aria-label="Tid">@Elapsed</span></p>
+    </section>
+
+    @if (state.Solved)
+    {
+        <section class="card kw__win" role="status">
+            <span class="kw__win-icon" aria-hidden="true">🎉</span>
+            <div>
+                <strong>Klart på @Elapsed!</strong>
+                <p class="muted small">@(state.Aids == 0 ? "Utan en enda hjälp. Imponerande." : state.Aids == 1 ? "Med en liten hjälp." : $"Med {state.Aids} hjälpmedel.")</p>
+            </div>
+        </section>
+    }
+
+    <section class="card kw__play" tabindex="0" @onkeydown="OnKey">
+        @if (current is { } cur)
+        {
+            <div class="kw__clue" aria-live="polite">
+                <button type="button" class="secondary kw__step" @onclick="() => Step(-1)" aria-label="Föregående ledtråd">‹</button>
+                <p><b>@cur.Number @(cur.Direction == CrossDirection.Across ? "vågrätt" : "lodrätt")</b> @cur.Clue</p>
+                <button type="button" class="secondary kw__step" @onclick="() => Step(1)" aria-label="Nästa ledtråd">›</button>
+            </div>
+        }
+
+        <div class="kw__grid" role="grid" aria-label="Korsord">
+            @for (var rr = 0; rr < puzzle.Size; rr++)
+            {
+                for (var cc = 0; cc < puzzle.Size; cc++)
+                {
+                    var row = rr; var col = cc;
+                    if (puzzle.IsBlack(row, col))
+                    {
+                        <div class="kw__cell is-black" aria-hidden="true"></div>
+                        continue;
+                    }
+                    var number = puzzle.NumberAt(row, col);
+                    <button type="button" role="gridcell" class="kw__cell @CellClass(row, col)" @onclick="() => Select(row, col)" aria-label="@CellLabel(row, col)">
+                        @if (number is { } n) { <span class="kw__num">@n</span> }
+                        <span class="kw__letter">@(state.Letters[row][col] == ' ' ? "" : state.Letters[row][col].ToString())</span>
+                    </button>
+                }
+            }
+        </div>
+
+        <div class="kw__tools">
+            <button type="button" class="secondary" @onclick="CheckAll" disabled="@state.Solved">✓ Rätta</button>
+            <button type="button" class="secondary" @onclick="RevealLetter" disabled="@state.Solved">💡 Visa bokstav</button>
+            <button type="button" class="secondary" @onclick="Restart">↺ Börja om</button>
+        </div>
+
+        <div class="kw__keys" aria-label="Tangentbord">
+            @foreach (var line in KeyRows)
+            {
+                <div class="kw__keyrow">
+                    @foreach (var key in line)
+                    {
+                        var k = key;
+                        <button type="button" class="kw__key" @onclick="() => Press(k)" aria-label="@(k == '⌫' ? "Radera" : k.ToString())">@k</button>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    <section class="card kw__clues">
+        <div>
+            <h3>Vågrätt</h3>
+            <ul>
+                @foreach (var e in puzzle.Entries.Where(e => e.Direction == CrossDirection.Across))
+                {
+                    var entry = e;
+                    <li><button type="button" class="kw__cluebtn @(current == entry ? "on" : "")" @onclick="() => Jump(entry)"><b>@entry.Number</b> @entry.Clue</button></li>
+                }
+            </ul>
+        </div>
+        <div>
+            <h3>Lodrätt</h3>
+            <ul>
+                @foreach (var e in puzzle.Entries.Where(e => e.Direction == CrossDirection.Down))
+                {
+                    var entry = e;
+                    <li><button type="button" class="kw__cluebtn @(current == entry ? "on" : "")" @onclick="() => Jump(entry)"><b>@entry.Number</b> @entry.Clue</button></li>
+                }
+            </ul>
+        </div>
+    </section>
+
+    <p class="muted small">Ett nytt korsord varje dag, samma för alla. Tryck på en ruta för att skriva, tryck igen för att byta riktning.</p>
+</div>
+
+@code {
+    private const int DaysBack = 14;
+    private static readonly char[][] KeyRows =
+    [
+        "QWERTYUIOPÅ".ToCharArray(),
+        "ASDFGHJKLÖÄ".ToCharArray(),
+        "ZXCVBNM⌫".ToCharArray(),
+    ];
+
+    /// <summary>What a person has done on one day's crossword, kept while the page is open.</summary>
+    private sealed class State
+    {
+        public required char[][] Letters;
+        public required bool[][] Wrong;
+        public DateTimeOffset? Started;
+        public TimeSpan? Finished;
+        public int Aids;
+        public bool Solved => Finished is not null;
+    }
+
+    private readonly Dictionary<DateOnly, State> states = [];
+    private DateOnly today, date;
+    private CrosswordPuzzle puzzle = default!;
+    private State state = default!;
+    private int row, col;
+    private CrossDirection dir = CrossDirection.Across;
+    private System.Threading.Timer? ticker;
+
+    private bool CanGoBack => date > today.AddDays(-DaysBack);
+    private string DateLabel => date == today ? "Idag" : date == today.AddDays(-1) ? "Igår" : date.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
+    private CrossEntry? current => puzzle.EntryAt(row, col, dir) ?? puzzle.EntryAt(row, col, dir == CrossDirection.Across ? CrossDirection.Down : CrossDirection.Across);
+
+    private string Elapsed
+    {
+        get
+        {
+            var t = state.Finished ?? (state.Started is { } s ? Time.GetUtcNow() - s : TimeSpan.Zero);
+            return $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        today = SwedenTime.Today(Time.GetUtcNow());
+        date = today;
+        Load();
+        ticker = new System.Threading.Timer(_ => { if (state.Started is not null && !state.Solved) _ = InvokeAsync(StateHasChanged); }, null, 1000, 1000);
+    }
+
+    private void Load()
+    {
+        puzzle = CrosswordGenerator.For(date);
+        if (!states.TryGetValue(date, out var s))
+        {
+            s = new State
+            {
+                Letters = Enumerable.Range(0, puzzle.Size).Select(_ => Enumerable.Repeat(' ', puzzle.Size).ToArray()).ToArray(),
+                Wrong = Enumerable.Range(0, puzzle.Size).Select(_ => new bool[puzzle.Size]).ToArray(),
+            };
+            states[date] = s;
+        }
+        state = s;
+        var first = puzzle.Entries[0];
+        row = first.Row; col = first.Col; dir = first.Direction;
+    }
+
+    private void Move(int days)
+    {
+        var next = date.AddDays(days);
+        if (next > today || next <= today.AddDays(-DaysBack)) return;
+        date = next;
+        Load();
+    }
+
+    private string CellClass(int r, int c)
+    {
+        var parts = new List<string>();
+        if (r == row && c == col) parts.Add("is-cursor");
+        else if (current is { } e && e.Cells().Contains((r, c))) parts.Add("is-word");
+        if (state.Wrong[r][c]) parts.Add("is-wrong");
+        return string.Join(' ', parts);
+    }
+
+    private string CellLabel(int r, int c) => $"Rad {r + 1}, kolumn {c + 1}, {(state.Letters[r][c] == ' ' ? "tom" : state.Letters[r][c].ToString())}";
+
+    private void Select(int r, int c)
+    {
+        if (puzzle.IsBlack(r, c)) return;
+        if (r == row && c == col)
+        {
+            var other = dir == CrossDirection.Across ? CrossDirection.Down : CrossDirection.Across;
+            if (puzzle.EntryAt(r, c, other) is not null) dir = other;
+        }
+        else
+        {
+            row = r; col = c;
+            if (puzzle.EntryAt(r, c, dir) is null) dir = dir == CrossDirection.Across ? CrossDirection.Down : CrossDirection.Across;
+        }
+    }
+
+    private void Jump(CrossEntry e) { row = e.Row; col = e.Col; dir = e.Direction; }
+
+    private void Step(int by)
+    {
+        var all = puzzle.Entries.OrderBy(e => e.Direction).ThenBy(e => e.Number).ToList();
+        var i = current is { } cur ? all.IndexOf(cur) : 0;
+        Jump(all[(i + by + all.Count) % all.Count]);
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case "Backspace": Press('⌫'); break;
+            case "ArrowLeft": MoveCursor(0, -1); break;
+            case "ArrowRight": MoveCursor(0, 1); break;
+            case "ArrowUp": MoveCursor(-1, 0); break;
+            case "ArrowDown": MoveCursor(1, 0); break;
+            case "Tab": Step(e.ShiftKey ? -1 : 1); break;
+            case " ": Select(row, col); break;
+            default:
+                if (e.Key.Length == 1 && char.IsLetter(e.Key[0])) Press(char.ToUpperInvariant(e.Key[0]));
+                break;
+        }
+    }
+
+    private void MoveCursor(int dr, int dc)
+    {
+        var r = row + dr; var c = col + dc;
+        while (r >= 0 && c >= 0 && r < puzzle.Size && c < puzzle.Size)
+        {
+            if (!puzzle.IsBlack(r, c)) { row = r; col = c; dir = dr != 0 ? CrossDirection.Down : CrossDirection.Across; if (puzzle.EntryAt(r, c, dir) is null) dir = dir == CrossDirection.Across ? CrossDirection.Down : CrossDirection.Across; return; }
+            r += dr; c += dc;
+        }
+    }
+
+    private void Press(char key)
+    {
+        if (state.Solved || puzzle.IsBlack(row, col)) return;
+        state.Started ??= Time.GetUtcNow();
+        if (key == '⌫')
+        {
+            if (state.Letters[row][col] != ' ') state.Letters[row][col] = ' ';
+            else StepInWord(-1, clear: true);
+            state.Wrong[row][col] = false;
+            return;
+        }
+        state.Letters[row][col] = key;
+        state.Wrong[row][col] = false;
+        if (IsSolved()) { Finish(); return; }
+        StepInWord(1, clear: false);
+    }
+
+    private void StepInWord(int by, bool clear)
+    {
+        if (current is not { } e) return;
+        var cells = e.Cells().ToList();
+        var i = cells.IndexOf((row, col)) + by;
+        if (i < 0 || i >= cells.Count) return;
+        (row, col) = cells[i];
+        if (clear) { state.Letters[row][col] = ' '; state.Wrong[row][col] = false; }
+    }
+
+    private bool IsSolved() => puzzle.IsSolved(state.Letters.Select(r => new string(r)).ToList());
+
+    private void Finish() => state.Finished = Time.GetUtcNow() - (state.Started ?? Time.GetUtcNow());
+
+    /// <summary>Marks the squares that hold a wrong letter, without saying which letter is right.</summary>
+    private void CheckAll()
+    {
+        state.Started ??= Time.GetUtcNow();
+        state.Aids++;
+        for (var r = 0; r < puzzle.Size; r++)
+            for (var c = 0; c < puzzle.Size; c++)
+                state.Wrong[r][c] = !puzzle.IsBlack(r, c) && state.Letters[r][c] != ' ' && state.Letters[r][c] != puzzle.Solution(r, c);
+    }
+
+    private void RevealLetter()
+    {
+        if (puzzle.IsBlack(row, col)) return;
+        state.Started ??= Time.GetUtcNow();
+        state.Aids++;
+        state.Letters[row][col] = puzzle.Solution(row, col);
+        state.Wrong[row][col] = false;
+        if (IsSolved()) Finish();
+    }
+
+    private void Restart()
+    {
+        states.Remove(date);
+        Load();
+    }
+
+    public void Dispose() => ticker?.Dispose();
+}
