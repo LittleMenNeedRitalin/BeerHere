@@ -39,6 +39,18 @@ public sealed class TriviaServiceTests : IAsyncLifetime
     /// <summary>The right answer lives only on the server; the test reads it from the saved game.</summary>
     private Task<int> CorrectIndex(Guid id) => _app.RunAsync(async sp => (await sp.GetRequiredService<ITriviaTableRepository>().GetAsync(id))!.Game().CorrectIndex);
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    [InlineData(-1)]
+    public async Task The_host_picks_the_difficulty_before_the_game_starts(int level)
+    {
+        var id = await Svc(s => s.CreateAsync(_host, [_friend]));
+        await Svc(s => s.JoinAsync(_friend, id));
+        await Svc(s => s.StartAsync(_host, id, level));
+        Assert.Equal(level, (await Svc(s => s.GetAsync(_friend, id))).Level);
+    }
+
     [Fact]
     public async Task Only_friends_can_be_invited()
     {
