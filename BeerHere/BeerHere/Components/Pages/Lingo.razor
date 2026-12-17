@@ -1,8 +1,12 @@
 @page "/lingo"
 @attribute [Authorize]
 @using BeerHere.Domain.Lingo
+@using BeerHere.Application.Lingo
+@using BeerHere.Services
 @using BeerHere.Domain.Notifications
 @inject TimeProvider Time
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
 
 @* A new made-up people every day, told in three chapters: their sentences, their numbers and their writing.
    Inspired by the Swedish Linguistics Olympiad (lingolympiad.org). *@
@@ -21,7 +25,11 @@
             <span class="lingo__lang">@puzzle.LanguageName</span>
             <span class="lingo__stars" title="Svårighet @puzzle.Level av @LingoGenerator.Levels">@(new string('★', puzzle.Level))<span class="lingo__stars--off">@(new string('★', LingoGenerator.Levels - puzzle.Level))</span></span>
         </div>
-        <p class="muted small">@DateLabel@(levelOverride is not null ? " · övning" : "")</p>
+        <p class="muted small">@DateLabel@(levelOverride is not null ? " · övning" : "")@(DayDone ? " · klar ✓" : "")</p>
+        @if (overview is { Streak: > 0 } o)
+        {
+            <p class="lingo__streak" title="Dagar i rad när du klarat alla tre kapitlen. Bäst hittills: @o.BestStreak">🔥 @o.Streak @(o.Streak == 1 ? "dag" : "dagar") i rad</p>
+        }
 
         <div class="lingo__chapters" role="tablist" aria-label="Kapitel">
             @foreach (var (k, label) in Chapters)
@@ -39,7 +47,7 @@
 
         <p>@puzzle.Intro</p>
         <div class="lingo__levels" role="group" aria-label="Svårighet">
-            <span class="small muted">Vill du prova en annan nivå?</span>
+            <span class="small muted">Nivå (6–8 är svåra):</span>
             @for (var l = 1; l <= LingoGenerator.Levels; l++)
             {
                 var level = l;
@@ -54,7 +62,7 @@
             <span class="lingo__trophy-icon" aria-hidden="true">🏆</span>
             <div>
                 <strong>Du har knäckt hela @puzzle.LanguageName!</strong>
-                <p class="muted small">Meningarna, räkneorden och skriften. Kom tillbaka imorgon, då väntar ett nytt folk.</p>
+                <p class="muted small">Alla tre kapitel klara. Nytt folk imorgon.</p>
             </div>
         </section>
     }
@@ -62,7 +70,7 @@
     <section class="card">
         <div class="card__title">
             <h3>@puzzle.ExamplesTitle</h3>
-            <span class="small muted">Tryck på @(kind == LingoKind.Script ? "ett tecken" : "ett ord") för att följa det</span>
+            <span class="small muted">Tryck på @(kind == LingoKind.Script ? "ett tecken" : "ett ord") för att markera det</span>
         </div>
         <ol class="lingo__examples @(kind == LingoKind.Script ? "is-script" : "")">
             @foreach (var e in puzzle.Examples)
@@ -82,7 +90,7 @@
                     <input type="text" autocomplete="off" spellcheck="false" placeholder="din gissning"
                            @bind:get="NoteOf(sel)" @bind:set="v => SetNote(sel, v)" @bind:event="oninput" />
                 </label>
-                <button type="button" class="secondary" @onclick="() => sel = null">Klar</button>
+                <button type="button" class="secondary" @onclick="CloseNoteAsync">Klar</button>
             </div>
         }
         @if (state.Notes.Count > 0)
@@ -125,7 +133,7 @@
                         {
                             var choice = c;
                             var wrong = state.Wrong[index].Contains(choice);
-                            <button type="button" class="secondary lingo__choice lingo__glyphs @(wrong ? "is-wrong" : "")" disabled="@wrong" @onclick="() => Choose(index, choice)">@choice</button>
+                            <button type="button" class="secondary lingo__choice lingo__glyphs @(wrong ? "is-wrong" : "")" disabled="@wrong" @onclick="() => ChooseAsync(index, choice)">@choice</button>
                         }
                     </div>
                     @if (state.Results[i] == false)
@@ -138,8 +146,8 @@
                     <div class="lingo__row">
                         <input id="lingo-@i" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
                                placeholder="@puzzle.Placeholder(task)"
-                               @bind="state.Answers[index]" @bind:event="oninput" @onkeydown="e => KeyDown(e, index)" />
-                        <button type="button" @onclick="() => Check(index)" disabled="@string.IsNullOrWhiteSpace(state.Answers[index])">Rätta</button>
+                               @bind="state.Answers[index]" @bind:event="oninput" @onkeydown="e => KeyDownAsync(e, index)" />
+                        <button type="button" @onclick="() => CheckAsync(index)" disabled="@string.IsNullOrWhiteSpace(state.Answers[index])">Rätta</button>
                     </div>
                     @if (state.Results[i] == false)
                     {
@@ -162,9 +170,9 @@
             <div class="lingo__help">
                 @if (state.Hints < puzzle.Hints.Count)
                 {
-                    <button type="button" class="secondary" @onclick="() => state.Hints++">💡 Ledtråd (@(puzzle.Hints.Count - state.Hints) kvar)</button>
+                    <button type="button" class="secondary" @onclick="HintAsync">💡 Ledtråd (@(puzzle.Hints.Count - state.Hints) kvar)</button>
                 }
-                <button type="button" class="secondary" @onclick="GiveUp">Visa facit</button>
+                <button type="button" class="secondary" @onclick="GiveUpAsync">Visa facit</button>
             </div>
         }
 
@@ -194,7 +202,7 @@
         </section>
     }
 
-    <p class="muted small lingo__credit">Ett nytt folk varje dag, samma för alla, med tre kapitel. Uppgifterna är påhittade men byggda som i <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">Lingolympiaden</a>, en tävling i lingvistik för gymnasieelever. Prova deras riktiga uppgifter där!</p>
+    <p class="muted small lingo__credit">Nytt folk varje dag, samma för alla. Uppgifterna är påhittade men byggda som i <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">Lingolympiaden</a>. Där finns de riktiga.</p>
 </div>
 
 @code {
@@ -214,6 +222,9 @@
     }
 
     private readonly Dictionary<(DateOnly, int, LingoKind), LingoPuzzle> puzzles = [];
+    private readonly Dictionary<(DateOnly, int, LingoKind), LingoChapterView> saved = [];
+    private LingoOverview? overview;
+    private BeerHere.Domain.Users.UserId me;
     private readonly Dictionary<(DateOnly, int, LingoKind), State> states = [];
     private DateOnly today, date;
     private int? levelOverride;
@@ -229,12 +240,23 @@
     private (LingoKind Kind, string Label)? NextChapter => Chapters.Where(c => c.Kind != kind && StateOf(c.Kind).Results.Any(r => r != true)).Select(c => ((LingoKind, string)?)c).FirstOrDefault();
     private string DateLabel => date == today ? "Idag" : date == today.AddDays(-1) ? "Igår" : date.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         today = SwedenTime.Today(Time.GetUtcNow());
         date = today;
+        me = await CurrentUser.RequireIdAsync();
+        await RefreshAsync();
         Load();
     }
+
+    /// <summary>Fetches what is saved (progress, streak). Chapters already open on the page keep what is on the screen.</summary>
+    private async Task RefreshAsync()
+    {
+        overview = await Run.UseAsync<LingoService, LingoOverview>(s => s.GetAsync(me));
+        foreach (var c in overview.Chapters) saved[(c.Date, c.Level, c.Kind)] = c;
+    }
+
+    private bool DayDone => Chapters.All(c => StateOf(c.Kind).Results.All(r => r == true));
 
     private LingoPuzzle PuzzleOf(LingoKind k)
     {
@@ -250,6 +272,13 @@
         {
             var n = PuzzleOf(k).Tasks.Count;
             states[key] = s = new State { Answers = new string[n], Results = new bool?[n], Wrong = Enumerable.Range(0, n).Select(_ => new HashSet<string>()).ToArray() };
+            if (saved.TryGetValue(key, out var old))
+            {
+                var puzzle2 = PuzzleOf(k);
+                for (var i = 0; i < n; i++)
+                    if ((old.SolvedMask & (1 << i)) != 0) { s.Results[i] = true; s.Answers[i] = puzzle2.Tasks[i].Answer; }
+                s.Hints = old.Hints; s.GaveUp = old.GaveUp; s.Notes = old.Notes.ToDictionary(x => x.Key, x => x.Value);
+            }
         }
         return s;
     }
@@ -278,24 +307,45 @@
 
     private void SetKind(LingoKind k) { kind = k; Load(); }
 
-    private void Check(int index)
+    private async Task CheckAsync(int index)
     {
         if (string.IsNullOrWhiteSpace(state.Answers[index])) return;
         state.Results[index] = puzzle.Check(index, state.Answers[index]);
+        if (state.Results[index] == true) await SaveAsync();
     }
 
-    private void Choose(int index, string choice)
+    private async Task ChooseAsync(int index, string choice)
     {
-        if (puzzle.Check(index, choice)) state.Results[index] = true;
+        if (puzzle.Check(index, choice)) { state.Results[index] = true; await SaveAsync(); }
         else { state.Wrong[index].Add(choice); state.Results[index] = false; }
     }
 
-    private void KeyDown(KeyboardEventArgs e, int index)
+    private async Task KeyDownAsync(KeyboardEventArgs e, int index)
     {
-        if (e.Key == "Enter") Check(index);
+        if (e.Key == "Enter") await CheckAsync(index);
     }
 
-    private void GiveUp() => state.GaveUp = true;
+    private async Task HintAsync() { state.Hints++; await SaveAsync(); }
+
+    private async Task GiveUpAsync() { state.GaveUp = true; await SaveAsync(); }
+
+    private async Task CloseNoteAsync() { sel = null; await SaveAsync(); }
+
+    /// <summary>Saves this chapter: the answers that are right, the hints used and the notes. The server checks the answers again.</summary>
+    private async Task SaveAsync()
+    {
+        var answers = puzzle.Tasks.Select((t, i) => state.Results[i] == true ? t.Answer : null).ToList();
+        var (d, lv, k) = (date, puzzle.Level, kind);
+        var hints = state.Hints; var gaveUp = state.GaveUp; var notes = new Dictionary<string, string>(state.Notes);
+        var wasDone = state.Results.All(r => r == true);
+        try
+        {
+            var view = await Run.UseAsync<LingoService, LingoChapterView>(s => s.SaveAsync(me, d, k, lv, answers, hints, gaveUp, notes));
+            saved[(d, lv, k)] = view;
+            if (view.Completed && !wasDone || view.Completed) await RefreshAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { /* an old day can no longer be saved: the page still works */ }
+    }
 
     /// <summary>A wrong answer tells how close it was, never what it should be.</summary>
     private string Miss(int index)
@@ -310,7 +360,7 @@
     private IEnumerable<string> TokensOf(string text) =>
         kind == LingoKind.Script ? text.Where(c => c != ' ').Select(c => c.ToString()) : text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 
-    private void Select(string token) => sel = sel == token ? null : token;
+    private void Select(string token) { sel = sel == token ? null : token; _ = SaveAsync(); }
 
     private string TokClass(string token)
     {

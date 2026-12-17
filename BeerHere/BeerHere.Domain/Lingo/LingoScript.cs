@@ -6,15 +6,21 @@ namespace BeerHere.Domain.Lingo;
 /// "Skrift": a made-up writing system where every sign is one syllable. The signs are Braille cells, which every phone can show.
 /// Levels 1 to 4 give each syllable its own sign (more syllables each level); at level 5 the sign is built from parts:
 /// the left dots say the consonant and the right dots the vowel, and a few syllables are never shown, so they have to be worked out.
+/// Level 6 adds a dot for a long vowel (written twice), level 7 a dot for a closing "n", and level 8 writes every word from right to left.
 /// </summary>
 internal static class LingoScript
 {
-    private sealed record Syl(string Latin, char Glyph, int C, int V);
+    private sealed record Syl(string Latin, char Glyph, int C, int V, bool Long = false, bool Coda = false);
+
+    /// <summary>The same syllable with a long vowel (dot 7, bottom left) and/or a closing n (dot 8, bottom right).</summary>
+    private static Syl With(Syl s, bool lng, bool coda) =>
+        new(s.Latin + (lng ? s.Latin[^1].ToString() : "") + (coda ? "n" : ""), (char)(s.Glyph | (lng ? 0x40 : 0) | (coda ? 0x80 : 0)), s.C, s.V, lng, coda);
 
     public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt)
     {
         var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xD1B54A32D192ED03UL + (ulong)salt * 4909UL + (ulong)lv * 70001UL);
         var featural = lv >= 5;
+        var longOn = lv >= 6; var codaOn = lv >= 7; var rtl = lv >= 8;
         var consonantCount = lv == 1 ? 3 : 4;
         var vowelCount = lv <= 2 ? 3 : 4;
         var cons = rng.Shuffled("ptkmnslbdgvhrj").Take(consonantCount).ToList();
@@ -41,6 +47,8 @@ internal static class LingoScript
                     syllables.Add(new Syl(vows[v].ToString(), (char)(0x2800 + glyphs[i++]), -1, v));
         }
 
+        Syl Base(Syl x) => syllables.First(b => b.C == x.C && b.V == x.V);
+
         // Level 5: keep four syllables out of the examples, but make sure every consonant and every vowel is still seen somewhere.
         var hidden = new List<Syl>();
         if (featural)
@@ -58,7 +66,7 @@ internal static class LingoScript
         var shown = syllables.Except(hidden).ToList();
 
         string Latin(IEnumerable<Syl> w) => string.Concat(w.Select(s => s.Latin));
-        string Glyphs(IEnumerable<Syl> w) => string.Concat(w.Select(s => s.Glyph));
+        string Glyphs(IEnumerable<Syl> w) { var g = string.Concat(w.Select(s => s.Glyph)); return rtl ? new string(g.Reverse().ToArray()) : g; }
 
         // Examples: cover every shown syllable at least once, in words of two or three syllables.
         var words = new List<List<Syl>>();
@@ -79,6 +87,17 @@ internal static class LingoScript
             if (seenWords.Add(Glyphs(w))) words.Add(w);
         }
         if (words.Count is < 6 or > 12) return null;
+        if (longOn || codaOn)
+        {
+            for (var wi = 0; wi < words.Count; wi++)
+                words[wi] = words[wi].Select(sy => With(sy, longOn && rng.Chance(25), codaOn && rng.Chance(25))).ToList();
+            // every extra dot is shown at least twice, in different words, so the rule can be seen
+            for (var k = 0; k < 2; k++)
+            {
+                if (longOn && words.Sum(w => w.Count(x => x.Long)) < 2) words[k] = words[k].Select((x, i) => i == 0 ? With(Base(x), true, x.Coda) : x).ToList();
+                if (codaOn && words.Sum(w => w.Count(x => x.Coda)) < 2) words[k + 2] = words[k + 2].Select((x, i) => i == 0 ? With(Base(x), x.Long, true) : x).ToList();
+            }
+        }
         words = rng.Shuffled(words);
         var examples = words.Select(w => new LingoExample(Glyphs(w), Latin(w))).ToList();
 
@@ -92,6 +111,11 @@ internal static class LingoScript
             var w = Enumerable.Range(0, len).Select(_ => rng.Pick(syllables)).ToList();
             if (featural && !w.Any(hidden.Contains)) continue;
             if (!featural && w.Distinct().Count() < w.Count) continue;
+            if (longOn || codaOn)
+            {
+                w = w.Select(sy => With(sy, longOn && rng.Chance(35), codaOn && rng.Chance(30))).ToList();
+                if (!w.Any(x => x.Long || x.Coda)) continue;
+            }
             var g = Glyphs(w);
             if (exampleGlyphs.Contains(g) || !taskGlyphs.Add(g)) continue;
             taskWords.Add(w);
@@ -109,7 +133,10 @@ internal static class LingoScript
             {
                 var pos = rng.Int(w.Count);
                 var orig = w[pos];
-                var near = syllables.Where(s => s != orig && (s.C == orig.C || s.V == orig.V)).ToList();
+                var b0 = Base(orig);
+                var near = syllables.Where(s => s != b0 && (s.C == orig.C || s.V == orig.V)).Select(s => With(s, orig.Long, orig.Coda)).ToList();
+                if (longOn) near.Add(With(b0, !orig.Long, orig.Coda));
+                if (codaOn) near.Add(With(b0, orig.Long, !orig.Coda));
                 if (near.Count == 0) continue;
                 var copy = w.ToList(); copy[pos] = rng.Pick(near);
                 var g = Glyphs(copy);
@@ -120,16 +147,18 @@ internal static class LingoScript
         }
 
         var (name, place) = LingoGenerator.Identity(date);
-        var intro = $"Kapitel 3: folket {place} som talar {name} skriver med egna tecken. Varje tecken är ett ljud, eller flera. Här är några ord, skrivna både med deras tecken och med våra bokstäver. "
-            + "Läs det som saknas och välj rätt tecken.";
+        var intro = $"Folket {place} som talar {name} skriver med egna tecken. Kapitel 3: här är några ord, skrivna med deras tecken och med våra bokstäver. Läs det som saknas.";
 
-        var rules = new List<string> { "Varje tecken står för en stavelse. Orden läses från vänster till höger." };
+        var rules = new List<string> { rtl ? "Varje tecken står för en stavelse." : "Varje tecken står för en stavelse. Orden läses från vänster till höger." };
         if (featural)
         {
             rules.Add("Tecknen är byggda av delar: punkterna till vänster visar konsonanten och punkterna till höger vokalen.");
             rules.Add("Fyra stavelser fanns inte med bland exemplen, men går att räkna ut när man vet delarna.");
         }
         else if (lv >= 4) rules.Add("Vokalerna har också egna tecken när de står ensamma.");
+        if (longOn) rules.Add("Pricken nere till vänster betyder lång vokal: vokalen sägs två gånger.");
+        if (codaOn) rules.Add("Pricken nere till höger betyder att stavelsen slutar på n.");
+        if (rtl) rules.Add("Orden skrivs från höger till vänster.");
 
         var sylList = syllables.OrderBy(s => s.C).ThenBy(s => s.V).Select(s => new LingoWord(s.Glyph.ToString(), s.Latin)).ToList();
         var clue = rng.Pick(shown);

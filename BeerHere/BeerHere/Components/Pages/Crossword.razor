@@ -26,7 +26,7 @@
             <span class="kw__win-icon" aria-hidden="true">🎉</span>
             <div>
                 <strong>Klart på @Elapsed!</strong>
-                <p class="muted small">@(state.Aids == 0 ? "Utan en enda hjälp. Imponerande." : state.Aids == 1 ? "Med en liten hjälp." : $"Med {state.Aids} hjälpmedel.")</p>
+                <p class="muted small">@(state.Aids == 0 ? "Utan hjälp." : state.Aids == 1 ? "Med en hjälp." : $"Med {state.Aids} hjälp.")</p>
             </div>
         </section>
     }
@@ -104,7 +104,7 @@
         </div>
     </section>
 
-    <p class="muted small">Ett nytt korsord varje dag, samma för alla. Tryck på en ruta för att skriva, tryck igen för att byta riktning.</p>
+    <p class="muted small">Nytt korsord varje dag. Tryck på en ruta för att skriva, tryck igen för att byta riktning.</p>
 </div>
 
 @code {

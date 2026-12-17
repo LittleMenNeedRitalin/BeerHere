@@ -119,6 +119,7 @@ public static class DependencyInjection
         services.AddScoped<IItemTradeRepository, ItemTradeRepository>();
         services.AddScoped<BeerHere.Domain.Stout.IStoutRepository, StoutRepository>();
         services.AddScoped<BeerHere.Domain.Fun.ISecretPinRepository, SecretPinRepository>();
+        services.AddScoped<BeerHere.Domain.Lingo.ILingoProgressRepository, LingoProgressRepository>();
         services.AddScoped<BeerHere.Domain.Fun.ISprayDuelRepository, SprayDuelRepository>();
         services.AddScoped<BeerHere.Domain.Cards.IChicagoTableRepository, ChicagoTableRepository>();
         services.AddScoped<BeerHere.Domain.Shorts.IShortRepository, ShortRepository>();

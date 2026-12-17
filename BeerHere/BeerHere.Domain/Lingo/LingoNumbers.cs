@@ -11,7 +11,141 @@ internal static class LingoNumbers
 {
     private sealed record Sys(int Base, bool Conj, bool Minus, bool UnitsFirst, bool MultAfter, int Max);
 
-    public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt)
+    public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt) => lv >= 6 ? TryBuildVigesimal(date, lv, salt) : TryBuildDecimal(date, lv, salt);
+
+    /// <summary>
+    /// Levels 6 to 8: a system that counts in twenties and fives, like some real languages do. There are words for 1 to 4, 5, 10 and 20.
+    /// 17 is "ten five two", 40 is "two twenties". Level 7 says 4, 9, 14 and 19 as "one less than" the next five, and level 8 numbers up to 119 and mixes the order.
+    /// </summary>
+    private static LingoPuzzle? TryBuildVigesimal(DateOnly date, int lv, int salt)
+    {
+        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL);
+        var minusRule = lv >= 7;
+        var unitsFirst = lv >= 8 && rng.Chance(50);
+        var multAfter = lv >= 8 && rng.Chance(50);
+        var max = lv switch { 6 => 59, 7 => 99, _ => 119 };
+
+        var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
+        var vowels = rng.Shuffled("aeiou").Take(4).ToList();
+        var used = new HashSet<string>();
+        string Root(int syllables)
+        {
+            for (var tries = 0; tries < 500; tries++)
+            {
+                var r = "";
+                for (var i = 0; i < syllables; i++) r += consonants[rng.Int(9)].ToString() + vowels[rng.Int(vowels.Count)];
+                if (used.Any(u => u[..2] == r[..2])) continue;
+                used.Add(r);
+                return r;
+            }
+            throw new InvalidOperationException("Out of roots.");
+        }
+
+        var digit = new string[5];
+        for (var d = 1; d <= 4; d++) digit[d] = Root(2);
+        var five = Root(2); var ten = Root(2); var twenty = Root(2);
+        var conj = Root(1);
+        var minus = minusRule ? Root(1) : "";
+
+        // 1-19 within one twenty; r is 0 when there is nothing besides the twenties
+        List<string>? Small(int r)
+        {
+            if (r == 0) return [];
+            if (minusRule && r % 5 == 4)
+            {
+                var up = r + 1;                               // 5, 10, 15 or 20
+                return up == 20 ? [twenty, minus, digit[1]] : [.. Small(up)!, minus, digit[1]];
+            }
+            if (r < 5) return [digit[r]];
+            if (r == 5) return [five];
+            if (r < 10) return [five, digit[r - 5]];
+            if (r == 10) return [ten];
+            if (r < 15) return [ten, digit[r - 10]];
+            if (r == 15) return [ten, five];
+            return [ten, five, digit[r - 15]];
+        }
+        List<string>? Twenties(int q) => q switch
+        {
+            0 => [],
+            1 => [twenty],
+            >= 2 and <= 4 => multAfter ? [twenty, digit[q]] : [digit[q], twenty],
+            5 => multAfter ? [twenty, five] : [five, twenty],
+            _ => null,
+        };
+
+        List<string>? Say(int n)
+        {
+            int q = n / 20, r = n % 20;
+            if (minusRule && r == 19 && q > 0) return null;   // 19 is "twenty minus one" and only exists by itself
+            var big = Twenties(q);
+            if (big is null) return null;
+            var small = Small(r)!;
+            if (big.Count == 0) return small;
+            if (small.Count == 0) return big;
+            return unitsFirst ? [.. small, conj, .. big] : [.. big, conj, .. small];
+        }
+
+        var pool = Enumerable.Range(1, max).Where(n => Say(n) is not null).ToList();
+        string Text(int n) => string.Join(' ', Say(n)!);
+
+        var chosen = new List<int>();
+        void Add(int n) { if (!chosen.Contains(n) && pool.Contains(n)) chosen.Add(n); }
+        Add(5); Add(10); Add(20);
+        Add(rng.Pick(new[] { 2, 3, 6, 7 }));
+        Add(rng.Pick(new[] { 11, 12, 13, 16, 17 }));
+        Add(40);
+        Add(20 + rng.Pick(new[] { 2, 5, 7, 11 }));
+        if (minusRule) { Add(rng.Pick(new[] { 4, 9 })); Add(rng.Pick(new[] { 14, 19 })); }
+        foreach (var n in rng.Shuffled(pool)) { if (chosen.Count >= 11) break; Add(n); }
+        if (chosen.Count < 11) return null;
+
+        var examples = chosen.OrderBy(n => n).Select(n => new LingoExample(Text(n), n.ToString(CultureInfo.InvariantCulture))).ToList();
+
+        var seenWords = chosen.SelectMany(n => Say(n)!).ToHashSet();
+        var candidates = rng.Shuffled(pool.Where(n => !chosen.Contains(n) && Say(n)!.All(seenWords.Contains))).ToList();
+        var mixed = candidates.Where(n => n > 20 && n % 20 != 0).ToList();
+        if (candidates.Count < 5 || mixed.Count < 3) return null;
+        var picks = new List<int>(mixed.Take(3));
+        picks.AddRange(candidates.Where(n => !picks.Contains(n)).Take(2));
+        picks = rng.Shuffled(picks);
+        var tasks = new List<LingoTask>();
+        for (var i = 0; i < picks.Count; i++)
+        {
+            var n = picks[i];
+            tasks.Add(i % 5 is 0 or 2 or 4
+                ? new LingoTask(n.ToString(CultureInfo.InvariantCulture), true, Text(n))
+                : new LingoTask(Text(n), false, n.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        var (name, place) = LingoGenerator.Identity(date);
+        var intro = $"Folket {place} som talar {name} räknar i tjugotal och femtal. Kapitel 2: här är några tal. Hitta systemet och fyll i resten.";
+        var rules = new List<string>
+        {
+            $"Det finns ord för 1 till 4, och för 5 («{five}»), 10 («{ten}») och 20 («{twenty}»).",
+            "Tal mellan 5 och 19 byggs av femtal, tiotal och ensamma siffror, till exempel 17 som 10 + 5 + 2.",
+            multAfter ? "Flera tjugotal sägs med «tjugo» först och siffran efter." : "Flera tjugotal sägs med siffran först, sedan «tjugo». 40 är två tjugotal.",
+            unitsFirst ? "Det som ligger utanför tjugotalen kommer först, sedan tjugotalen." : "Tjugotalen kommer först, sedan resten.",
+            $"Mellan delarna står det lilla ordet «{conj}» (som «och»).",
+        };
+        if (minusRule) rules.Add($"4, 9, 14 och 19 sägs som \"minus ett\" från nästa femtal: «{minus}» betyder minus. 19 finns bara för sig, utan tjugotal framför.");
+
+        var words = new List<LingoWord>();
+        for (var d = 1; d <= 4; d++) words.Add(new LingoWord(digit[d], d.ToString(CultureInfo.InvariantCulture)));
+        words.Add(new LingoWord(five, "5")); words.Add(new LingoWord(ten, "10")); words.Add(new LingoWord(twenty, "20"));
+        words.Add(new LingoWord(conj, "och"));
+        if (minusRule) words.Add(new LingoWord(minus, "minus"));
+
+        var free = rng.Pick(new[] { five, ten, twenty });
+        var hints = new List<string>
+        {
+            "Börja med 5, 10 och 20. Ordet för 20 återkommer i alla stora tal.",
+            "Titta på talen mellan 5 och 20. Vilka ord återkommer, och i vilken ordning?",
+            $"Ett ord gratis: «{free}» betyder {words.First(w => w.Foreign == free).Swedish}.",
+        };
+        return new LingoPuzzle(date, lv, name, intro, examples, tasks, hints, rules, words, LingoKind.Numbers);
+    }
+
+    private static LingoPuzzle? TryBuildDecimal(DateOnly date, int lv, int salt)
     {
         var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL);
         var sys = new Sys(
@@ -114,8 +248,7 @@ internal static class LingoNumbers
         }
 
         var (name, place) = LingoGenerator.Identity(date);
-        var intro = $"Kapitel 2: folket {place} som talar {name} räknar på sitt eget sätt. Här är några tal, skrivna med siffror och med deras egna ord. "
-            + "Hitta mönstret och fyll i resten.";
+        var intro = $"Folket {place} som talar {name} räknar på sitt eget sätt. Kapitel 2: här är några tal. Hitta mönstret och fyll i resten.";
 
         var baseNoun = b == 5 ? "femtal" : "tiotal";
         var rules = new List<string>

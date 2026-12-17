@@ -71,3 +71,4 @@
 .lingo__choice.is-wrong { opacity: .4; text-decoration: line-through; }
 .lingo__word .lingo__glyphs { font-size: 1.3rem; }
 .lingo__examples:not(.is-script) .lingo__tok + .lingo__tok { margin-left: .55em; }
+.lingo__streak { margin: 0 0 .5rem; font-weight: 700; color: var(--beer, #e3a73f); }

@@ -114,4 +114,38 @@ public class LingoKindsTests
             Assert.Contains(p.Tasks, t => (t.Choices is null ? t.Prompt : t.Answer).Any(ch => !shown.Contains(ch)));
         }
     }
+
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void The_expert_script_levels_decode_exactly_as_the_rules_say(int level)
+    {
+        for (var d = Start; d < Start.AddDays(120); d = d.AddDays(1))
+        {
+            var p = LingoGenerator.For(d, level, LingoKind.Script);
+            var signs = p.Words.ToDictionary(w => w.Foreign[0], w => w.Swedish);          // base sign -> syllable
+            string Decode(string glyphs)
+            {
+                if (level >= 8) glyphs = new string(glyphs.Reverse().ToArray());
+                var sb = new System.Text.StringBuilder();
+                foreach (var ch in glyphs)
+                {
+                    var baseSign = (char)(ch & ~0xC0);
+                    var syl = signs[baseSign];
+                    sb.Append(syl);
+                    if ((ch & 0x40) != 0) sb.Append(syl[^1]);
+                    if (level >= 7 && (ch & 0x80) != 0) sb.Append('n');
+                }
+                return sb.ToString();
+            }
+            foreach (var e in p.Examples) Assert.Equal(e.Swedish, Decode(e.Foreign));
+            foreach (var t in p.Tasks) Assert.Equal(t.Choices is null ? t.Answer : t.Prompt, Decode(t.Choices is null ? t.Prompt : t.Answer));
+            // the extra dots are shown in the examples, at least twice each
+            var all = string.Concat(p.Examples.Select(e => e.Foreign));
+            Assert.True(all.Count(c => (c & 0x40) != 0) >= 2, $"{d:yyyy-MM-dd}: long vowel never shown");
+            if (level >= 7) Assert.True(all.Count(c => (c & 0x80) != 0) >= 2, $"{d:yyyy-MM-dd}: closing n never shown");
+            if (level == 6) Assert.DoesNotContain(all, c => (c & 0x80) != 0);
+        }
+    }
 }
