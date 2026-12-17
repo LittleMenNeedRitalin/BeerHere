@@ -54,69 +54,11 @@ else if (view.Phase is null)
 }
 else
 {
-    <section class="card tv-seats">
-        @foreach (var s in view.Seats)
-        {
-            <div class="tv-seat @(s.IsTurn ? "tv-seat--turn" : "") @(s.IsMe ? "tv-seat--me" : "")">
-                <span class="tv-token" style="background:@PlayerColor(s.Seat)">@Initial(s)</span>
-                <span class="tv-name"><b>@s.User.DisplayName</b></span>
-                <span class="tv-wedges" aria-label="@s.WedgeCount av 6 bitar">
-                    @for (var c = 0; c < TriviaGame.Categories; c++)
-                    {
-                        <i class="tv-wedge @((s.Wedges & (1 << c)) != 0 ? "is-on" : "")" style="--c:@CategoryColor(c)"></i>
-                    }
-                </span>
-            </div>
-        }
+    var banner = Banner();
+    <section class="card tv-banner @(banner.Mine ? "is-mine" : "") @(view.Phase == TriviaPhase.Finished ? "is-done" : "")" role="status" aria-live="polite">
+        <span class="tv-banner__icon" aria-hidden="true">@banner.Icon</span>
+        <span class="tv-banner__text"><b>@banner.Title</b><small>@banner.Sub</small></span>
     </section>
-
-    @if (view.Phase == TriviaPhase.Finished)
-    {
-        <section class="card tv-win">
-            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName vann!</h3>
-            <p class="small muted">Alla sex bitar och rätt på sista frågan.</p>
-        </section>
-    }
-
-    <section class="card tv-boardcard">
-        <svg class="tv-board" viewBox="0 0 360 360" role="img" aria-label="Spelbräde">
-            @for (var i = 0; i < TriviaGame.Squares; i++)
-            {
-                var sq = i;
-                var (x, y) = Pos(sq, 148);
-                var wedge = TriviaGame.IsWedgeSquare(sq);
-                var again = TriviaGame.IsRollAgain(sq);
-                var target = moveTarget(sq);
-                <g class="tv-sq @(target is not null ? "is-target" : "")" @onclick="() => ClickSquare(sq)">
-                    <circle cx="@F(x)" cy="@F(y)" r="@(wedge ? "11" : "8.5")" fill="@CategoryColor((int)TriviaGame.CategoryOf(sq))" />
-                    @if (wedge) { <circle cx="@F(x)" cy="@F(y)" r="5" fill="none" stroke="#fff" stroke-width="1.6" /> }
-                    @if (again) { @SvgText(x, y + 3.2, 9, "400", "#111", "🎲") }
-                    @if (target is not null) { <circle cx="@F(x)" cy="@F(y)" r="14" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 3" /> }
-                </g>
-            }
-            @foreach (var s in view.Seats)
-            {
-                var (tx, ty) = Pos(s.Position, 148);
-                var (ox, oy) = (((s.Seat % 3) - 1) * 5.5, (s.Seat / 3 - 0.5) * 7);
-                <g class="tv-pawn @(s.IsTurn ? "is-turn" : "")">
-                    <circle cx="@F(tx + ox)" cy="@F(ty + oy)" r="6.2" fill="@PlayerColor(s.Seat)" stroke="#000" stroke-width="1.4" />
-                    @SvgText(tx + ox, ty + oy + 3, 8, "800", "#111", Initial(s))
-                </g>
-            }
-            @SvgText(180, 168, 15, "800", "currentColor", CenterTitle)
-            @SvgText(180, 190, 26, "400", "currentColor", CenterIcon)
-        </svg>
-    </section>
-
-    @if (view.Last is { } last)
-    {
-        <section class="card tv-last @(last.WasRight ? "is-right" : "is-wrong")" role="status">
-            <small class="muted">@view.Seats[last.Seat].User.DisplayName svarade på @TriviaBank.Name((TriviaCategory)last.Category)</small>
-            <p>@last.Question</p>
-            @if (last.WasRight) { <p><b>✓ @last.Right</b>@(last.GotWedge ? " · och fick en ny bit! 🥧" : "")@(last.Final ? " · 🏆" : "")</p> }
-            else { <p><b>✗ @last.Chosen</b> <span class="muted">Rätt var:</span> <b>@last.Right</b></p> }
-        </section>
-    }
 
     @if (view.Phase != TriviaPhase.Finished)
     {
@@ -125,30 +67,38 @@ else
             {
                 @if (MyTurn)
                 {
-                    <h3>Din tur</h3>
                     <div class="actions"><button type="button" class="btn tv-big" @onclick="() => Do(s => s.RollAsync(me, Id))" disabled="@busy">🎲 Kasta tärningen</button></div>
-                    @if (view.Seats[view.Turn].WedgeCount == TriviaGame.Categories) { <p class="small muted">Du har alla bitar. Nu går du till mitten.</p> }
+                    @if (Missing(Turner) is { Length: > 0 } miss) { <p class="small muted">Du saknar: @miss</p> }
                 }
-                else { <p class="muted">@Turner.User.DisplayName kastar tärningen.</p> }
+                else { <p class="muted">Vänta. @Turner.User.DisplayName kastar tärningen.</p> }
             }
             else if (view.Phase == TriviaPhase.Move)
             {
-                <h3>🎲 @view.Dice</h3>
                 @if (MyTurn)
                 {
-                    <p class="small muted">Välj vilket håll du går. Tryck på en markerad ruta eller en knapp.</p>
-                    <div class="actions">
-                        <button type="button" class="btn" @onclick="() => Do(s => s.StepAsync(me, Id, true))" disabled="@busy"><i class="tv-dot" style="background:@CategoryColor((int)TriviaGame.CategoryOf(view.Forward))"></i> Medurs @TriviaBank.Name(TriviaGame.CategoryOf(view.Forward))</button>
-                        <button type="button" class="btn" @onclick="() => Do(s => s.StepAsync(me, Id, false))" disabled="@busy"><i class="tv-dot" style="background:@CategoryColor((int)TriviaGame.CategoryOf(view.Back))"></i> Moturs @TriviaBank.Name(TriviaGame.CategoryOf(view.Back))</button>
+                    <p class="small muted">Tryck på en knapp, eller på en markerad ruta på brädet.</p>
+                    <div class="tv-ways">
+                        <button type="button" class="tv-way" @onclick="() => Do(s => s.StepAsync(me, Id, true))" disabled="@busy">
+                            <i class="tv-dot" style="background:@CategoryColor((int)TriviaGame.CategoryOf(view.Forward))"></i>
+                            <span><b>↻ Medurs</b><small>@Describe(view.Forward)</small></span>
+                        </button>
+                        <button type="button" class="tv-way" @onclick="() => Do(s => s.StepAsync(me, Id, false))" disabled="@busy">
+                            <i class="tv-dot" style="background:@CategoryColor((int)TriviaGame.CategoryOf(view.Back))"></i>
+                            <span><b>↺ Moturs</b><small>@Describe(view.Back)</small></span>
+                        </button>
                     </div>
                 }
-                else { <p class="muted">@Turner.User.DisplayName väljer håll.</p> }
+                else { <p class="muted">Vänta. @Turner.User.DisplayName väljer håll.</p> }
             }
             else if (view.Phase == TriviaPhase.Question && view.Question is { } q)
             {
                 <p class="tv-cat" style="--c:@CategoryColor(q.Category)">@TriviaBank.Name((TriviaCategory)q.Category)@(q.Final ? " · sista frågan" : "")</p>
+                @if (!q.Final && TriviaGame.IsWedgeSquare(Turner.Position) && (Turner.Wedges & (1 << q.Category)) == 0)
+                {
+                    <p class="tv-bonus">🥧 Rätt svar ger @(MyTurn ? "dig" : Turner.User.DisplayName) biten @TriviaBank.Name((TriviaCategory)q.Category).</p>
+                }
                 <h3 class="tv-q">@q.Text</h3>
-                @if (!MyTurn) { <p class="small muted">@Turner.User.DisplayName svarar.</p> }
+                @if (!MyTurn) { <p class="small muted">Vänta. @Turner.User.DisplayName svarar. Du kan läsa frågan här.</p> }
                 <div class="tv-options">
                     @for (var i = 0; i < q.Options.Count; i++)
                     {
@@ -161,8 +111,7 @@ else
             {
                 @if (view.MySeat == view.Chooser)
                 {
-                    <h3>Välj sista frågan åt @Turner.User.DisplayName</h3>
-                    <p class="small muted">@Turner.User.DisplayName har alla sex bitar. Välj en kategori.</p>
+                    <p class="small muted">Välj en kategori. @Turner.User.DisplayName måste svara rätt på en fråga därifrån för att vinna.</p>
                     <div class="tv-picks">
                         @for (var c = 0; c < TriviaGame.Categories; c++)
                         {
@@ -171,10 +120,158 @@ else
                         }
                     </div>
                 }
-                else { <p class="muted">@view.Seats[view.Chooser].User.DisplayName väljer sista frågan åt @Turner.User.DisplayName.</p> }
+                else { <p class="muted">Vänta. @view.Seats[view.Chooser].User.DisplayName väljer sista frågan.</p> }
             }
         </section>
     }
+
+    <section class="card tv-seats">
+        @foreach (var s in view.Seats)
+        {
+            <div class="tv-seat @(s.IsTurn ? "tv-seat--turn" : "") @(s.IsMe ? "tv-seat--me" : "")">
+                <span class="tv-token" style="background:@PlayerColor(s.Seat)">@Initial(s)</span>
+                <span class="tv-name"><b>@s.User.DisplayName</b><small class="muted">@(s.WedgeCount) av 6 bitar@(s.IsTurn ? " · på tur" : "")</small></span>
+                <span class="tv-wedges" aria-label="@s.WedgeCount av 6 bitar">
+                    @for (var c = 0; c < TriviaGame.Categories; c++)
+                    {
+                        <i class="tv-wedge @((s.Wedges & (1 << c)) != 0 ? "is-on" : "")" style="--c:@CategoryColor(c)"></i>
+                    }
+                </span>
+            </div>
+        }
+    </section>
+    @if (view.Phase == TriviaPhase.Finished)
+    {
+        <section class="card tv-win">
+            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName vann!</h3>
+            <p class="small muted">Alla sex bitar och rätt på sista frågan.</p>
+        </section>
+    }
+
+    <section class="card tv-boardcard">
+        <svg class="tv-board" viewBox="0 0 400 400" role="img" aria-label="Spelbräde">
+            <defs>
+                <radialGradient id="tvBg" cx="50%" cy="45%" r="60%"><stop offset="0%" stop-color="#2d2d38" /><stop offset="100%" stop-color="#15151b" /></radialGradient>
+                <radialGradient id="tvHub" cx="50%" cy="40%" r="65%"><stop offset="0%" stop-color="#3a3a48" /><stop offset="100%" stop-color="#1b1b23" /></radialGradient>
+                <radialGradient id="tvGloss" cx="35%" cy="30%" r="70%"><stop offset="0%" stop-color="#fff" stop-opacity=".75" /><stop offset="60%" stop-color="#fff" stop-opacity="0" /></radialGradient>
+                <filter id="tvShadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.6" flood-color="#000" flood-opacity=".6" /></filter>
+            </defs>
+
+            <circle cx="200" cy="200" r="196" fill="url(#tvBg)" stroke="#3b3b4a" stroke-width="3" />
+            <circle cx="200" cy="200" r="178" fill="none" stroke="#ffffff" stroke-opacity=".06" stroke-width="1" />
+
+            @* the spokes: one for each colour, from the hub out to its wedge square *@
+            @for (var c = 0; c < TriviaGame.Categories; c++)
+            {
+                var spoke = c * 7;
+                <path d="@Sector(spoke, 52, 112, 0.34)" fill="@CategoryColor((int)TriviaGame.CategoryOf(spoke))" opacity=".5" />
+            }
+
+            @* the ring *@
+            @for (var i = 0; i < TriviaGame.Squares; i++)
+            {
+                var sq = i;
+                var wedge = TriviaGame.IsWedgeSquare(sq);
+                var again = TriviaGame.IsRollAgain(sq);
+                var color = CategoryColor((int)TriviaGame.CategoryOf(sq));
+                var target = moveTarget(sq);
+                var (cx, cy) = Pt(sq, 141);
+                <g class="tv-sq @(target is not null ? "is-target" : "")" @onclick="() => ClickSquare(sq)">
+                    <path d="@Sector(sq, wedge ? 114 : 120, wedge ? 170 : 164, 0.1)" fill="@color" stroke="#0e0e12" stroke-width="1.4" stroke-linejoin="round" />
+                    <path d="@Sector(sq, wedge ? 114 : 120, wedge ? 170 : 164, 0.1)" fill="url(#tvGloss)" opacity=".35" />
+                    @if (wedge)
+                    {
+                        <circle cx="@F(cx)" cy="@F(cy)" r="9" fill="#fff" stroke="#0e0e12" stroke-width="1.2" />
+                        <path d="@Pie(cx, cy, 9, -90, -30)" fill="@color" />
+                        <path d="@Pie(cx, cy, 9, 30, 90)" fill="@color" opacity=".55" />
+                    }
+                    @if (again) { @SvgText(cx, cy + 4.2, 12, "400", "#111", "🎲") }
+                    @if (target is not null)
+                    {
+                        <path class="tv-target" d="@Sector(sq, 108, 176, 0.04)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round" />
+                    }
+                </g>
+            }
+
+            @* the hub: a pie of six slices, lit for the wedges the player on the move has *@
+            <circle cx="200" cy="200" r="56" fill="#0e0e12" />
+            @for (var c = 0; c < TriviaGame.Categories; c++)
+            {
+                var has = view!.Phase != TriviaPhase.Finished && (Turner.Wedges & (1 << c)) != 0 || view.Phase == TriviaPhase.Finished && view.WinnerSeat is { } w && (view.Seats[w].Wedges & (1 << c)) != 0;
+                <path d="@Pie(200, 200, 53, c * 60 - 120, c * 60 - 60)" fill="@CategoryColor(c)" opacity="@(has ? "1" : ".22")" stroke="#0e0e12" stroke-width="1.6" />
+            }
+            <circle cx="200" cy="200" r="30" fill="url(#tvHub)" stroke="#0e0e12" stroke-width="2" />
+            @if (view!.Phase == TriviaPhase.Move)
+            {
+                <g class="tv-dice" @key="@($"d{view.Dice}-{view.Turn}-{view.Seats[view.Turn].Position}")" transform="translate(200 200)">
+                    <rect x="-17" y="-17" width="34" height="34" rx="7" fill="#fff" stroke="#0e0e12" stroke-width="1.5" />
+                    @foreach (var (px, py) in Pips(view.Dice)) { <circle cx="@F((px - 1) * 9)" cy="@F((py - 1) * 9)" r="3.1" fill="#16161c" /> }
+                </g>
+            }
+            else { @SvgText(200, 209, 26, "400", "currentColor", view.Phase == TriviaPhase.Finished ? "🏆" : "🥧") }
+
+            @* the pawns; each moves smoothly when its square changes *@
+            @foreach (var s in view.Seats)
+            {
+                var here = view.Seats.Where(o => o.Position == s.Position).Select(o => o.Seat).ToList();
+                var idx = here.IndexOf(s.Seat);
+                var (bx, by) = Pt(s.Position, 141);
+                var (ox, oy) = here.Count == 1 ? (0.0, 0.0) : (Math.Cos(2 * Math.PI * idx / here.Count) * 9, Math.Sin(2 * Math.PI * idx / here.Count) * 9);
+                <g class="tv-pawn @(s.IsTurn ? "is-turn" : "")" style="transform: translate(@(F(bx + ox))px, @(F(by + oy))px)">
+                    @if (s.IsTurn) { <circle class="tv-halo" r="12" fill="none" stroke="#fff" stroke-width="2" /> }
+                    <circle r="8.2" fill="@PlayerColor(s.Seat)" stroke="#0e0e12" stroke-width="1.8" filter="url(#tvShadow)" />
+                    <circle r="8.2" fill="url(#tvGloss)" />
+                    @SvgText(0, 3.2, 9, "800", "#111", Initial(s))
+                </g>
+            }
+        </svg>
+        <div class="tv-legend">
+            @for (var c = 0; c < TriviaGame.Categories; c++)
+            {
+                <span class="tv-legend__item"><i style="background:@CategoryColor(c)"></i>@TriviaBank.Name((TriviaCategory)c)</span>
+            }
+            <span class="tv-legend__item"><span aria-hidden="true">🎲</span>Slå igen</span>
+        </div>
+    </section>
+
+    @if (view.Last is { } last)
+    {
+        <section class="card tv-last @(last.WasRight ? "is-right" : "is-wrong")">
+            <small class="muted">Senaste svaret: @view.Seats[last.Seat].User.DisplayName, @TriviaBank.Name((TriviaCategory)last.Category)</small>
+            <p>@last.Question</p>
+            @if (last.WasRight) { <p><b>✓ Rätt: @last.Right</b>@(last.GotWedge ? " · ny bit! 🥧" : "")@(last.Final ? " · 🏆" : "")</p> }
+            else { <p><b>✗ @last.Chosen</b> <span class="muted">Rätt svar var</span> <b>@last.Right</b></p> }
+        </section>
+    }
+
+    @if (view.Log.Count > 0)
+    {
+        <section class="card">
+            <details class="tv-log">
+                <summary><b>Händelser</b> <small class="muted">senaste först</small></summary>
+                <ul class="plain">
+                    @foreach (var l in view.Log.AsEnumerable().Reverse())
+                    {
+                        <li><span class="tv-token tv-token--sm" style="background:@PlayerColor(l.Seat)">@(l.Name.Length > 0 ? l.Name[..1].ToUpperInvariant() : "?")</span> <b>@l.Name</b> @l.Text</li>
+                    }
+                </ul>
+            </details>
+        </section>
+    }
+
+    <section class="card">
+        <details class="tv-rules">
+            <summary><b>Så spelar man</b></summary>
+            <ol>
+                <li>Kasta tärningen och välj håll runt brädet, medurs eller moturs.</li>
+                <li>Rutans färg avgör vilken sorts fråga du får.</li>
+                <li>Rätt svar: du kastar igen. Fel svar: tärningen går till nästa.</li>
+                <li>På en <b>bitruta</b> (ruta med en tårtbit) ger rätt svar dig den färgens bit.</li>
+                <li>På en <b>🎲-ruta</b> kastar du igen utan fråga.</li>
+                <li>Med alla sex bitar går du till mitten. Spelaren efter dig väljer färg på sista frågan. Svarar du rätt vinner du.</li>
+            </ol>
+        </details>
+    </section>
 }
 
 @code {
@@ -190,10 +287,59 @@ else
     private IDisposable? subscription;
 
     private bool MyTurn => view is { MySeat: >= 0 } v && v.Phase is TriviaPhase.Roll or TriviaPhase.Move or TriviaPhase.Question && v.MySeat == v.Turn;
-    private TriviaSeatView Turner => view!.Seats[view.Turn];
-    private string CenterTitle => view?.Phase == TriviaPhase.Finished ? "Slut" : "Trivia";
-    private string CenterIcon => view?.Phase == TriviaPhase.Move ? "🎲 " + view.Dice : "🥧";
+    private static string Gen(string name) => name.EndsWith('s') || name.EndsWith('x') || name.EndsWith('z') ? name : name + "s";
 
+    private static string Missing(TriviaSeatView s) =>
+        string.Join(", ", Enumerable.Range(0, TriviaGame.Categories).Where(c => (s.Wedges & (1 << c)) == 0).Select(c => TriviaBank.Name((TriviaCategory)c)));
+
+    /// <summary>What happens if the pawn lands on a square, in a few plain words.</summary>
+    private string Describe(int square)
+    {
+        var cat = TriviaBank.Name(TriviaGame.CategoryOf(square));
+        if (TriviaGame.IsRollAgain(square)) return "Slå igen, ingen fråga";
+        if (TriviaGame.IsWedgeSquare(square))
+            return (Turner.Wedges & (1 << (int)TriviaGame.CategoryOf(square))) == 0 ? $"{cat}-fråga. Bitruta: rätt ger dig biten" : $"{cat}-fråga (du har redan biten)";
+        return $"{cat}-fråga";
+    }
+
+    /// <summary>The big line at the top: whose turn it is, and what happens now.</summary>
+    private (string Icon, string Title, string Sub, bool Mine) Banner()
+    {
+        var v = view!;
+        var turner = v.Seats[v.Turn];
+        var who = turner.User.DisplayName;
+        switch (v.Phase)
+        {
+            case TriviaPhase.Finished:
+            {
+                var w = v.Seats[v.WinnerSeat!.Value];
+                return ("🏆", w.IsMe ? "Du vann!" : $"{w.User.DisplayName} vann!", "Alla sex bitar och rätt svar på sista frågan.", w.IsMe);
+            }
+            case TriviaPhase.Roll when MyTurn:
+                return ("🎲", "Din tur: kasta tärningen",
+                    turner.WedgeCount == TriviaGame.Categories ? "Du har alla sex bitar. Nu går du till mitten." : $"Du har {turner.WedgeCount} av 6 bitar.", true);
+            case TriviaPhase.Roll:
+                return ("⏳", $"{Gen(who)} tur", $"Väntar på att {who} kastar tärningen.", false);
+            case TriviaPhase.Move when MyTurn:
+                return ("🧭", $"Du slog {v.Dice}: välj håll", "Medurs eller moturs. Rutan du hamnar på avgör frågan.", true);
+            case TriviaPhase.Move:
+                return ("⏳", $"{who} slog {v.Dice}", $"{who} väljer håll.", false);
+            case TriviaPhase.Question when MyTurn:
+                return ("❓", "Din tur: svara på frågan", "Rätt svar: du kastar igen. Fel svar: tärningen går vidare.", true);
+            case TriviaPhase.Question:
+                return ("⏳", $"{who} svarar på en {TriviaBank.Name((TriviaCategory)v.Question!.Category).ToLowerInvariant()}-fråga", "Du ser frågan nedan. Vänta på svaret.", false);
+            default:
+            {
+                var chooser = v.Seats[v.Chooser];
+                if (chooser.IsMe) return ("🎯", $"Välj sista frågan åt {who}", $"{who} har alla sex bitar. Du bestämmer färgen.", true);
+                if (turner.IsMe) return ("🥧", "Du har alla bitar!", $"{chooser.User.DisplayName} väljer din sista fråga. Svarar du rätt vinner du.", false);
+                return ("🥧", $"{who} har alla bitar", $"{chooser.User.DisplayName} väljer sista frågan.", false);
+            }
+        }
+    }
+
+    private TriviaSeatView Turner => view!.Seats[view.Turn];
+    
     private static string CategoryColor(int c) => CategoryColors[c];
     private static string PlayerColor(int seat) => PlayerColors[seat % PlayerColors.Length];
     private static string Initial(TriviaSeatView s) => s.User.DisplayName.Length > 0 ? s.User.DisplayName[..1].ToUpperInvariant() : "?";
@@ -211,13 +357,49 @@ else
         b.CloseElement();
     };
 
-    private static string F(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-
-    private static (double X, double Y) Pos(int square, double radius)
+    private static (double X, double Y) Pt(double square, double radius)
     {
         var a = 2 * Math.PI * square / TriviaGame.Squares - Math.PI / 2;
-        return (180 + radius * Math.Cos(a), 180 + radius * Math.Sin(a));
+        return (200 + radius * Math.Cos(a), 200 + radius * Math.Sin(a));
     }
+
+    private static (double X, double Y) Polar(double cx, double cy, double r, double degrees)
+    {
+        var a = degrees * Math.PI / 180;
+        return (cx + r * Math.Cos(a), cy + r * Math.Sin(a));
+    }
+
+    /// <summary>One square of the ring: the ring segment between two radii, with a small gap on each side.</summary>
+    private static string Sector(int square, double r1, double r2, double gap)
+    {
+        var step = 360.0 / TriviaGame.Squares;
+        var mid = square * step - 90;
+        var a1 = mid - step / 2 + gap * step / 2;
+        var a2 = mid + step / 2 - gap * step / 2;
+        var (x1, y1) = Polar(200, 200, r2, a1); var (x2, y2) = Polar(200, 200, r2, a2);
+        var (x3, y3) = Polar(200, 200, r1, a2); var (x4, y4) = Polar(200, 200, r1, a1);
+        return $"M{F(x1)} {F(y1)} A{F(r2)} {F(r2)} 0 0 1 {F(x2)} {F(y2)} L{F(x3)} {F(y3)} A{F(r1)} {F(r1)} 0 0 0 {F(x4)} {F(y4)} Z";
+    }
+
+    /// <summary>A slice of a circle, from one angle to another (in degrees).</summary>
+    private static string Pie(double cx, double cy, double r, double from, double to)
+    {
+        var (x1, y1) = Polar(cx, cy, r, from); var (x2, y2) = Polar(cx, cy, r, to);
+        return $"M{F(cx)} {F(cy)} L{F(x1)} {F(y1)} A{F(r)} {F(r)} 0 0 1 {F(x2)} {F(y2)} Z";
+    }
+
+    /// <summary>Where the dots of a die go, on a grid of three by three.</summary>
+    private static IEnumerable<(int X, int Y)> Pips(int n) => n switch
+    {
+        1 => [(1, 1)],
+        2 => [(0, 0), (2, 2)],
+        3 => [(0, 0), (1, 1), (2, 2)],
+        4 => [(0, 0), (2, 0), (0, 2), (2, 2)],
+        5 => [(0, 0), (2, 0), (1, 1), (0, 2), (2, 2)],
+        _ => [(0, 0), (2, 0), (0, 1), (2, 1), (0, 2), (2, 2)],
+    };
+
+    private static string F(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>"f" or "b" when this square can be chosen right now.</summary>
     private string? moveTarget(int square) =>

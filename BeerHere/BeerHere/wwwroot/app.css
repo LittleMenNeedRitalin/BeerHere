@@ -2660,9 +2660,8 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .tv-wedge { width: .9rem; height: .9rem; border-radius: 50%; border: 2px solid var(--c); opacity: .45; }
 .tv-wedge.is-on { background: var(--c); opacity: 1; }
 .tv-boardcard { padding: .5rem; }
-.tv-board { width: 100%; max-width: 26rem; margin: 0 auto; display: block; color: var(--ink); }
+.tv-board { width: 100%; max-width: 30rem; margin: 0 auto; display: block; color: var(--ink); overflow: visible; }
 .tv-sq.is-target { cursor: pointer; }
-.tv-pawn.is-turn circle { stroke: #fff; stroke-width: 2; }
 .tv-big { font-size: 1.1rem; padding: .8rem 1.2rem; }
 .tv-dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 50%; margin-right: .2rem; }
 .tv-cat { margin: 0 0 .3rem; display: inline-block; padding: .15rem .6rem; border-radius: 999px; background: var(--c); color: #111; font-weight: 700; font-size: .8rem; }
@@ -2676,3 +2675,41 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .tv-last.is-wrong { border-left: 4px solid #e0866b; }
 .tv-last p { margin: .3rem 0; }
 .tv-win { text-align: center; }
+
+.tv-sq { transition: filter .15s; }
+.tv-sq.is-target { cursor: pointer; }
+.tv-sq.is-target:hover { filter: brightness(1.2); }
+.tv-pawn { transition: transform .75s cubic-bezier(.3, 1.25, .5, 1); }
+.tv-halo { transform-box: fill-box; transform-origin: center; animation: tv-halo 1.4s ease-in-out infinite; }
+.tv-target { animation: tv-pulse 1.1s ease-in-out infinite; }
+.tv-dice { animation: tv-tumble .7s cubic-bezier(.2, .8, .3, 1); }
+.tv-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: .3rem .9rem; margin-top: .3rem; font-size: .78rem; opacity: .85; }
+.tv-legend__item { display: inline-flex; align-items: center; gap: .3rem; }
+.tv-legend__item i { width: .8rem; height: .8rem; border-radius: 50%; display: inline-block; }
+@keyframes tv-halo { 0%, 100% { transform: scale(.9); opacity: .9; } 50% { transform: scale(1.25); opacity: .3; } }
+@keyframes tv-pulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: .25; } }
+@keyframes tv-tumble { 0% { transform: translate(200px, 200px) rotate(-300deg) scale(.2); opacity: 0; } 70% { transform: translate(200px, 200px) rotate(20deg) scale(1.15); opacity: 1; } 100% { transform: translate(200px, 200px) rotate(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tv-pawn, .tv-dice, .tv-halo, .tv-target { animation: none; transition: none; } }
+
+/* ---- Trivia: the status line, and the way to go ---- */
+.tv-banner { display: flex; align-items: center; gap: .9rem; padding: .9rem 1rem; border-left: 5px solid var(--line); position: sticky; top: calc(var(--topbar-h, 3.5rem) + .3rem); z-index: 5; }
+.tv-banner.is-mine { border-left-color: var(--brand-600); background: color-mix(in srgb, var(--brand-500) 16%, var(--bg-elev)); box-shadow: 0 0 0 1px rgb(var(--brand-rgb) / .5), 0 8px 24px rgba(0,0,0,.25); animation: tv-nudge 1.8s ease-in-out infinite; }
+.tv-banner.is-done { border-left-color: #7cc47f; }
+.tv-banner__icon { font-size: 2rem; line-height: 1; flex: none; }
+.tv-banner__text { display: grid; line-height: 1.25; min-width: 0; }
+.tv-banner__text b { font-size: 1.12rem; }
+.tv-banner__text small { opacity: .8; }
+.tv-name small { display: block; font-weight: 500; font-size: .74rem; }
+.tv-token--sm { width: 1.2rem; height: 1.2rem; font-size: .65rem; border-width: 1.5px; vertical-align: middle; }
+.tv-ways { display: grid; gap: .5rem; }
+.tv-way { display: flex; align-items: center; gap: .8rem; text-align: left; padding: .8rem .9rem; border-radius: 1rem; background: var(--bg-sunken); color: var(--ink); border: 1px solid var(--line); }
+.tv-way:not(:disabled):hover { border-color: var(--brand-600); }
+.tv-way .tv-dot { width: 1.4rem; height: 1.4rem; margin: 0; flex: none; }
+.tv-way span { display: grid; line-height: 1.25; }
+.tv-way small { opacity: .75; }
+.tv-bonus { margin: 0 0 .4rem; padding: .35rem .6rem; border-radius: .7rem; background: rgb(var(--brand-rgb) / .14); font-size: .88rem; font-weight: 600; }
+.tv-log summary, .tv-rules summary { cursor: pointer; }
+.tv-log ul { margin: .5rem 0 0; display: grid; gap: .35rem; }
+.tv-rules ol { margin: .5rem 0 0; padding-left: 1.2rem; display: grid; gap: .3rem; }
+@keyframes tv-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .tv-banner.is-mine { animation: none; } }

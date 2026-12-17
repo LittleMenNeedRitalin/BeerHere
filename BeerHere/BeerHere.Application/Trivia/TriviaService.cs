@@ -17,12 +17,14 @@ public sealed record TriviaSeatView(UserSummary User, int Seat, int Position, in
 /// <summary>The question on the table. The right answer is not part of it: it is only shown once somebody has answered.</summary>
 public sealed record TriviaQuestionView(int Category, string Text, IReadOnlyList<string> Options, bool Final);
 
+public sealed record TriviaLogLine(int Seat, string Name, string Text);
+
 public sealed record TriviaLastView(int Seat, int Category, string Question, string Chosen, string Right, bool WasRight, bool GotWedge, bool Final);
 
 public sealed record TriviaTableView(
     Guid Id, TriviaTableStatus Status, UserSummary Host, bool IAmHost, bool IJoined, IReadOnlyList<TriviaLobbyPlayer> Lobby,
     TriviaPhase? Phase, IReadOnlyList<TriviaSeatView> Seats, int MySeat, int Turn, int Dice, int Forward, int Back,
-    TriviaQuestionView? Question, TriviaLastView? Last, int? WinnerSeat, int Chooser);
+    TriviaQuestionView? Question, TriviaLastView? Last, int? WinnerSeat, int Chooser, IReadOnlyList<TriviaLogLine> Log);
 
 /// <summary>Trivia online: a host asks friends to a table and everybody plays from their own phone. The game is saved after every move.</summary>
 public sealed class TriviaService(
@@ -160,7 +162,7 @@ public sealed class TriviaService(
 
         var lobby = table.Invited.Select(u => new TriviaLobbyPlayer(Who(u), table.Joined.Contains(u), u == table.HostId)).ToList();
         if (table.GameJson is null)
-            return new TriviaTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, table.Joined.Contains(me), lobby, null, [], -1, 0, 0, 0, 0, null, null, null, 0);
+            return new TriviaTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, table.Joined.Contains(me), lobby, null, [], -1, 0, 0, 0, 0, null, null, null, 0, []);
 
         var game = table.Game();
         var mySeat = game.SeatOf(me.Value);
@@ -171,8 +173,9 @@ public sealed class TriviaService(
         var (fwd, back) = game.Phase == TriviaPhase.Move ? game.Targets(game.Turn) : (0, 0);
         var question = game.Phase == TriviaPhase.Question ? new TriviaQuestionView(game.Category, game.QuestionText, game.Options, game.Final) : null;
         var last = game.Last is { } l ? new TriviaLastView(l.Seat, l.Category, l.Question, l.Chosen, l.Right, l.WasRight, l.GotWedge, l.Final) : null;
+        var log = game.Log.Select(l => l.Split('|', 2)).Select(p => new TriviaLogLine(int.Parse(p[0]), seats[int.Parse(p[0])].User.DisplayName, p[1])).ToList();
         return new TriviaTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, true, lobby, game.Phase, seats, mySeat, game.Turn, game.Dice, fwd, back,
-            question, last, game.WinnerSeat, game.Chooser);
+            question, last, game.WinnerSeat, game.Chooser, log);
     }
 
     /// <summary>The user's tables that are still going, and the invitations they have not answered.</summary>

@@ -262,6 +262,24 @@ public sealed class TriviaTests
     }
 
     [Fact]
+    public void Every_move_is_written_in_the_log_so_the_page_can_tell_what_happened()
+    {
+        var g = Started(); var r = new Random(14);
+        var seat = g.Turn;
+        g.Roll(seat, r);
+        Assert.Equal($"{seat}|slog {g.Dice}", g.Log[^1]);
+        g.Move(seat, true, r);
+        Assert.Contains(g.Log, l => l.StartsWith($"{seat}|gick medurs till "));
+        if (g.Phase == TriviaPhase.Question)
+        {
+            g.Answer(seat, (g.CorrectIndex + 1) % 4);
+            Assert.Contains("svarade fel", g.Log[^1]);
+        }
+        for (var i = 0; i < 40; i++) { g.Phase = TriviaPhase.Roll; g.Turn = 0; g.Roll(0, r); }
+        Assert.True(g.Log.Count <= 12);
+    }
+
+    [Fact]
     public void The_game_survives_being_saved_as_json_between_moves()
     {
         var g = Started(); var r = new Random(12);

@@ -51,6 +51,18 @@ public sealed class TriviaGame
     public int? WinnerSeat { get; set; }
     public int Moves { get; set; }
 
+    /// <summary>The latest events as "seat|text", so the page can tell what has happened.</summary>
+    public List<string> Log { get; set; } = [];
+    private const int LogLength = 12;
+
+    private void Note(int seat, string text)
+    {
+        Log.Add($"{seat}|{text}");
+        if (Log.Count > LogLength) Log.RemoveAt(0);
+    }
+
+    private static string Name(int category) => TriviaBank.Name((TriviaCategory)category);
+
     public int Count => Players.Count;
 
     // ----- the board -----
@@ -90,9 +102,10 @@ public sealed class TriviaGame
     public void Roll(int seat, Random random)
     {
         Expect(TriviaPhase.Roll, seat, Turn);
-        if (HasAllWedges(seat)) { Phase = TriviaPhase.FinalPick; return; }
+        if (HasAllWedges(seat)) { Phase = TriviaPhase.FinalPick; Note(seat, "har alla sex bitar och går till mitten"); return; }
         Dice = random.Next(1, 7);
         Phase = TriviaPhase.Move;
+        Note(seat, $"slog {Dice}");
     }
 
     public void Move(int seat, bool forward, Random random)
@@ -101,7 +114,9 @@ public sealed class TriviaGame
         var (f, b) = Targets(seat);
         Positions[seat] = forward ? f : b;
         Moves++;
-        if (IsRollAgain(Positions[seat])) { Phase = TriviaPhase.Roll; Last = null; return; }
+        var square = Positions[seat];
+        Note(seat, $"gick {(forward ? "medurs" : "moturs")} till {Name((int)CategoryOf(square))}{(IsWedgeSquare(square) ? " (bitruta)" : "")}");
+        if (IsRollAgain(square)) { Phase = TriviaPhase.Roll; Last = null; Note(seat, "kom till en slå-igen-ruta och kastar igen"); return; }
         Ask(CategoryOf(Positions[seat]), random);
     }
 
@@ -110,6 +125,7 @@ public sealed class TriviaGame
     {
         Expect(TriviaPhase.FinalPick, seat, Chooser);
         Final = true;
+        Note(seat, $"valde {TriviaBank.Name(category)} som sista fråga");
         Ask(category, random);
     }
 
@@ -125,16 +141,18 @@ public sealed class TriviaGame
 
         if (right)
         {
-            if (Final) { WinnerSeat = seat; Phase = TriviaPhase.Finished; }
+            if (Final) { WinnerSeat = seat; Phase = TriviaPhase.Finished; Note(seat, "svarade rätt på sista frågan och vann!"); }
             else
             {
                 var bit = 1 << Category;
                 if (IsWedgeSquare(Positions[seat]) && (Wedges[seat] & bit) == 0) { Wedges[seat] |= bit; last.GotWedge = true; }
                 Phase = TriviaPhase.Roll;
+                Note(seat, last.GotWedge ? $"svarade rätt och fick biten {Name(Category)}" : $"svarade rätt på {Name(Category)} och kastar igen");
             }
         }
         else
         {
+            Note(seat, Final ? "svarade fel på sista frågan" : $"svarade fel på {Name(Category)}");
             Turn = (Turn + 1) % Count;
             Phase = TriviaPhase.Roll;
         }
