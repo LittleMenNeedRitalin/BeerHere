@@ -1,0 +1,28 @@
+@* The "Mer" menu: the games and extras that do not fit in the main bar. On a phone it opens above the tab bar, on a wide screen under the top bar. *@
+<details class="more more--@Variant">
+    <summary class="more__btn" aria-label="Fler sidor">
+        @if (Variant == "tab")
+        {
+            <span aria-hidden="true">🎲</span><span>Mer</span>
+        }
+        else
+        {
+            <span>Mer</span><span class="more__caret" aria-hidden="true">▾</span>
+        }
+    </summary>
+    <div class="more__panel">
+        <NavLink href="/chess" ActiveClass="active"><span class="more__ico"><ChessNavIcon /></span><span>Schack</span></NavLink>
+        <NavLink href="/pool" ActiveClass="active"><span class="more__ico"><PoolNavIcon /></span><span>Biljard</span></NavLink>
+        <NavLink href="/imposter" ActiveClass="active"><span class="more__ico">🕵️</span><span>Imposter</span></NavLink>
+        <NavLink href="/chicago" ActiveClass="active"><span class="more__ico">🃏</span><span>Chicago</span></NavLink>
+        <NavLink href="/quiz" ActiveClass="active"><span class="more__ico">🎵</span><span>Musikquiz</span></NavLink>
+        <NavLink href="/flode" ActiveClass="active"><span class="more__ico">🎬</span><span>Flödet</span></NavLink>
+        <NavLink href="/lingo" ActiveClass="active"><span class="more__ico">🗣️</span><span>Språk</span></NavLink>
+        <NavLink href="/korsord" ActiveClass="active"><span class="more__ico">🧩</span><span>Korsord</span></NavLink>
+    </div>
+</details>
+
+@code {
+    /// <summary>"tab" for the bottom bar on a phone, "top" for the top bar.</summary>
+    [Parameter] public string Variant { get; set; } = "top";
+}
