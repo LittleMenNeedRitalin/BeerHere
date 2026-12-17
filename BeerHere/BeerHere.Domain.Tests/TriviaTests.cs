@@ -51,6 +51,53 @@ public sealed class TriviaTests
         Assert.True(places.Count >= 3);
     }
 
+    [Theory]
+    [MemberData(nameof(AllCategories))]
+    public void Every_category_has_enough_questions_of_each_difficulty(TriviaCategory category)
+    {
+        foreach (var level in Enum.GetValues<TriviaDifficulty>())
+            Assert.True(TriviaBank.Of(category).Count(q => q.Level == level) >= 30, $"{category} has too few {level} questions");
+    }
+
+    /// <summary>Plays turns, answering as the seat on the move, until the game has asked this many questions.</summary>
+    private static TriviaGame PlayQuestions(TriviaGame g, Random r, int count)
+    {
+        for (var i = 0; i < 2000 && g.Asked.Count < count && g.Phase != TriviaPhase.Finished; i++)
+        {
+            if (g.Phase == TriviaPhase.Roll) g.Roll(g.Turn, r);
+            else if (g.Phase == TriviaPhase.Move) g.Move(g.Turn, true, r);
+            else if (g.Phase == TriviaPhase.Question) g.Answer(g.Turn, (g.CorrectIndex + 1) % 4);   // wrong, so nobody collects pieces
+            else break;
+        }
+        return g;
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_chosen_difficulty_only_asks_questions_of_that_difficulty(int level)
+    {
+        var g = PlayQuestions(TriviaGame.Start([A, B], new Random(level), level), new Random(level + 10), 25);
+        Assert.True(g.Asked.Count >= 25);
+        foreach (var key in g.Asked)
+        {
+            var parts = key.Split(':');
+            Assert.Equal(level, (int)TriviaBank.Of((TriviaCategory)int.Parse(parts[0]))[int.Parse(parts[1])].Level);
+        }
+    }
+
+    [Fact]
+    public void A_rematch_with_the_same_players_does_not_repeat_the_questions_of_the_first_game()
+    {
+        var first = PlayQuestions(TriviaGame.Start([A, B], new Random(3)), new Random(4), 40);
+        var seen = first.Asked.ToList();
+        var second = PlayQuestions(TriviaGame.Start([A, B], new Random(5), -1, seen), new Random(6), seen.Count + 20);
+        var fresh = second.Asked.Skip(seen.Count).ToList();
+        Assert.True(fresh.Count >= 20);
+        Assert.Empty(fresh.Intersect(seen));
+    }
+
     // ----- the game -----
 
     private static TriviaGame Started(int seed = 1, int players = 3) =>

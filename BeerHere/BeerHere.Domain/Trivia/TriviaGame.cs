@@ -73,7 +73,12 @@ public sealed class TriviaGame
     /// <summary>A square that gives another roll without a question.</summary>
     public static bool IsRollAgain(int square) => square % 7 == 3;
 
-    public static TriviaGame Start(IReadOnlyList<Guid> players, Random random)
+    /// <summary>The difficulty of the questions: 0 easy, 1 medium, 2 hard, or -1 for all mixed.</summary>
+    public int Level { get; set; } = -1;
+
+    /// <param name="level">0 easy, 1 medium, 2 hard, -1 mixed.</param>
+    /// <param name="seen">Questions the players have had in earlier games ("category:index"), so a rematch does not repeat them.</param>
+    public static TriviaGame Start(IReadOnlyList<Guid> players, Random random, int level = -1, IEnumerable<string>? seen = null)
     {
         if (players.Count is < MinPlayers or > MaxPlayers) throw new DomainException($"Det ska vara mellan {MinPlayers} och {MaxPlayers} spelare.");
         var order = players.OrderBy(_ => random.Next()).ToList();
@@ -83,6 +88,8 @@ public sealed class TriviaGame
             Positions = order.Select(_ => 0).ToList(),
             Wedges = order.Select(_ => 0).ToList(),
             Phase = TriviaPhase.Roll,
+            Level = level is >= 0 and <= 2 ? level : -1,
+            Asked = seen?.Distinct().ToList() ?? [],
         };
     }
 
@@ -166,8 +173,10 @@ public sealed class TriviaGame
     {
         var all = TriviaBank.Of(category);
         var key = (int)category + ":";
-        var free = Enumerable.Range(0, all.Count).Where(i => !Asked.Contains(key + i)).ToList();
-        if (free.Count == 0) { Asked.RemoveAll(a => a.StartsWith(key, StringComparison.Ordinal)); free = Enumerable.Range(0, all.Count).ToList(); }
+        var pool = Enumerable.Range(0, all.Count).Where(i => Level < 0 || (int)all[i].Level == Level).ToList();
+        if (pool.Count == 0) pool = Enumerable.Range(0, all.Count).ToList();
+        var free = pool.Where(i => !Asked.Contains(key + i)).ToList();
+        if (free.Count == 0) { Asked.RemoveAll(a => a.StartsWith(key, StringComparison.Ordinal)); free = pool; }
         var index = free[random.Next(free.Count)];
         Asked.Add(key + index);
 

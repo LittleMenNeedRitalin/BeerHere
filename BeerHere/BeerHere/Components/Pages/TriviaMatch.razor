@@ -45,7 +45,15 @@ else if (view.Phase is null)
         }
         else if (view.IAmHost)
         {
-            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.StartAsync(me, Id))" disabled="@(busy || view.Lobby.Count(l => l.Joined) < TriviaGame.MinPlayers)">Starta spelet</button>
+            <div class="tv-levels" role="radiogroup" aria-label="Svårighet">
+                <small class="muted">Svårighet</small>
+                @foreach (var (value, name) in Levels)
+                {
+                    var v = value;
+                    <button type="button" role="radio" aria-checked="@(level == v)" class="tv-level @(level == v ? "is-on" : "")" @onclick="() => level = v">@name</button>
+                }
+            </div>
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.StartAsync(me, Id, level))" disabled="@(busy || view.Lobby.Count(l => l.Joined) < TriviaGame.MinPlayers)">Starta spelet</button>
                 <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.CancelAsync(me, Id))" disabled="@busy">Stäng bordet</button></div>
             @if (view.Lobby.Count(l => l.Joined) < TriviaGame.MinPlayers) { <p class="small muted">Vänta tills någon har sagt ja.</p> }
         }
@@ -62,6 +70,7 @@ else
         <span class="tv-banner__text"><b>@banner.Title</b><small>@banner.Sub</small></span>
     </section>
 
+    <p class="tv-levelnote small muted">Svårighet: <b>@LevelName(view.Level)</b></p>
     @if (step >= 0)
     {
         <ol class="tv-steps" aria-label="Stegen i en tur">
@@ -306,6 +315,10 @@ else
     private string? error;
     private BeerHere.Domain.Users.UserId me;
     private IDisposable? subscription;
+
+    private int level = -1;
+    private static readonly (int Value, string Name)[] Levels = [(0, "Lätt"), (1, "Medel"), (2, "Svår"), (-1, "Blandat")];
+    private static string LevelName(int value) => Levels.First(l => l.Value == value).Name;
 
     private async Task RollKey(KeyboardEventArgs e)
     {

@@ -2746,3 +2746,10 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .tv-steps li.is-done b::before { content: "✓"; }
 .tv-steps li.is-done b { font-size: 0; }
 .tv-steps li.is-done b::before { font-size: .8rem; }
+
+/* Trivia: choose how hard the questions are before the game starts */
+.tv-levels { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .6rem 0; }
+.tv-levels small { flex-basis: 100%; }
+.tv-level { padding: .5rem 1rem; border-radius: 999px; border: 2px solid var(--line); background: var(--bg-sunken); color: var(--ink); font-weight: 600; }
+.tv-level.is-on { border-color: var(--brand-500); background: color-mix(in srgb, var(--brand-500) 20%, var(--bg-elev)); }
+.tv-levelnote { margin: 0; text-align: right; order: 1; }

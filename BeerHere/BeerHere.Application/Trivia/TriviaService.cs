@@ -24,7 +24,7 @@ public sealed record TriviaLastView(int Seat, int Category, string Question, str
 public sealed record TriviaTableView(
     Guid Id, TriviaTableStatus Status, UserSummary Host, bool IAmHost, bool IJoined, IReadOnlyList<TriviaLobbyPlayer> Lobby,
     TriviaPhase? Phase, IReadOnlyList<TriviaSeatView> Seats, int MySeat, int Turn, int Dice, int Forward, int Back,
-    TriviaQuestionView? Question, TriviaLastView? Last, int? WinnerSeat, int Chooser, IReadOnlyList<TriviaLogLine> Log);
+    TriviaQuestionView? Question, TriviaLastView? Last, int? WinnerSeat, int Chooser, IReadOnlyList<TriviaLogLine> Log, int Level = -1);
 
 /// <summary>Trivia online: a host asks friends to a table and everybody plays from their own phone. The game is saved after every move.</summary>
 public sealed class TriviaService(
@@ -85,10 +85,16 @@ public sealed class TriviaService(
         return true;
     }, ct);
 
-    public Task StartAsync(UserId me, Guid id, CancellationToken ct = default) => OneMoveAtATimeAsync(id, async () =>
+    /// <param name="level">0 easy, 1 medium, 2 hard, -1 mixed.</param>
+    public Task StartAsync(UserId me, Guid id, int level = -1, CancellationToken ct = default) => OneMoveAtATimeAsync(id, async () =>
     {
         var table = await GetTableAsync(id, ct);
-        table.Start(me, Random.Shared, clock.GetUtcNow());
+        // what the players have already had in their latest games, so playing again gives new questions
+        var seen = new HashSet<string>();
+        foreach (var player in table.Joined)
+            foreach (var old in await tables.ListForUserAsync(player, 6, ct))
+                if (old.Id != table.Id) foreach (var q in old.SeenQuestions()) seen.Add(q);
+        table.Start(me, Random.Shared, clock.GetUtcNow(), level, seen);
         await unitOfWork.SaveChangesAsync(ct);
         events.Publish(id);
                 await NotifyAsync(table, table.Joined.Where(u => u != me), "Trivia börjar 🥧", "Kasta tärningen när det är din tur.", ct);
@@ -175,7 +181,7 @@ public sealed class TriviaService(
         var last = game.Last is { } l ? new TriviaLastView(l.Seat, l.Category, l.Question, l.Chosen, l.Right, l.WasRight, l.GotWedge, l.Final) : null;
         var log = game.Log.Select(l => l.Split('|', 2)).Select(p => new TriviaLogLine(int.Parse(p[0]), seats[int.Parse(p[0])].User.DisplayName, p[1])).ToList();
         return new TriviaTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, true, lobby, game.Phase, seats, mySeat, game.Turn, game.Dice, fwd, back,
-            question, last, game.WinnerSeat, game.Chooser, log);
+            question, last, game.WinnerSeat, game.Chooser, log, game.Level);
     }
 
     /// <summary>The user's tables that are still going, and the invitations they have not answered.</summary>
