@@ -100,8 +100,7 @@
 
 /* no Christmas lights and snow in this mode */
 :root[data-mode="xeno"] #snow, :root[data-mode="xeno"] .brand__hat { display: none; }
-:root[data-mode="xeno"][data-season="christmas"] .topbar { background-image: none; }
-:root[data-mode="xeno"][data-season="christmas"] .topbar::after { display: none; }
+:root[data-mode="xeno"][data-season="christmas"] .topbar { border-image: none; border-bottom: 1px solid #355a49; }
 
 @media (prefers-reduced-motion: reduce) {
     :root[data-mode="xeno"] body::before, :root[data-mode="xeno"] .brand__logo { animation: none; }
@@ -131,4 +130,126 @@ html[data-mode="xeno"] .push-toast::after {
 @keyframes xeno-contact { 50% { border-color: #ff6b5a; box-shadow: 0 0 26px rgba(255, 90, 70, .45); } }
 @media (prefers-reduced-motion: reduce) {
     html[data-mode="xeno"] .push-toast, html[data-mode="xeno"] .push-toast::before, html[data-mode="xeno"] .push-toast::after { animation: none; }
+}
+
+/* ==========================================================================
+   Deep Giger layer: the whole app is the inside of the hull. Spines, ribs and hoses in the walls,
+   a head in the corner, slime from the top bar, vertebrae along the cards, wet chrome on everything.
+   Images are in /giger (made by hand as SVG).
+   ========================================================================== */
+
+/* The wall: a tile of spine, ribs and hoses over the whole page, a spine along both edges, and a dark vignette so text stays readable. */
+html[data-mode="xeno"]::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+        radial-gradient(ellipse 75% 65% at 50% 45%, rgb(2 5 4 / .74), rgb(2 5 4 / .45) 70%, rgb(2 5 4 / .1)),
+        url("/giger/spine.svg") left -14px top 0 / 56px 120px repeat-y,
+        url("/giger/spine.svg") right -14px top 0 / 56px 120px repeat-y,
+        url("/giger/biomech.svg") center top / 320px 320px repeat;
+    opacity: .9;
+}
+/* The head, half out of the corner, breathing slowly */
+html[data-mode="xeno"]::after {
+    content: ""; position: fixed; right: -6vmin; bottom: -4vmin; width: min(78vmin, 560px); aspect-ratio: 460 / 320; z-index: -1; pointer-events: none;
+    background: url("/giger/head.svg") center / contain no-repeat; opacity: .16;
+    filter: drop-shadow(0 0 22px rgb(123 227 166 / .45));
+    animation: xeno-head 9s ease-in-out infinite;
+}
+@keyframes xeno-head { 50% { opacity: .07; transform: translate(1.5vmin, 1vmin) scale(1.02); } }
+html[data-mode="xeno"] { background: #030605; }
+:root[data-mode="xeno"] body { background: transparent; }
+
+/* Wet chrome type: a metal gradient in the headings, a slow glint across it */
+:root[data-mode="xeno"] h1, :root[data-mode="xeno"] .page-head h1 {
+    background: linear-gradient(100deg, #6d8478 0%, #e9efe6 18%, #7f9a8c 34%, #bfe9d0 50%, #5d7468 66%, #dbe6dd 82%, #6d8478 100%) 0 0 / 220% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+    text-shadow: none; filter: drop-shadow(0 0 10px rgb(123 227 166 / .35)) drop-shadow(0 2px 0 #000);
+    animation: xeno-chrome 11s linear infinite;
+}
+@keyframes xeno-chrome { to { background-position: -220% 0; } }
+:root[data-mode="xeno"] h2::before, :root[data-mode="xeno"] .page-head h1::before {
+    content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .55em; vertical-align: .05em;
+    background: radial-gradient(circle at 35% 30%, #d6ffe8, #3f8f6a 45%, #04130b 80%); border-radius: 50% 50% 50% 8%; transform: rotate(-45deg);
+    box-shadow: 0 0 10px rgb(123 227 166 / .7);
+}
+
+/* Cards: a chain of vertebrae along the top and bottom, hose along the sides, damp light inside */
+:root[data-mode="xeno"] .card, :root[data-mode="xeno"] .feature, :root[data-mode="xeno"] .sheet {
+    background:
+        radial-gradient(ellipse 80% 40% at 50% 0, rgb(123 227 166 / .07), transparent 70%),
+        linear-gradient(90deg, rgb(0 0 0 / .55), transparent 7%, transparent 93%, rgb(0 0 0 / .55)),
+        linear-gradient(180deg, #0d1613, #060b09);
+    border: 1px solid #2a4538;
+    box-shadow: inset 0 0 0 1px #000, inset 0 0 28px rgb(0 0 0 / .75), inset 0 1px 0 rgb(200 255 225 / .1), 0 0 20px rgb(0 0 0 / .6);
+}
+:root[data-mode="xeno"] .card::before, :root[data-mode="xeno"] .card::after {
+    content: ""; position: absolute; left: 14px; right: 14px; height: 9px; pointer-events: none; opacity: .85;
+    background:
+        radial-gradient(ellipse 8px 3.6px at 50% 50%, #8fae9e 0, #2c4338 62%, transparent 66%) 0 0 / 22px 9px repeat-x,
+        linear-gradient(90deg, transparent, rgb(123 227 166 / .35), transparent) 0 50% / 100% 1px no-repeat;
+}
+:root[data-mode="xeno"] .card::before { top: 2px; }
+:root[data-mode="xeno"] .card::after { bottom: 2px; transform: scaleY(-1); }
+:root[data-mode="xeno"] .card > * { position: relative; z-index: 1; }
+:root[data-mode="xeno"] .card:hover { border-color: #3f8f6a; box-shadow: inset 0 0 0 1px #000, inset 0 0 28px rgb(0 0 0 / .7), 0 0 26px rgb(123 227 166 / .16); }
+
+/* Top bar: a hose with rings, slime dripping from it */
+:root[data-mode="xeno"] .topbar {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 17px, rgb(0 0 0 / .55) 17px 19px),
+        linear-gradient(180deg, #17261f 0, #0a120f 38%, #040807 100%);
+    border-bottom: 1px solid #355a49; position: sticky;
+    box-shadow: inset 0 1px 0 rgb(200 255 225 / .12), 0 1px 0 #000, 0 8px 26px rgb(0 0 0 / .7);
+}
+:root[data-mode="xeno"] .topbar::after, :root[data-mode="xeno"][data-season="christmas"] .topbar::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 46px; pointer-events: none; z-index: 5;
+    background: url("/giger/drips.svg") left top / 480px 46px repeat-x; opacity: .92;
+    filter: drop-shadow(0 0 5px rgb(123 227 166 / .3));
+    animation: xeno-drip 7s ease-in-out infinite; transform-origin: top;
+}
+@keyframes xeno-drip { 50% { transform: scaleY(1.22); } }
+:root[data-mode="xeno"] .tabbar {
+    background:
+        repeating-linear-gradient(90deg, transparent 0 17px, rgb(0 0 0 / .55) 17px 19px),
+        linear-gradient(180deg, #0f1a15, #040807);
+    border-color: #355a49; box-shadow: inset 0 1px 0 rgb(200 255 225 / .12), 0 0 0 1px #000, 0 -8px 28px rgb(0 0 0 / .8);
+}
+
+/* Buttons: a notched jaw, ribs inside, wet shine that sweeps across on hover */
+:root[data-mode="xeno"] .btn, :root[data-mode="xeno"] button:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) {
+    position: relative; overflow: hidden;
+    clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+    background:
+        linear-gradient(105deg, transparent 38%, rgb(210 255 230 / .35) 50%, transparent 62%) -160% 0 / 60% 100% no-repeat,
+        repeating-linear-gradient(90deg, rgb(0 0 0 / .35) 0 1px, transparent 1px 5px),
+        linear-gradient(180deg, #1d3328, #0a110e 55%, #0f1b15);
+    border-color: #3a7d61; text-shadow: 0 0 8px rgb(123 227 166 / .55);
+    box-shadow: inset 0 1px 0 rgb(210 255 230 / .22), inset 0 -6px 10px rgb(0 0 0 / .45);
+    transition: background-position .6s ease, box-shadow .25s, border-color .25s;
+}
+:root[data-mode="xeno"] .btn:hover, :root[data-mode="xeno"] button:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button):hover {
+    background-position: 260% 0, 0 0, 0 0; border-color: #7be3a6; box-shadow: inset 0 1px 0 rgb(210 255 230 / .3), inset 0 -6px 10px rgb(0 0 0 / .4), 0 0 18px rgb(123 227 166 / .4);
+}
+:root[data-mode="xeno"] .btn:active, :root[data-mode="xeno"] button:active { transform: translateY(1px) scale(.985); }
+
+/* Dividers are a vertebra chain; lists breathe */
+:root[data-mode="xeno"] hr { border: 0; height: 10px; margin: 1rem 0; background: radial-gradient(ellipse 9px 3.6px at 50% 50%, #8fae9e 0, #2c4338 62%, transparent 66%) 0 0 / 24px 10px repeat-x; opacity: .7; }
+:root[data-mode="xeno"] .row { border-bottom: 1px solid transparent; border-image: linear-gradient(90deg, transparent, #2f6a53 20%, #2f6a53 80%, transparent) 1; }
+:root[data-mode="xeno"] .avatar { box-shadow: 0 0 0 2px #04130b, 0 0 0 3px #3a7d61, 0 0 14px rgb(123 227 166 / .35); }
+:root[data-mode="xeno"] .badge, :root[data-mode="xeno"] .chip { box-shadow: inset 0 0 8px rgb(0 0 0 / .7), 0 0 8px rgb(123 227 166 / .1); }
+
+/* Bone and acid scrollbar, selection in acid green */
+:root[data-mode="xeno"] { scrollbar-color: #3f8f6a #050908; }
+:root[data-mode="xeno"] ::-webkit-scrollbar { width: 10px; height: 10px; background: #050908; }
+:root[data-mode="xeno"] ::-webkit-scrollbar-thumb { background: repeating-linear-gradient(180deg, #4b6a5c 0 6px, #1d2e26 6px 8px); border: 1px solid #000; border-radius: 4px; }
+:root[data-mode="xeno"] ::selection { background: #7be3a6; color: #02100a; }
+
+/* On small screens the head and the edge spines are quieter so nothing competes with the content */
+@media (max-width: 700px) {
+    html[data-mode="xeno"]::after { opacity: .1; width: 96vmin; }
+    html[data-mode="xeno"]::before { opacity: .75; }
+    :root[data-mode="xeno"] .topbar::after { height: 34px; background-size: 360px 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-mode="xeno"]::after, :root[data-mode="xeno"] h1, :root[data-mode="xeno"] .page-head h1, :root[data-mode="xeno"] .topbar::after { animation: none; }
 }
