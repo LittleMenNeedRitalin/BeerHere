@@ -15,23 +15,13 @@ public sealed record LingoOverview(IReadOnlyList<LingoChapterView> Chapters, int
 public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork unitOfWork, TimeProvider clock)
 {
     public const int DaysBack = 14;
-    private static readonly LingoKind[] AllKinds = [LingoKind.Sentences, LingoKind.Numbers, LingoKind.Script];
 
     public async Task<LingoOverview> GetAsync(UserId me, CancellationToken ct = default)
     {
         var rows = await progress.ListForAsync(me, ct);
         var today = SwedenTime.Today(clock.GetUtcNow());
 
-        var full = rows.Where(r => r.Completed).GroupBy(r => r.Date).Where(g => AllKinds.All(k => g.Any(r => r.Kind == k))).Select(g => g.Key).ToHashSet();
-        var streak = 0;
-        for (var d = full.Contains(today) ? today : today.AddDays(-1); full.Contains(d); d = d.AddDays(-1)) streak++;
-        var best = 0;
-        foreach (var start in full.Where(d => !full.Contains(d.AddDays(-1))))
-        {
-            var length = 0;
-            for (var d = start; full.Contains(d); d = d.AddDays(1)) length++;
-            best = Math.Max(best, length);
-        }
+        var (streak, best) = LingoStats.Streaks(LingoStats.FullDays(rows), today);
 
         return new LingoOverview(
             rows.Where(r => r.Date >= today.AddDays(-DaysBack)).Select(View).ToList(),

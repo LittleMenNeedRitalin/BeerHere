@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<Fun.DookieService>();
         services.AddScoped<Fun.SecretMapService>();
         services.AddScoped<Lingo.LingoService>();
+        services.AddScoped<Lingo.LingoLeagueService>();
         services.AddScoped<Fun.SprayDuelService>();
         services.AddScoped<Cards.ChicagoService>();
         services.AddScoped<Shorts.ShortsService>();

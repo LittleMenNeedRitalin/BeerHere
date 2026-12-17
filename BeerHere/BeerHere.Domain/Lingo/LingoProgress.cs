@@ -59,6 +59,7 @@ public sealed class LingoProgress
 public interface ILingoProgressRepository
 {
     Task<IReadOnlyList<LingoProgress>> ListForAsync(UserId user, CancellationToken ct = default);
+    Task<IReadOnlyList<LingoProgress>> ListForManyAsync(IReadOnlyCollection<UserId> users, CancellationToken ct = default);
     Task<LingoProgress?> GetAsync(UserId user, DateOnly date, LingoKind kind, int level, CancellationToken ct = default);
     Task AddAsync(LingoProgress progress, CancellationToken ct = default);
 }
