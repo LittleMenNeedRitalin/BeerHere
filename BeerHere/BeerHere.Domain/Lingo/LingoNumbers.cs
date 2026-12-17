@@ -123,7 +123,7 @@ internal static class LingoNumbers
         {
             $"Det finns ord för 1 till 4, och för 5 («{five}»), 10 («{ten}») och 20 («{twenty}»).",
             "Tal mellan 5 och 19 byggs av femtal, tiotal och ensamma siffror, till exempel 17 som 10 + 5 + 2.",
-            multAfter ? "Flera tjugotal sägs med «tjugo» först och siffran efter." : "Flera tjugotal sägs med siffran först, sedan «tjugo». 40 är två tjugotal.",
+            multAfter ? $"Flera tjugotal sägs med «{twenty}» först och siffran efter." : $"Flera tjugotal sägs med siffran först, sedan «{twenty}». 40 är två tjugotal.",
             unitsFirst ? "Det som ligger utanför tjugotalen kommer först, sedan tjugotalen." : "Tjugotalen kommer först, sedan resten.",
             $"Mellan delarna står det lilla ordet «{conj}» (som «och»).",
         };
