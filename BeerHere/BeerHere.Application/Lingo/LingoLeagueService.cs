@@ -42,38 +42,59 @@ public static class LingoStats
     public static DateOnly WeekStart(DateOnly today) => today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
 }
 
-public sealed record LingoBadge(string Key, string Icon, string Title, string Description, bool Earned);
+public sealed record LingoEloChange(DateOnly Date, LingoKind Kind, int Level, int Delta, int After, bool GaveUp);
 
-public static class LingoBadges
+public sealed record LingoEloResult(int Rating, int Peak, int Games, IReadOnlyList<LingoEloChange> History)
 {
-    public static IReadOnlyList<LingoBadge> For(IReadOnlyList<LingoProgress> rows, DateOnly today)
-    {
-        var done = rows.Where(r => r.Completed).ToList();
-        var clean = done.Where(r => !r.GaveUp && r.Hints == 0).ToList();
-        var (_, best) = LingoStats.Streaks(LingoStats.FullDays(rows), today);
-        var languages = done.Select(r => r.Date).Distinct().Count();
-        var expert = done.Where(r => r.Level > 5).ToList();
-
-        return
-        [
-            new("first", "🌱", "Första kapitlet", "Klara ett kapitel.", done.Count > 0),
-            new("day", "☀️", "Hel dag", "Klara alla tre kapitel samma dag.", best >= 1),
-            new("streak3", "🔥", "3 dagar i rad", "Klara alla tre kapitel tre dagar i rad.", best >= 3),
-            new("streak7", "🔥", "7 dagar i rad", "En hel vecka i rad.", best >= 7),
-            new("streak30", "🌋", "30 dagar i rad", "En hel månad i rad.", best >= 30),
-            new("clean", "💡", "Utan ledtråd", "Klara ett kapitel utan ledtråd.", clean.Count >= 1),
-            new("clean10", "🧠", "Rena händer", "Klara tio kapitel utan ledtråd.", clean.Count >= 10),
-            new("expert", "🎓", "Expert", "Klara ett kapitel på nivå 6 eller högre.", expert.Count > 0),
-            new("master", "👑", "Mästare", "Klara nivå 8 utan ledtråd.", clean.Any(r => r.Level == 8)),
-            new("levels", "🪜", "Alla nivåer", "Klara minst ett kapitel på varje nivå, 1 till 8.", Enumerable.Range(1, LingoGenerator.Levels).All(l => done.Any(r => r.Level == l))),
-            new("allround", "🧭", "Allroundare", "Klara alla tre sorters kapitel på nivå 6 eller högre.", LingoStats.AllKinds.All(k => expert.Any(r => r.Kind == k))),
-            new("languages10", "🗺️", "Tio folk", "Klara kapitel för tio olika språk.", languages >= 10),
-            new("languages30", "🌍", "Trettio folk", "Klara kapitel för trettio olika språk.", languages >= 30),
-        ];
-    }
+    public string Title => LingoElo.TitleFor(Rating);
 }
 
-public sealed record LingoLeagueRow(UserSummary User, bool IsMe, int WeekPoints, int TotalPoints, int Streak, int TodayChapters, int Badges);
+/// <summary>
+/// An Elo rating for the puzzles. Every finished chapter (solved, or given up on) is a game against that level: level 1 is rated 825 and level 8 is rated 1700.
+/// Solving without hints scores 1, each hint takes 0.15 off, and looking at the answer scores 0. Everyone starts at 1000.
+/// </summary>
+public static class LingoElo
+{
+    public const int Start = 1000;
+    public const int K = 24;
+    public const int Floor = 100;
+
+    public static int PuzzleRating(int level) => 700 + 125 * level;
+
+    public static double Score(LingoProgress r) => r.GaveUp ? 0 : Math.Max(0.5, 1 - 0.15 * r.Hints);
+
+    public static LingoEloResult Compute(IEnumerable<LingoProgress> rows)
+    {
+        var rating = Start;
+        var peak = Start;
+        var history = new List<LingoEloChange>();
+        foreach (var r in rows.Where(r => r.Completed || r.GaveUp).OrderBy(r => r.CompletedAt ?? r.UpdatedAt).ThenBy(r => r.Id))
+        {
+            var expected = 1 / (1 + Math.Pow(10, (PuzzleRating(r.Level) - rating) / 400.0));
+            var delta = (int)Math.Round(K * (Score(r) - expected));
+            rating = Math.Max(Floor, rating + delta);
+            peak = Math.Max(peak, rating);
+            history.Add(new LingoEloChange(r.Date, r.Kind, r.Level, delta, rating, r.GaveUp));
+        }
+        return new LingoEloResult(rating, peak, history.Count, history);
+    }
+
+    public static string TitleFor(int rating) => rating switch
+    {
+        < 900 => "Nybörjare",
+        < 1100 => "Lärling",
+        < 1300 => "Kunnig",
+        < 1500 => "Skicklig",
+        < 1700 => "Expert",
+        _ => "Mästare",
+    };
+}
+
+public sealed record LingoEloRow(UserSummary User, bool IsMe, int Rating, int Games);
+
+public sealed record LingoEloView(LingoEloResult Me, IReadOnlyList<LingoEloChange> Recent, IReadOnlyList<string> RecentLanguages, IReadOnlyList<LingoEloRow> Friends);
+
+public sealed record LingoLeagueRow(UserSummary User, bool IsMe, int WeekPoints, int TotalPoints, int Streak, int TodayChapters, int Elo);
 
 public sealed record LingoLeagueView(IReadOnlyList<LingoLeagueRow> Rows, DateOnly WeekStart);
 
@@ -114,13 +135,33 @@ public sealed class LingoLeagueService(
                 LingoStats.PointsSince(mine, week), LingoStats.PointsSince(mine, DateOnly.MinValue),
                 LingoStats.Streaks(full, today).Streak,
                 mine.Where(r => r.Date == today && r.Completed).Select(r => r.Kind).Distinct().Count(),
-                LingoBadges.For(mine, today).Count(b => b.Earned)));
+                LingoElo.Compute(mine).Rating));
         }
         return new LingoLeagueView(result.OrderByDescending(r => r.WeekPoints).ThenByDescending(r => r.TotalPoints).ThenBy(r => r.User.DisplayName).ToList(), week);
     }
 
-    public async Task<IReadOnlyList<LingoBadge>> BadgesAsync(UserId me, CancellationToken ct = default) =>
-        LingoBadges.For(await progress.ListForAsync(me, ct), SwedenTime.Today(clock.GetUtcNow()));
+    /// <summary>The person's rating, the latest changes, and the friends ranked by rating.</summary>
+    public async Task<LingoEloView> EloAsync(UserId me, CancellationToken ct = default)
+    {
+        var now = clock.GetUtcNow();
+        var ids = (await friendships.ListFriendIdsAsync(me, ct)).Append(me).Distinct().ToList();
+        var rows = await progress.ListForManyAsync(ids, ct);
+        var people = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id);
+
+        var friends = new List<LingoEloRow>();
+        LingoEloResult mine = LingoElo.Compute([]);
+        foreach (var id in ids)
+        {
+            if (!people.TryGetValue(id, out var user)) continue;
+            var result = LingoElo.Compute(rows.Where(r => r.UserId == id));
+            if (id == me) mine = result;
+            friends.Add(new LingoEloRow(UserSummary.From(user, now), id == me, result.Rating, result.Games));
+        }
+
+        var recent = mine.History.TakeLast(10).Reverse().ToList();
+        var names = recent.Select(c => LingoGenerator.For(c.Date, c.Level, c.Kind).LanguageName).ToList();
+        return new LingoEloView(mine, recent, names, friends.OrderByDescending(f => f.Rating).ThenBy(f => f.User.DisplayName).ToList());
+    }
 
     /// <summary>The languages the person has finished a chapter in, newest first, with the words each chapter taught.</summary>
     public async Task<IReadOnlyList<LingoDictionaryEntry>> DictionaryAsync(UserId me, CancellationToken ct = default)

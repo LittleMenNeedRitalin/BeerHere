@@ -74,28 +74,63 @@ public sealed class LingoLeagueTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Badges_are_earned_from_what_was_done()
+    public async Task A_new_player_starts_at_1000_with_no_games()
     {
-        var none = await League(s => s.BadgesAsync(_me));
-        Assert.All(none, b => Assert.False(b.Earned));
-
-        await Finish(_me, Today, LingoKind.Sentences, 8);
-        var some = (await League(s => s.BadgesAsync(_me))).Where(b => b.Earned).Select(b => b.Key).ToHashSet();
-
-        Assert.Contains("first", some);
-        Assert.Contains("clean", some);
-        Assert.Contains("expert", some);
-        Assert.Contains("master", some);
-        Assert.DoesNotContain("day", some);
+        var elo = (await League(s => s.EloAsync(_me))).Me;
+        Assert.Equal(1000, elo.Rating);
+        Assert.Equal(0, elo.Games);
     }
 
     [Fact]
-    public async Task A_full_day_gives_the_day_badge()
+    public async Task Solving_a_hard_level_raises_the_rating_more_than_an_easy_one()
     {
-        foreach (var k in new[] { LingoKind.Sentences, LingoKind.Numbers, LingoKind.Script }) await Finish(_me, Today, k, 1);
+        await Finish(_me, Today, LingoKind.Sentences, 1);
+        await Finish(_friend, Today, LingoKind.Sentences, 8);
 
-        var earned = (await League(s => s.BadgesAsync(_me))).Where(b => b.Earned).Select(b => b.Key).ToList();
-        Assert.Contains("day", earned);
+        var me = (await League(s => s.EloAsync(_me))).Me.Rating;
+        var friend = (await League(s => s.EloAsync(_friend))).Me.Rating;
+
+        Assert.True(me > 1000);
+        Assert.True(friend > me);
+    }
+
+    [Fact]
+    public async Task Hints_lower_the_gain_and_giving_up_lowers_the_rating()
+    {
+        await Finish(_me, Today, LingoKind.Sentences, 5);
+        await Finish(_friend, Today, LingoKind.Sentences, 5, hints: 3);
+        await Finish(_stranger, Today, LingoKind.Sentences, 5, gaveUp: true);
+
+        var clean = (await League(s => s.EloAsync(_me))).Me.Rating;
+        var hinted = (await League(s => s.EloAsync(_friend))).Me.Rating;
+        var gaveUp = (await League(s => s.EloAsync(_stranger))).Me.Rating;
+
+        Assert.True(clean > hinted);
+        Assert.True(hinted > gaveUp);
+        Assert.True(gaveUp < 1000);
+    }
+
+    [Fact]
+    public async Task Elo_lists_the_latest_games_and_ranks_friends_but_not_strangers()
+    {
+        await Finish(_me, Today, LingoKind.Sentences, 6);
+        await Finish(_friend, Today, LingoKind.Sentences, 2);
+        await Finish(_stranger, Today, LingoKind.Sentences, 8);
+
+        var view = await League(s => s.EloAsync(_me));
+
+        Assert.Single(view.Recent);
+        Assert.Equal(view.Recent.Count, view.RecentLanguages.Count);
+        Assert.Equal(2, view.Friends.Count);
+        Assert.True(view.Friends[0].IsMe);
+    }
+
+    [Fact]
+    public void The_rating_never_drops_below_the_floor_and_the_peak_is_kept()
+    {
+        Assert.Equal(1000, LingoElo.Compute([]).Rating);
+        Assert.Equal("Mästare", LingoElo.TitleFor(1800));
+        Assert.Equal("Nybörjare", LingoElo.TitleFor(500));
     }
 
     [Fact]

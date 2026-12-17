@@ -47,7 +47,7 @@
                             <small class="muted">
                                 idag @r.TodayChapters/3
                                 @if (r.Streak > 0) { <text> · 🔥 @r.Streak</text> }
-                                · 🏅 @r.Badges
+                                · Elo @r.Elo
                             </small>
                         </span>
                         <span class="llg__pts">@r.WeekPoints<small> p</small></span>
@@ -66,23 +66,46 @@
             @if (message is not null) { <p class="small muted" role="status">@message</p> }
         </section>
     }
-    else if (tab == Tab.Badges)
+    else if (tab == Tab.Elo)
     {
-        <section class="card">
+        <section class="card llg__elo">
             <div class="card__title">
-                <h3>Märken</h3>
-                <span class="chip">@badges!.Count(b => b.Earned) / @badges.Count</span>
+                <h3>Elo</h3>
+                <span class="chip">@elo!.Me.Title</span>
             </div>
-            <ul class="llg__badges">
-                @foreach (var b in badges)
+            <div class="llg__elo-big"><b>@elo.Me.Rating</b><small class="muted">högst @elo.Me.Peak · @elo.Me.Games spel</small></div>
+            <p class="muted small">Alla börjar på 1000. Varje klart kapitel är ett spel mot nivån. Svåra nivåer ger mer. Ledtråd ger mindre, och facit drar ner.</p>
+        </section>
+        <section class="card">
+            <h3>Vänner</h3>
+            <ol class="llg__rows">
+                @for (var i = 0; i < elo.Friends.Count; i++)
                 {
-                    <li class="llg__badge @(b.Earned ? "is-on" : "")">
-                        <span class="llg__badge-icon" aria-hidden="true">@b.Icon</span>
-                        <span><b>@b.Title</b><small>@b.Description</small></span>
+                    var f = elo.Friends[i];
+                    <li class="llg__row llg__row--elo @(f.IsMe ? "is-me" : "")">
+                        <span class="llg__rank">@(i + 1)</span>
+                        <span class="llg__who"><b>@f.User.DisplayName</b><small class="muted">@LingoElo.TitleFor(f.Rating) · @f.Games spel</small></span>
+                        <span class="llg__pts">@f.Rating</span>
                     </li>
                 }
-            </ul>
+            </ol>
         </section>
+        @if (elo.Recent.Count > 0)
+        {
+            <section class="card">
+                <h3>Senaste spelen</h3>
+                <ul class="llg__hist">
+                    @for (var i = 0; i < elo.Recent.Count; i++)
+                    {
+                        var c = elo.Recent[i];
+                        <li>
+                            <span>@elo.RecentLanguages[i] <small class="muted">@KindLabel(c.Kind) · nivå @c.Level@(c.GaveUp ? " · facit" : "")</small></span>
+                            <b class="@(c.Delta >= 0 ? "llg__up" : "llg__down")">@(c.Delta >= 0 ? "+" : "")@c.Delta</b>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
     }
     else if (tab == Tab.Dictionary)
     {
@@ -177,15 +200,15 @@
 </div>
 
 @code {
-    private enum Tab { League, Badges, Dictionary, Review }
-    private static readonly (Tab, string)[] Tabs = [(Tab.League, "Topplista"), (Tab.Badges, "Märken"), (Tab.Dictionary, "Ordbok"), (Tab.Review, "Repetition")];
+    private enum Tab { League, Elo, Dictionary, Review }
+    private static readonly (Tab, string)[] Tabs = [(Tab.League, "Topplista"), (Tab.Elo, "Elo"), (Tab.Dictionary, "Ordbok"), (Tab.Review, "Repetition")];
     private static readonly System.Globalization.CultureInfo Sv = System.Globalization.CultureInfo.GetCultureInfo("sv-SE");
 
     private Tab tab = Tab.League;
     private bool loaded;
     private BeerHere.Domain.Users.UserId me;
     private LingoLeagueView? league;
-    private IReadOnlyList<LingoBadge>? badges;
+    private LingoEloView? elo;
     private IReadOnlyList<LingoDictionaryEntry>? dictionary;
     private IReadOnlyList<LingoReviewItem> review = [];
     private bool[] reviewOk = [];
@@ -201,7 +224,7 @@
     {
         me = await CurrentUser.RequireIdAsync();
         league = await Run.UseAsync<LingoLeagueService, LingoLeagueView>(s => s.LeagueAsync(me));
-        badges = await Run.UseAsync<LingoLeagueService, IReadOnlyList<LingoBadge>>(s => s.BadgesAsync(me));
+        elo = await Run.UseAsync<LingoLeagueService, LingoEloView>(s => s.EloAsync(me));
         dictionary = await Run.UseAsync<LingoLeagueService, IReadOnlyList<LingoDictionaryEntry>>(s => s.DictionaryAsync(me));
         review = await Run.UseAsync<LingoLeagueService, IReadOnlyList<LingoReviewItem>>(s => s.ReviewAsync(me));
         reviewOk = new bool[review.Count];
