@@ -2713,3 +2713,14 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .tv-rules ol { margin: .5rem 0 0; padding-left: 1.2rem; display: grid; gap: .3rem; }
 @keyframes tv-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @media (prefers-reduced-motion: reduce) { .tv-banner.is-mine { animation: none; } }
+
+/* Trivia: the die in the middle of the board is the roll button */
+.tv-dice--roll { animation: none; cursor: pointer; outline: none; transform-box: fill-box; }
+.tv-dice--roll rect { animation: tv-die-pulse 1.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.tv-dice--roll .tv-dice__ring { animation: tv-die-ring 1.4s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+.tv-dice--roll:hover rect, .tv-dice--roll:focus-visible rect { filter: drop-shadow(0 0 6px #fff); }
+.tv-dice--roll.is-busy { pointer-events: none; opacity: .6; }
+@keyframes tv-die-pulse { 50% { transform: scale(1.12) rotate(-6deg); } }
+@keyframes tv-die-ring { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+.tv-hint { margin: 0; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .tv-dice--roll rect, .tv-dice--roll .tv-dice__ring { animation: none; } }

@@ -67,7 +67,7 @@ else
             {
                 @if (MyTurn)
                 {
-                    <div class="actions"><button type="button" class="btn tv-big" @onclick="() => Do(s => s.RollAsync(me, Id))" disabled="@busy">🎲 Kasta tärningen</button></div>
+                    <p class="tv-hint">Tryck på tärningen i mitten av brädet.</p>
                     @if (Missing(Turner) is { Length: > 0 } miss) { <p class="small muted">Du saknar: @miss</p> }
                 }
                 else { <p class="muted">Vänta. @Turner.User.DisplayName kastar tärningen.</p> }
@@ -201,7 +201,16 @@ else
                 <path d="@Pie(200, 200, 53, c * 60 - 120, c * 60 - 60)" fill="@CategoryColor(c)" opacity="@(has ? "1" : ".22")" stroke="#0e0e12" stroke-width="1.6" />
             }
             <circle cx="200" cy="200" r="30" fill="url(#tvHub)" stroke="#0e0e12" stroke-width="2" />
-            @if (view!.Phase == TriviaPhase.Move)
+            @if (view!.Phase == TriviaPhase.Roll && MyTurn)
+            {
+                <g class="tv-dice tv-dice--roll @(busy ? "is-busy" : "")" role="button" tabindex="0" aria-label="Kasta tärningen" transform="translate(200 200)"
+                   @onclick="() => Do(s => s.RollAsync(me, Id))" @onkeydown="RollKey">
+                    <circle r="31" fill="none" stroke="#fff" stroke-width="2" class="tv-dice__ring" />
+                    <rect x="-17" y="-17" width="34" height="34" rx="7" fill="#fff" stroke="#0e0e12" stroke-width="1.5" />
+                    @foreach (var (px, py) in Pips(5)) { <circle cx="@F((px - 1) * 9)" cy="@F((py - 1) * 9)" r="3.1" fill="#16161c" /> }
+                </g>
+            }
+            else if (view!.Phase == TriviaPhase.Move)
             {
                 <g class="tv-dice" @key="@($"d{view.Dice}-{view.Turn}-{view.Seats[view.Turn].Position}")" transform="translate(200 200)">
                     <rect x="-17" y="-17" width="34" height="34" rx="7" fill="#fff" stroke="#0e0e12" stroke-width="1.5" />
@@ -285,6 +294,11 @@ else
     private string? error;
     private BeerHere.Domain.Users.UserId me;
     private IDisposable? subscription;
+
+    private async Task RollKey(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or " ") await Do(s => s.RollAsync(me, Id));
+    }
 
     private bool MyTurn => view is { MySeat: >= 0 } v && v.Phase is TriviaPhase.Roll or TriviaPhase.Move or TriviaPhase.Question && v.MySeat == v.Turn;
     private static string Gen(string name) => name.EndsWith('s') || name.EndsWith('x') || name.EndsWith('z') ? name : name + "s";

@@ -150,12 +150,12 @@ html[data-mode="xeno"]::before {
 }
 /* The head, half out of the corner, breathing slowly */
 html[data-mode="xeno"]::after {
-    content: ""; position: fixed; right: -6vmin; bottom: -4vmin; width: min(78vmin, 560px); aspect-ratio: 460 / 320; z-index: -1; pointer-events: none;
-    background: url("/giger/head.svg") center / contain no-repeat; opacity: .16;
-    filter: drop-shadow(0 0 22px rgb(123 227 166 / .45));
+    content: ""; position: fixed; right: 1vmin; bottom: -5vmin; width: min(100vmin, 900px); aspect-ratio: 880 / 520; z-index: -1; pointer-events: none;
+    background: url("/giger/head.svg") center / contain no-repeat; opacity: .6;
+    filter: brightness(1.7) contrast(1.1) drop-shadow(0 0 26px rgb(123 227 166 / .55));
     animation: xeno-head 9s ease-in-out infinite;
 }
-@keyframes xeno-head { 50% { opacity: .07; transform: translate(1.5vmin, 1vmin) scale(1.02); } }
+@keyframes xeno-head { 50% { opacity: .35; transform: translate(1.5vmin, 1vmin) scale(1.015); } }
 html[data-mode="xeno"] { background: #030605; }
 :root[data-mode="xeno"] body { background: transparent; }
 
@@ -246,7 +246,7 @@ html[data-mode="xeno"] { background: #030605; }
 
 /* On small screens the head and the edge spines are quieter so nothing competes with the content */
 @media (max-width: 700px) {
-    html[data-mode="xeno"]::after { opacity: .1; width: 96vmin; }
+    html[data-mode="xeno"]::after { opacity: .4; width: 150vmin; right: -40vmin; }
     html[data-mode="xeno"]::before { opacity: .75; }
     :root[data-mode="xeno"] .topbar::after { height: 34px; background-size: 360px 34px; }
 }
