@@ -1464,6 +1464,43 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("WeeklyChallenges", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Trivia.TriviaTable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GameJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("HostId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("InvitedIds")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("JoinedIds")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HostId");
+
+                    b.ToTable("TriviaTables", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Domain.Users.InviteRedemption", b =>
                 {
                     b.Property<Guid>("Id")

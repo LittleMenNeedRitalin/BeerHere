@@ -1,0 +1,14 @@
+.games { display: grid; gap: .9rem; }
+.games__group { margin: .4rem .2rem 0; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+.games__grid { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+.game { display: flex; align-items: center; gap: .8rem; padding: .85rem 1rem; border-radius: 1rem; background: var(--bg-elev); border: 1px solid var(--line); color: inherit; text-decoration: none; min-height: 4rem; transition: transform .12s, border-color .12s; }
+.game:hover { border-color: var(--brand-600); }
+.game:active { transform: scale(.985); }
+.game.is-done { opacity: .8; }
+.game__ico { font-size: 1.9rem; line-height: 1; width: 2.2rem; text-align: center; flex: none; }
+.game__ico--svg ::deep .navsvg { width: 1.9rem; height: 1.9rem; }
+.game__text { display: grid; line-height: 1.25; min-width: 0; flex: 1; }
+.game__text small { opacity: .7; }
+.game__status { flex: none; padding: .2rem .6rem; border-radius: 999px; font-size: .78rem; font-weight: 700; background: var(--bg-sunken); }
+.game__status.is-ok { color: #7cc47f; }
+.game__status.is-turn { background: color-mix(in srgb, var(--brand-500) 20%, transparent); color: var(--brand-600); }

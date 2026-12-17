@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<Lingo.LingoLeagueService>();
         services.AddScoped<Fun.SprayDuelService>();
         services.AddScoped<Cards.ChicagoService>();
+        services.AddScoped<Trivia.TriviaService>();
         services.AddScoped<Shorts.ShortsService>();
         services.AddScoped<Bars.BarProfileService>();
         services.AddScoped<Clips.ClipFeedService>();

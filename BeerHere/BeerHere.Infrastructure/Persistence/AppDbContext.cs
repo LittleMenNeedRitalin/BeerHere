@@ -46,6 +46,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<BeerHere.Domain.Lingo.LingoProgress> LingoProgress => Set<BeerHere.Domain.Lingo.LingoProgress>();
     public DbSet<BeerHere.Domain.Fun.SprayDuel> SprayDuels => Set<BeerHere.Domain.Fun.SprayDuel>();
     public DbSet<BeerHere.Domain.Cards.ChicagoTable> ChicagoTables => Set<BeerHere.Domain.Cards.ChicagoTable>();
+    public DbSet<BeerHere.Domain.Trivia.TriviaTable> TriviaTables => Set<BeerHere.Domain.Trivia.TriviaTable>();
     public DbSet<BeerHere.Domain.Shorts.Short> Shorts => Set<BeerHere.Domain.Shorts.Short>();
     public DbSet<BeerHere.Domain.Bars.BarProfile> BarProfiles => Set<BeerHere.Domain.Bars.BarProfile>();
     public DbSet<BeerHere.Domain.Clips.Clip> Clips => Set<BeerHere.Domain.Clips.Clip>();

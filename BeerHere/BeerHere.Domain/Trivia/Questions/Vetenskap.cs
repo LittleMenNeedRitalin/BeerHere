@@ -1,0 +1,85 @@
+using BeerHere.Domain.Trivia;
+
+namespace BeerHere.Domain.Trivia.Questions;
+
+internal static class VetenskapQuestions
+{
+    public static readonly IReadOnlyList<TriviaQuestion> All =
+    [
+        // Lätta
+        new("Vilken planet är närmast solen?", "Merkurius", "Venus", "Mars", "Jupiter"),
+        new("Vilken kemisk beteckning har guld?", "Au", "Ag", "Fe", "Gd"),
+        new("Vilken kemisk formel har vanligt vatten?", "H2O", "H2O2", "HO2", "CO2"),
+        new("Hur många ben har en vuxen människa?", "206", "212", "198", "300"),
+        new("Vilken är den största planeten i vårt solsystem?", "Jupiter", "Saturnus", "Neptunus", "Uranus"),
+        new("Vilken gas tar växter upp när de fotosyntetiserar?", "Koldioxid", "Kväve", "Helium", "Metan"),
+        new("Vilket är det snabbaste landdjuret?", "Gepard", "Lejon", "Antilop", "Hund"),
+        new("Vilken kemisk beteckning har natrium?", "Na", "N", "Ne", "Nt"),
+        new("Vilket är det största djuret som någonsin levt?", "Blåval", "Kaskelot", "Elefant", "Megalodon"),
+        new("Vem formulerade gravitationslagen?", "Isaac Newton", "Galileo Galilei", "Nikola Tesla", "Niels Bohr"),
+        new("Vad är Carl von Linné mest känd för?", "Namngivning av växter och djur", "Upptäckten av bakterier", "Teorin om evolutionen", "Uppfinningen av mikroskopet"),
+        new("Anders Celsius skapade en skala för att mäta vad?", "Temperatur", "Lufttryck", "Ljusstyrka", "Hastighet"),
+        new("Vad uppfann Alfred Nobel?", "Dynamit", "Krut", "Glödlampan", "Telefonen"),
+        new("Vilken planet kallas den röda planeten?", "Mars", "Venus", "Merkurius", "Jupiter"),
+        new("Ungefär hur snabbt färdas ljuset i vakuum?", "300 000 km/s", "30 000 km/s", "3 000 000 km/s", "3 000 km/s"),
+        new("Vid vilken temperatur kokar vatten vid havsnivå?", "100 °C", "90 °C", "110 °C", "212 °C"),
+        new("Hur många kamrar har ett människohjärta?", "Fyra", "Två", "Tre", "Sex"),
+        new("Hur många ben har en spindel?", "Åtta", "Sex", "Tio", "Fyra"),
+        new("Vilken gas utgör störst del av jordens atmosfär?", "Kväve", "Syre", "Koldioxid", "Argon"),
+        new("Vilka blodkroppar transporterar syre i blodet?", "Röda blodkroppar", "Vita blodkroppar", "Blodplättar", "Plasmaceller"),
+        new("Vilket är människokroppens största organ?", "Huden", "Levern", "Lungorna", "Tarmen"),
+        new("Vilket grundämne har den kemiska beteckningen O?", "Syre", "Väte", "Kol", "Kväve"),
+        new("Vad kallas det när jordens skugga faller på månen?", "Månförmörkelse", "Solförmörkelse", "Nymåne", "Skymning"),
+        new("Vilket av dessa djur är ett däggdjur?", "Delfin", "Haj", "Sjöhäst", "Krokodil"),
+        new("Vilket ämne ger löv deras gröna färg?", "Klorofyll", "Hemoglobin", "Karoten", "Melanin"),
+        new("Vilket är det hårdaste naturligt förekommande materialet?", "Diamant", "Kvarts", "Stål", "Granit"),
+        new("Vem utvecklade relativitetsteorin?", "Albert Einstein", "Max Planck", "Stephen Hawking", "Marie Curie"),
+        new("Vad heter den galax som vårt solsystem ligger i?", "Vintergatan", "Andromeda", "Trianguli", "Magellanska molnet"),
+        new("Vilken planet är känd för sina tydliga ringar?", "Saturnus", "Mars", "Merkurius", "Venus"),
+        new("Hur många planeter finns det i vårt solsystem?", "Åtta", "Nio", "Sju", "Tio"),
+
+        // Medelsvåra
+        new("Vilken kemisk beteckning har järn?", "Fe", "Ir", "J", "Jn"),
+        new("Vilken kemisk beteckning har kalium?", "K", "Ka", "Kl", "P"),
+        new("Vad är talet pi ungefär?", "3,14", "2,72", "1,62", "3,41"),
+        new("Vilket vitamin bildar kroppen när huden får solljus?", "D-vitamin", "C-vitamin", "A-vitamin", "B12"),
+        new("Vilket är det vanligaste grundämnet i universum?", "Väte", "Helium", "Syre", "Kol"),
+        new("Vem utvecklade teorin om naturligt urval?", "Charles Darwin", "Gregor Mendel", "Louis Pasteur", "Carl von Linné"),
+        new("Vilken enhet används för elektrisk ström?", "Ampere", "Volt", "Watt", "Ohm"),
+        new("Enheten ångström används för att mäta vad?", "Mycket korta längder", "Tryck", "Energi", "Vikt"),
+        new("Vilken svensk stad var Celsius och Ångström verksamma i?", "Uppsala", "Lund", "Göteborg", "Stockholm"),
+        new("Vem anses ha uppfunnit säkerhetständstickan?", "Johan Edvard Lundström", "Alfred Nobel", "Gustaf de Laval", "Anders Celsius"),
+        new("Vilken gas används ofta för att fylla ballonger så att de flyter?", "Helium", "Syre", "Koldioxid", "Neon"),
+        new("Vilken är natthimlens ljusstarkaste stjärna?", "Sirius", "Polstjärnan", "Betelgeuse", "Vega"),
+        new("Vilken del av cellen producerar mest energi?", "Mitokondrien", "Cellkärnan", "Ribosomen", "Cellväggen"),
+        new("Vilken av dessa är en bas i DNA?", "Adenin", "Uracil", "Lysin", "Glukos"),
+        new("Ungefär hur lång tid tar det för ljus från solen att nå jorden?", "8 minuter", "8 sekunder", "8 timmar", "80 minuter"),
+        new("Vilket lager ligger mellan jordskorpan och jordens kärna?", "Manteln", "Atmosfären", "Hydrosfären", "Magnetosfären"),
+        new("Vad mäter Richterskalan?", "Jordbävningars styrka", "Vindstyrka", "Temperatur", "Luftfuktighet"),
+        new("Vilken molntyp hör typiskt ihop med åskväder?", "Cumulonimbus", "Cirrus", "Stratus", "Altocumulus"),
+        new("Hur stor är summan av vinklarna i en triangel?", "180 grader", "90 grader", "360 grader", "270 grader"),
+        new("Vilka siffror bygger det binära talsystemet på?", "0 och 1", "1 och 2", "0 till 7", "1 och 10"),
+        new("Vem uppfann World Wide Web?", "Tim Berners-Lee", "Bill Gates", "Steve Jobs", "Alan Turing"),
+        new("Vad kallas reaktionen som ger brynt kött och bröd dess smak och färg?", "Maillardreaktionen", "Jäsning", "Fermentering", "Kondensering"),
+        new("Vilket pH-värde har en neutral lösning?", "7", "0", "10", "14"),
+        new("Vilken enhet används för kraft?", "Newton", "Joule", "Watt", "Pascal"),
+        new("Vilken planet har den högsta medeltemperaturen?", "Venus", "Merkurius", "Mars", "Jupiter"),
+        new("Vilket av dessa djur är ett pungdjur?", "Känguru", "Surikat", "Lemur", "Mullvad"),
+        new("Vilket hormon från bukspottkörteln sänker blodsockret?", "Insulin", "Adrenalin", "Kortisol", "Östrogen"),
+        new("Vilken av dessa fåglar kan inte flyga?", "Pingvin", "Tärna", "Uggla", "Svala"),
+        new("Vem upptäckte penicillinet 1928?", "Alexander Fleming", "Louis Pasteur", "Robert Koch", "Edward Jenner"),
+        new("Vilken syra finns naturligt i citroner?", "Citronsyra", "Ättiksyra", "Mjölksyra", "Saltsyra"),
+
+        // Svåra
+        new("Vilken är den starkaste av de fyra fundamentala krafterna?", "Starka kärnkraften", "Gravitationen", "Elektromagnetismen", "Svaga kärnkraften"),
+        new("Vilket grundämne har den kemiska beteckningen W?", "Volfram", "Vanadin", "Zirkonium", "Xenon"),
+        new("Vilket grundämne har den kemiska beteckningen Pb?", "Bly", "Platina", "Fosfor", "Palladium"),
+        new("Vilken metall är vanligast i jordskorpan?", "Aluminium", "Järn", "Koppar", "Magnesium"),
+        new("Vad kallas gränsen kring ett svart hål som inget kan lämna?", "Händelsehorisont", "Singularitet", "Ergosfär", "Kvasar"),
+        new("Vilken metall är flytande vid rumstemperatur?", "Kvicksilver", "Bly", "Tenn", "Zink"),
+        new("Vem har fått Nobelpris i både fysik och kemi?", "Marie Curie", "Albert Einstein", "Lise Meitner", "Rosalind Franklin"),
+        new("Vilken svensk kemist upptäckte bland annat cerium och selen?", "Jöns Jacob Berzelius", "Carl Wilhelm Scheele", "Alfred Nobel", "Anders Ångström"),
+        new("Vilket ämne ger chilifrukter deras hetta?", "Capsaicin", "Piperin", "Allicin", "Kurkumin"),
+        new("Hur många hjärtan har en åttaarmad bläckfisk?", "Tre", "Ett", "Två", "Åtta")
+    ];
+}

@@ -1,0 +1,262 @@
+@page "/trivia/{Id:guid}"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Application.Trivia
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Trivia
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IGameEvents Events
+
+<PageTitle>Trivia</PageTitle>
+
+<div class="card__title"><h2>🥧 Trivia</h2><a class="linkbtn small" href="/trivia">← Borden</a></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    <p class="muted">@(loaded ? "Vi hittar inte bordet." : "Laddar…")</p>
+}
+else if (view.Status == TriviaTableStatus.Cancelled)
+{
+    <p class="muted">Bordet är stängt.</p>
+}
+else if (view.Phase is null)
+{
+    <section class="card">
+        <h3>@view.Host.DisplayName bjuder in</h3>
+        <ul class="plain">
+            @foreach (var p in view.Lobby)
+            {
+                <li>@(p.Joined ? "✅" : "⏳") @p.User.DisplayName @if (p.IsHost) { <span class="chip">värd</span> }</li>
+            }
+        </ul>
+        @if (!view.IJoined)
+        {
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.JoinAsync(me, Id))" disabled="@busy">Vara med</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">Nej tack</button></div>
+        }
+        else if (view.IAmHost)
+        {
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.StartAsync(me, Id))" disabled="@(busy || view.Lobby.Count(l => l.Joined) < TriviaGame.MinPlayers)">Starta spelet</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.CancelAsync(me, Id))" disabled="@busy">Stäng bordet</button></div>
+            @if (view.Lobby.Count(l => l.Joined) < TriviaGame.MinPlayers) { <p class="small muted">Vänta tills någon har sagt ja.</p> }
+        }
+        else { <p class="small muted">Väntar på att @view.Host.DisplayName startar.</p> }
+    </section>
+}
+else
+{
+    <section class="card tv-seats">
+        @foreach (var s in view.Seats)
+        {
+            <div class="tv-seat @(s.IsTurn ? "tv-seat--turn" : "") @(s.IsMe ? "tv-seat--me" : "")">
+                <span class="tv-token" style="background:@PlayerColor(s.Seat)">@Initial(s)</span>
+                <span class="tv-name"><b>@s.User.DisplayName</b></span>
+                <span class="tv-wedges" aria-label="@s.WedgeCount av 6 bitar">
+                    @for (var c = 0; c < TriviaGame.Categories; c++)
+                    {
+                        <i class="tv-wedge @((s.Wedges & (1 << c)) != 0 ? "is-on" : "")" style="--c:@CategoryColor(c)"></i>
+                    }
+                </span>
+            </div>
+        }
+    </section>
+
+    @if (view.Phase == TriviaPhase.Finished)
+    {
+        <section class="card tv-win">
+            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName vann!</h3>
+            <p class="small muted">Alla sex bitar och rätt på sista frågan.</p>
+        </section>
+    }
+
+    <section class="card tv-boardcard">
+        <svg class="tv-board" viewBox="0 0 360 360" role="img" aria-label="Spelbräde">
+            @for (var i = 0; i < TriviaGame.Squares; i++)
+            {
+                var sq = i;
+                var (x, y) = Pos(sq, 148);
+                var wedge = TriviaGame.IsWedgeSquare(sq);
+                var again = TriviaGame.IsRollAgain(sq);
+                var target = moveTarget(sq);
+                <g class="tv-sq @(target is not null ? "is-target" : "")" @onclick="() => ClickSquare(sq)">
+                    <circle cx="@F(x)" cy="@F(y)" r="@(wedge ? "11" : "8.5")" fill="@CategoryColor((int)TriviaGame.CategoryOf(sq))" />
+                    @if (wedge) { <circle cx="@F(x)" cy="@F(y)" r="5" fill="none" stroke="#fff" stroke-width="1.6" /> }
+                    @if (again) { @SvgText(x, y + 3.2, 9, "400", "#111", "🎲") }
+                    @if (target is not null) { <circle cx="@F(x)" cy="@F(y)" r="14" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="3 3" /> }
+                </g>
+            }
+            @foreach (var s in view.Seats)
+            {
+                var (tx, ty) = Pos(s.Position, 148);
+                var (ox, oy) = (((s.Seat % 3) - 1) * 5.5, (s.Seat / 3 - 0.5) * 7);
+                <g class="tv-pawn @(s.IsTurn ? "is-turn" : "")">
+                    <circle cx="@F(tx + ox)" cy="@F(ty + oy)" r="6.2" fill="@PlayerColor(s.Seat)" stroke="#000" stroke-width="1.4" />
+                    @SvgText(tx + ox, ty + oy + 3, 8, "800", "#111", Initial(s))
+                </g>
+            }
+            @SvgText(180, 168, 15, "800", "currentColor", CenterTitle)
+            @SvgText(180, 190, 26, "400", "currentColor", CenterIcon)
+        </svg>
+    </section>
+
+    @if (view.Last is { } last)
+    {
+        <section class="card tv-last @(last.WasRight ? "is-right" : "is-wrong")" role="status">
+            <small class="muted">@view.Seats[last.Seat].User.DisplayName svarade på @TriviaBank.Name((TriviaCategory)last.Category)</small>
+            <p>@last.Question</p>
+            @if (last.WasRight) { <p><b>✓ @last.Right</b>@(last.GotWedge ? " · och fick en ny bit! 🥧" : "")@(last.Final ? " · 🏆" : "")</p> }
+            else { <p><b>✗ @last.Chosen</b> <span class="muted">Rätt var:</span> <b>@last.Right</b></p> }
+        </section>
+    }
+
+    @if (view.Phase != TriviaPhase.Finished)
+    {
+        <section class="card tv-action">
+            @if (view.Phase == TriviaPhase.Roll)
+            {
+                @if (MyTurn)
+                {
+                    <h3>Din tur</h3>
+                    <div class="actions"><button type="button" class="btn tv-big" @onclick="() => Do(s => s.RollAsync(me, Id))" disabled="@busy">🎲 Kasta tärningen</button></div>
+                    @if (view.Seats[view.Turn].WedgeCount == TriviaGame.Categories) { <p class="small muted">Du har alla bitar. Nu går du till mitten.</p> }
+                }
+                else { <p class="muted">@Turner.User.DisplayName kastar tärningen.</p> }
+            }
+            else if (view.Phase == TriviaPhase.Move)
+            {
+                <h3>🎲 @view.Dice</h3>
+                @if (MyTurn)
+                {
+                    <p class="small muted">Välj vilket håll du går. Tryck på en markerad ruta eller en knapp.</p>
+                    <div class="actions">
+                        <button type="button" class="btn" @onclick="() => Do(s => s.StepAsync(me, Id, true))" disabled="@busy"><i class="tv-dot" style="background:@CategoryColor((int)TriviaGame.CategoryOf(view.Forward))"></i> Medurs @TriviaBank.Name(TriviaGame.CategoryOf(view.Forward))</button>
+                        <button type="button" class="btn" @onclick="() => Do(s => s.StepAsync(me, Id, false))" disabled="@busy"><i class="tv-dot" style="background:@CategoryColor((int)TriviaGame.CategoryOf(view.Back))"></i> Moturs @TriviaBank.Name(TriviaGame.CategoryOf(view.Back))</button>
+                    </div>
+                }
+                else { <p class="muted">@Turner.User.DisplayName väljer håll.</p> }
+            }
+            else if (view.Phase == TriviaPhase.Question && view.Question is { } q)
+            {
+                <p class="tv-cat" style="--c:@CategoryColor(q.Category)">@TriviaBank.Name((TriviaCategory)q.Category)@(q.Final ? " · sista frågan" : "")</p>
+                <h3 class="tv-q">@q.Text</h3>
+                @if (!MyTurn) { <p class="small muted">@Turner.User.DisplayName svarar.</p> }
+                <div class="tv-options">
+                    @for (var i = 0; i < q.Options.Count; i++)
+                    {
+                        var choice = i;
+                        <button type="button" class="tv-opt" @onclick="() => Do(s => s.AnswerAsync(me, Id, choice))" disabled="@(busy || !MyTurn)">@q.Options[i]</button>
+                    }
+                </div>
+            }
+            else if (view.Phase == TriviaPhase.FinalPick)
+            {
+                @if (view.MySeat == view.Chooser)
+                {
+                    <h3>Välj sista frågan åt @Turner.User.DisplayName</h3>
+                    <p class="small muted">@Turner.User.DisplayName har alla sex bitar. Välj en kategori.</p>
+                    <div class="tv-picks">
+                        @for (var c = 0; c < TriviaGame.Categories; c++)
+                        {
+                            var cat = (TriviaCategory)c;
+                            <button type="button" class="tv-pick" style="--c:@CategoryColor(c)" @onclick="() => Do(s => s.PickCategoryAsync(me, Id, cat))" disabled="@busy">@TriviaBank.Name(cat)</button>
+                        }
+                    </div>
+                }
+                else { <p class="muted">@view.Seats[view.Chooser].User.DisplayName väljer sista frågan åt @Turner.User.DisplayName.</p> }
+            }
+        </section>
+    }
+}
+
+@code {
+    private static readonly string[] CategoryColors = ["#3b82f6", "#ec4899", "#eab308", "#a16207", "#22c55e", "#f97316"];
+    private static readonly string[] PlayerColors = ["#f5f5f5", "#ef4444", "#38bdf8", "#a3e635", "#c084fc", "#fbbf24"];
+
+    [Parameter] public Guid Id { get; set; }
+
+    private TriviaTableView? view;
+    private bool loaded, busy;
+    private string? error;
+    private BeerHere.Domain.Users.UserId me;
+    private IDisposable? subscription;
+
+    private bool MyTurn => view is { MySeat: >= 0 } v && v.Phase is TriviaPhase.Roll or TriviaPhase.Move or TriviaPhase.Question && v.MySeat == v.Turn;
+    private TriviaSeatView Turner => view!.Seats[view.Turn];
+    private string CenterTitle => view?.Phase == TriviaPhase.Finished ? "Slut" : "Trivia";
+    private string CenterIcon => view?.Phase == TriviaPhase.Move ? "🎲 " + view.Dice : "🥧";
+
+    private static string CategoryColor(int c) => CategoryColors[c];
+    private static string PlayerColor(int seat) => PlayerColors[seat % PlayerColors.Length];
+    private static string Initial(TriviaSeatView s) => s.User.DisplayName.Length > 0 ? s.User.DisplayName[..1].ToUpperInvariant() : "?";
+    // Razor treats a <text> tag as its own construct, so the SVG text elements are built by hand.
+    private static RenderFragment SvgText(double x, double y, int size, string weight, string fill, string content) => b =>
+    {
+        b.OpenElement(0, "text");
+        b.AddAttribute(1, "x", F(x));
+        b.AddAttribute(2, "y", F(y));
+        b.AddAttribute(3, "text-anchor", "middle");
+        b.AddAttribute(4, "font-size", size);
+        b.AddAttribute(5, "font-weight", weight);
+        b.AddAttribute(6, "fill", fill);
+        b.AddContent(7, content);
+        b.CloseElement();
+    };
+
+    private static string F(double d) => d.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static (double X, double Y) Pos(int square, double radius)
+    {
+        var a = 2 * Math.PI * square / TriviaGame.Squares - Math.PI / 2;
+        return (180 + radius * Math.Cos(a), 180 + radius * Math.Sin(a));
+    }
+
+    /// <summary>"f" or "b" when this square can be chosen right now.</summary>
+    private string? moveTarget(int square) =>
+        MyTurn && view!.Phase == TriviaPhase.Move ? (square == view.Forward ? "f" : square == view.Back ? "b" : null) : null;
+
+    private void ClickSquare(int square)
+    {
+        if (moveTarget(square) is { } t) _ = Do(s => s.StepAsync(me, Id, t == "f"));
+    }
+
+    protected override async Task OnParametersSetAsync() => await ReloadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+        // a move by somebody else shows up at once
+        subscription = Events.Subscribe(Id, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            me = await CurrentUser.RequireIdAsync();
+            view = await Run.UseAsync<TriviaService, TriviaTableView>(s => s.GetAsync(me, Id));
+            await Run.UseAsync<NotificationService>(s => s.MarkReadForLinkAsync(me, "/trivia/" + Id));
+        }
+        catch (DomainException ex) { view = null; error = ex.Message; }
+        loaded = true;
+    }
+
+    private async Task Do(Func<TriviaService, Task> move)
+    {
+        busy = true; error = null;
+        try { await Run.UseAsync<TriviaService>(move); await ReloadAsync(); }
+        catch (DomainException ex) { error = ex.Message; await ReloadAsync(); }
+        busy = false;
+        StateHasChanged();
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}

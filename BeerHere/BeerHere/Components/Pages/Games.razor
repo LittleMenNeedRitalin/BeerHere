@@ -1,0 +1,124 @@
+@page "/spel"
+@attribute [Authorize]
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Pool
+@using BeerHere.Application.Lingo
+@using BeerHere.Application.Trivia
+@using BeerHere.Domain.Trivia
+@using BeerHere.Domain.Notifications
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject TimeProvider Time
+
+@* One place for the games and the daily things, with a line of status where there is something to say. *@
+<PageTitle>Spel</PageTitle>
+
+<div class="games">
+    <section class="card">
+        <h2>🎲 Spel</h2>
+    </section>
+
+    <h3 class="games__group">Idag</h3>
+    <div class="games__grid">
+        <a class="game @(lingoLeft == 0 ? "is-done" : "")" href="/lingo">
+            <span class="game__ico" aria-hidden="true">🗣️</span>
+            <span class="game__text"><b>Dagens språk</b><small>Nytt folk varje dag</small></span>
+            @if (lingoLeft is not null) { <span class="game__status @(lingoLeft == 0 ? "is-ok" : "")">@(lingoLeft == 0 ? "Klar ✓" : $"{3 - lingoLeft} av 3")</span> }
+        </a>
+        <a class="game" href="/korsord">
+            <span class="game__ico" aria-hidden="true">🧩</span>
+            <span class="game__text"><b>Dagens korsord</b><small>Nytt korsord varje dag</small></span>
+        </a>
+        <a class="game" href="/lingo/liga">
+            <span class="game__ico" aria-hidden="true">🏅</span>
+            <span class="game__text"><b>Lingo-liga</b><small>Topplista, Elo och ordbok</small></span>
+        </a>
+    </div>
+
+    <h3 class="games__group">Mot vänner</h3>
+    <div class="games__grid">
+        <a class="game" href="/chess">
+            <span class="game__ico game__ico--svg" aria-hidden="true"><ChessNavIcon /></span>
+            <span class="game__text"><b>Schack</b><small>Live eller över tid</small></span>
+            @if (Status(chess) is { } cs) { <span class="game__status is-turn">@cs</span> }
+        </a>
+        <a class="game" href="/pool">
+            <span class="game__ico game__ico--svg" aria-hidden="true"><PoolNavIcon /></span>
+            <span class="game__text"><b>Biljard</b><small>Åtta- och nioboll</small></span>
+            @if (Status(pool) is { } ps) { <span class="game__status is-turn">@ps</span> }
+        </a>
+        <a class="game" href="/trivia">
+            <span class="game__ico" aria-hidden="true">🥧</span>
+            <span class="game__text"><b>Trivia</b><small>Samla alla sex bitar</small></span>
+            @if (Status(trivia) is { } ts) { <span class="game__status is-turn">@ts</span> }
+        </a>
+        <a class="game" href="/chicago">
+            <span class="game__ico" aria-hidden="true">🃏</span>
+            <span class="game__text"><b>Chicago</b><small>Kortspel</small></span>
+        </a>
+        <a class="game" href="/imposter">
+            <span class="game__ico" aria-hidden="true">🕵️</span>
+            <span class="game__text"><b>Imposter</b><small>Hitta den som ljuger</small></span>
+        </a>
+    </div>
+
+    <h3 class="games__group">Kvällen</h3>
+    <div class="games__grid">
+        <a class="game" href="/quiz">
+            <span class="game__ico" aria-hidden="true">🎵</span>
+            <span class="game__text"><b>Musikquiz</b><small>Live på krogen</small></span>
+        </a>
+        <a class="game" href="/flode">
+            <span class="game__ico" aria-hidden="true">🎬</span>
+            <span class="game__text"><b>Flödet</b><small>Korta filmer från kvällen</small></span>
+        </a>
+    </div>
+</div>
+
+@code {
+    private int? lingoLeft;
+    private (int Invites, int MyTurn)? chess, pool, trivia;
+
+    private static string? Status((int Invites, int MyTurn)? s) => s switch
+    {
+        { MyTurn: > 0 } x => x.MyTurn == 1 ? "Din tur" : $"Din tur ({x.MyTurn})",
+        { Invites: > 0 } x => x.Invites == 1 ? "1 inbjudan" : $"{x.Invites} inbjudningar",
+        _ => null,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        var today = SwedenTime.Today(Time.GetUtcNow());
+
+        // A game that cannot say how it is doing just shows no status; the page still works.
+        try
+        {
+            var o = await Run.UseAsync<LingoService, LingoOverview>(s => s.GetAsync(me));
+            var kinds = o.Chapters.Where(c => c.Date == today && c.Completed).Select(c => c.Kind).Distinct().Count();
+            lingoLeft = 3 - kinds;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+        try
+        {
+            var o = await Run.UseAsync<ChessService, ChessOverview>(s => s.ListAsync(me));
+            chess = (o.Invitations.Count, o.Playing.Count(g => g.MyTurn));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+        try
+        {
+            var tables = await Run.UseAsync<TriviaService, IReadOnlyList<TriviaTableView>>(s => s.ListAsync(me));
+            trivia = (tables.Count(x => x.Status == TriviaTableStatus.Lobby && !x.IJoined),
+                tables.Count(x => x.Phase is TriviaPhase.Roll or TriviaPhase.Move or TriviaPhase.Question && x.MySeat == x.Turn
+                    || x.Phase == TriviaPhase.FinalPick && x.MySeat == x.Chooser));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+        try
+        {
+            var o = await Run.UseAsync<PoolService, PoolOverview>(s => s.ListAsync(me));
+            pool = (o.Invitations.Count, o.Playing.Count(g => g.MyTurn));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+    }
+}
