@@ -2724,3 +2724,25 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 @keyframes tv-die-ring { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
 .tv-hint { margin: 0; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .tv-dice--roll rect, .tv-dice--roll .tv-dice__ring { animation: none; } }
+
+/* Trivia: the board sits right under the banner while you roll and move, and the question comes first while you answer */
+.tv-stack { display: flex; flex-direction: column; gap: .7rem; }
+.tv-stack > .card, .tv-stack > ol { margin: 0; }
+.tv-stack > .tv-banner { order: 0; }
+.tv-stack > .tv-steps { order: 1; }
+.tv-stack > .tv-action { order: 2; }
+.tv-stack > .tv-boardcard { order: 3; }
+.tv-ph-play > .tv-boardcard { order: 2; }
+.tv-ph-play > .tv-action { order: 3; }
+.tv-stack > .tv-seats, .tv-stack > .tv-win { order: 4; }
+.tv-stack > .tv-last { order: 5; }
+.tv-stack > .tv-more { order: 7; }
+.tv-steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
+.tv-steps li { display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .45rem .3rem; border-radius: 999px; background: var(--bg-sunken); color: var(--ink-soft); font-size: .9rem; border: 2px solid transparent; }
+.tv-steps li b { display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--line); color: var(--ink); font-size: .8rem; }
+.tv-steps li.is-now { border-color: var(--brand-500); color: var(--ink); font-weight: 700; background: color-mix(in srgb, var(--brand-500) 18%, var(--bg-elev)); }
+.tv-steps li.is-now b { background: var(--brand-500); color: var(--on-brand); }
+.tv-steps li.is-done { opacity: .55; }
+.tv-steps li.is-done b::before { content: "✓"; }
+.tv-steps li.is-done b { font-size: 0; }
+.tv-steps li.is-done b::before { font-size: .8rem; }

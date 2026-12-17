@@ -55,10 +55,21 @@ else if (view.Phase is null)
 else
 {
     var banner = Banner();
+    var step = view.Phase switch { TriviaPhase.Roll => 0, TriviaPhase.Move => 1, TriviaPhase.Question or TriviaPhase.FinalPick => 2, _ => -1 };
+    <div class="tv-stack tv-ph-@(view.Phase is TriviaPhase.Question or TriviaPhase.FinalPick ? "ask" : "play")">
     <section class="card tv-banner @(banner.Mine ? "is-mine" : "") @(view.Phase == TriviaPhase.Finished ? "is-done" : "")" role="status" aria-live="polite">
         <span class="tv-banner__icon" aria-hidden="true">@banner.Icon</span>
         <span class="tv-banner__text"><b>@banner.Title</b><small>@banner.Sub</small></span>
     </section>
+
+    @if (step >= 0)
+    {
+        <ol class="tv-steps" aria-label="Stegen i en tur">
+            <li class="@(step == 0 ? "is-now" : step > 0 ? "is-done" : "")"><b>1</b> Kasta</li>
+            <li class="@(step == 1 ? "is-now" : step > 1 ? "is-done" : "")"><b>2</b> Välj håll</li>
+            <li class="@(step == 2 ? "is-now" : "")"><b>3</b> Svara</li>
+        </ol>
+    }
 
     @if (view.Phase != TriviaPhase.Finished)
     {
@@ -255,7 +266,7 @@ else
 
     @if (view.Log.Count > 0)
     {
-        <section class="card">
+        <section class="card tv-more">
             <details class="tv-log">
                 <summary><b>Händelser</b> <small class="muted">senaste först</small></summary>
                 <ul class="plain">
@@ -268,7 +279,7 @@ else
         </section>
     }
 
-    <section class="card">
+    <section class="card tv-more">
         <details class="tv-rules">
             <summary><b>Så spelar man</b></summary>
             <ol>
@@ -281,6 +292,7 @@ else
             </ol>
         </details>
     </section>
+    </div>
 }
 
 @code {

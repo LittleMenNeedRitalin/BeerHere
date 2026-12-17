@@ -23,7 +23,7 @@
     <div class="games__grid">
         <a class="game @(lingoLeft == 0 ? "is-done" : "")" href="/lingo">
             <span class="game__ico" aria-hidden="true">🗣️</span>
-            <span class="game__text"><b>Dagens språk</b><small>Nytt folk varje dag</small></span>
+            <span class="game__text"><b>Dagens språk</b><small>Tre uppgifter om dagen</small></span>
             @if (lingoLeft is not null) { <span class="game__status @(lingoLeft == 0 ? "is-ok" : "")">@(lingoLeft == 0 ? "Klar ✓" : $"{3 - lingoLeft} av 3")</span> }
         </a>
         <a class="game" href="/korsord">
