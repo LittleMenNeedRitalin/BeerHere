@@ -2,9 +2,9 @@
 // The server decides everything that happens; this only shows it.
 (function () {
     const W = 200, H = 100, R = 4.5, RAIL = 9, KITCHEN = W / 4;
-    const POCKETS = [[0, 0, 9.5], [W / 2, 0, 8], [W, 0, 9.5], [0, H, 9.5], [W / 2, H, 8], [W, H, 9.5]];
+    const POCKETS = [[0, 0, 7], [W / 2, 0, 5.6], [W, 0, 7], [0, H, 7], [W / 2, H, 5.6], [W, H, 7]];
     const COLOURS = ["#f4f1e6", "#f2c200", "#1f5fd1", "#d62b2b", "#6b2fa0", "#f07a14", "#1c8a3c", "#8b1d1d", "#151515"];
-    const FPS = 30;
+    const DEFAULT_FPS = 30;   // shots saved before the server sent 60 frames a second
     const SOUND_KEY = "beerhere-chess-sound";   // one switch for all game sounds
 
     let cv, ctx, scale = 1, dpr = 1, raf = 0, audioCtx;
@@ -196,7 +196,23 @@
         ctx.restore();
     }
 
+    // The table never changes while a shot plays, so it is painted once into its own canvas and then just copied: that is what keeps the balls moving smoothly.
+    let tableCache = null, tableKey = "";
     function drawTable() {
+        const key = [cv.width, cv.height, scale, dpr, JSON.stringify(feltLook), interactive && inHand === "Behind"].join("|");
+        if (!tableCache || key !== tableKey) {
+            tableCache = tableCache || document.createElement("canvas");
+            tableCache.width = cv.width; tableCache.height = cv.height;
+            const real = ctx;
+            ctx = tableCache.getContext("2d");
+            try { drawTableUncached(); } finally { ctx = real; }
+            tableKey = key;
+        }
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(tableCache, 0, 0);
+    }
+
+    function drawTableUncached() {
         const w = cv.width, h = cv.height;
         ctx.clearRect(0, 0, w, h);
         // the wooden frame
@@ -241,13 +257,13 @@
         for (const [px, py, cap] of POCKETS) {
             const [sx, sy] = toScreen(px, py);
             // a leather rim, then a deep hole
-            ctx.beginPath(); ctx.arc(sx, sy, (cap + 2.6) * scale, 0, 7);
-            const rim = ctx.createRadialGradient(sx, sy, cap * scale * 0.8, sx, sy, (cap + 2.6) * scale);
+            ctx.beginPath(); ctx.arc(sx, sy, (cap + 1.6) * scale, 0, 7);
+            const rim = ctx.createRadialGradient(sx, sy, cap * scale * 0.8, sx, sy, (cap + 1.6) * scale);
             rim.addColorStop(0, "#1a0f0a"); rim.addColorStop(0.7, "#3a2418"); rim.addColorStop(1, "#24160e"); ctx.fillStyle = rim; ctx.fill();
-            ctx.beginPath(); ctx.arc(sx, sy, (cap + 0.8) * scale, 0, 7);
-            const hole = ctx.createRadialGradient(sx - cap * scale * 0.25, sy - cap * scale * 0.3, 0, sx, sy, (cap + 0.8) * scale);
+            ctx.beginPath(); ctx.arc(sx, sy, (cap + 0.3) * scale, 0, 7);
+            const hole = ctx.createRadialGradient(sx - cap * scale * 0.25, sy - cap * scale * 0.3, 0, sx, sy, (cap + 0.3) * scale);
             hole.addColorStop(0, "#000"); hole.addColorStop(0.7, "#050505"); hole.addColorStop(1, "#16110d"); ctx.fillStyle = hole; ctx.fill();
-            ctx.beginPath(); ctx.arc(sx, sy, (cap + 0.8) * scale, Math.PI * 1.05, Math.PI * 1.6); ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
+            ctx.beginPath(); ctx.arc(sx, sy, (cap + 0.3) * scale, Math.PI * 1.05, Math.PI * 1.6); ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
         }
         // the line behind which the opening shot is placed
         if (interactive && inHand === "Behind") {
@@ -481,7 +497,7 @@
         raf = 0;
         if (anim) {
             if (now >= anim.start && !anim.hit) { anim.hit = true; sound(3, 60); }
-            const f = Math.max(0, (now - anim.start) / 1000 * FPS), i = Math.min(Math.floor(f), anim.frames.length - 1), j = Math.min(i + 1, anim.frames.length - 1), k = f - i;
+            const f = Math.max(0, (now - anim.start) / 1000 * anim.fps), i = Math.min(Math.floor(f), anim.frames.length - 1), j = Math.min(i + 1, anim.frames.length - 1), k = f - i;
             const a = anim.frames[i], b = anim.frames[j];
             for (let n = 0; n < 16; n++) {
                 if (a[n * 2] < 0) { balls.potted[n] = true; continue; }
@@ -635,13 +651,16 @@
                 try {
                     const data = JSON.parse(json);
                     if (!data.f || data.f.length < 2) { applyState(finalState); draw(); resolve(); return; }
+                    if (data.enc === "delta") {   // each frame is the change since the one before: add them up
+                        for (let n = 1; n < data.f.length; n++) { const prev = data.f[n - 1], fr = data.f[n]; for (let k = 0; k < fr.length; k++) fr[k] += prev[k]; }
+                    }
                     placement = null; placing = false; hover = null; calledPocket = null;
                     anim_final = finalState;
                     // which way the cue ball was hit, from how it moved first
                     const f0 = data.f[0]; let angle = 0;
                     for (const fr of data.f) { const dx = fr[0] - f0[0], dy = fr[1] - f0[1]; if (Math.hypot(dx, dy) > 5) { angle = Math.atan2(dy, dx); break; } }
                     anim = {
-                        frames: data.f, events: data.e || [], next: 0, start: performance.now() + STRIKE_MS, hit: false,
+                        frames: data.f, fps: data.fps || DEFAULT_FPS, events: data.e || [], next: 0, start: performance.now() + STRIKE_MS, hit: false,
                         strike: { angle, look: shooterCue || cueLook },
                         done: () => { if (pending) { applyState(pending); pending = null; } resolve(); },
                     };

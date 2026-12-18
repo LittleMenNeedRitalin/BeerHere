@@ -43,7 +43,7 @@ public static class PoolBot
         {
             BotLevel.Easy => (0.045, 0.22, 14, 3),
             BotLevel.Medium => (0.012, 0.09, 30, 2),
-            _ => (0.0025, 0.03, 56, 1),
+            _ => (0.0012, 0.03, 110, 1),
         };
         if (maxShots > 0) budget = Math.Min(budget, maxShots);
 
@@ -179,14 +179,22 @@ public static class PoolBot
                 if (cut < 0.3) continue;                                // too thin to be worth trying
                 if (Blocked(table, cx, cy, gx, gy, t, ignoreCue: true) || Blocked(table, table.X[t], table.Y[t], px, py, t, ignoreCue: false)) continue;
 
-                // enough speed to carry both balls to where they are going, a bit more for a thin cut
-                var speed = Math.Sqrt(2 * 60 * (toGhost + toPocket)) * (1.15 + (1 - cut) * 0.5);
+                // enough speed to carry the object ball to the pocket (it leaves with about the share of the cue ball's speed that points at the pocket),
+                // and for the cue ball to get to the ball first: the cloth slows it by about 22 cm/s^2 and a sliding start costs it a fifth of its speed
+                var needed = Math.Sqrt(2 * 22 * toPocket) / 0.78 / Math.Max(cut, 0.35) * 1.1 + 20;   // the object ball starts out sliding, which costs it a fifth of its speed too
+                var speed = Math.Sqrt(needed * needed + 2 * 22 * toGhost) / 0.8;
                 var power = Math.Clamp(speed / PoolTable.MaxSpeed, 0.28, 1.0);
                 var cost = toGhost + toPocket + (1 - cut) * 120;
                 lines.Add(new Line(Math.Atan2(dy, dx), power, p, cost));
                 lines.Add(new Line(Math.Atan2(dy, dx), Math.Min(1.0, power * 1.3), p, cost + 3));
             }
-        return lines.OrderBy(l => l.Cost);
+        // The balls rub against each other, which throws the object ball a touch off the line: a player learns to aim a little to one side.
+        // The best few lines are tried with a small range of aims, and the real physics decides which one goes in.
+        var ordered = lines.OrderBy(l => l.Cost).ToList();
+        foreach (var best in ordered.Take(8).ToList())
+            foreach (var off in new[] { -0.010, -0.008, -0.006, -0.004, -0.002, 0.002, 0.004, 0.006, 0.008, 0.010 })
+                ordered.Add(best with { Angle = best.Angle + off, Cost = best.Cost + 2 });
+        return ordered.OrderBy(l => l.Cost);
     }
 
     /// <summary>Whether another ball is in the way of a ball going from one point to another.</summary>

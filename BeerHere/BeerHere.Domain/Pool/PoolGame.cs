@@ -113,7 +113,9 @@ public sealed class PoolGame : AggregateRoot<Guid>
         {
             if (LastShot.Length == 0) return 0;
             using var doc = JsonDocument.Parse(LastShot);
-            return doc.RootElement.TryGetProperty("f", out var frames) ? frames.GetArrayLength() / (double)ShotSimulation.FramesPerSecond : 0;
+            if (!doc.RootElement.TryGetProperty("f", out var frames)) return 0;
+            var fps = doc.RootElement.TryGetProperty("fps", out var f) && f.TryGetInt32(out var n) && n > 0 ? n : 30;   // shots saved before the 60 frames a second ones
+            return frames.GetArrayLength() / (double)fps;
         }
     }
 
@@ -322,7 +324,9 @@ public sealed class PoolGame : AggregateRoot<Guid>
     /// <summary>The shot as text for the page: the start frame and then every frame, plus the sound events.</summary>
     private static string SerializeShot(PoolBalls start, ShotSimulation shot) => JsonSerializer.Serialize(new
     {
-        f = shot.Frames,
+        fps = ShotSimulation.FramesPerSecond,
+        enc = "delta",   // the first frame in full, each later one as the change since the one before (still balls cost almost nothing)
+        f = shot.Frames.Select((frame, n) => n == 0 ? frame : frame.Select((v, k) => v - shot.Frames[n - 1][k]).ToArray()),
         e = shot.Events.Select(ev => new[] { ev.Frame, ev.Type, ev.A, ev.B, ev.Strength }),
     });
 

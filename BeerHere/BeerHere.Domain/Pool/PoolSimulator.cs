@@ -19,8 +19,8 @@ public static class PoolTable
     /// <summary>The middle of each pocket and how close a ball centre must come to fall in.</summary>
     public static readonly (double X, double Y, double Capture)[] Pockets =
     [
-        (0, 0, 9.5), (Width / 2, 0, 8.0), (Width, 0, 9.5),
-        (0, Height, 9.5), (Width / 2, Height, 8.0), (Width, Height, 9.5),
+        (0, 0, 7.0), (Width / 2, 0, 5.6), (Width, 0, 7.0),
+        (0, Height, 7.0), (Width / 2, Height, 5.6), (Width, Height, 7.0),
     ];
 }
 
@@ -153,7 +153,7 @@ public readonly record struct ShotEvent(int Frame, int Type, int A, int B, int S
 /// <summary>What happened in one shot: where every ball was, frame by frame, and who touched whom.</summary>
 public sealed class ShotSimulation
 {
-    public const int FramesPerSecond = 30;
+    public const int FramesPerSecond = 60;
 
     public required PoolBalls Final { get; init; }
 
@@ -175,36 +175,44 @@ public sealed class ShotSimulation
 }
 
 /// <summary>
-/// The physics of one shot: balls roll and slow down, bounce off each other and the cushions and fall into pockets.
-/// It is run on the server so both players always see exactly the same thing.
+/// The physics of one shot, the way real pool works: every ball has a speed and a spin (in all three directions), the cloth grips a sliding ball
+/// until it rolls, balls bounce off each other with a little friction (so a cut ball is thrown a touch off the line), and a cushion
+/// catches a spinning ball by its edge so sidespin, topspin and backspin all change how it leaves the cushion.
+/// The models and numbers come from the published billiards physics (Alciatore's ball-ball and cue-strike work, Han's 2005 cushion model,
+/// and the values the open-source pooltool uses): sliding friction 0.2, ball-ball restitution 0.95, cushion restitution 0.85 and friction 0.2.
+/// It runs on the server so both players always see exactly the same thing.
 /// </summary>
 public static class PoolSimulator
 {
-    private const double Dt = 1.0 / 480;
-    private const int StepsPerFrame = 480 / ShotSimulation.FramesPerSecond;
-    private const int MaxSteps = 480 * 30;
+    private const double Dt = 1.0 / 960;
+    private const int StepsPerFrame = 960 / ShotSimulation.FramesPerSecond;
+    private const int MaxSteps = 960 * 25;
 
-    private const double BallBounce = 0.96;
-    private const double CushionBounce = 0.72;
-    private const double CushionGrip = 0.97;
-    private const double RollingDrag = 45;     // cm/s^2, the cloth
-    private const double SpeedDrag = 0.25;     // 1/s, the faster the ball the more it is slowed
-    private const double StopSpeed = 3;
-    private const double FollowGain = 0.6;      // how much of the speed topspin or backspin adds after the cue ball hits a ball
-    private const double SideGain = 0.35;       // how much sidespin changes the way the cue ball leaves a cushion
-    private const double Squirt = 0.015;        // sidespin pushes the cue ball a little the other way (radians)
+    private const double R = PoolTable.Radius;
+    private const double G = 981;                 // cm/s^2
+    private const double SlidingFriction = 0.2;   // cloth against a sliding ball
+    private const double RollingFriction = 0.022; // a rolling ball slowly loses speed (a little more than a pro table, so turns do not drag)
+    private const double SpinDecel = 240;         // rad/s^2, how fast spin about the vertical axis dies out
+    private const double BallRestitution = 0.95;
+    private const double CushionRestitution = 0.85;
+    private const double CushionFriction = 0.2;
+    private const double SinCushionAngle = 0.27;  // where on the ball the cushion catches it (cushion height 1.27 radii)
+    private const double CosCushionAngle = 0.96286;
+    private const double StopSpeed = 2.0;
+    private const double Squirt = 0.015;          // sidespin pushes the cue ball a little the other way (radians)
+    private const double MaxOffset = 0.6;         // how far from the centre the cue can hit, in radii
 
     /// <summary>
     /// Hits the cue ball at the given angle (radians, 0 = towards the right) and power (0 to 1) and plays the shot out.
     /// Spin is where on the cue ball it is hit, from -1 to 1: <paramref name="spinFollow"/> is up (topspin, the cue ball follows on after
-    /// hitting a ball) or down (backspin, it comes back), and <paramref name="spinSide"/> is right (+) or left (-), which changes how it
-    /// leaves a cushion.
+    /// hitting a ball) or down (backspin, it comes back), and <paramref name="spinSide"/> is right (+) or left (-).
     /// </summary>
     public static ShotSimulation Simulate(PoolBalls start, double angle, double power, double spinSide = 0, double spinFollow = 0)
     {
         spinSide = Math.Clamp(double.IsFinite(spinSide) ? spinSide : 0, -1, 1);
-        var follow = Math.Clamp(double.IsFinite(spinFollow) ? spinFollow : 0, -1, 1);
-        var side = spinSide;
+        spinFollow = Math.Clamp(double.IsFinite(spinFollow) ? spinFollow : 0, -1, 1);
+        var len = Math.Sqrt(spinSide * spinSide + spinFollow * spinFollow);
+        if (len > 1) { spinSide /= len; spinFollow /= len; }   // the cue cannot hit outside the ball
         angle -= spinSide * Squirt;
 
         var x = (double[])start.X.Clone();
@@ -212,16 +220,30 @@ public static class PoolSimulator
         var potted = (bool[])start.Potted.Clone();
         var vx = new double[PoolBalls.Count];
         var vy = new double[PoolBalls.Count];
-        var speed = Math.Clamp(power, 0, 1) * PoolTable.MaxSpeed;
-        vx[0] = Math.Cos(angle) * speed;
-        vy[0] = Math.Sin(angle) * speed;
+        var wx = new double[PoolBalls.Count];
+        var wy = new double[PoolBalls.Count];
+        var wz = new double[PoolBalls.Count];
+
+        // The cue strike. The table is drawn with y downwards, so it is mirrored; the physics is the same in a mirror, only the sign of the sidespin turns.
+        var aSide = spinSide * MaxOffset * R;      // how far right of the centre (as seen on the screen)
+        var bUp = spinFollow * MaxOffset * R;      // how far above the centre
+        var centred = Math.Clamp(power, 0, 1) * PoolTable.MaxSpeed;
+        var launch = centred;   // the power is the speed the ball leaves at, whatever the spin (in a real game the player just strokes harder)
+        double ux = Math.Cos(angle), uy = Math.Sin(angle);
+        vx[0] = ux * launch;
+        vy[0] = uy * launch;
+        var inertia = 0.4 * R * R;
+        // top/back spin turns the ball about the horizontal axis across its path; sidespin about the vertical axis
+        wx[0] = -uy * launch * bUp / inertia;
+        wy[0] = ux * launch * bUp / inertia;
+        wz[0] = -launch * aSide / inertia;
 
         var frames = new List<int[]> { Snapshot(x, y, potted) };
         var events = new List<ShotEvent>();
         var pottedOrder = new List<int>();
         int? firstContact = null;
         var cushionAfterContact = false;
-        var r2 = 2 * PoolTable.Radius;
+        var diameter = 2 * R;
 
         for (var step = 1; step <= MaxSteps; step++)
         {
@@ -229,50 +251,37 @@ public static class PoolSimulator
             for (var i = 0; i < PoolBalls.Count; i++)
             {
                 if (potted[i]) continue;
-                var v = Math.Sqrt(vx[i] * vx[i] + vy[i] * vy[i]);
-                if (v <= 0) continue;
-                var slowed = v - (RollingDrag + SpeedDrag * v) * Dt;
-                if (slowed < StopSpeed) { vx[i] = vy[i] = 0; continue; }
-                vx[i] *= slowed / v;
-                vy[i] *= slowed / v;
-                x[i] += vx[i] * Dt;
-                y[i] += vy[i] * Dt;
-                anyMoving = true;
+                if (Advance(ref x[i], ref y[i], ref vx[i], ref vy[i], ref wx[i], ref wy[i], ref wz[i])) anyMoving = true;
             }
 
-            // balls against balls
-            for (var i = 0; i < PoolBalls.Count; i++)
+            // balls against balls: a few passes so a cluster (the break) settles in one step
+            for (var pass = 0; pass < 3; pass++)
             {
-                if (potted[i]) continue;
-                for (var j = i + 1; j < PoolBalls.Count; j++)
+                var touched = false;
+                for (var i = 0; i < PoolBalls.Count; i++)
                 {
-                    if (potted[j]) continue;
-                    double dx = x[j] - x[i], dy = y[j] - y[i];
-                    var d2 = dx * dx + dy * dy;
-                    if (d2 >= r2 * r2 || d2 == 0) continue;
-                    var d = Math.Sqrt(d2);
-                    double nx = dx / d, ny = dy / d;
-                    var push = (r2 - d) / 2;
-                    x[i] -= nx * push; y[i] -= ny * push;
-                    x[j] += nx * push; y[j] += ny * push;
-
-                    var closing = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny;
-                    if (closing <= 0) continue;
-                    double cueSpeed = Math.Sqrt(vx[0] * vx[0] + vy[0] * vy[0]), cueDx = cueSpeed > 0 ? vx[0] / cueSpeed : 0, cueDy = cueSpeed > 0 ? vy[0] / cueSpeed : 0;
-                    var impulse = (1 + BallBounce) * closing / 2;
-                    vx[i] -= impulse * nx; vy[i] -= impulse * ny;
-                    vx[j] += impulse * nx; vy[j] += impulse * ny;
-                    if (i == 0 && follow != 0)
+                    if (potted[i]) continue;
+                    for (var j = i + 1; j < PoolBalls.Count; j++)
                     {
-                        // topspin makes the cue ball roll on after the hit and backspin pulls it back, along the way it was going
-                        vx[0] += follow * FollowGain * closing * cueDx;
-                        vy[0] += follow * FollowGain * closing * cueDy;
-                        follow = 0;
+                        if (potted[j]) continue;
+                        double dx = x[j] - x[i], dy = y[j] - y[i];
+                        var d2 = dx * dx + dy * dy;
+                        if (d2 >= diameter * diameter || d2 == 0) continue;
+                        var moving = vx[i] != 0 || vy[i] != 0 || vx[j] != 0 || vy[j] != 0;
+                        var d = Math.Sqrt(d2);
+                        double nx = dx / d, ny = dy / d;
+                        var push = (diameter - d) / 2;
+                        x[i] -= nx * push; y[i] -= ny * push;
+                        x[j] += nx * push; y[j] += ny * push;
+                        var closing = (vx[i] - vx[j]) * nx + (vy[i] - vy[j]) * ny;
+                        if (closing <= 0.01 || !moving) continue;
+                        BallBall(i, j, nx, ny, closing, vx, vy, wz);
+                        touched = anyMoving = true;
+                        if (closing > 6) events.Add(new ShotEvent(frames.Count, 0, i, j, Strength(closing)));   // no click for balls that just settle against each other
+                        if (firstContact is null && (i == 0 || j == 0)) firstContact = i == 0 ? j : i;
                     }
-                    anyMoving = true;
-                    events.Add(new ShotEvent(frames.Count, 0, i, j, Strength(closing)));
-                    if (firstContact is null && (i == 0 || j == 0)) firstContact = i == 0 ? j : i;
                 }
+                if (!touched) break;
             }
 
             for (var i = 0; i < PoolBalls.Count; i++)
@@ -284,7 +293,7 @@ public static class PoolSimulator
                 if (pocket >= 0)
                 {
                     potted[i] = true;
-                    vx[i] = vy[i] = 0;
+                    vx[i] = vy[i] = wx[i] = wy[i] = wz[i] = 0;
                     pottedOrder.Add(i);
                     events.Add(new ShotEvent(frames.Count, 2, i, pocket, 60));
                     if (firstContact is not null) cushionAfterContact = true;
@@ -293,26 +302,13 @@ public static class PoolSimulator
                 }
 
                 var hit = 0.0;
-                bool hitSideWall = false, hitEndWall = false;
-                double beforeX = vx[i], beforeY = vy[i];
-                if (x[i] < PoolTable.Radius) { x[i] = PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vx[i], ref vy[i])); hitSideWall = true; }
-                else if (x[i] > PoolTable.Width - PoolTable.Radius) { x[i] = PoolTable.Width - PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vx[i], ref vy[i])); hitSideWall = true; }
-                if (y[i] < PoolTable.Radius) { y[i] = PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vy[i], ref vx[i])); hitEndWall = true; }
-                else if (y[i] > PoolTable.Height - PoolTable.Radius) { y[i] = PoolTable.Height - PoolTable.Radius; hit = Math.Max(hit, Bounce(ref vy[i], ref vx[i])); hitEndWall = true; }
-                if (hit > 0 && i == 0 && side != 0)
-                {
-                    // sidespin changes the way the cue ball leaves the cushion: it is kicked along the cushion, towards the side it is spinning
-                    var travel = Math.Sqrt(beforeX * beforeX + beforeY * beforeY);
-                    if (travel > 0)
-                    {
-                        double perpX = -beforeY / travel, perpY = beforeX / travel;    // to the right of the way it was going
-                        if (hitSideWall) vy[0] += side * SideGain * hit * Math.Sign(perpY);
-                        if (hitEndWall) vx[0] += side * SideGain * hit * Math.Sign(perpX);
-                    }
-                    side *= 0.5;
-                }
+                if (x[i] < R) { x[i] = R; hit = Math.Max(hit, Cushion(-1, 0, ref vx[i], ref vy[i], ref wx[i], ref wy[i], ref wz[i])); }
+                else if (x[i] > PoolTable.Width - R) { x[i] = PoolTable.Width - R; hit = Math.Max(hit, Cushion(1, 0, ref vx[i], ref vy[i], ref wx[i], ref wy[i], ref wz[i])); }
+                if (y[i] < R) { y[i] = R; hit = Math.Max(hit, Cushion(0, -1, ref vx[i], ref vy[i], ref wx[i], ref wy[i], ref wz[i])); }
+                else if (y[i] > PoolTable.Height - R) { y[i] = PoolTable.Height - R; hit = Math.Max(hit, Cushion(0, 1, ref vx[i], ref vy[i], ref wx[i], ref wy[i], ref wz[i])); }
                 if (hit > 0)
                 {
+                    anyMoving = true;
                     if (hit > 8) events.Add(new ShotEvent(frames.Count, 1, i, -1, Strength(hit)));
                     if (firstContact is not null) cushionAfterContact = true;
                 }
@@ -339,12 +335,124 @@ public static class PoolSimulator
         };
     }
 
-    /// <summary>Reverses the speed into the cushion (and slows the sliding along it). Returns how hard the ball hit.</summary>
-    private static double Bounce(ref double normal, ref double along)
+    /// <summary>
+    /// Moves one ball on the cloth for one step. A ball that is sliding (the cloth moves differently from the ball's surface) is slowed by friction
+    /// while its spin changes, until it grips and rolls; a rolling ball only slowly loses speed. Returns whether the ball is still moving.
+    /// </summary>
+    private static bool Advance(ref double x, ref double y, ref double vx, ref double vy, ref double wx, ref double wy, ref double wz)
     {
-        var hit = Math.Abs(normal);
-        normal = -normal * CushionBounce;
-        along *= CushionGrip;
+        var remaining = Dt;
+        var moved = false;
+
+        // spin about the vertical axis dies out by itself
+        if (wz != 0)
+        {
+            var decay = SpinDecel * Dt;
+            wz = Math.Abs(wz) <= decay ? 0 : wz - Math.Sign(wz) * decay;
+        }
+
+        // the velocity of the ball's lowest point against the cloth
+        double ux = vx - R * wy, uy = vy + R * wx;
+        var slip = Math.Sqrt(ux * ux + uy * uy);
+        if (slip > 1e-6)
+        {
+            var slideTime = slip / (3.5 * SlidingFriction * G);
+            var t = Math.Min(slideTime, remaining);
+            double dx = ux / slip, dy = uy / slip;
+            var ovx = vx; var ovy = vy;
+            vx -= SlidingFriction * G * dx * t;
+            vy -= SlidingFriction * G * dy * t;
+            wx -= 2.5 * SlidingFriction * G * dy * t / R;
+            wy += 2.5 * SlidingFriction * G * dx * t / R;
+            x += (ovx + vx) / 2 * t;
+            y += (ovy + vy) / 2 * t;
+            remaining -= t;
+            moved = true;
+            if (t >= slideTime) { wx = -vy / R; wy = vx / R; }   // it grips: from here on it rolls
+        }
+        if (remaining > 0)
+        {
+            var speed = Math.Sqrt(vx * vx + vy * vy);
+            if (speed > 0)
+            {
+                var slow = RollingFriction * G;
+                if (speed <= StopSpeed || speed <= slow * remaining)
+                {
+                    x += vx / 2 * remaining; y += vy / 2 * remaining;
+                    vx = vy = wx = wy = 0;
+                }
+                else
+                {
+                    var after = speed - slow * remaining;
+                    var mean = (speed + after) / 2 / speed;
+                    x += vx * mean * remaining;
+                    y += vy * mean * remaining;
+                    vx *= after / speed;
+                    vy *= after / speed;
+                    wx = -vy / R; wy = vx / R;
+                    moved = true;
+                }
+            }
+        }
+        return moved || vx != 0 || vy != 0;
+    }
+
+    /// <summary>
+    /// Two balls meet along the line (nx, ny) from the first to the second. They bounce (a little energy is lost) and rub against each other,
+    /// which throws a cut ball slightly off the line and passes sidespin on.
+    /// </summary>
+    private static void BallBall(int i, int j, double nx, double ny, double closing, double[] vx, double[] vy, double[] wz)
+    {
+        var jn = (1 + BallRestitution) * closing / 2;
+        vx[i] -= jn * nx; vy[i] -= jn * ny;
+        vx[j] += jn * nx; vy[j] += jn * ny;
+
+        double tx = -ny, ty = nx;
+        var slip = (vx[i] - vx[j]) * tx + (vy[i] - vy[j]) * ty + R * (wz[i] + wz[j]);
+        var friction = 0.00995 + 0.108 * Math.Exp(-1.088 * closing / 100);   // Alciatore's fit: stickier at low speed
+        var rub = Math.Clamp(-slip / 7, -friction * jn, friction * jn);
+        vx[i] += rub * tx; vy[i] += rub * ty;
+        vx[j] -= rub * tx; vy[j] -= rub * ty;
+        wz[i] += rub / (0.4 * R); wz[j] += rub / (0.4 * R);
+    }
+
+    /// <summary>
+    /// A ball against a cushion (Han's 2005 model). (nx, ny) points out of the table. The cushion catches the ball a little above its middle, so the ball
+    /// is pushed slightly down into the cloth and a spinning ball is kicked sideways along the cushion. Returns how hard it hit (0 if it was moving away).
+    /// </summary>
+    private static double Cushion(double nx, double ny, ref double vx, ref double vy, ref double wx, ref double wy, ref double wz)
+    {
+        // into the cushion's own frame: 1 is out through the cushion, 2 along it
+        double e2x = -ny, e2y = nx;
+        var v1 = vx * nx + vy * ny;
+        if (v1 <= 0) return 0;
+        var v2 = vx * e2x + vy * e2y;
+        var w1 = wx * nx + wy * ny;
+        var w2 = wx * e2x + wy * e2y;
+        var w3 = wz;
+
+        var s = SinCushionAngle; var c = CosCushionAngle;
+        var sx = v1 * s + R * w2;
+        var sy = -v2 - R * w3 * c + R * w1 * s;
+        var pz = (1 + CushionRestitution) * v1 * c;
+        var slip = Math.Sqrt(sx * sx + sy * sy);
+        double px, py;
+        if (slip / 3.5 <= CushionFriction * pz) { px = sx / 3.5; py = sy / 3.5; }     // it grips the cushion
+        else { px = CushionFriction * pz * sx / slip; py = CushionFriction * pz * sy / slip; }   // it slides along it
+        var PX = -px * s - pz * c;
+        var PY = py;
+        var PZ = px * c - pz * s;
+
+        var hit = v1;
+        v1 += PX; v2 += PY;
+        var k = R / (0.4 * R * R);
+        w1 += -k * PY * s;
+        w2 += k * (PX * s - PZ * c);
+        w3 += k * PY * c;
+
+        vx = v1 * nx + v2 * e2x; vy = v1 * ny + v2 * e2y;
+        wx = w1 * nx + w2 * e2x; wy = w1 * ny + w2 * e2y;
+        wz = w3;
         return hit;
     }
 

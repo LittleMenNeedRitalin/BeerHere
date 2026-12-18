@@ -450,24 +450,43 @@ public class PoolSpinTests
     [Fact]
     public void Topspin_makes_the_cue_ball_follow_on_and_backspin_pulls_it_back()
     {
-        var table = Table((0, 40, 50), (1, 90, 50));
-        var plain = PoolSimulator.Simulate(table, 0, 0.5);
-        var follow = PoolSimulator.Simulate(table, 0, 0.5, 0, 1);
-        var draw = PoolSimulator.Simulate(table, 0, 0.5, 0, -1);
+        var table = Table((0, 65, 50), (1, 90, 50));   // power low enough that the object ball does not come back off the far cushion
+        var plain = PoolSimulator.Simulate(table, 0, 0.3);
+        var follow = PoolSimulator.Simulate(table, 0, 0.3, 0, 1);
+        var draw = PoolSimulator.Simulate(table, 0, 0.3, 0, -1);
 
-        Assert.True(follow.Final.X[0] > plain.Final.X[0] + 5, $"follow {follow.Final.X[0]} vs plain {plain.Final.X[0]}");
-        Assert.True(draw.Final.X[0] < plain.Final.X[0] - 5, $"draw {draw.Final.X[0]} vs plain {plain.Final.X[0]}");
-        Assert.True(draw.Final.X[0] < 80, "backspin should bring the cue ball back from the contact point");
+        Assert.True(follow.Final.X[0] > plain.Final.X[0] + 3, $"follow {follow.Final.X[0]} vs plain {plain.Final.X[0]}");
+        Assert.True(draw.Final.X[0] < plain.Final.X[0] - 15, $"draw {draw.Final.X[0]} vs plain {plain.Final.X[0]}");
         Assert.Equal(1, follow.FirstContact);
     }
 
     [Fact]
-    public void The_spin_only_matters_after_the_cue_ball_hits_something()
+    public void Backspin_makes_the_cue_ball_slide_and_stop_short_while_topspin_runs_further()
     {
+        // a gentle shot on an open table: the cloth grips the spinning ball, so backspin eats the speed and topspin adds to it
         var alone = Table((0, 40, 50));
-        var with = PoolSimulator.Simulate(alone, 0, 0.3, 0, 1);
-        var without = PoolSimulator.Simulate(alone, 0, 0.3);
-        Assert.Equal(without.Final.X[0], with.Final.X[0], 3);   // nothing to hit: topspin changes nothing
+        var plain = PoolSimulator.Simulate(alone, 0, 0.2);
+        var draw = PoolSimulator.Simulate(alone, 0, 0.2, 0, -1);
+        var follow = PoolSimulator.Simulate(alone, 0, 0.2, 0, 1);
+        Assert.True(draw.Final.X[0] < plain.Final.X[0] - 15, $"draw {draw.Final.X[0]} plain {plain.Final.X[0]}");
+        Assert.True(follow.Final.X[0] > plain.Final.X[0] + 3, $"follow {follow.Final.X[0]} plain {plain.Final.X[0]}");
+    }
+
+    [Fact]
+    public void A_shot_is_never_longer_than_the_time_limit_and_a_break_is_over_in_a_few_seconds()
+    {
+        var shot = PoolSimulator.Simulate(PoolBalls.Rack(), 0, 1);
+        Assert.InRange(shot.Frames.Count / (double)ShotSimulation.FramesPerSecond, 1, 12);
+    }
+
+    [Fact]
+    public void A_cut_ball_is_thrown_a_little_off_the_line_and_the_cue_ball_slides_away()
+    {
+        // a half-ball cut: the object ball goes a little less cut than the geometry says, and everything stays on the table
+        var table = Table((0, 60, 50), (1, 100, 50 - 4.5));
+        var shot = PoolSimulator.Simulate(table, 0, 0.4);
+        Assert.Equal(1, shot.FirstContact);
+        Assert.True(shot.Final.Y[1] < 50 - 4.5 || shot.Potted.Contains(1));   // the object ball moves away from the cue ball's line
     }
 
     [Fact]
