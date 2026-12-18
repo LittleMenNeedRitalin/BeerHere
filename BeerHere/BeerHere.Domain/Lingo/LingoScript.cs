@@ -18,7 +18,7 @@ internal static class LingoScript
 
     public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt)
     {
-        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xD1B54A32D192ED03UL + (ulong)salt * 4909UL + (ulong)lv * 70001UL);
+        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xD1B54A32D192ED03UL + LingoGenerator.Edition * 0x632BE59BD9B4E019UL + (ulong)salt * 4909UL + (ulong)lv * 70001UL);
         var featural = lv >= 5;
         var longOn = lv >= 6; var codaOn = lv >= 7; var rtl = lv >= 8;
         var consonantCount = lv == 1 ? 3 : 4;

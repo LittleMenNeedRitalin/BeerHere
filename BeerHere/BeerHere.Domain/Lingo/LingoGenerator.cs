@@ -21,6 +21,9 @@ public static class LingoGenerator
 {
     public const int Levels = 8;
 
+    /// <summary>Bump to give every date a new language (names, words and grammar). Last bumped 2026-12-18.</summary>
+    internal const ulong Edition = 2;
+
     public static int LevelFor(DayOfWeek day) => day switch
     {
         DayOfWeek.Monday => 1,
@@ -207,7 +210,7 @@ public static class LingoGenerator
 
     private static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt)
     {
-        var rng = new Rng((ulong)(date.DayNumber + 1) * 0x9E3779B1UL + (ulong)salt * 7919UL + (ulong)lv * 104729UL);
+        var rng = new Rng((ulong)(date.DayNumber + 1) * 0x9E3779B1UL + LingoGenerator.Edition * 0x632BE59BD9B4E019UL + (ulong)salt * 7919UL + (ulong)lv * 104729UL);
 
         // Sounds: four consonants kept for endings, seven for words, and a few vowels.
         var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
@@ -221,8 +224,8 @@ public static class LingoGenerator
         var g = new Grammar
         {
             Level = lv,
-            Order = rng.Pick(new[] { Order.SubjectObjectVerb, Order.SubjectVerbObject, Order.VerbSubjectObject }),
-            PluralPlace = rng.Pick(new[] { Place.Suffix, Place.Prefix, Place.Reduplication }),
+            Order = (Order)(date.DayNumber % 3),   // two days in a row never share a word order
+            PluralPlace = new[] { Place.Suffix, Place.Prefix, Place.Reduplication }[date.DayNumber / 3 % 3],
             PastPlace = rng.Pick(new[] { Place.Suffix, Place.Prefix, Place.Particle }),
             Past = lv >= 2,
             ObjectMark = lv >= 3,
@@ -601,14 +604,27 @@ public static class LingoGenerator
         return leads[day % leads.Length] + " " + tails[day % tails.Length];
     }
 
-    /// <summary>The people of the day: the same name and place for all three chapters, so they belong together.</summary>
+    private const string NameConsonants = "ptkbdgmnslrvhjf";
+    private const string NameVowels = "aeiou";
+
+    /// <summary>
+    /// The people of the day: the same name and place for all three chapters, so they belong together.
+    /// The name is a step through all 75^3 three-syllable names (a step that shares no factor with the count), so no two days within
+    /// more than a thousand years share a name, and two days in a row look nothing alike. The place cycles, so it is never the same two days running.
+    /// </summary>
     internal static (string Name, string Place) Identity(DateOnly date)
     {
-        var rng = new Rng((ulong)(date.DayNumber + 1) * 0x2545F4914F6CDD1DUL);
-        var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
-        var vowels = rng.Shuffled("aeiou").Take(4).ToList();
-        var raw = NewName(rng, consonants.Skip(4).Take(7).ToList(), vowels);
-        return (char.ToUpper(raw[0], CultureInfo.InvariantCulture) + raw[1..], rng.Pick(Places));
+        const long syllables = 75, names = syllables * syllables * syllables;
+        var index = (long)((((ulong)date.DayNumber + Edition * 7919UL) * 100003UL) % (ulong)names);
+        var sb = new System.Text.StringBuilder();
+        for (var i = 0; i < 3; i++)
+        {
+            var s = (int)(index % syllables);
+            index /= syllables;
+            sb.Append(NameConsonants[s % NameConsonants.Length]).Append(NameVowels[s / NameConsonants.Length]);
+        }
+        var raw = sb.ToString();
+        return (char.ToUpper(raw[0], CultureInfo.InvariantCulture) + raw[1..], Places[(date.DayNumber + (int)Edition) % Places.Length]);
     }
 
     internal static string NewName(Rng rng, IReadOnlyList<char> consonants, IReadOnlyList<char> vowels)

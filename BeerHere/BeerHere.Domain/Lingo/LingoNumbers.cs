@@ -37,7 +37,7 @@ internal static class LingoNumbers
     /// </summary>
     private static LingoPuzzle? TryBuildVigesimal(DateOnly date, int lv, int salt)
     {
-        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL);
+        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + LingoGenerator.Edition * 0x632BE59BD9B4E019UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL);
         var minusRule = lv >= 7;
         var unitsFirst = lv >= 8 && rng.Chance(50);
         var multAfter = lv >= 8 && rng.Chance(50);
@@ -165,7 +165,7 @@ internal static class LingoNumbers
 
     private static LingoPuzzle? TryBuildDecimal(DateOnly date, int lv, int salt)
     {
-        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL);
+        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + LingoGenerator.Edition * 0x632BE59BD9B4E019UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL);
         var b = rng.Pick(BasesFor(lv));
         var sys = new Sys(
             Base: b,
