@@ -8,6 +8,7 @@ public static class EnglishTexts
         // ----- shell -----
         ["Huvudmeny"] = "Main menu",
         ["Karta"] = "Map",
+        ["Språk"] = "Language",
         ["Pingar"] = "Pings",
         ["Vänner"] = "Friends",
         ["Chatt"] = "Chat",

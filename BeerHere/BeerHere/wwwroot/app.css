@@ -1274,9 +1274,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand-500); }
 }
 
 /* Theme button and settings gear in the top bar. The sun shows in the light theme, the moon in the dark one. */
-.theme-toggle, .topbar-settings { width: 2.55rem; height: 2.55rem; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--ink-soft); background: var(--bg-elev); font-size: 1.2rem; text-decoration: none; padding: 0; transition: color .15s, border-color .15s; }
+.theme-toggle, .topbar-settings, .lang-toggle { width: 2.55rem; height: 2.55rem; display: inline-grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; color: var(--ink-soft); background: var(--bg-elev); font-size: 1.2rem; text-decoration: none; padding: 0; transition: color .15s, border-color .15s; }
 .theme-toggle { position: relative; cursor: pointer; }
-.theme-toggle:hover, .topbar-settings:hover { color: var(--brand-600); border-color: var(--brand-500); }
+.lang-toggle { font-size: .72rem; font-weight: 800; letter-spacing: .02em; text-decoration: none; cursor: pointer; }
+.theme-toggle:hover, .topbar-settings:hover, .lang-toggle:hover { color: var(--brand-600); border-color: var(--brand-500); }
 .theme-toggle__sun { display: none; }
 html[data-theme="light"] .theme-toggle__sun { display: inline; }
 html[data-theme="light"] .theme-toggle__moon { display: none; }

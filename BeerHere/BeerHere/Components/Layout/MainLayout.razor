@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject NavigationManager Nav
 
 <header class="topbar">
     <a href="/" class="brand"><span class="brand__logo">🍺<span class="brand__hat" aria-hidden="true"></span></span><span class="brand__text"> BeerHere</span></a>
@@ -16,6 +17,7 @@
             </nav>
             <div class="topbar__right">
                 <button type="button" class="theme-toggle" id="theme-toggle" aria-label="@L["Byt färgtema"]" title="@L["Byt färgtema"]"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
+                <a class="lang-toggle" href="/language?l=@(L.IsEnglish ? "sv" : "en")&returnUrl=@Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))" aria-label="@L["Språk"]" title="@L["Språk"]" data-nav="false">@(L.IsEnglish ? "SV" : "EN")</a>
                 <TopbarUser />
                 <a class="topbar-settings" href="/settings" aria-label="@L["Inställningar"]" title="@L["Inställningar"]">⚙</a>
                 <form method="post" action="/logout">
@@ -27,6 +29,7 @@
         <NotAuthorized>
             <div class="topbar__right">
                 <button type="button" class="theme-toggle" id="theme-toggle" aria-label="@L["Byt färgtema"]" title="@L["Byt färgtema"]"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
+                <a class="lang-toggle" href="/language?l=@(L.IsEnglish ? "sv" : "en")&returnUrl=@Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))" aria-label="@L["Språk"]" title="@L["Språk"]" data-nav="false">@(L.IsEnglish ? "SV" : "EN")</a>
                 <a class="btn--ghost btn btn--sm" href="/login">@L["Logga in"]</a>
                 <a class="btn btn--sm" href="/register">@L["Registrera"]</a>
             </div>
