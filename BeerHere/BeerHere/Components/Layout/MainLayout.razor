@@ -5,30 +5,30 @@
 
     <AuthorizeView>
         <Authorized>
-            <nav class="topnav" aria-label="Huvudmeny">
-                <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active">Karta</NavLink>
-                <NavLink href="/pings" ActiveClass="active">Pingar</NavLink>
-                <NavLink href="/friends" ActiveClass="active">Vänner</NavLink>
-                <NavLink href="/chat" ActiveClass="active">Chatt</NavLink>
-                <NavLink href="/spel" ActiveClass="active">Spel</NavLink>
-                <NavLink href="/notifications" ActiveClass="active">Notiser</NavLink>
-                <NavLink href="/profile" ActiveClass="active">Profil</NavLink>
+            <nav class="topnav" aria-label="@L["Huvudmeny"]">
+                <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active">@L["Karta"]</NavLink>
+                <NavLink href="/pings" ActiveClass="active">@L["Pingar"]</NavLink>
+                <NavLink href="/friends" ActiveClass="active">@L["Vänner"]</NavLink>
+                <NavLink href="/chat" ActiveClass="active">@L["Chatt"]</NavLink>
+                <NavLink href="/spel" ActiveClass="active">@L["Spel"]</NavLink>
+                <NavLink href="/notifications" ActiveClass="active">@L["Notiser"]</NavLink>
+                <NavLink href="/profile" ActiveClass="active">@L["Profil"]</NavLink>
             </nav>
             <div class="topbar__right">
-                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="@L["Byt färgtema"]" title="@L["Byt färgtema"]"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
                 <TopbarUser />
-                <a class="topbar-settings" href="/settings" aria-label="Inställningar" title="Inställningar">⚙</a>
+                <a class="topbar-settings" href="/settings" aria-label="@L["Inställningar"]" title="@L["Inställningar"]">⚙</a>
                 <form method="post" action="/logout">
                     <AntiforgeryToken />
-                    <button type="submit" class="linkbtn" aria-label="Logga ut" title="Logga ut"><span class="linkbtn__text">Logga ut</span><span class="linkbtn__icon" aria-hidden="true">⏻</span></button>
+                    <button type="submit" class="linkbtn" aria-label="@L["Logga ut"]" title="@L["Logga ut"]"><span class="linkbtn__text">@L["Logga ut"]</span><span class="linkbtn__icon" aria-hidden="true">⏻</span></button>
                 </form>
             </div>
         </Authorized>
         <NotAuthorized>
             <div class="topbar__right">
-                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Byt färgtema" title="Byt färgtema"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
-                <a class="btn--ghost btn btn--sm" href="/login">Logga in</a>
-                <a class="btn btn--sm" href="/register">Registrera</a>
+                <button type="button" class="theme-toggle" id="theme-toggle" aria-label="@L["Byt färgtema"]" title="@L["Byt färgtema"]"><span class="theme-toggle__sun" aria-hidden="true">☼</span><span class="theme-toggle__moon" aria-hidden="true">☾</span></button>
+                <a class="btn--ghost btn btn--sm" href="/login">@L["Logga in"]</a>
+                <a class="btn btn--sm" href="/register">@L["Registrera"]</a>
             </div>
         </NotAuthorized>
     </AuthorizeView>
@@ -40,19 +40,19 @@
 
 <AuthorizeView>
     <Authorized>
-        <nav class="tabbar" aria-label="Huvudmeny">
-            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>🗺️</span><span>Karta</span></NavLink>
-            <NavLink href="/pings" ActiveClass="active"><span>🍻</span><span>Pingar</span></NavLink>
-            <NavLink href="/friends" ActiveClass="active"><span>👥</span><span>Vänner</span></NavLink>
-            <NavLink href="/chat" ActiveClass="active"><span>💬</span><span>Chatt</span></NavLink>
-            <NavLink href="/spel" ActiveClass="active"><span>🎲</span><span>Spel</span></NavLink>
+        <nav class="tabbar" aria-label="@L["Huvudmeny"]">
+            <NavLink href="/" Match="NavLinkMatch.All" ActiveClass="active"><span>🗺️</span><span>@L["Karta"]</span></NavLink>
+            <NavLink href="/pings" ActiveClass="active"><span>🍻</span><span>@L["Pingar"]</span></NavLink>
+            <NavLink href="/friends" ActiveClass="active"><span>👥</span><span>@L["Vänner"]</span></NavLink>
+            <NavLink href="/chat" ActiveClass="active"><span>💬</span><span>@L["Chatt"]</span></NavLink>
+            <NavLink href="/spel" ActiveClass="active"><span>🎲</span><span>@L["Spel"]</span></NavLink>
         </nav>
         <WelcomeSetup />
     </Authorized>
 </AuthorizeView>
 
 <div id="blazor-error-ui" data-nosnippet>
-    Nu small det.
-    <a href="." class="reload">Ladda om</a>
+    @L["Nu small det."]
+    <a href="." class="reload">@L["Ladda om"]</a>
     <span class="dismiss">🗙</span>
 </div>

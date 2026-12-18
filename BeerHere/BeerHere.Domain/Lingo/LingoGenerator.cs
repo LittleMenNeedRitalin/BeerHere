@@ -533,10 +533,9 @@ public static class LingoGenerator
         return new LingoPuzzle(date, lv, name, intro, examples, tasks, hints, rules, words);
     }
 
-    /// <summary>The opening line of a chapter. A different one most days: the lead-in and the instruction are picked from the date.</summary>
+    /// <summary>The opening line of a chapter. A different one every day (lead-in and instruction step with the date).</summary>
     internal static string Intro(DateOnly date, int chapter, string name, string place)
     {
-        var rng = new Rng((ulong)(date.DayNumber + 1) * 0xD6E8FEB86659FD93UL + (ulong)chapter * 7919UL);
         var up = char.ToUpper(place[0], CultureInfo.InvariantCulture) + place[1..];
         string[] leads = chapter switch
         {
@@ -548,6 +547,8 @@ public static class LingoGenerator
                 $"Du har hamnat {place}, där man pratar {name}.",
                 $"{name} är språket {place}.",
                 $"Lyssna på folket {place}: de talar {name}.",
+                $"Här kommer en hälsning på {name} från folket {place}.",
+                $"Ingen utanför har hört {name}, språket {place}.",
             ],
             2 =>
             [
@@ -555,6 +556,9 @@ public static class LingoGenerator
                 $"Folket {place} räknar på sitt eget sätt.",
                 $"{up} räknar man på {name}.",
                 $"Siffrorna på {name}, språket {place}, följer ett system.",
+                $"{name} har sitt eget sätt att räkna, {place}.",
+                $"Ta reda på hur de räknar {place}.",
+                $"{up} har talen på {name} ett eget system.",
             ],
             _ =>
             [
@@ -562,6 +566,9 @@ public static class LingoGenerator
                 $"Folket {place} skriver med egna tecken.",
                 $"{up} skriver man {name} med sina egna tecken.",
                 $"{name}, språket {place}, har sin egen skrift.",
+                $"{name} skrivs med tecken du aldrig sett.",
+                $"Titta på skriften {place}, den hör till {name}.",
+                $"Hur skriver man {name}? {up} har de en egen skrift.",
             ],
         };
         string[] tails = chapter switch
@@ -571,21 +578,27 @@ public static class LingoGenerator
                 "Kapitel 1: kolla meningarna, hitta mönstret och översätt de nya.",
                 "Kapitel 1: meningar med svenskan under. Knäck mönstret och översätt resten.",
                 "Kapitel 1: läs exemplen, lista ut reglerna och översätt de nya meningarna.",
+                "Kapitel 1: vad är det som återkommer? Hitta mönstret och översätt de nya.",
+                "Kapitel 1: studera meningarna, hitta reglerna och översätt resten.",
             ],
             2 =>
             [
                 "Kapitel 2: titta på talen, hitta systemet och skriv resten.",
                 "Kapitel 2: orden först, siffrorna under. Lista ut hur de hänger ihop.",
                 "Kapitel 2: räkna ut hur talen byggs och fyll i de som saknas.",
+                "Kapitel 2: siffror och ord hör ihop. Hitta kopplingen och fyll i resten.",
             ],
             _ =>
             [
                 "Kapitel 3: jämför tecknen med orden, räkna ut vad de betyder och läs resten.",
                 "Kapitel 3: varje tecken betyder något. Lista ut vad och läs de nya orden.",
                 "Kapitel 3: se hur tecknen hänger ihop med ljuden och knäck resten.",
+                "Kapitel 3: tecknen följer ett mönster. Hitta det och läs resten.",
             ],
         };
-        return rng.Pick(leads) + " " + rng.Pick(tails);
+        // Stepping both lists by the day number: two days in a row never share an opening, and the pair repeats only after leads x tails days.
+        var day = date.DayNumber;
+        return leads[day % leads.Length] + " " + tails[day % tails.Length];
     }
 
     /// <summary>The people of the day: the same name and place for all three chapters, so they belong together.</summary>

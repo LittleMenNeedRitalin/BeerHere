@@ -48,6 +48,7 @@ builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<UnreadState>();
 builder.Services.AddSingleton<ServiceRunner>();
+builder.Services.AddSingleton<Loc>();
 builder.Services.AddSingleton<BeerHere.Quiz.QuizLibrary>();
 builder.Services.AddSingleton<BeerHere.Quiz.VenueLibrary>();
 builder.Services.AddSingleton<BeerHere.Quiz.QuizHistory>();
@@ -162,6 +163,16 @@ app.Use(async (context, next) =>
     await next();
 });
 
+// Language: Swedish unless the user has picked English (a cookie set by /language). Only the text language follows it; numbers and dates keep the server's own formatting.
+var supportedUi = new[] { new System.Globalization.CultureInfo("sv"), new System.Globalization.CultureInfo("en") };
+app.UseRequestLocalization(new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(System.Globalization.CultureInfo.CurrentCulture, supportedUi[0]),
+    SupportedCultures = [System.Globalization.CultureInfo.CurrentCulture],
+    SupportedUICultures = supportedUi,
+    RequestCultureProviders = [new Microsoft.AspNetCore.Localization.CookieRequestCultureProvider()],
+});
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -251,6 +262,17 @@ app.MapGet("/admin/backup/{name}", async (string name, HttpContext http, Cancell
 
 // For the host's health check (used by the deployment workflow to verify the new version started).
 app.MapGet("/healthz", () => Results.Text("ok")).AllowAnonymous();
+
+app.MapGet("/language", (HttpContext http, string? l, string? returnUrl) =>
+{
+    var lang = l == Loc.English ? Loc.English : Loc.Swedish;
+    http.Response.Cookies.Append(
+        Microsoft.AspNetCore.Localization.CookieRequestCultureProvider.DefaultCookieName,
+        Microsoft.AspNetCore.Localization.CookieRequestCultureProvider.MakeCookieValue(
+            new Microsoft.AspNetCore.Localization.RequestCulture(System.Globalization.CultureInfo.CurrentCulture, new System.Globalization.CultureInfo(lang))),
+        new CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1), IsEssential = true, SameSite = SameSiteMode.Lax, Secure = http.Request.IsHttps });
+    return Results.LocalRedirect(returnUrl is { Length: > 0 } && returnUrl.StartsWith('/') && !returnUrl.StartsWith("//") ? returnUrl : "/");
+}).AllowAnonymous();
 
 app.MapPost("/logout", async ([FromServices] SignInManager<ApplicationUser> signInManager, [FromForm] string? returnUrl) =>
 {
