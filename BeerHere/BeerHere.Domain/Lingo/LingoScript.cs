@@ -147,7 +147,7 @@ internal static class LingoScript
         }
 
         var (name, place) = LingoGenerator.Identity(date);
-        var intro = $"Folket {place} som talar {name} skriver med egna tecken. Kapitel 3: här är några ord skrivna med deras tecken, och under dem samma ord med våra bokstäver. Jämför dem och räkna ut vad varje tecken står för. Läs sedan de nya orden, eller välj rätt tecken.";
+        var intro = LingoGenerator.Intro(date, 3, name, place);
 
         var rules = new List<string> { rtl ? "Varje tecken står för en stavelse." : "Varje tecken står för en stavelse. Orden läses från vänster till höger." };
         if (featural)

@@ -460,7 +460,7 @@ public static class LingoGenerator
 
         // Name, introduction, hints and the explanation shown afterwards.
         var (name, place) = Identity(date);
-        var intro = $"{name} talas {place} av ett folk som aldrig har träffat en svensk. Kapitel 1: här är några meningar på deras språk, med svensk översättning under. Hitta mönstret. Översätt sedan de nya meningarna.";
+        var intro = Intro(date, 1, name, place);
 
         var rules = new List<string>();
         rules.Add(g.Order switch
@@ -531,6 +531,61 @@ public static class LingoGenerator
         hints.Add($"Ett ord gratis: «{clue.Foreign}» betyder «{clue.Swedish}».");
 
         return new LingoPuzzle(date, lv, name, intro, examples, tasks, hints, rules, words);
+    }
+
+    /// <summary>The opening line of a chapter. A different one most days: the lead-in and the instruction are picked from the date.</summary>
+    internal static string Intro(DateOnly date, int chapter, string name, string place)
+    {
+        var rng = new Rng((ulong)(date.DayNumber + 1) * 0xD6E8FEB86659FD93UL + (ulong)chapter * 7919UL);
+        var up = char.ToUpper(place[0], CultureInfo.InvariantCulture) + place[1..];
+        string[] leads = chapter switch
+        {
+            1 =>
+            [
+                $"Så här låter {name}, språket {place}.",
+                $"{up} pratar man {name}.",
+                $"Folket {place} talar {name}.",
+                $"Du har hamnat {place}, där man pratar {name}.",
+                $"{name} är språket {place}.",
+                $"Lyssna på folket {place}: de talar {name}.",
+            ],
+            2 =>
+            [
+                $"Så räknar man på {name}, språket {place}.",
+                $"Folket {place} räknar på sitt eget sätt.",
+                $"{up} räknar man på {name}.",
+                $"Siffrorna på {name}, språket {place}, följer ett system.",
+            ],
+            _ =>
+            [
+                $"Så skriver man på {name}, språket {place}.",
+                $"Folket {place} skriver med egna tecken.",
+                $"{up} skriver man {name} med sina egna tecken.",
+                $"{name}, språket {place}, har sin egen skrift.",
+            ],
+        };
+        string[] tails = chapter switch
+        {
+            1 =>
+            [
+                "Kapitel 1: kolla meningarna, hitta mönstret och översätt de nya.",
+                "Kapitel 1: meningar med svenskan under. Knäck mönstret och översätt resten.",
+                "Kapitel 1: läs exemplen, lista ut reglerna och översätt de nya meningarna.",
+            ],
+            2 =>
+            [
+                "Kapitel 2: titta på talen, hitta systemet och skriv resten.",
+                "Kapitel 2: orden först, siffrorna under. Lista ut hur de hänger ihop.",
+                "Kapitel 2: räkna ut hur talen byggs och fyll i de som saknas.",
+            ],
+            _ =>
+            [
+                "Kapitel 3: jämför tecknen med orden, räkna ut vad de betyder och läs resten.",
+                "Kapitel 3: varje tecken betyder något. Lista ut vad och läs de nya orden.",
+                "Kapitel 3: se hur tecknen hänger ihop med ljuden och knäck resten.",
+            ],
+        };
+        return rng.Pick(leads) + " " + rng.Pick(tails);
     }
 
     /// <summary>The people of the day: the same name and place for all three chapters, so they belong together.</summary>

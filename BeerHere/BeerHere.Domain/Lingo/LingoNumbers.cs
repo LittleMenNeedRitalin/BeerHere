@@ -136,7 +136,7 @@ internal static class LingoNumbers
         }
 
         var (name, place) = LingoGenerator.Identity(date);
-        var intro = $"Folket {place} som talar {name} räknar i tjugotal och femtal. Kapitel 2: här är några tal, med orden först och siffrorna under. Hitta systemet. Skriv sedan talen med siffror eller med deras ord.";
+        var intro = LingoGenerator.Intro(date, 2, name, place);
         var rules = new List<string>
         {
             $"Det finns ord för 1 till 4, och för 5 («{five}»), 10 («{ten}») och 20 («{twenty}»).",
@@ -266,7 +266,7 @@ internal static class LingoNumbers
         }
 
         var (name, place) = LingoGenerator.Identity(date);
-        var intro = $"Folket {place} som talar {name} räknar på sitt eget sätt. Kapitel 2: här är några tal, med orden först och siffrorna under. Hitta systemet. Skriv sedan talen med siffror eller med deras ord.";
+        var intro = LingoGenerator.Intro(date, 2, name, place);
 
         var baseNoun = GroupNoun(b);
         var rules = new List<string>
