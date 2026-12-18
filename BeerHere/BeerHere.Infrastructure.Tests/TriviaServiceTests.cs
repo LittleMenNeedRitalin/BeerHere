@@ -51,6 +51,37 @@ public sealed class TriviaServiceTests : IAsyncLifetime
         Assert.Equal(level, (await Svc(s => s.GetAsync(_friend, id))).Level);
     }
 
+    /// <summary>Plays a table far enough that it has asked the given questions, without playing the moves.</summary>
+    private Task MarkAsked(Guid id, params string[] asked) => _app.RunAsync(async sp =>
+    {
+        var repo = sp.GetRequiredService<ITriviaTableRepository>();
+        var table = (await repo.GetAsync(id))!;
+        var game = table.Game();
+        game.Asked.AddRange(asked);
+        table.Save(game, DateTimeOffset.UtcNow);
+        await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        return 0;
+    });
+
+    private Task<TriviaGame> GameOf(Guid id) => _app.RunAsync(async sp => (await sp.GetRequiredService<ITriviaTableRepository>().GetAsync(id))!.Game());
+
+    [Fact]
+    public async Task Two_people_who_have_played_together_do_not_get_the_same_questions_again()
+    {
+        var first = await StartedTable();
+        await MarkAsked(first, "0:1", "2:5", "4:7");
+
+        var again = await StartedTable();                                   // the same two people
+        Assert.Equal(new[] { "0:1", "2:5", "4:7" }, (await GameOf(again)).Seen.OrderBy(s => s));
+
+        await _app.BefriendAsync(_host, _stranger);
+
+        var other = await Svc(s => s.CreateAsync(_host, [_stranger]));      // the host with somebody new: they have not met
+        await Svc(s => s.JoinAsync(_stranger, other));
+        await Svc(s => s.StartAsync(_host, other));
+        Assert.Empty((await GameOf(other)).Seen);
+    }
+
     [Fact]
     public async Task Only_friends_can_be_invited()
     {

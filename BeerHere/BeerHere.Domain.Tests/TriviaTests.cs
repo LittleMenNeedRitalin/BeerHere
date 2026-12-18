@@ -92,10 +92,9 @@ public sealed class TriviaTests
     {
         var first = PlayQuestions(TriviaGame.Start([A, B], new Random(3)), new Random(4), 40);
         var seen = first.Asked.ToList();
-        var second = PlayQuestions(TriviaGame.Start([A, B], new Random(5), -1, seen), new Random(6), seen.Count + 20);
-        var fresh = second.Asked.Skip(seen.Count).ToList();
-        Assert.True(fresh.Count >= 20);
-        Assert.Empty(fresh.Intersect(seen));
+        var second = PlayQuestions(TriviaGame.Start([A, B], new Random(5), -1, seen), new Random(6), 20);
+        Assert.True(second.Asked.Count >= 20);
+        Assert.Empty(second.Asked.Intersect(seen));
     }
 
     // ----- the game -----

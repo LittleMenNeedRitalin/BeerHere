@@ -47,6 +47,9 @@ public sealed class TriviaGame
 
     /// <summary>Questions already asked, as "category:index", so a question does not come back before the others are used up.</summary>
     public List<string> Asked { get; set; } = [];
+
+    /// <summary>Questions these players have had in earlier games together. They are only asked again when nothing else is left in the category.</summary>
+    public List<string> Seen { get; set; } = [];
     public TriviaLast? Last { get; set; }
     public int? WinnerSeat { get; set; }
     public int Moves { get; set; }
@@ -89,7 +92,7 @@ public sealed class TriviaGame
             Wedges = order.Select(_ => 0).ToList(),
             Phase = TriviaPhase.Roll,
             Level = level is >= 0 and <= 2 ? level : -1,
-            Asked = seen?.Distinct().ToList() ?? [],
+            Seen = seen?.Distinct().ToList() ?? [],
         };
     }
 
@@ -175,7 +178,8 @@ public sealed class TriviaGame
         var key = (int)category + ":";
         var pool = Enumerable.Range(0, all.Count).Where(i => Level < 0 || (int)all[i].Level == Level).ToList();
         if (pool.Count == 0) pool = Enumerable.Range(0, all.Count).ToList();
-        var free = pool.Where(i => !Asked.Contains(key + i)).ToList();
+        var free = pool.Where(i => !Asked.Contains(key + i) && !Seen.Contains(key + i)).ToList();
+        if (free.Count == 0) free = pool.Where(i => !Asked.Contains(key + i)).ToList();
         if (free.Count == 0) { Asked.RemoveAll(a => a.StartsWith(key, StringComparison.Ordinal)); free = pool; }
         var index = free[random.Next(free.Count)];
         Asked.Add(key + index);

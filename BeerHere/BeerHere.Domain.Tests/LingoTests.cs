@@ -74,7 +74,7 @@ public class LingoTests
                     }
 
                 // the rules match the level: order + plural, then past, object, adjective, agreement
-                Assert.Equal(new[] { 2, 3, 4, 5, 7, 8, 9, 10 }[level - 1], p.Rules.Count);
+                Assert.Equal(new[] { 2, 4, 5, 7, 9, 11, 12, 13 }[level - 1], p.Rules.Count);
                 Assert.Equal(3, p.Hints.Count);
                 Assert.Equal((level >= 4 ? 13 : 10) + (level == 8 ? 2 : 0), p.Words.Count);
             }

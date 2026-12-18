@@ -89,11 +89,15 @@ public sealed class TriviaService(
     public Task StartAsync(UserId me, Guid id, int level = -1, CancellationToken ct = default) => OneMoveAtATimeAsync(id, async () =>
     {
         var table = await GetTableAsync(id, ct);
-        // what the players have already had in their latest games, so playing again gives new questions
+        // Two people who have played together never get the same questions again: everything asked at any earlier table
+        // that had at least two of them is left out, however long ago it was.
+        var players = table.Joined.ToHashSet();
         var seen = new HashSet<string>();
-        foreach (var player in table.Joined)
-            foreach (var old in await tables.ListForUserAsync(player, 6, ct))
-                if (old.Id != table.Id) foreach (var q in old.SeenQuestions()) seen.Add(q);
+        var visited = new HashSet<Guid>();
+        foreach (var player in players)
+            foreach (var old in await tables.ListForUserAsync(player, 2000, ct))
+                if (old.Id != table.Id && visited.Add(old.Id) && old.Joined.Count(players.Contains) >= 2)
+                    foreach (var q in old.SeenQuestions()) seen.Add(q);
         table.Start(me, Random.Shared, clock.GetUtcNow(), level, seen);
         await unitOfWork.SaveChangesAsync(ct);
         events.Publish(id);
