@@ -522,9 +522,15 @@ else
         if (length > 1) { x /= length; y /= length; }
         spinSide = Math.Round(x, 2);
         spinFollow = Math.Round(-y, 2);
+        _ = TellSpinAsync();
     }
 
-    private void ResetSpin() { spinSide = 0; spinFollow = 0; }
+    private void ResetSpin() { spinSide = 0; spinFollow = 0; _ = TellSpinAsync(); }
+
+    private async Task TellSpinAsync()
+    {
+        try { await JS.InvokeVoidAsync("beerPool.setSpin", spinSide, spinFollow); } catch (JSException) { } catch (InvalidOperationException) { }
+    }
 
     /// <summary>The dot's place on the ball in per cent (50 is the middle).</summary>
     private static string SpinDot(double value) => (50 + Math.Clamp(value, -1, 1) * 38).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);

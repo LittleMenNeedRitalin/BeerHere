@@ -392,6 +392,41 @@
         drawCueStick(a, b, c, d, anim.strike.look);
     }
 
+    let spin = [0, 0];   // where on the cue ball the cue hits: [right, up], -1..1
+    // follows a ball from (x,y) along a direction until it meets something, with one bounce off a cushion, and draws it fading out
+    function drawPath(x, y, ang, len, skip, alpha, dash) {
+        ctx.save();
+        ctx.setLineDash(dash ? [6 * dpr, 6 * dpr] : []);
+        let left = len, cx = x, cy = y, a = ang;
+        for (let bounce = 0; bounce < 2 && left > 1; bounce++) {
+            const dx = Math.cos(a), dy = Math.sin(a);
+            let t = left, hitBall = false;
+            for (let i = 1; i < 16; i++) {
+                if (i === skip || balls.potted[i]) continue;
+                const mx = balls.x[i] - cx, my = balls.y[i] - cy, proj = mx * dx + my * dy;
+                if (proj <= 0) continue;
+                const d2 = mx * mx + my * my - proj * proj;
+                if (d2 > 4 * R * R) continue;
+                const tt = proj - Math.sqrt(4 * R * R - d2);
+                if (tt < t) { t = tt; hitBall = true; }
+            }
+            const wx = dx > 0 ? (W - R - cx) / dx : dx < 0 ? (R - cx) / dx : 1e9, wy = dy > 0 ? (H - R - cy) / dy : dy < 0 ? (R - cy) / dy : 1e9;
+            const tw = Math.min(wx, wy);
+            if (tw < t) { t = tw; hitBall = false; }
+            t = Math.max(0, t);
+            const [s0x, s0y] = toScreen(cx, cy), [s1x, s1y] = toScreen(cx + dx * t, cy + dy * t);
+            const g = ctx.createLinearGradient(s0x, s0y, s1x, s1y);
+            g.addColorStop(0, "rgba(255,230,120," + alpha * (left / len) + ")"); g.addColorStop(1, "rgba(255,230,120," + alpha * ((left - t) / len) + ")");
+            ctx.strokeStyle = g; ctx.lineWidth = 2 * dpr;
+            ctx.beginPath(); ctx.moveTo(s0x, s0y); ctx.lineTo(s1x, s1y); ctx.stroke();
+            left -= t;
+            if (hitBall || t >= left + t) break;
+            cx += dx * t; cy += dy * t;
+            if (Math.abs(cx - R) < 0.6 || Math.abs(cx - (W - R)) < 0.6) a = Math.PI - a; else a = -a;
+        }
+        ctx.restore();
+    }
+
     function drawAim() {
         const pos = cuePos();
         if (!interactive || anim || !pos) return;
@@ -407,11 +442,19 @@
             const nx = balls.x[hit.ball] - ex, ny = balls.y[hit.ball] - ey, len = Math.hypot(nx, ny) || 1;
             const [bx, by] = toScreen(balls.x[hit.ball], balls.y[hit.ball]);
             ctx.strokeStyle = "rgba(255,230,120,.95)";
-            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + nx / len * 30 * scale, by + ny / len * 30 * scale); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + nx / len * 14 * scale, by + ny / len * 14 * scale); ctx.stroke();
+            drawPath(balls.x[hit.ball] + nx / len * 7, balls.y[hit.ball] + ny / len * 7, Math.atan2(ny, nx), 170, hit.ball, 0.7, false);
             const ux = nx / len, uy = ny / len, along = dx * ux + dy * uy, tx2 = dx - along * ux, ty2 = dy - along * uy, tl = Math.hypot(tx2, ty2);
             if (tl > 0.08) {
                 ctx.strokeStyle = "rgba(255,255,255,.7)";
-                ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + tx2 / tl * 18 * scale * (tl), ty + ty2 / tl * 18 * scale * (tl)); ctx.stroke();
+                // topspin makes the cue ball carry on forwards after the hit, backspin pulls it back, side spin leans it
+                let vx2 = tx2 / tl * tl + dx * spin[1] * 0.55, vy2 = ty2 / tl * tl + dy * spin[1] * 0.55;
+                const vl = Math.hypot(vx2, vy2) || 1;
+                ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + vx2 / vl * 14 * scale, ty + vy2 / vl * 14 * scale); ctx.stroke();
+                drawPath(ex + vx2 / vl * 5, ey + vy2 / vl * 5, Math.atan2(vy2, vx2), 70, hit.ball, 0.5, true);
+            } else if (Math.abs(spin[1]) > 0.1) {   // a dead-straight hit: follow rolls on, draw comes back
+                const back = spin[1] > 0 ? 1 : -1;
+                drawPath(ex, ey, Math.atan2(dy * back, dx * back), 25 * Math.abs(spin[1]) + 8, hit.ball, 0.5, true);
             }
         } else if (hit.t < 1e8) {   // off a cushion
             let rdx = dx, rdy = dy;
@@ -427,6 +470,12 @@
         const [a, b] = toScreen(bx0, by0), [c, d] = toScreen(bx1, by1);
         drawCueStick(a, b, c, d, cueLook);
         // the grip: pull it back with a finger and let go to shoot
+        if (Math.abs(spin[0]) > 0.02 || Math.abs(spin[1]) > 0.02) {   // the red dot where the cue hits the ball
+            const [bsx, bsy] = toScreen(cx, cy), pr = R * scale, nx2 = -Math.sin(aimAngle), ny2 = Math.cos(aimAngle);
+            const ox = (nx2 * spin[0] * 0.6) * pr, oy = (ny2 * spin[0] * 0.6) * pr, ox2 = -Math.cos(aimAngle) * 0, oy2 = 0;
+            ctx.beginPath(); ctx.arc(bsx + ox + ox2, bsy + oy + oy2, Math.max(2.2 * dpr, pr * 0.22), 0, 7);
+            ctx.fillStyle = "#d63c3c"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
+        }
         ctx.beginPath(); ctx.arc(c, d, 4.5 * scale, 0, 7);
         ctx.fillStyle = pulling ? (pullCancel ? "rgba(255,90,90,.9)" : "rgba(255,255,255,.95)") : "rgba(255,255,255,.35)"; ctx.fill();
         if (pulling) {
@@ -702,6 +751,7 @@
             setTimeout(update, 120); setTimeout(update, 500);
         },
 
+        setSpin(side, follow) { spin = [+side || 0, +follow || 0]; if (!anim) draw(); },
         setPower(p) { power = Math.max(0, Math.min(1, p)); if (!anim) draw(); },
         nudge(delta) { if (!anim) setAim(aimTarget + delta, false); },
         startPlacing() { if (inHand !== "None") { placing = true; hover = null; draw(); } },
