@@ -59,73 +59,6 @@ public sealed class ItemFlowTests : IAsyncLifetime
 
     // ---- Using items ----
 
-    [Fact]
-    public async Task A_cue_and_a_cloth_can_be_chosen_and_show_up_in_the_loadout()
-    {
-        var (anna, _) = await FriendsAsync();
-        var plain = (await Inv(s => s.LoadoutsAsync([anna])))[anna];
-        Assert.Equal(ItemLooks.DefaultCue, plain.Cue);
-
-        var cue = await GiveAsync(anna, "ko", 0.02, bar: "osm:node/11");
-        var cloth = await GiveAsync(anna, "duk", 0.6, bar: "osm:node/12");
-        await Inv(s => s.EquipAsync(anna, cue));
-        await Inv(s => s.EquipAsync(anna, cloth));
-
-        var chosen = (await Inv(s => s.LoadoutsAsync([anna])))[anna];
-        Assert.Equal(ItemLooks.Cue("osm:node/11", 0.02), chosen.Cue);
-        Assert.Equal(ItemLooks.Felt("osm:node/12", 0.6), chosen.Felt);
-        Assert.Equal("Pelikans biljardkö", chosen.CueName);
-        Assert.True((await Entry(anna, cue)).IsEquipped);
-
-        await Inv(s => s.UnequipAsync(anna, "ko"));
-        Assert.Equal(ItemLooks.DefaultCue, (await Inv(s => s.LoadoutsAsync([anna])))[anna].Cue);
-        Assert.Equal(chosen.Felt, (await Inv(s => s.LoadoutsAsync([anna])))[anna].Felt);   // the cloth stays
-    }
-
-    [Fact]
-    public async Task Only_opened_cues_and_cloths_can_be_chosen_and_nothing_that_is_someone_elses()
-    {
-        var (anna, bosse) = await FriendsAsync();
-        var closed = await GiveAsync(anna, "ko", 0.1, open: false);
-        var glass = await GiveAsync(anna, "glas", 0.1);
-        var mine = await GiveAsync(anna, "ko", 0.1);
-
-        await Assert.ThrowsAsync<DomainException>(() => Inv(s => s.EquipAsync(anna, closed)));
-        await Assert.ThrowsAsync<DomainException>(() => Inv(s => s.EquipAsync(anna, glass)));      // a glass is not for the table
-        await Assert.ThrowsAsync<DomainException>(() => Inv(s => s.EquipAsync(bosse, mine)));
-    }
-
-    [Fact]
-    public async Task Selling_the_chosen_cue_goes_back_to_the_plain_one()
-    {
-        var (anna, _) = await FriendsAsync();
-        var cue = await GiveAsync(anna, "ko", 0.02);
-        await Inv(s => s.EquipAsync(anna, cue));
-        await Inv(s => s.SellAsync(anna, cue));
-
-        Assert.Equal(ItemLooks.DefaultCue, (await Inv(s => s.LoadoutsAsync([anna])))[anna].Cue);
-    }
-
-    [Fact]
-    public async Task Both_players_cues_and_my_cloth_are_in_the_pool_game()
-    {
-        var (anna, bosse) = await FriendsAsync();
-        var cue = await GiveAsync(bosse, "ko", 0.01, bar: "osm:node/21");
-        var cloth = await GiveAsync(anna, "duk", 0.05, bar: "osm:node/22");
-        await Inv(s => s.EquipAsync(bosse, cue));
-        await Inv(s => s.EquipAsync(anna, cloth));
-
-        await GoOnlineAsync(bosse);
-        var id = await PoolSvc(s => s.ChallengeAsync(anna, bosse, ShotClock.Live(60), PoolVariant.EightBall, 0, BreakChoice.Me));
-        await PoolSvc(s => s.AcceptAsync(bosse, id));
-
-        var view = await PoolSvc(s => s.GetAsync(anna, id));
-        Assert.Equal(ItemLooks.Cue("osm:node/21", 0.01), view.Opponent.Cue);   // Anna sees Bosse's cue
-        Assert.Equal(ItemLooks.DefaultCue, view.Me.Cue);
-        Assert.Equal(ItemLooks.Felt("osm:node/22", 0.05), view.MyFelt);        // and plays on her own cloth
-        Assert.Equal(ItemLooks.DefaultFelt, (await PoolSvc(s => s.GetAsync(bosse, id))).MyFelt);
-    }
-
     // ---- Trading ----
 
     [Fact]
@@ -148,22 +81,6 @@ public sealed class ItemFlowTests : IAsyncLifetime
         Assert.Equal(1, await Count(anna));
         Assert.Contains(await _app.InboxAsync(anna), n => n.Title.Contains("tackade ja"));
         Assert.Equal(1, (await Trade(s => s.ListAsync(anna))).Finished.Count);
-    }
-
-    [Fact]
-    public async Task A_gift_needs_nothing_back_and_a_chosen_cue_does_not_follow_the_item()
-    {
-        var (anna, bosse) = await FriendsAsync();
-        var cue = await GiveAsync(anna, "ko", 0.01);
-        await Inv(s => s.EquipAsync(anna, cue));
-
-        var id = await Trade(s => s.OfferAsync(anna, bosse, [cue], []));
-        await Trade(s => s.AcceptAsync(bosse, id));
-
-        Assert.Equal(1, await Count(bosse));
-        Assert.Equal(0, await Count(anna));
-        Assert.Equal(ItemLooks.DefaultCue, (await Inv(s => s.LoadoutsAsync([anna])))[anna].Cue);
-        Assert.False((await Entry(bosse, cue)).IsEquipped);
     }
 
     [Fact]
@@ -222,7 +139,7 @@ public sealed class ItemFlowTests : IAsyncLifetime
     public async Task An_item_put_up_is_locked_and_the_winner_takes_both()
     {
         var (anna, bosse) = await FriendsAsync();
-        var hers = await GiveAsync(anna, "ko", 0.03);
+        var hers = await GiveAsync(anna, "kork", 0.03);
         var his = await GiveAsync(bosse, "glas", 0.7);
         await GoOnlineAsync(bosse);
 
@@ -233,7 +150,7 @@ public sealed class ItemFlowTests : IAsyncLifetime
 
         var wants = await PoolSvc(s => s.GetAsync(bosse, id));
         Assert.True(wants.WantsStakeItem);
-        Assert.Equal("Pelikans biljardkö", wants.TheirStakeItem!.Name);                                    // Bosse can see what is at stake
+        Assert.Equal("Pelikans ölkork", wants.TheirStakeItem!.Name);                                    // Bosse can see what is at stake
         await Assert.ThrowsAsync<DomainException>(() => PoolSvc(s => s.AcceptAsync(bosse, id)));            // an item is needed
 
         await PoolSvc(s => s.AcceptAsync(bosse, id, his));
@@ -255,7 +172,7 @@ public sealed class ItemFlowTests : IAsyncLifetime
     public async Task A_declined_or_withdrawn_challenge_gives_the_item_back()
     {
         var (anna, bosse) = await FriendsAsync();
-        var hers = await GiveAsync(anna, "ko", 0.03);
+        var hers = await GiveAsync(anna, "kork", 0.03);
 
         var first = await PoolSvc(s => s.ChallengeAsync(anna, bosse, ShotClock.Daily(24), PoolVariant.EightBall, 0, BreakChoice.Me, hers));
         await PoolSvc(s => s.DeclineAsync(bosse, first));
@@ -277,9 +194,9 @@ public sealed class ItemFlowTests : IAsyncLifetime
     public async Task Only_your_own_opened_free_items_can_be_put_up()
     {
         var (anna, bosse) = await FriendsAsync();
-        var closed = await GiveAsync(anna, "ko", 0.1, open: false);
+        var closed = await GiveAsync(anna, "kork", 0.1, open: false);
         var his = await GiveAsync(bosse, "glas", 0.1);
-        var hers = await GiveAsync(anna, "ko", 0.1);
+        var hers = await GiveAsync(anna, "kork", 0.1);
 
         await Assert.ThrowsAsync<DomainException>(() => PoolSvc(s => s.ChallengeAsync(anna, bosse, ShotClock.Daily(24), PoolVariant.EightBall, 0, BreakChoice.Me, closed)));
         await Assert.ThrowsAsync<DomainException>(() => PoolSvc(s => s.ChallengeAsync(anna, bosse, ShotClock.Daily(24), PoolVariant.EightBall, 0, BreakChoice.Me, his)));
@@ -293,7 +210,7 @@ public sealed class ItemFlowTests : IAsyncLifetime
     public async Task A_challenge_without_an_item_does_not_take_one_and_coins_and_an_item_can_be_combined()
     {
         var (anna, bosse) = await FriendsAsync();
-        var hers = await GiveAsync(anna, "ko", 0.03);
+        var hers = await GiveAsync(anna, "kork", 0.03);
         var his = await GiveAsync(bosse, "glas", 0.7);
 
         var plain = await PoolSvc(s => s.ChallengeAsync(anna, bosse, ShotClock.Daily(24), PoolVariant.EightBall, 10, BreakChoice.Me));
@@ -310,16 +227,17 @@ public sealed class ItemFlowTests : IAsyncLifetime
 
     // ---- Drops ----
 
+
     [Fact]
-    public async Task A_hot_bar_says_so_in_the_notification_when_you_find_something()
+    public async Task Cues_and_cloths_are_gone_nothing_equips_and_everyone_plays_with_the_plain_ones()
     {
-        var (anna, _) = await FriendsAsync();
-        var now = _app.Clock.GetUtcNow();
-        var hotBar = Enumerable.Range(0, 2000).Select(i => $"osm:node/{i}").First(b => BarDrops.LevelFor(b, now) == 2);
-
-        await Inv(s => s.FindAtCheckInAsync(anna, hotBar, "Het Bar"));
-
-        Assert.Contains(await _app.InboxAsync(anna), n => n.Link == "/inventory" && n.Body.Contains("Het dropp"));
-        Assert.Equal(1, await Count(anna));
+        var (anna, bosse) = await FriendsAsync();
+        var cue = await GiveAsync(anna, "ko", 0.02);          // one that somebody still has from before
+        Assert.DoesNotContain((await Inv(s => s.GetAsync(anna))).Items, i => i.Id == cue);   // it is not shown
+        await Assert.ThrowsAsync<DomainException>(() => Inv(s => s.EquipAsync(anna, cue)));
+        var loadout = await Inv(s => s.LoadoutsAsync([anna, bosse]));
+        Assert.Equal(ItemLooks.DefaultCue, loadout[anna].Cue);
+        Assert.Equal(ItemLooks.DefaultFelt, loadout[bosse].Felt);
+        Assert.Empty(BarItems.ForBar("osm:node/5", "Bar"));
     }
 }

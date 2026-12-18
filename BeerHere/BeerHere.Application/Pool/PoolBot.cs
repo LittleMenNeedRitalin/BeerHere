@@ -180,10 +180,10 @@ public static class PoolBot
                 if (Blocked(table, cx, cy, gx, gy, t, ignoreCue: true) || Blocked(table, table.X[t], table.Y[t], px, py, t, ignoreCue: false)) continue;
 
                 // enough speed to carry the object ball to the pocket (it leaves with about the share of the cue ball's speed that points at the pocket),
-                // and for the cue ball to get to the ball first: the cloth slows it by about 22 cm/s^2 and a sliding start costs it a fifth of its speed
-                var needed = Math.Sqrt(2 * 22 * toPocket) / 0.78 / Math.Max(cut, 0.35) * 1.1 + 20;   // the object ball starts out sliding, which costs it a fifth of its speed too
-                var speed = Math.Sqrt(needed * needed + 2 * 22 * toGhost) / 0.8;
-                var power = Math.Clamp(speed / PoolTable.MaxSpeed, 0.28, 1.0);
+                // and for the cue ball to get to the ball first: the cloth slows it down (PoolTable.RollingDeceleration) and a sliding start costs it a fifth of its speed
+                var needed = Math.Sqrt(2 * PoolTable.RollingDeceleration * toPocket) / 0.78 / Math.Max(cut, 0.35) * 1.1 + 20;   // the object ball starts out sliding, which costs it a fifth of its speed too
+                var speed = Math.Sqrt(needed * needed + 2 * PoolTable.RollingDeceleration * toGhost) / 0.8;
+                var power = Math.Clamp(PoolTable.PowerFor(speed), 0.2, 1.0);
                 var cost = toGhost + toPocket + (1 - cut) * 120;
                 lines.Add(new Line(Math.Atan2(dy, dx), power, p, cost));
                 lines.Add(new Line(Math.Atan2(dy, dx), Math.Min(1.0, power * 1.3), p, cost + 3));

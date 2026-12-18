@@ -123,23 +123,6 @@ public class ItemTests
         for (var i = 0; i < 100_000; i++) Assert.InRange(Items.WearTiers.Roll(random), 0, 0.9999);
     }
 
-    [Fact]
-    public void A_bar_always_has_the_same_item()
-    {
-        var a = Items.BarItems.ForBar("osm:node/123", "Pelikan");
-        var b = Items.BarItems.ForBar("osm:node/123", "Pelikan");
-
-        Assert.Equal(a.Select(i => i.Kind.Key), b.Select(i => i.Kind.Key));
-        Assert.Equal(Items.BarItems.ItemsPerBar, a.Select(i => i.Kind.Key).Distinct().Count());
-    }
-
-    [Fact]
-    public void Different_bars_have_different_items()
-    {
-        var sets = Enumerable.Range(1, 40).Select(i => string.Join(",", Items.BarItems.ForBar($"osm:node/{i}", "Bar").Select(x => x.Kind.Key))).Distinct().ToList();
-        Assert.Equal(2, sets.Count);   // a cue at some bars, a cloth at others
-    }
-
     [Theory]
     [InlineData("Pelikan", "Pelikans underlägg")]
     [InlineData("Kvarnen", "Kvarnens underlägg")]

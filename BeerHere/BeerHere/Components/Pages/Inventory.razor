@@ -212,8 +212,7 @@ else
             var result = await Run.UseAsync<InventoryService, InventoryEntry>(s => s.OpenAsync(me, id));
             var fillers = (await Run.UseAsync<InventoryService, IReadOnlyList<ReelCard>>(s => s.ReelAsync(ReelLength - 1))).ToList();
             if (fillers.Count == 0)   // no skin list: the reel spins on the bars' own things
-                fillers = Enumerable.Range(0, ReelLength - 1).Select(_ => BarItems.Kinds[Random.Shared.Next(BarItems.Kinds.Count)])
-                    .Select(k => new ReelCard(k.Name, null, "#b0c3d9", k.Emoji)).ToList();
+                fillers = Enumerable.Range(0, ReelLength - 1).Select(_ => new ReelCard("Skin", null, "#b0c3d9", "🔫")).ToList();
 
             var winner = new ReelCard(result.Name, result.ImageUrl, result.Color ?? InspectModel.WearColor(result.Wear!.Value), result.Emoji);
             fillers.Insert(ReelWinnerIndex, winner);

@@ -10,8 +10,20 @@ public static class PoolTable
     public const double Height = 100;
     public const double Radius = 4.5;
 
-    /// <summary>The fastest the cue ball can be hit, in centimetres per second.</summary>
-    public const double MaxSpeed = 380;
+    /// <summary>The fastest the cue ball can be hit (a hard break), in centimetres per second.</summary>
+    public const double MaxSpeed = 1500;
+
+    /// <summary>How fast a rolling ball slows down, in cm/s^2.</summary>
+    public const double RollingDeceleration = 37;
+
+    /// <summary>
+    /// How fast the cue ball leaves for a given power (0 to 1). The power bar is bent so that the soft half of it is used for the shots a table
+    /// needs most (a ball that rolls three metres at a medium hit needs a fine touch), and the top is a real break.
+    /// </summary>
+    public static double SpeedFor(double power) => MaxSpeed * Math.Pow(Math.Clamp(power, 0, 1), 1.6);
+
+    /// <summary>The power that gives a speed (the other way round of <see cref="SpeedFor"/>).</summary>
+    public static double PowerFor(double speed) => Math.Pow(Math.Clamp(speed / MaxSpeed, 0, 1), 1 / 1.6);
 
     /// <summary>For the opening shot the cue ball must be placed behind this line.</summary>
     public const double KitchenX = Width / 4;
@@ -53,15 +65,16 @@ public sealed class PoolBalls
         var balls = new PoolBalls();
         // one solid and one stripe in the back corners, the eight in the middle of the third row
         int[] order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 5, 13, 6, 14, 15, 7];
-        var dx = Math.Sqrt(3) * PoolTable.Radius + 0.02;
-        var dy = 2 * PoolTable.Radius + 0.02;
+        var dx = Math.Sqrt(3) * PoolTable.Radius + 0.16;
+        var dy = 2 * PoolTable.Radius + 0.16;
         var index = 0;
         for (var row = 0; row < 5; row++)
             for (var i = 0; i <= row; i++)
             {
                 var id = order[index++];
-                balls.X[id] = PoolTable.Width * 0.75 + row * dx;
-                balls.Y[id] = PoolTable.Height / 2 + (i - row / 2.0) * dy;
+                // a real rack is never perfectly tight: the balls sit a hair off their spots, which is what makes a break scatter
+                balls.X[id] = PoolTable.Width * 0.75 + row * dx + 0.06 * Math.Sin(id * 12.9898);
+                balls.Y[id] = PoolTable.Height / 2 + (i - row / 2.0) * dy + 0.06 * Math.Sin(id * 78.233);
             }
         balls.X[0] = PoolTable.Width * 0.25;
         balls.Y[0] = PoolTable.Height / 2;
@@ -191,7 +204,7 @@ public static class PoolSimulator
     private const double R = PoolTable.Radius;
     private const double G = 981;                 // cm/s^2
     private const double SlidingFriction = 0.2;   // cloth against a sliding ball
-    private const double RollingFriction = 0.022; // a rolling ball slowly loses speed (a little more than a pro table, so turns do not drag)
+    private const double RollingFriction = PoolTable.RollingDeceleration / G;   // a rolling ball slowly loses speed
     private const double SpinDecel = 240;         // rad/s^2, how fast spin about the vertical axis dies out
     private const double BallRestitution = 0.95;
     private const double CushionRestitution = 0.85;
@@ -227,7 +240,7 @@ public static class PoolSimulator
         // The cue strike. The table is drawn with y downwards, so it is mirrored; the physics is the same in a mirror, only the sign of the sidespin turns.
         var aSide = spinSide * MaxOffset * R;      // how far right of the centre (as seen on the screen)
         var bUp = spinFollow * MaxOffset * R;      // how far above the centre
-        var centred = Math.Clamp(power, 0, 1) * PoolTable.MaxSpeed;
+        var centred = PoolTable.SpeedFor(power);
         var launch = centred;   // the power is the speed the ball leaves at, whatever the spin (in a real game the player just strokes harder)
         double ux = Math.Cos(angle), uy = Math.Sin(angle);
         vx[0] = ux * launch;
@@ -255,7 +268,7 @@ public static class PoolSimulator
             }
 
             // balls against balls: a few passes so a cluster (the break) settles in one step
-            for (var pass = 0; pass < 3; pass++)
+            for (var pass = 0; pass < 24; pass++)
             {
                 var touched = false;
                 for (var i = 0; i < PoolBalls.Count; i++)

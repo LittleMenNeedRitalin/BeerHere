@@ -44,19 +44,25 @@ public sealed class InventoryService(
     /// Called when someone has checked in at a bar: they find one of the things that bar has, closed. Which one, and how worn,
     /// is up to chance, and a bar with a hot week gives cleaner finds.
     /// </summary>
-    public async Task<InventoryItem> FindAtCheckInAsync(UserId user, string barId, string barName, CancellationToken ct = default)
+    public async Task<InventoryItem?> FindAtCheckInAsync(UserId user, string barId, string barName, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        var barItems = BarItems.ForBar(barId, barName);
-        var found = barItems[Random.Shared.Next(barItems.Count)];
         var level = BarDrops.LevelFor(barId, now);
-        var item = InventoryItem.Find(user, found, WearTiers.Roll(Random.Shared, BarDrops.TriesFor(level)), now);
-        await items.AddAsync(item, ct);
-        await unitOfWork.SaveChangesAsync(ct);
+        InventoryItem? item = null;
 
-        await notifications.NotifyAsync(user, NotificationKind.System, $"Du hittade något på {barName} {found.Kind.Emoji}",
-            level > 0 ? $"{BarDrops.Label(level)} här den här veckan. Öppna det i förrådet." : "Öppna det i förrådet för att se hur slitet det är.",
-            "/inventory", ct);
+        // bars have no things of their own any more (the cues and cloths are gone), so it is only the skin that can turn up
+        var barItems = BarItems.ForBar(barId, barName);
+        if (barItems.Count > 0)
+        {
+            var found = barItems[Random.Shared.Next(barItems.Count)];
+            item = InventoryItem.Find(user, found, WearTiers.Roll(Random.Shared, BarDrops.TriesFor(level)), now);
+            await items.AddAsync(item, ct);
+            await unitOfWork.SaveChangesAsync(ct);
+
+            await notifications.NotifyAsync(user, NotificationKind.System, $"Du hittade något på {barName} {found.Kind.Emoji}",
+                level > 0 ? $"{BarDrops.Label(level)} här den här veckan. Öppna det i förrådet." : "Öppna det i förrådet för att se hur slitet det är.",
+                "/inventory", ct);
+        }
 
         // and perhaps the skin this bar has (a rarer one is found less often, and a hot week helps)
         var random = Random.Shared;
@@ -113,7 +119,7 @@ public sealed class InventoryService(
         var all = await items.ListForUserAsync(user, ct);
         var account = await users.GetAsync(user, ct);
         return new InventoryView(
-            all.OrderBy(i => i.IsOpen).ThenBy(i => i.IsOpen ? i.Float : 0).ThenByDescending(i => i.FoundAt).Select(i => Entry(i, account)).ToList(),
+            all.Where(i => !BarItems.IsCosmetic(i.KindKey)).OrderBy(i => i.IsOpen).ThenBy(i => i.IsOpen ? i.Float : 0).ThenByDescending(i => i.FoundAt).Select(i => Entry(i, account)).ToList(),
             all.Count(i => !i.IsOpen), account?.Coins ?? 0);
     }
 
@@ -145,16 +151,8 @@ public sealed class InventoryService(
     /// <summary>Plays with this item: a cue or a table cloth. Equipping another one of the same kind replaces it.</summary>
     public async Task EquipAsync(UserId user, Guid itemId, CancellationToken ct = default)
     {
-        var item = await OwnedAsync(user, itemId, ct);
-        if (!item.IsOpen) throw new DomainException("Öppna det först, så får du se vad det är.");
-        var account = await users.GetAsync(user, ct) ?? throw new DomainException("Vi hittar ingen sådan person.");
-        switch (item.KindKey)
-        {
-            case BarItems.CueKey: account.EquipCue(item.Id); break;
-            case BarItems.FeltKey: account.EquipFelt(item.Id); break;
-            default: throw new DomainException("Det föremålet går inte att spela med.");
-        }
-        await unitOfWork.SaveChangesAsync(ct);
+        await Task.CompletedTask;
+        throw new DomainException("Biljardköer och bordsdukar finns inte längre.");
     }
 
     /// <summary>Goes back to the plain cue or cloth.</summary>
@@ -170,18 +168,9 @@ public sealed class InventoryService(
     /// <summary>The cue and cloth each of the given players has chosen.</summary>
     public async Task<IReadOnlyDictionary<UserId, Loadout>> LoadoutsAsync(IReadOnlyCollection<UserId> players, CancellationToken ct = default)
     {
+        // everyone plays with the plain cue and cloth
         var result = new Dictionary<UserId, Loadout>();
-        foreach (var account in await users.GetManyAsync(players.ToList(), ct))
-        {
-            var cue = account.CueItemId is { } c ? await items.GetAsync(c, ct) : null;
-            var felt = account.FeltItemId is { } f ? await items.GetAsync(f, ct) : null;
-            cue = cue is { OwnerId: var o, IsOpen: true } && o == account.Id && cue.KindKey == BarItems.CueKey ? cue : null;
-            felt = felt is { OwnerId: var p, IsOpen: true } && p == account.Id && felt.KindKey == BarItems.FeltKey ? felt : null;
-            result[account.Id] = new Loadout(
-                cue is null ? ItemLooks.DefaultCue : ItemLooks.Cue(cue.BarId, cue.Float),
-                felt is null ? ItemLooks.DefaultFelt : ItemLooks.Felt(felt.BarId, felt.Float),
-                cue?.Name, felt?.Name);
-        }
+        foreach (var account in await users.GetManyAsync(players.ToList(), ct)) result[account.Id] = Loadout.Plain;
         return result;
     }
 
@@ -189,7 +178,7 @@ public sealed class InventoryService(
     public async Task<IReadOnlyList<InventoryEntry>> StakeCandidatesAsync(UserId user, CancellationToken ct = default)
     {
         var account = await users.GetAsync(user, ct);
-        return (await items.ListForUserAsync(user, ct)).Where(i => i.IsOpen && !i.IsLocked)
+        return (await items.ListForUserAsync(user, ct)).Where(i => i.IsOpen && !i.IsLocked && !BarItems.IsCosmetic(i.KindKey))
             .OrderByDescending(i => i.Value).Select(i => Entry(i, account)).ToList();
     }
 

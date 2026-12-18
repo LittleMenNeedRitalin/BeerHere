@@ -484,7 +484,7 @@ public class PoolSpinTests
     {
         // a half-ball cut: the object ball goes a little less cut than the geometry says, and everything stays on the table
         var table = Table((0, 60, 50), (1, 100, 50 - 4.5));
-        var shot = PoolSimulator.Simulate(table, 0, 0.4);
+        var shot = PoolSimulator.Simulate(table, 0, 0.14);
         Assert.Equal(1, shot.FirstContact);
         Assert.True(shot.Final.Y[1] < 50 - 4.5 || shot.Potted.Contains(1));   // the object ball moves away from the cue ball's line
     }

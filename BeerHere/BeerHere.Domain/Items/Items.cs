@@ -156,14 +156,15 @@ public static class BarItems
 {
     public const int ItemsPerBar = 1;
 
-    /// <summary>What a bar can have: gear for the pool table. Skins are found on top of this.</summary>
-    public static readonly IReadOnlyList<ItemKind> Kinds = [new(CueKey, "🏒", "Biljardkö"), new(FeltKey, "🟩", "Bordsduk")];
+    /// <summary>What a bar can have lying around. Nothing any more: cues and cloths were taken away, so bars only have their skins.</summary>
+    public static readonly IReadOnlyList<ItemKind> Kinds = [];
 
     /// <summary>Things that used to be found at bars. No new ones turn up, but ones people already have are still shown properly.</summary>
     private static readonly IReadOnlyList<ItemKind> Retired =
     [
         new("kork", "🍾", "Ölkork"), new("underlagg", "🟠", "Underlägg"), new("glas", "🍺", "Ölglas"), new("skylt", "🪧", "Barskylt"),
         new("krita", "🖍️", "Biljardkrita"), new("dart", "🎯", "Dartpil"), new("fat", "🛢️", "Ölfat"), new("nota", "🧾", "Nota"),
+        new(CueKey, "🏒", "Biljardkö"), new(FeltKey, "🟩", "Bordsduk"),
         new("kapsyl", "🔘", "Kapsyl"), new("tallrik", "🍽️", "Tallrik"), new("nyckel", "🔑", "Toalettnyckel"), new("hatt", "🎩", "Hatt"),
     ];
 
@@ -176,15 +177,10 @@ public static class BarItems
 
     public static ItemKind? Find(string key) => Kinds.Concat(Retired).FirstOrDefault(k => k.Key == key);
 
-    /// <summary>What this bar has: a cue or a cloth. It never changes for a bar, and bars differ.</summary>
+    /// <summary>The things this bar has lying around: none now. (Cues and cloths used to be found here.)</summary>
     public static IReadOnlyList<BarItem> ForBar(string barId, string barName)
     {
-        // a small hash that gives the same answer on every machine (the built-in one changes between runs)
-        var seed = 2166136261u;
-        foreach (var c in barId) seed = (seed ^ c) * 16777619u;
-        seed = seed * 1664525u + 1013904223u;
-        var kind = Find((seed >> 8) % 2 == 0 ? CueKey : FeltKey)!;
-        return [new BarItem(barId, barName, kind)];
+        return [];
     }
 }
 

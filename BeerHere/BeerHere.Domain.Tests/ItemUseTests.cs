@@ -58,10 +58,11 @@ public class BarDropTests
     }
 
     [Fact]
-    public void Every_bar_has_something_for_the_pool_table()
+    public void No_bar_has_cues_or_cloths_any_more()
     {
         for (var i = 0; i < 200; i++)
-            Assert.Contains(BarItems.ForBar($"osm:node/{i}", "Bar"), item => BarItems.IsCosmetic(item.Kind.Key));
+            Assert.Empty(BarItems.ForBar($"osm:node/{i}", "Bar"));
+        Assert.Empty(BarItems.Kinds);
     }
 }
 

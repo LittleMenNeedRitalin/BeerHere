@@ -65,15 +65,6 @@ public sealed class ItemFeatureFlowTests : IAsyncLifetime
         return item.Id;
     });
 
-    private Task<Guid> GiveCueAsync(UserId owner) => _app.RunAsync(async sp =>
-    {
-        var item = InventoryItem.Find(owner, new BarItem("osm:node/1", "Pelikan", BarItems.Find("ko")!), 0.02, _app.Clock.GetUtcNow());
-        item.Open(_app.Clock.GetUtcNow());
-        await sp.GetRequiredService<IInventoryRepository>().AddAsync(item);
-        await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
-        return item.Id;
-    });
-
     private async Task<InventoryEntry> Entry(UserId owner, Guid id) => (await Inv(s => s.GetAsync(owner))).Items.Single(i => i.Id == id);
     private async Task<int> Count(UserId owner) => (await Inv(s => s.GetAsync(owner))).Items.Count;
 
@@ -95,29 +86,6 @@ public sealed class ItemFeatureFlowTests : IAsyncLifetime
     }
 
     // ---- StatTrak ----
-
-    [Fact]
-    public async Task A_won_pool_game_counts_on_the_winners_equipped_cue_and_only_there()
-    {
-        var (anna, bosse) = await FriendsAsync();
-        var annasCue = await GiveCueAsync(anna);
-        var bossesCue = await GiveCueAsync(bosse);
-        await Inv(s => s.EquipAsync(anna, annasCue));
-        await Inv(s => s.EquipAsync(bosse, bossesCue));
-        Assert.Equal(0, (await Entry(anna, annasCue)).StatTrak);        // it starts at zero
-
-        await GoOnlineAsync(bosse);
-        var game = await PoolSvc(s => s.ChallengeAsync(anna, bosse, ShotClock.Live(60), PoolVariant.EightBall, 0, BreakChoice.Me));
-        await PoolSvc(s => s.AcceptAsync(bosse, game));
-        await PoolSvc(s => s.ResignAsync(bosse, game));                 // Anna wins
-
-        Assert.Equal(1, (await Entry(anna, annasCue)).StatTrak);
-        Assert.Equal(0, (await Entry(bosse, bossesCue)).StatTrak);
-
-        await PoolSvc(s => s.SweepAsync());                              // nothing is counted twice
-        await PoolSvc(s => s.GetAsync(anna, game));
-        Assert.Equal(1, (await Entry(anna, annasCue)).StatTrak);
-    }
 
     [Fact]
     public async Task Winning_without_a_chosen_cue_counts_nothing_and_other_items_have_no_counter()
