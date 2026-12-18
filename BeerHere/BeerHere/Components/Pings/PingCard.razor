@@ -107,7 +107,7 @@
             }
             @if (replies.Count == 0)
             {
-                <div class="muted small ping__empty">Ingen har svarat än</div>
+                <div class="muted small ping__empty">Ingen har svarat än.</div>
             }
             @foreach (var r in replies.Where(x => !string.IsNullOrEmpty(x.Comment)))
             {
@@ -137,7 +137,7 @@
             <div class="ping__reply">
                 <span aria-hidden="true">💬</span>
                 <input type="text" maxlength="@PingResponse.CommentMaxLength" @bind="draft" @bind:event="oninput"
-                       @onkeydown="OnKey" placeholder="Skriv ett svar, t.ex. “Kommer 20 min sent”" aria-label="Eget svar (valfritt)" />
+                       @onkeydown="OnKey" placeholder="Skriv nåt, t.ex. “Kommer 20 min sent”" aria-label="Eget svar (valfritt)" />
                 @if (Ping.MyResponse is not null && DraftChanged)
                 {
                     <button type="button" class="sm" @onclick="SaveDraft">Spara</button>
@@ -192,7 +192,7 @@
             var id = Ping.Id;
             var picked = invitePicked.ToList();
             var added = await Run.UseAsync<PingService, IReadOnlyList<UserId>>(s => s.InviteMoreAsync(me, id, picked));
-            inviteMessage = added.Count == 0 ? "De kunde inte tas med." : $"Du tog med {added.Count}.";
+            inviteMessage = added.Count == 0 ? "Det gick inte att ta med dem." : $"Du tog med {added.Count}.";
             inviting = false;
         }
         catch (DomainException ex) { inviteError = true; inviteMessage = ex.Message; }
@@ -215,7 +215,7 @@
     private (string Text, bool Soon) Countdown()
     {
         var d = Ping.StartsAt - Clock.GetUtcNow();
-        if (d.TotalMinutes <= 1) return ("nu!", true);
+        if (d.TotalMinutes <= 1) return ("nu", true);
         if (d.TotalMinutes < 60) return ($"om {(int)d.TotalMinutes} min", true);
         if (d.TotalHours < 24) return ($"om {(int)d.TotalHours} tim {d.Minutes} min", false);
         return ($"om {(int)d.TotalDays} d", false);

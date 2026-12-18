@@ -4,12 +4,30 @@ namespace BeerHere.Domain.Lingo;
 
 /// <summary>
 /// "Räkneord": a made-up counting system, like the number puzzles of the Linguistics Olympiad. The same date always gives the same system.
-/// Level 1 counts in fives; from level 2 in tens. Level 3 adds a joining word and sometimes puts the units first, level 4 a "minus" for 8 and 9,
-/// level 5 numbers up to 99 and sometimes puts the multiplier after the base.
+/// The base differs from day to day: counting in fours, fives, sixes, sevens, eights, tens or twelves, the easier ones on the lower levels.
+/// Level 3 adds a joining word and sometimes puts the units first, level 4 a "minus" for the two digits just below the base,
+/// level 5 larger numbers and sometimes puts the multiplier after the base. Levels 6 to 8 count in twenties.
 /// </summary>
 internal static class LingoNumbers
 {
     private sealed record Sys(int Base, bool Conj, bool Minus, bool UnitsFirst, bool MultAfter, int Max);
+
+    /// <summary>The bases a level may use. Small bases first, so the first levels have the fewest words to learn.</summary>
+    private static int[] BasesFor(int lv) => lv switch
+    {
+        1 => [4, 5, 6],
+        2 => [5, 6, 7, 8],
+        3 => [6, 7, 8, 10],
+        4 => [7, 8, 10, 12],
+        _ => [8, 10, 12],
+    };
+
+    /// <summary>"ett tiotal" and so on: the Swedish word for a group of this many.</summary>
+    internal static string GroupNoun(int b) => b switch
+    {
+        4 => "fyrtal", 5 => "femtal", 6 => "sextal", 7 => "sjutal", 8 => "åttatal", 10 => "tiotal", 12 => "tolvtal",
+        _ => throw new ArgumentOutOfRangeException(nameof(b)),
+    };
 
     public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt) => lv >= 6 ? TryBuildVigesimal(date, lv, salt) : TryBuildDecimal(date, lv, salt);
 
@@ -148,14 +166,14 @@ internal static class LingoNumbers
     private static LingoPuzzle? TryBuildDecimal(DateOnly date, int lv, int salt)
     {
         var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL);
+        var b = rng.Pick(BasesFor(lv));
         var sys = new Sys(
-            Base: lv == 1 ? 5 : 10,
+            Base: b,
             Conj: lv >= 3,
             Minus: lv >= 4,
             UnitsFirst: lv >= 3 && rng.Chance(50),
             MultAfter: lv >= 5 && rng.Chance(50),
-            Max: lv switch { 1 => 24, 2 => 49, 3 => 59, 4 => 59, _ => 99 });
-        var b = sys.Base;
+            Max: Math.Min(b * b - 1, lv switch { 1 or 2 => 5 * b - 1, 3 or 4 => 6 * b - 1, _ => 10 * b - 1 }));
 
         // sounds and words
         var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
@@ -218,7 +236,7 @@ internal static class LingoNumbers
         {
             foreach (var u in rng.Shuffled(new[] { b - 2, b - 1 })) Add(rng.Pick(pool.Where(n => n % b == u).ToList()));
         }
-        var want = lv == 1 ? 9 : 11;
+        var want = Math.Max(lv == 1 ? 9 : 11, lastDigit + 5);
         foreach (var n in rng.Shuffled(pool)) { if (chosen.Count >= want) break; Add(n); }
         if (chosen.Count < want) return null;
 
@@ -248,18 +266,18 @@ internal static class LingoNumbers
         }
 
         var (name, place) = LingoGenerator.Identity(date);
-        var intro = $"Folket {place} som talar {name} räknar på sitt eget sätt. Kapitel 2: här är några tal. Hitta mönstret och fyll i resten.";
+        var intro = $"Folket {place} som talar {name} räknar på sitt eget sätt. Kapitel 2: här är några tal. Hitta systemet och fyll i resten.";
 
-        var baseNoun = b == 5 ? "femtal" : "tiotal";
+        var baseNoun = GroupNoun(b);
         var rules = new List<string>
         {
             $"Talet {b} heter «{baseWord}».",
             $"Ett {baseNoun} sägs med bara «{baseWord}», utan siffra. Flera {baseNoun} sägs med siffran {(sys.MultAfter ? "efter" : "före")} «{baseWord}».",
         };
-        if (sys.UnitsFirst) rules.Add("Ensamma siffror kommer först, sedan tiotalen.");
-        else rules.Add("Tiotalen kommer först, sedan de ensamma siffrorna.");
+        if (sys.UnitsFirst) rules.Add($"Ensamma siffror kommer först, sedan {baseNoun}en.");
+        else rules.Add($"{char.ToUpper(baseNoun[0], CultureInfo.InvariantCulture)}{baseNoun[1..]}en kommer först, sedan de ensamma siffrorna.");
         if (sys.Conj) rules.Add($"Mellan delarna står det lilla ordet «{conj}» (som «och»).");
-        if (sys.Minus) rules.Add($"8 och 9 sägs som minus: «{minus}» betyder \"minus\". 9 är tio minus ett, 18 är två tiotal minus två, och så vidare.");
+        if (sys.Minus) rules.Add($"{b - 2} och {b - 1} sägs som minus: «{minus}» betyder \"minus\". {b - 1} är {b} minus ett, {2 * b - 2} är två {baseNoun} minus två, och så vidare.");
 
         var words = new List<LingoWord>();
         for (var d = 1; d <= lastDigit; d++) words.Add(new LingoWord(digit[d], d.ToString(CultureInfo.InvariantCulture)));

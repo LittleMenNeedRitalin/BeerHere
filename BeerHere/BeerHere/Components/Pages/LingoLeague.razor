@@ -61,7 +61,7 @@
             </ol>
             @if (league.Rows.Count == 1)
             {
-                <p class="muted small">Lägg till vänner så syns de här.</p>
+                <p class="muted small">Du är ensam i toppen, vilket är lätt. Lägg till vänner så syns de här.</p>
             }
             @if (message is not null) { <p class="small muted" role="status">@message</p> }
         </section>
@@ -116,7 +116,7 @@
             </div>
             @if (dictionary.Count == 0)
             {
-                <p class="muted">Här samlas språken du har klarat. Klara ett kapitel så börjar den fyllas.</p>
+                <p class="muted">Tomt här, du har inte klarat något än. Klara ett kapitel så börjar språken samlas här.</p>
             }
             @foreach (var e in dictionary)
             {
@@ -148,7 +148,7 @@
             }
             else
             {
-                <p class="muted small">Minns du dem? Fem uppgifter från språk du har löst förut. Samma fem hela dagen.</p>
+                <p class="muted small">Minns du dem eller inte? Fem uppgifter från språk du har löst förut. Samma fem hela dagen.</p>
                 @for (var i = 0; i < review.Count; i++)
                 {
                     var index = i;
@@ -183,7 +183,7 @@
                                 <button type="button" disabled="@string.IsNullOrWhiteSpace(reviewTyped[index])" @onclick="() => Answer(index, reviewTyped[index])">Rätta</button>
                             </div>
                         }
-                        @if (reviewMiss[i] && !reviewOk[i]) { <p class="small llg__miss">Inte riktigt. Försök igen.</p> }
+                        @if (reviewMiss[i] && !reviewOk[i]) { <p class="small llg__miss">Fel. Försök igen.</p> }
                         @if (!reviewOk[i])
                         {
                             <button type="button" class="linklike small" @onclick="() => Show(index)">Visa svaret</button>
@@ -192,7 +192,7 @@
                 }
                 @if (reviewDone == review.Count)
                 {
-                    <div class="llg__win" role="status">Alla fem klara.</div>
+                    <div class="llg__win" role="status">Alla fem klara. Najs.</div>
                 }
             }
         </section>
@@ -261,6 +261,6 @@
             challenged.Add(friend);
             message = null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { message = "Det gick inte att skicka just nu."; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { message = "Det gick inte att skicka just nu. Försök igen snart."; }
     }
 }

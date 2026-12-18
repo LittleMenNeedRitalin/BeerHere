@@ -14,13 +14,13 @@
 
 @if (memories is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">Laddar minnen…</p>
 }
 else if (memories.Count == 0)
 {
     <div class="empty">
         <div class="empty__icon">📸</div>
-        <p>Inga minnen än. Checka in med en vän så hamnar bilden här.</p>
+        <p>Inga minnen än. Checka in med nån så hamnar bilden här.</p>
         <p><a class="btn" href="/checkin">Checka in</a></p>
     </div>
 }
@@ -31,7 +31,7 @@ else
     @if (throwbacks.Count > 0)
     {
         <section class="card throwback">
-            <div class="card__title"><h2>🕰️ Den här tiden förr</h2></div>
+            <div class="card__title"><h2>🕰️ Samma tid tidigare år</h2></div>
             @foreach (var g in throwbacks)
             {
                 <div class="throwback__row">

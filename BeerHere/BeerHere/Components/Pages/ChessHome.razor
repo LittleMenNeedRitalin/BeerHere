@@ -58,7 +58,7 @@ else
 
     @if (overview.Sent.Count > 0)
     {
-        <div class="sect"><span>Skickade</span></div>
+        <div class="sect"><span>Skickade, väntar på svar</span></div>
         @foreach (var g in overview.Sent)
         {
             <div class="cgame">
@@ -73,7 +73,7 @@ else
         <div class="card__title"><h2>Ny match</h2></div>
         @if (friends.Count == 0)
         {
-            <p class="muted">Du behöver en vän att spela mot. <a href="/friends">Hitta vänner</a>.</p>
+            <p class="muted">Ingen att spela mot, fan vad tomt. Du behöver en vän att spela mot. <a href="/friends">Hitta vänner</a>.</p>
         }
         else
         {
@@ -148,7 +148,7 @@ else
                         </span>
                         <span class="board__who">
                             <b>@(r.IsMe ? "Du" : r.User.DisplayName)</b>
-                            <span class="small muted">@(r.Standing.Games == 0 ? "Inga partier än" : $"{r.Standing.Wins} v · {r.Standing.Draws} o · {r.Standing.Losses} f")</span>
+                            <span class="small muted">@(r.Standing.Games == 0 ? "Inget parti än" : $"{r.Standing.Wins} v · {r.Standing.Draws} o · {r.Standing.Losses} f")</span>
                         </span>
                         <b class="board__elo" title="@(r.Standing.Provisional ? "Ungefärlig, tills du spelat 10 partier" : "Schackrating")">@r.Standing.Rating@(r.Standing.Provisional ? "?" : "")</b>
                     </li>
@@ -159,7 +159,7 @@ else
 
     @if (overview.Finished.Count > 0)
     {
-        <div class="sect"><span>Avslutade</span></div>
+        <div class="sect"><span>Spelade</span></div>
         @foreach (var g in overview.Finished)
         {
             <a class="cgame" href="/chess/@g.Id">

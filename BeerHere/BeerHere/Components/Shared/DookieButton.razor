@@ -7,7 +7,7 @@
 
 @if (choices.Count == 0 && ShowWhy)
 {
-    <p class="small muted">Den här är bara till för ägaren och de som ägaren valt. Syns den inte nu är du inte ägare, eller så finns ingen användare med rätt namn.</p>
+    <p class="small muted">Den här är bara för ägaren och de utvalda. Syns den inte är du inte utvald, eller så finns ingen användare med rätt namn.</p>
 }
 @if (choices.Count > 0)
 {
@@ -44,7 +44,7 @@
         {
             var me = await CurrentUser.RequireIdAsync();
             var told = await Run.UseAsync<DookieService, string>(s => s.SendAsync(me, to));
-            note = $"{told} fick veta.";
+            note = $"{told} har fått det.";
         }
         catch (DomainException ex) { note = ex.Message; }
         finally { busy = false; }

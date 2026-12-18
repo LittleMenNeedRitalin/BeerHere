@@ -8,11 +8,11 @@
     <div class="rankup" data-rank="@Rank.Number" role="dialog" aria-modal="true" aria-label="Ny rank: @Rank.Name" @onclick="Close">
         <div class="rankup__glow" aria-hidden="true"></div>
         <div class="rankup__body" @onclick:stopPropagation="true">
-            <span class="rankup__label">Ny rank</span>
+            <span class="rankup__label">Ny rank, fan vad bra</span>
             <span class="rankup__emblem"><RankIcon Rank="Rank" /></span>
             <strong class="rankup__name">@Rank.Name</strong>
             <span class="rankup__elo">@Elo elo</span>
-            <button type="button" class="rankup__btn" @onclick="Close">Fortsätt</button>
+            <button type="button" class="rankup__btn" @onclick="Close">Najs, fortsätt</button>
         </div>
     </div>
 }

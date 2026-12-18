@@ -22,11 +22,11 @@
 
 @if (view is null)
 {
-    <p class="muted">@(loaded ? "Vi hittar inte bordet." : "Laddar…")</p>
+    <p class="muted">@(loaded ? "Bordet finns inte. Någon har städat bort det." : "Laddar…")</p>
 }
 else if (view.Status == TriviaTableStatus.Cancelled)
 {
-    <p class="muted">Bordet är stängt.</p>
+    <p class="muted">Bordet är stängt. Gå och ta en öl.</p>
 }
 else if (view.Phase is null)
 {
@@ -41,7 +41,7 @@ else if (view.Phase is null)
         @if (!view.IJoined)
         {
             <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.JoinAsync(me, Id))" disabled="@busy">Vara med</button>
-                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">Nej tack</button></div>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">Nä</button></div>
         }
         else if (view.IAmHost)
         {
@@ -163,7 +163,7 @@ else
     @if (view.Phase == TriviaPhase.Finished)
     {
         <section class="card tv-win">
-            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName vann!</h3>
+            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName tog alla bitar. Fan vad bra.</h3>
             <p class="small muted">Alla sex bitar och rätt på sista frågan.</p>
         </section>
     }
@@ -352,10 +352,10 @@ else
             case TriviaPhase.Finished:
             {
                 var w = v.Seats[v.WinnerSeat!.Value];
-                return ("🏆", w.IsMe ? "Du vann!" : $"{w.User.DisplayName} vann!", "Alla sex bitar och rätt svar på sista frågan.", w.IsMe);
+                return ("🏆", w.IsMe ? "Du tog alla bitar. Fan vad bra." : $"{w.User.DisplayName} tog alla bitar. Du förlorade.", "Alla sex bitar och rätt svar på sista frågan.", w.IsMe);
             }
             case TriviaPhase.Roll when MyTurn:
-                return ("🎲", "Din tur: kasta tärningen",
+                return ("🎲", "Din tur. Kasta tärningen.",
                     turner.WedgeCount == TriviaGame.Categories ? "Du har alla sex bitar. Nu går du till mitten." : $"Du har {turner.WedgeCount} av 6 bitar.", true);
             case TriviaPhase.Roll:
                 return ("⏳", $"{Gen(who)} tur", $"Väntar på att {who} kastar tärningen.", false);
@@ -364,14 +364,14 @@ else
             case TriviaPhase.Move:
                 return ("⏳", $"{who} slog {v.Dice}", $"{who} väljer håll.", false);
             case TriviaPhase.Question when MyTurn:
-                return ("❓", "Din tur: svara på frågan", "Rätt svar: du kastar igen. Fel svar: tärningen går vidare.", true);
+                return ("❓", "Din tur. Svara på frågan.", "Rätt svar: du kastar igen. Fel svar: tärningen går till nästa.", true);
             case TriviaPhase.Question:
                 return ("⏳", $"{who} svarar på en {TriviaBank.Name((TriviaCategory)v.Question!.Category).ToLowerInvariant()}-fråga", "Du ser frågan nedan. Vänta på svaret.", false);
             default:
             {
                 var chooser = v.Seats[v.Chooser];
                 if (chooser.IsMe) return ("🎯", $"Välj sista frågan åt {who}", $"{who} har alla sex bitar. Du bestämmer färgen.", true);
-                if (turner.IsMe) return ("🥧", "Du har alla bitar!", $"{chooser.User.DisplayName} väljer din sista fråga. Svarar du rätt vinner du.", false);
+                if (turner.IsMe) return ("🥧", "Du har alla bitar", $"{chooser.User.DisplayName} väljer din sista fråga. Svarar du rätt vinner du.", false);
                 return ("🥧", $"{who} har alla bitar", $"{chooser.User.DisplayName} väljer sista frågan.", false);
             }
         }

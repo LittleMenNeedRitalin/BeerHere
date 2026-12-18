@@ -99,7 +99,7 @@
             @{ var dropLevel = BarDrops.LevelFor(bar.ExternalId, Clock.GetUtcNow()); }
             @if (dropLevel > 0)
             {
-                <div class="dropbanner dropbanner--@dropLevel">@(dropLevel == 2 ? "🔥" : "✨") <b>@BarDrops.Label(dropLevel)</b> hela veckan: det du hittar här är oftare renare.</div>
+                <div class="dropbanner dropbanner--@dropLevel">@(dropLevel == 2 ? "🔥" : "✨") <b>@BarDrops.Label(dropLevel)</b> hela veckan. Det du hittar här är oftare renare.</div>
             }
             <div class="baritems">
                 <span class="small muted">Föremål här</span>
@@ -118,7 +118,7 @@
                         </div>
                     </div>
                 }
-                @if (unopenedHere > 0) { <a class="small" href="/inventory">📦 @unopenedHere oöppnade från den här baren väntar</a> }
+                @if (unopenedHere > 0) { <a class="small" href="/inventory">📦 @unopenedHere oöppnade från den här baren väntar på dig</a> }
             </div>
             <div class="barprice">
                 <label class="small muted" for="beer-price">@(beerPrices.TryGetValue(bar.ExternalId, out var shownPrice) && !shownPrice.Estimated ? "Stämmer det inte? Vad kostar en öl här?" : "Vad kostar en vanlig öl här?")</label>
@@ -145,7 +145,7 @@
                     </div>
                     <div>
                         <label for="sheet-msg">Meddelande</label>
-                        <InputText id="sheet-msg" @bind-Value="form.Message" maxlength="280" placeholder="Är någon sugen?" />
+                        <InputText id="sheet-msg" @bind-Value="form.Message" maxlength="280" placeholder="Nån sugen?" />
                     </div>
                 </div>
                 <label for="sheet-aud">Vem ska få pingen?</label>
@@ -260,7 +260,7 @@
             var (id, name) = (bar.ExternalId, bar.Name);
             await Run.UseAsync<BeerHere.Application.Stout.StoutService>(s => s.ReportBeerPriceAsync(me, id, name, sek));
             priceDraft = "";
-            priceMessage = "Tack! Sparat.";
+            priceMessage = "Sparat, tack.";
             await RefreshStoutAsync();
         }
         catch (DomainException ex) { priceMessage = ex.Message; }
@@ -283,7 +283,7 @@
         status = bars.Count == 0 ? (stoutOnly ? "Inga kända Guinness-barer här än." : "Inga barer här. Panorera eller zooma ut.") : null;
     }
     private bool searching;
-    private string? status = "Laddar karta…";
+    private string? status = "Laddar kartan…";
     private bool error;
     private string? toast;
     private string? formError;
@@ -296,7 +296,7 @@
     private string StripCountdown(PingView p)
     {
         var d = p.StartsAt - Clock.GetUtcNow();
-        if (d.TotalMinutes <= 1) return "nu!";
+        if (d.TotalMinutes <= 1) return "nu";
         if (d.TotalMinutes < 60) return $"om {(int)d.TotalMinutes} min";
         if (d.TotalHours < 24) return $"om {(int)d.TotalHours} tim";
         return $"om {(int)d.TotalDays} d";
@@ -489,13 +489,13 @@
         {
             bars = [];
             await PushBarsAsync();
-            status = "Zooma in för att se barer";
+            status = "Zooma in för att se barer.";
             error = false;
             StateHasChanged();
             return;
         }
 
-        status = "Söker barer…";
+        status = "Letar efter barer…";
         error = false;
         StateHasChanged();
         try
@@ -554,7 +554,7 @@
         try
         {
             var match = await BarService.FindAreaAsync(area);
-            if (match is null) status = $"Hittade inget område som heter \"{area.Trim()}\".";
+            if (match is null) status = $"Hittade inget område som heter \"{area.Trim()}\". Stavade du fel?";
             else
             {
                 status = null;
@@ -571,7 +571,7 @@
         var pos = await module!.InvokeAsync<GeoPoint?>("getPosition");
         if (pos is null)
         {
-            status = "Kunde inte hämta din position. Tillåt platsåtkomst i webbläsaren.";
+            status = "Vi hittar dig inte. Tillåt plats i webbläsaren.";
             error = false;
             return;
         }
@@ -599,7 +599,7 @@
         try
         {
             if (form.Who == "picked" && pickedFriends.Count == 0)
-                throw new DomainException("Kryssa i minst en vän, eller välj Alla mina vänner.");
+                throw new DomainException("Kryssa i minst en vän, eller välj Alla mina vänner. Du måste pinga nån.");
 
             var me = await CurrentUser.RequireIdAsync();
             var command = new CreatePingCommand(
@@ -608,7 +608,7 @@
                 form.Who == "picked" ? pickedFriends.ToList() : null);
             await Run.UseAsync<PingService, PingId>(s => s.CreateAsync(me, command));
 
-            toast = $"Ping skickad: {bar.Name} 🍻";
+            toast = $"Pingen är ute: {bar.Name} 🍻";
             await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.55 });
             await CloseSheetAsync();
             _ = HideToastLaterAsync();

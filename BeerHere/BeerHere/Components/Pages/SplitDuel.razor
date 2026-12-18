@@ -46,13 +46,13 @@ else if (view.Status == DuelStatus.Active)
 {
     <section class="card gresult">
         <p><b>Ditt glas är inne.</b></p>
-        <p class="muted">Väntar på att @(view.Other?.Who.DisplayName) ska skicka in sitt…</p>
+        <p class="muted">Väntar på att @(view.Other?.Who.DisplayName) ska skicka in sitt.</p>
     </section>
 }
 else if (view.Status == DuelStatus.Finished)
 {
     <section class="card gresult">
-        <div class="gduel__verdict">@(view.Draw ? "Oavgjort!" : view.IWon ? "🏆 Du vann!" : $"{view.Winner?.DisplayName} vann")</div>
+        <div class="gduel__verdict">@(view.Draw ? "Oavgjort. Lika." : view.IWon ? "🏆 Du vann" : $"{view.Winner?.DisplayName} vann")</div>
         <div class="gduel">
             <div class="gduel__side @(view.IWon ? "gduel__side--win" : "")">
                 <b>Du</b>
@@ -135,7 +135,7 @@ else
                 var origin = await module.InvokeAsync<string>("origin");
                 await module.InvokeVoidAsync("drawQr", "gqr", $"{origin}/splitg/join/{code}");
             }
-            catch (JSException) { error = "Kunde inte visa QR-koden."; StateHasChanged(); }
+            catch (JSException) { error = "QR-koden gick inte att visa. Testa igen."; StateHasChanged(); }
         }
     }
 

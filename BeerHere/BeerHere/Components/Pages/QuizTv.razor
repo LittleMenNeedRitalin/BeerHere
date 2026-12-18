@@ -25,7 +25,7 @@
     <div class="tv__player" @ref="playerHost" hidden="@(!Hub.AudioOnTv || !unlocked)"></div>
     @if (Hub.AudioOnTv && !unlocked)
     {
-        <button type="button" class="tv__unlock" @onclick="UnlockAsync">🔊 Tryck här för att starta ljudet</button>
+        <button type="button" class="tv__unlock" @onclick="UnlockAsync">🔊 Tryck här så ljuder det</button>
     }
 
     <div class="tv__bug">@if (venue.Logo is not null) { <img class="tv__logo" src="@venue.Logo" alt="" /> } else if (venue.Name.Length > 0) { <span>@venue.Name</span><i></i> }<span>@(venue.TitleTop + venue.TitleBottom)</span></div>

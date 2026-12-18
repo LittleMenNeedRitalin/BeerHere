@@ -63,7 +63,7 @@ else
         {
             var used = 100 - (int)Math.Round(100.0 * f / snap.DiskTotalBytes.Value);
             <div class="levelbar" role="img" aria-label="@used % använt"><span style="width:@(used)%"></span></div>
-            @if (used >= 85) { <p class="small ops__warn">Diskarna börjar bli fulla.</p> }
+            @if (used >= 85) { <p class="small ops__warn">Disken är nästan full. Städa lite.</p> }
         }
         <p class="small muted">Mapp: @snap.DataFolder</p>
     </section>
@@ -110,7 +110,7 @@ else
         <h3>Senaste varningar och fel</h3>
         @if (snap.Problems.Count == 0)
         {
-            <p class="muted">Inga sedan senaste start. 🎉</p>
+            <p class="muted">Inga sedan senaste start. Inget skit.</p>
         }
         else
         {

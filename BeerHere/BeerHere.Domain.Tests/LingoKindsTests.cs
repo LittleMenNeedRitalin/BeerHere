@@ -26,7 +26,7 @@ public class LingoKindsTests
                 var p = LingoGenerator.For(d, level, LingoKind.Numbers);
                 var where = $"{d:yyyy-MM-dd} level {level}";
                 Assert.Equal(LingoKind.Numbers, p.Kind);
-                Assert.InRange(p.Examples.Count, 9, 11);
+                Assert.InRange(p.Examples.Count, 9, 17);
                 Assert.Equal(5, p.Tasks.Count);
 
                 var shownWords = p.Examples.SelectMany(e => e.Foreign.Split(' ')).ToHashSet();
@@ -42,6 +42,18 @@ public class LingoKindsTests
                 Assert.Equal(p.Examples.Count, p.Examples.Select(e => e.Foreign).Distinct().Count());
                 for (var i = 0; i < p.Tasks.Count; i++) Assert.True(p.Check(i, p.Tasks[i].Answer), where);
             }
+    }
+
+    [Fact]
+    public void The_number_systems_use_many_different_bases()
+    {
+        for (var level = 1; level <= 5; level++)
+        {
+            var bases = new HashSet<int>();
+            for (var d = Start; d < Start.AddDays(120); d = d.AddDays(1))
+                bases.Add(LingoGenerator.For(d, level, LingoKind.Numbers).Words.Where(w => int.TryParse(w.Swedish, out _)).Max(w => int.Parse(w.Swedish)));
+            Assert.True(bases.Count >= 3, $"level {level} only counts in {string.Join(", ", bases)}");
+        }
     }
 
     [Fact]

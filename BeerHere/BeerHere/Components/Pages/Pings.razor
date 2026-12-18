@@ -25,7 +25,7 @@
 
 @if (checkInCount > 0)
 {
-    <a class="card checkin-banner" href="/checkin">📍 Du kan checka in nu och samla en stämpel →</a>
+    <a class="card checkin-banner" href="/checkin">📍 Du kan checka in nu och få en stämpel →</a>
 }
 
 @if (message is not null)
@@ -71,7 +71,7 @@
             <DataAnnotationsValidator />
 
             <label for="venue">Var?</label>
-            <InputText id="venue" @bind-Value="form.VenueName" maxlength="100" placeholder="Namn på baren eller stället" />
+            <InputText id="venue" @bind-Value="form.VenueName" maxlength="100" placeholder="Baren eller stället" />
             <ValidationMessage For="() => form.VenueName" />
             <span class="field-hint">
                 Vill du pinga <strong>okända i närheten</strong>? Tryck på en bar på <a href="/">kartan</a> och välj målgrupp där.
@@ -82,7 +82,7 @@
             <ValidationMessage For="() => form.When" />
 
             <label for="msg">Meddelande <span class="muted">(valfritt)</span></label>
-            <InputText id="msg" @bind-Value="form.Message" maxlength="280" placeholder="Är någon sugen på en öl?" />
+            <InputText id="msg" @bind-Value="form.Message" maxlength="280" placeholder="Nån sugen på en öl?" />
             <div class="quick" aria-label="Förslag på meddelande">
                 @foreach (var s in Suggestions)
                 {
@@ -111,7 +111,7 @@
 }
 else if (feed.Count == 0)
 {
-    <div class="empty"><span class="empty__icon">🫗</span>Inga aktiva pingar just nu. Skapa den första!</div>
+    <div class="empty"><span class="empty__icon">🫗</span>Ingen har pingat. Pinga själv då.</div>
 }
 else
 {
@@ -142,10 +142,10 @@ else
 
     private static readonly string[] Suggestions =
     [
-        "Är någon sugen på en öl? 🍺",
+        "Nån sugen på en öl? 🍺",
         "After work? 🍻",
-        "Fredagsöl! 🎉",
-        "Lugn öl och snack 🍺",
+        "Fredagsöl 🍻",
+        "Bara en lugn öl och snack 🍺",
     ];
 
     private PingView? reportTarget;
@@ -241,7 +241,7 @@ else
     {
         var picked = who == "picked" ? pickedFriends.ToList() : null;
         if (picked is { Count: 0 })
-            throw new DomainException("Kryssa i minst en vän, eller välj Alla mina vänner.");
+            throw new DomainException("Kryssa i minst en vän, eller välj Alla mina vänner. Du måste pinga nån.");
 
         await Run.UseAsync<PingService, PingId>(s => s.CreateAsync(me, new CreatePingCommand(
             form.VenueName, null, AppTime.FromLocal(form.When), form.Message, PingAudience.Friends,
@@ -250,7 +250,7 @@ else
         form.Message = null;
         who = "all";
         pickedFriends.Clear();
-    }, who == "picked" ? "Ping skickad till dina utvalda vänner!" : "Ping skickad till dina vänner!", celebrate: true);
+    }, who == "picked" ? "Pingen är ute till dina utvalda vänner." : "Pingen är ute till alla dina vänner.", celebrate: true);
 
     private Task StateHasChangedAsync() => InvokeAsync(StateHasChanged);
 
@@ -259,7 +259,7 @@ else
         : "Pinga mina vänner";
 
     private Task RespondAsync(PingId id, PingAnswer answer) =>
-        RunAsync(me => Run.UseAsync<PingService>(s => s.RespondAsync(me, id, answer.Kind, answer.Comment)), "Svar sparat.",
+        RunAsync(me => Run.UseAsync<PingService>(s => s.RespondAsync(me, id, answer.Kind, answer.Comment)), "Svaret är sparat.",
             celebrate: answer.Kind == ResponseKind.Going);
 
     private Task CancelAsync(PingId id) =>
@@ -276,7 +276,7 @@ else
         var details = reportDetails;
         var alsoBlock = reportAlsoBlock;
         await RunAsync(me => Run.UseAsync<SafetyService>(s => s.ReportAsync(me, target.Creator.Id, reason, details, alsoBlock)),
-            "Tack, rapporten är skickad.");
+            "Rapporten är skickad. Vi tittar på det.");
         reportTarget = null;
         reportDetails = null;
     }

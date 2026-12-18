@@ -24,7 +24,7 @@
 else if (view.Items.Count == 0)
 {
     <section class="card">
-        <p>Förrådet är tomt. Checka in på en bar så hittar du något.</p>
+        <p>Du har inget. Fan. Checka in på en bar så får du något.</p>
         <a class="btn" href="/checkin">Checka in</a>
     </section>
 }
@@ -39,7 +39,7 @@ else
                 <button type="button" class="invitem invitem--closed" @onclick="() => OpenAsync(i.Id)" disabled="@busy" aria-label="Öppna föremål från @i.BarName">
                     <span class="invitem__emoji">📦</span>
                     <b>@i.BarName</b>
-                    <span class="small">Tryck för att öppna</span>
+                    <span class="small">Öppna, kolla vad du fick</span>
                 </button>
             }
         </div>
@@ -48,7 +48,7 @@ else
     @if (view.Items.Any(i => i.IsOpen))
     {
         <div class="sect">
-            <span>Dina föremål (@view.Items.Count(i => i.IsOpen))</span>
+            <span>Dina saker (@view.Items.Count(i => i.IsOpen))</span>
             <span class="small muted">@BestText()</span>
         </div>
         <div class="invgrid">
@@ -73,13 +73,13 @@ else
                     <span class="invitem__float">@Fmt(i.Float!.Value, i.IsSkin ? "0.000000" : "0.0000")</span>
                     <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
                     @if (i.PatternSeed is { } seed) { <span class="small muted">Mönster #@seed</span> }
-                    @if (i.IsLocked) { <span class="small muted">Med i ett spel</span> }
+                    @if (i.IsLocked) { <span class="small muted">Används i ett spel just nu</span> }
                     <div class="invitem__acts">
                         <button type="button" class="secondary sm" @onclick="() => Inspect(i)">🔍 Inspektera</button>
                         <button type="button" class="@(i.IsPinned ? "" : "secondary") sm" @onclick="() => TogglePinAsync(i)" disabled="@busy" title="Visa som favorit på din profil">@(i.IsPinned ? "⭐" : "☆") Favorit</button>
                         @if (i.KindKey is "ko" or "duk")
                         {
-                            <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Använd i biljard")</button>
+                            <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Ta med till biljarden")</button>
                         }
                         <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@(busy || i.IsLocked)">Sälj · 🪙 @i.Value</button>
                     </div>
@@ -90,7 +90,7 @@ else
 
     @if (floatList.Count > 0)
     {
-        <div class="sect"><span>🏅 Renaste föremålen bland vänner</span><span class="small muted">lägst float</span></div>
+        <div class="sect"><span>🏅 Renast i hela gänget</span><span class="small muted">lägst float</span></div>
         <ol class="board">
             @foreach (var (r, i) in floatList.Select((r, i) => (r, i)))
             {
@@ -132,7 +132,7 @@ else
                 <p class="muted">@(reel.Result.GradeName ?? reel.Result.BarName) · @WearTiers.Name(reel.Result.Wear!.Value) · @Fmt(reel.Result.Float!.Value, reel.Result.IsSkin ? "0.000000" : "0.0000")</p>
                 <div class="actions">
                     <button type="button" class="secondary" @onclick="() => { Inspect(reel.Result); reel = null; }">🔍 Inspektera</button>
-                    <button type="button" @onclick="() => reel = null">Fortsätt</button>
+                    <button type="button" @onclick="() => reel = null">Klart</button>
                 </div>
             </div>
         }
@@ -197,7 +197,7 @@ else
     private string BestText()
     {
         var best = view!.Items.Where(i => i.IsOpen).MinBy(i => i.Float);
-        return best is null ? "" : $"Renast: {Fmt(best.Float!.Value, "0.000000")}";
+        return best is null ? "" : $"Renast i samlingen: {Fmt(best.Float!.Value, "0.000000")}";
     }
 
     /// <summary>Opens an item with a spinning reel that slows down on what it is, like opening a case.</summary>

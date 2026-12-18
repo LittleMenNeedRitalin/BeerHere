@@ -12,13 +12,13 @@
 
 @if (role is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">Laddar… ett ögonblick.</p>
 }
 else if (role == QuizRoles.Role.Player)
 {
     <section class="card">
         <h2>✏️ Skapa quiz</h2>
-        <p>Den här sidan är bara för quizvärdar. Be en administratör att göra dig till värd.</p>
+        <p>Den här sidan är bara för quizvärdar. Be en administratör göra dig till värd.</p>
         <a class="btn" href="/quiz">Till quizet</a>
     </section>
 }
@@ -49,7 +49,7 @@ else if (edit is null)
         }
         <div class="quiz-edit__row">
             <button class="btn" @onclick="NewQuiz">＋ Nytt quiz</button>
-            <span class="small muted">eller kopiera ett och ändra</span>
+            <span class="small muted">eller kopiera ett gammalt och ändra</span>
         </div>
     </section>
 
@@ -57,7 +57,7 @@ else if (edit is null)
         <h3>🤖 Be Claude göra ett quiz</h3>
         @if (!Assistant.IsConfigured)
         {
-            <p class="small muted">Hjälpen är inte påslagen än. Ägaren behöver lägga in en Anthropic-nyckel på servern.</p>
+            <p class="small muted">Claude-hjälpen är inte på. Ägaren behöver lägga in en Anthropic-nyckel på servern.</p>
         }
         else
         {
@@ -71,7 +71,7 @@ else if (edit is null)
                 }
             </div>
             <textarea class="input" rows="4" maxlength="2000" placeholder="Vad ska quizet handla om?" @bind="brief" @bind:event="oninput"></textarea>
-            <button class="btn" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(false)">@(busy ? "Claude tänker…" : "Skapa utkast")</button>
+            <button class="btn" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(false)">@(busy ? "Claude jobbar på det…" : "Skapa utkast")</button>
             @if (error is not null) { <p class="toast toast--err" role="alert">@error</p> }
         }
     </section>
@@ -105,7 +105,7 @@ else
                 }
             </div>
             <textarea class="input" rows="3" maxlength="2000" placeholder="Till exempel: lägg till en runda om 80-tal, gör frågorna lite lättare" @bind="brief" @bind:event="oninput"></textarea>
-            <button class="btn secondary" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(true)">@(busy ? "Claude tänker…" : "Ändra utkastet")</button>
+            <button class="btn secondary" disabled="@(busy || brief.Trim().Length < 3)" @onclick="() => DraftAsync(true)">@(busy ? "Claude jobbar på det…" : "Ändra utkastet")</button>
             <span class="small muted">Ändringen ersätter det du ser nedan, men sparas inte förrän du trycker Spara.</span>
         </section>
     }
@@ -294,7 +294,7 @@ else
         var def = ToDefinition();
         if (def.Questions.Any(q => string.IsNullOrWhiteSpace(q.Ask) || string.IsNullOrWhiteSpace(q.Answer)))
         {
-            error = "Alla frågor behöver en fråga och ett rätt svar.";
+            error = "Varje fråga behöver både en fråga och ett rätt svar.";
             return;
         }
         if (def.Id == QuizData.Active.Id && Hub.InPlay) { error = "Quizet pågår just nu. Spara när det är slut."; return; }

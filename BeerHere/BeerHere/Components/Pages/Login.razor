@@ -10,7 +10,7 @@
 
 <div class="auth">
     <div class="page-head">
-        <h1>Välkommen tillbaka 👋</h1>
+        <h1>Tjena, där är du ju 👋</h1>
     </div>
 
     @if (ErrorMessage() is { } external)
@@ -37,7 +37,7 @@
             <button type="submit">Logga in</button>
         </EditForm>
     </div>
-    <p class="auth__alt">Inget konto? <a href="@RegisterLink">Registrera dig</a></p>
+    <p class="auth__alt">Inget konto än? <a href="@RegisterLink">Registrera dig</a></p>
 </div>
 
 @code {
@@ -51,9 +51,9 @@
     private string? ErrorMessage() => Error switch
     {
         "email-exists" => "Det finns redan ett konto med den e-postadressen. Logga in med ditt lösenord i stället.",
-        "locked" => "Kontot är låst en stund efter för många försök.",
-        "noemail" => "Vi fick ingen e-postadress från Google, så vi kunde inte logga in dig.",
-        "external" => "Inloggningen med Google avbröts. Testa igen.",
+        "locked" => "Kontot är låst en stund efter för många försök. Vänta lite.",
+        "noemail" => "Google gav oss ingen e-postadress, så vi kunde inte släppa in dig.",
+        "external" => "Inloggningen med Google avbröts. Försök igen.",
         _ => null,
     };
 
@@ -68,7 +68,7 @@
             return;
         }
         error = result.IsLockedOut
-            ? "Kontot är låst en stund efter för många försök."
+            ? "Kontot är låst en stund efter för många försök. Vänta lite."
             : "Fel e-post eller lösenord.";
     }
 

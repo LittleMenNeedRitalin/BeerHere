@@ -16,14 +16,14 @@
     }
     else if (inviter is null)
     {
-        <div class="empty"><span class="empty__icon">🤷</span>Den här inbjudan finns inte längre.</div>
+        <div class="empty"><span class="empty__icon">🤷</span>Inbjudan funkar inte längre. Be om en ny.</div>
         <p class="auth__alt"><a href="/">Till startsidan</a></p>
     }
     else
     {
         <section class="card invite-hero">
             <Avatar Name="@inviter.DisplayName" Id="@inviter.Id" Version="@inviter.AvatarVersion" Zoom="true" />
-            <h1>@inviter.DisplayName bjuder in dig 🍻</h1>
+            <h1>@inviter.DisplayName bjuder in dig till BeerHere 🍻</h1>
 
             @if (error is not null)
             {

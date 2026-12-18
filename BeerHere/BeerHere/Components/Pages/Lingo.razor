@@ -25,7 +25,7 @@
             <span class="lingo__lang">@puzzle.LanguageName</span>
             <span class="lingo__stars" title="Svårighet @puzzle.Level av @LingoGenerator.Levels">@(new string('★', puzzle.Level))<span class="lingo__stars--off">@(new string('★', LingoGenerator.Levels - puzzle.Level))</span></span>
         </div>
-        <p class="muted small">@DateLabel@(levelOverride is not null ? " · övning" : "")@(DayDone ? " · klar ✓" : "")</p>
+        <p class="muted small">@DateLabel@(levelOverride is not null ? " · övning" : "")@(DayDone ? " · klart ✓" : "")</p>
         @if (overview is { Streak: > 0 } o)
         {
             <p class="lingo__streak" title="Dagar i rad när du klarat alla tre kapitlen. Bäst hittills: @o.BestStreak">🔥 @o.Streak @(o.Streak == 1 ? "dag" : "dagar") i rad</p>
@@ -62,7 +62,7 @@
             <span class="lingo__trophy-icon" aria-hidden="true">🏆</span>
             <div>
                 <strong>Du har knäckt hela @puzzle.LanguageName!</strong>
-                <p class="muted small">Alla tre kapitel klara. Nytt folk imorgon.</p>
+                <p class="muted small">Alla tre kapitel klara. Ta en öl.</p>
             </div>
         </section>
     }
@@ -72,7 +72,25 @@
             <h3>@puzzle.ExamplesTitle</h3>
             <span class="small muted">Tryck på @(kind == LingoKind.Script ? "ett tecken" : "ett ord") för att markera det</span>
         </div>
-        <ol class="lingo__examples @(kind == LingoKind.Script ? "is-script" : "")">
+        @if (kind == LingoKind.Script)
+        {
+            <div class="lingo__how">
+                <div class="lingo__cell" aria-hidden="true">
+                    @for (var dot = 1; dot <= 8; dot++)
+                    {
+                        <i class="lingo__dot @DotClass(dot)" style="@DotPos(dot)">@DotLabel(dot)</i>
+                    }
+                </div>
+                <ul class="lingo__how-list">
+                    @foreach (var line in ScriptHow(puzzle.Level)) { <li>@line</li> }
+                </ul>
+            </div>
+        }
+        else if (kind == LingoKind.Numbers)
+        {
+            <p class="lingo__how-note">Varje rad är ett tal: orden först, siffrorna under. Ta reda på hur talen byggs ihop.</p>
+        }
+        <ol class="lingo__examples @(kind == LingoKind.Script ? "is-script" : kind == LingoKind.Numbers ? "is-numbers" : "")">
             @foreach (var e in puzzle.Examples)
             {
                 <li>
@@ -107,7 +125,7 @@
 
     <section class="card">
         <div class="card__title">
-            <h3>Din tur</h3>
+            <h3>Dina uppgifter</h3>
             <span class="chip @(solved == puzzle.Tasks.Count ? "chip--going" : "")">@solved / @puzzle.Tasks.Count</span>
         </div>
         @for (var i = 0; i < puzzle.Tasks.Count; i++)
@@ -117,7 +135,7 @@
             <div class="lingo__task @(state.Results[i] == true ? "is-ok" : state.Results[i] == false ? "is-bad" : "")">
                 <label for="lingo-@i" class="lingo__prompt">
                     <span class="lingo__dir">@puzzle.DirectionLabel(task)</span>
-                    <span class="@(task.ToForeign && task.Choices is null ? "lingo__swedish" : "lingo__foreign") @(kind == LingoKind.Script && !task.ToForeign ? "lingo__glyphs" : "")">@task.Prompt</span>
+                    <span class="@(task.ToForeign && task.Choices is null ? "lingo__swedish" : "lingo__foreign") @(kind == LingoKind.Numbers && task.ToForeign ? "lingo__digits" : "") @(kind == LingoKind.Script && !task.ToForeign ? "lingo__glyphs" : "")">@task.Prompt</span>
                 </label>
                 @if (state.Results[i] == true || state.GaveUp)
                 {
@@ -138,7 +156,7 @@
                     </div>
                     @if (state.Results[i] == false)
                     {
-                        <p class="lingo__miss small">Inte den. Titta på tecknen igen.</p>
+                        <p class="lingo__miss small">Fel tecken. Titta igen.</p>
                     }
                 }
                 else
@@ -202,13 +220,53 @@
         </section>
     }
 
-    <p class="lingo__league"><a href="/lingo/liga">🏅 Topplista, märken, ordbok och repetition →</a></p>
+    <p class="lingo__league"><a href="/lingo/liga">🏅 Topplista, Elo, ordbok och repetition →</a></p>
 
     <p class="muted small lingo__credit">Samma för alla. Uppgifterna är påhittade men byggda som i <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">Lingolympiaden</a>. Där finns de riktiga.</p>
 </div>
 
 @code {
     private const int DaysBack = 14;
+    // ----- the sign diagram: a Braille cell has eight dots, two columns of four -----
+
+    /// <summary>Braille numbering: 1-3 down the left, 4-6 down the right, 7 bottom left, 8 bottom right.</summary>
+    private static string DotClass(int dot) => dot switch
+    {
+        <= 3 => "is-cons",
+        <= 6 => "is-vowel",
+        7 => "is-long",
+        _ => "is-coda",
+    };
+
+    private static string DotPos(int dot) => dot switch
+    {
+        <= 3 => $"grid-column:1;grid-row:{dot}",
+        <= 6 => $"grid-column:2;grid-row:{dot - 3}",
+        7 => "grid-column:1;grid-row:4",
+        _ => "grid-column:2;grid-row:4",
+    };
+
+    private string DotLabel(int dot) => puzzle.Level switch
+    {
+        < 5 => "",
+        _ => dot <= 3 ? "k" : dot <= 6 ? "v" : dot == 7 ? (puzzle.Level >= 6 ? "lång" : "") : (puzzle.Level >= 7 ? "n" : ""),
+    };
+
+    private static IEnumerable<string> ScriptHow(int level)
+    {
+        yield return "Varje tecken är en stavelse: en konsonant och en vokal, eller bara en vokal.";
+        if (level >= 5)
+        {
+            yield return "Prickarna till vänster visar konsonanten (k) och prickarna till höger vokalen (v).";
+            yield return "Några stavelser finns inte i exemplen. Räkna ut dem från delarna.";
+        }
+        else if (level >= 4) yield return "Vokalerna har egna tecken när de står ensamma.";
+        else yield return "Samma tecken betyder alltid samma stavelse.";
+        if (level >= 6) yield return "Pricken nere till vänster betyder lång vokal. Då sägs vokalen två gånger.";
+        if (level >= 7) yield return "Pricken nere till höger betyder att stavelsen slutar på n.";
+        yield return level >= 8 ? "Orden läses från höger till vänster." : "Orden läses från vänster till höger.";
+    }
+
     private static readonly (LingoKind Kind, string Label)[] Chapters =
         [(LingoKind.Sentences, "1 Meningar"), (LingoKind.Numbers, "2 Räkneord"), (LingoKind.Script, "3 Skrift")];
 

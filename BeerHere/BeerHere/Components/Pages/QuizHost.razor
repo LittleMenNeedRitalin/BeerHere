@@ -21,7 +21,7 @@ else if (role == QuizRoles.Role.Player)
 {
     <section class="card">
         <h2>🎤 Quizvärd</h2>
-        <p>Den här sidan är bara för quizvärdar. Be en administratör att göra dig till värd.</p>
+        <p>Den här sidan är bara för quizvärdar. Be en admin göra dig till värd.</p>
         <a class="btn" href="/quiz">Till quizet</a>
     </section>
 }
@@ -52,8 +52,8 @@ else
         <h4>Innan gästerna kommer</h4>
         <ol>
             <li>Var inloggad i BeerHere som värd, och inloggad på Spotify (Premium) i samma webbläsare.</li>
-            <li>Finns det en storbildsskärm: kryssa i <b>Spela musiken på TV-vyn</b> längre ned, öppna <b>/quiz/tv</b> på datorn som sitter i högtalarna och tryck <b>Starta ljudet</b> en gång. Finns ingen skärm spelar den här sidan musiken själv.</li>
-            <li>Be lagen gå in på <b>/quiz</b> i BeerHere på sina telefoner och skriva ett lagnamn. Alla i ett lag skriver samma namn.</li>
+            <li>Finns det en storbildsskärm: kryssa i <b>Spela musiken på TV-vyn</b> längre ned, öppna <b>/quiz/tv</b> på datorn som sitter i högtalarna och tryck på ljudknappen (<b>Tryck här så ljuder det</b>) en gång. Finns ingen skärm spelar den här sidan musiken själv.</li>
+            <li>Be lagen gå in på <b>/quiz</b> i BeerHere på sina telefoner och skriva ett lagnamn. Alla i ett lag skriver samma namn, annars blir det två lag.</li>
             <li>När lagen syns i listan: tryck <b>Starta quizet</b>.</li>
         </ol>
         <h4>För varje fråga</h4>
@@ -107,7 +107,7 @@ else
             @if (q.Tracks.Length == 0) { <p class="small muted">Ingen låt till den här frågan.</p> }
             <label class="small quiz-audio"><input type="checkbox" checked="@Hub.AudioOnTv" @onchange="e => SetAudioOnTvAsync(e.Value is true)" /> Spela musiken på TV-vyn (den som är kopplad till högtalarna)</label>
             <div class="quiz-player" @ref="playerHost" hidden="@Hub.AudioOnTv"></div>
-            @if (Hub.AudioOnTv) { <p class="small muted">Ljudet spelas på /quiz/tv. Öppna den där och tryck "Starta ljudet" en gång. Knapparna här styr den.</p> }
+            @if (Hub.AudioOnTv) { <p class="small muted">Ljudet spelas på /quiz/tv. Öppna den där och tryck på ljudknappen där en gång. Knapparna här styr den.</p> }
             @if (q.Tracks.Length > 1)
             {
                 <div class="quiz-tracks">
@@ -179,7 +179,7 @@ else
                     var overridden = team.Overrides.ContainsKey(q.Number);
                     <div class="quiz-mark @(points > 0 ? "quiz-mark--ok" : answer is null ? "" : "quiz-mark--no")">
                         <div><strong>@team.Name</strong> <span class="small muted">@score p</span></div>
-                        <div class="quiz-mark__answer">@(answer ?? "—")</div>
+                        <div class="quiz-mark__answer">@(answer ?? "–")</div>
                         <div class="quiz-mark__btns">
                             @for (var p = 0; p <= q.Points; p++)
                             {
@@ -217,7 +217,7 @@ else
     {
         <section class="card">
             <h3>👥 Quizvärdar</h3>
-            <p class="small muted">Administratörer är alltid värdar. Här kan du göra fler personer till värdar.</p>
+            <p class="small muted">Admins är alltid värdar. Här lägger du till fler värdar.</p>
             <ul class="quiz-hosts">
                 @foreach (var h in hosts)
                 {
@@ -252,7 +252,7 @@ else
         QuizHub.Phase.Lobby => "Lobby",
         QuizHub.Phase.Question => "🟢 Svar öppna",
         QuizHub.Phase.Locked => "🔒 Svar stängda",
-        _ => "🏁 Klart",
+        _ => "🏁 Slut",
     };
 
     protected override async Task OnInitializedAsync()
@@ -340,7 +340,7 @@ else
     private async Task ResetAsync()
     {
         if (role != QuizRoles.Role.Owner) return;
-        if (!await JS.InvokeAsync<bool>("confirm", "Nollställa quizet? Alla lag och svar försvinner.")) return;
+        if (!await JS.InvokeAsync<bool>("confirm", "Nollställa quizet? Alla lag och svar försvinner för gott. Det går inte att ångra.")) return;
         await AudioAsync("stop");
         loaded = null;
         Hub.Reset();

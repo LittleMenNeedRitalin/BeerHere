@@ -42,7 +42,7 @@ else
 
             @if (o.CheckedIn)
             {
-                <p class="success" style="margin-top:.7rem">✓ Du har checkat in här.</p>
+                <p class="success" style="margin-top:.7rem">✓ Incheckad. Du har stämpeln.</p>
             }
             else if (shooting == o.PingId)
             {
@@ -172,8 +172,8 @@ else
             shooting = null;
             isError = true;
             message = started.Reason == "denied"
-                ? "Du behöver tillåta kameran i webbläsaren för att checka in. Öppna webbplatsens inställningar och tillåt kameran."
-                : "Kameran gick inte att starta. Du behöver en kamera för att checka in.";
+                ? "Kameran är blockerad. Öppna webbplatsens inställningar och tillåt kameran för att checka in."
+                : "Kameran startade inte. Du behöver en kamera för att checka in.";
             return;
         }
         canFilm = await camera.InvokeAsync<bool>("canFilm");
@@ -213,7 +213,7 @@ else
             if (result.Ok)
             {
                 await StopCameraAsync();
-                message = "Incheckad! Stämpeln ligger i din samling. 🍺";
+                message = "Incheckad. Stämpeln ligger i din samling 🍺";
                 isError = false;
                 await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4, count = 70 });
             }
@@ -226,7 +226,7 @@ else
         catch (JSException)
         {
             filming = false;
-            message = "Något gick fel med kameran. Testa igen.";
+            message = "Kameran slutade fungera. Testa igen.";
             isError = true;
         }
         finally { busy = false; }

@@ -61,7 +61,7 @@
     {
         // The phone's own share sheet (Messages, WhatsApp, ...). Falls back to copying where it does not exist.
         var result = await JS.InvokeAsync<string>("beerShare", "Bli min vän på BeerHere",
-            "Kom och ta en öl! Gå med via min länk:", link);
+            "Kom och ta en öl med mig. Gå med via min länk:", link);
         note = result == "copied" ? "Länken är kopierad. Klistra in den i ett meddelande." : null;
         if (result is "shared" or "copied") await OfferInstallAsync();
     }
@@ -69,7 +69,7 @@
     private async Task CopyAsync()
     {
         var result = await JS.InvokeAsync<string>("beerCopy", link);
-        note = result == "copied" ? "Länken är kopierad." : "Kunde inte kopiera. Markera länken och kopiera själv.";
+        note = result == "copied" ? "Länken är kopierad." : "Kopieringen funkade inte. Markera länken och kopiera själv.";
         if (result == "copied") await OfferInstallAsync();
     }
 

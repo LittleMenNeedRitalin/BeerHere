@@ -31,7 +31,7 @@
 @if (view is null)
 {
     <p><a href="/pool">← Biljard</a></p>
-    @if (loaded) { <p class="muted">Det partiet hittar vi inte.</p> } else { <p class="muted">Laddar…</p> }
+    @if (loaded) { <p class="muted">Det partiet finns inte.</p> } else { <p class="muted">Laddar…</p> }
 }
 else
 {
@@ -88,7 +88,7 @@ else
     else if (view.Status is PoolStatus.Declined or PoolStatus.Cancelled)
     {
         <section class="card cinvite">
-            <h2>@(view.Status == PoolStatus.Declined ? "Utmaningen avböjdes" : "Utmaningen gick ut")</h2>
+            <h2>@(view.Status == PoolStatus.Declined ? "Han tackade nej. Fegis." : "Utmaningen gick ut.")</h2>
             <a class="btn" href="/pool?friend=@opp.User.Id.Value">Kör en till</a>
         </section>
     }
@@ -378,7 +378,7 @@ else
     private string InviteLeft()
     {
         var left = view!.InviteExpiresAt - DateTimeOffset.UtcNow;
-        if (left <= TimeSpan.Zero) return "Inbjudan hann gå ut. Bjud in igen!";
+        if (left <= TimeSpan.Zero) return "Inbjudan hann gå ut. Bjud in igen.";
         return left.TotalHours >= 1 ? $"Gäller i {(int)left.TotalHours} tim till." : $"Gäller i {Math.Max(1, (int)left.TotalMinutes)} min till.";
     }
 
@@ -399,7 +399,7 @@ else
         var potted = view.LastShotPotted.Where(b => b != 0).ToList();
         var pottedText = potted.Count == 0 ? "" : $" la ner {string.Join(", ", potted)}";
         if (view.LastShotFoul is { } foul) return $"{who}{pottedText}. Foul: {foul}.";
-        return potted.Count == 0 ? $"{who} missade." : $"{who}{pottedText}.";
+        return potted.Count == 0 ? $"{who} missade. Aj." : $"{who}{pottedText}.";
     }
 
     private static string Capitalize(string? s) => string.IsNullOrEmpty(s) ? "" : char.ToUpper(s[0]) + s[1..];

@@ -34,7 +34,7 @@
     }
     else
     {
-        <p class="gscore muted" style="font-size:1rem">Flytta de gröna linjerna.</p>
+        <p class="gscore muted" style="font-size:1rem">Flytta de gröna linjerna så de matchar glaset.</p>
     }
     <div class="actions">
         <button disabled="@(busy || !ready)" @onclick="SubmitAsync">@SubmitText</button>
@@ -86,8 +86,8 @@
         cameraOn = res.Ok;
         if (!res.Ok)
             error = res.Reason == "denied"
-                ? "Du behöver tillåta kameran i webbläsaren. Öppna webbplatsens inställningar och tillåt kameran."
-                : "Kameran gick inte att starta. Du behöver en kamera för att mäta en split.";
+                ? "Kameran är blockerad. Öppna webbplatsens inställningar och tillåt kameran."
+                : "Kameran startade inte. Du behöver en kamera för att mäta en split.";
         StateHasChanged();
     }
 

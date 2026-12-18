@@ -61,13 +61,13 @@ public sealed class NotificationPreference
 
     public void Set(NotificationCategory muted, int? quietFrom, int? quietTo, bool shareCheckIns)
     {
-        Muted = muted & NotificationCategory.All;
+        Muted = muted & NotificationCategory.All & ~NotificationCategory.Fun;   // the jokes cannot be turned off
         var both = quietFrom is >= 0 and <= 23 && quietTo is >= 0 and <= 23 && quietFrom != quietTo;
         (QuietFromHour, QuietToHour) = both ? (quietFrom, quietTo) : (null, null);
         ShareCheckIns = shareCheckIns;
     }
 
-    public bool IsMuted(NotificationCategory category) => category != NotificationCategory.None && (Muted & category) != 0;
+    public bool IsMuted(NotificationCategory category) => category != NotificationCategory.None && category != NotificationCategory.Fun && (Muted & category) != 0;
 
     /// <summary>True inside the quiet hours. They may run over midnight, such as 23 to 8.</summary>
     public bool IsQuiet(DateTimeOffset now)

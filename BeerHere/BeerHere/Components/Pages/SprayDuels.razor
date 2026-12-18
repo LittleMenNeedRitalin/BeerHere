@@ -22,20 +22,20 @@
 
 <section class="card">
     <h3>Utmana en vän</h3>
-    <p class="small muted">Båda tömmer ett magasin mot samma vägg. Den vars träffar ligger närmast mitten tar båda insatserna. Det mesta är tur, men ett rent skin sprider lite mindre.</p>
+    <p class="small muted">Båda tömmer ett magasin mot samma vägg. Den vars träffar ligger närmast mitten tar båda insatserna (lekmynt, inga riktiga pengar). Det mesta är tur, men ett rent skin sprider lite mindre.</p>
     @if (weapons.Count == 0)
     {
-        <p class="small muted">Du behöver ett öppnat skin av AK-47, M4A4, M4A1-S eller Desert Eagle. Hitta eller köp ett i <a href="/casino">casinot</a>.</p>
+        <p class="small muted">Du har inget vapen. Du behöver ett öppnat skin av AK-47, M4A4, M4A1-S eller Desert Eagle. Försök få ett i <a href="/casino">casinot</a>.</p>
     }
     else if (friends.Count == 0)
     {
-        <p class="small muted">Du har inga vänner än. Bjud in någon under <a href="/friends">Vänner</a>.</p>
+        <p class="small muted">Du har ingen att köra mot. Bjud in någon under <a href="/friends">Vänner</a>.</p>
     }
     else
     {
         <label class="field-label" for="duel-friend">Vem?</label>
         <select id="duel-friend" @bind="friendId">
-            <option value="">Välj vän</option>
+            <option value="">Välj motståndare</option>
             @foreach (var f in friends) { <option value="@f.Id.Value">@f.DisplayName</option> }
         </select>
         <label class="field-label" for="duel-weapon">Ditt vapen</label>
@@ -55,11 +55,11 @@
         @if (duel.IAmChallenger)
         {
             <p>Väntar på <b>@duel.Opponent.DisplayName</b> · insats 🪙 @duel.Stake · ditt vapen: @duel.ChallengerWeapon</p>
-            <button type="button" class="btn btn--ghost" @onclick="() => CancelAsync(duel.Id)" disabled="@busy">Ta tillbaka</button>
+            <button type="button" class="btn btn--ghost" @onclick="() => CancelAsync(duel.Id)" disabled="@busy">Ångra utmaningen</button>
         }
         else
         {
-            <p><b>@duel.Challenger.DisplayName</b> utmanar dig · insats 🪙 @duel.Stake · hans vapen: @duel.ChallengerWeapon</p>
+            <p><b>@duel.Challenger.DisplayName</b> utmanar dig · insats 🪙 @duel.Stake · utmanarens vapen: @duel.ChallengerWeapon</p>
             @if (weapons.Count > 0)
             {
                 <label class="field-label" for="@("acc-" + duel.Id)">Ditt vapen</label>
@@ -68,10 +68,10 @@
                 </select>
                 <div class="actions">
                     <button type="button" class="btn" @onclick="() => AcceptAsync(duel.Id)" disabled="@busy">Ta duellen · 🪙 @duel.Stake</button>
-                    <button type="button" class="btn btn--ghost" @onclick="() => DeclineAsync(duel.Id)" disabled="@busy">Nej tack</button>
+                    <button type="button" class="btn btn--ghost" @onclick="() => DeclineAsync(duel.Id)" disabled="@busy">Nä tack</button>
                 </div>
             }
-            else { <p class="small muted">Du har inget vapen att använda. <button type="button" class="linkbtn" @onclick="() => DeclineAsync(duel.Id)">Tacka nej</button></p> }
+            else { <p class="small muted">Du har inget vapen. <button type="button" class="linkbtn" @onclick="() => DeclineAsync(duel.Id)">Tacka nej</button></p> }
         }
     </section>
 }
@@ -84,11 +84,11 @@
         <p>
             <b>@duel.Challenger.DisplayName</b> mot <b>@duel.Opponent.DisplayName</b> · 🪙 @duel.Stake ·
             @if (duel.Draw) { <span>oavgjort</span> }
-            else if (duel.WinnerId == mine.Id) { <span class="slots__result--win">du vann</span> }
-            else { <span class="muted">du förlorade</span> }
+            else if (duel.WinnerId == mine.Id) { <span class="slots__result--win">du vann, fett</span> }
+            else { <span class="muted">du förlorade. Skit också</span> }
         </p>
         <div id="@("replay-" + duel.Id)"></div>
-        <button type="button" class="btn btn--ghost" @onclick="() => ReplayAsync(duel, true)">▶ Spela upp</button>
+        <button type="button" class="btn btn--ghost" @onclick="() => ReplayAsync(duel, true)">▶ Spela upp igen</button>
     </section>
 }
 

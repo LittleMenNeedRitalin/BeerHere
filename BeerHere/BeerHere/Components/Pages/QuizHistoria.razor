@@ -23,7 +23,7 @@
 
 @if (all.Count == 0)
 {
-    <section class="card"><p class="muted">Inga avslutade quizkvällar än. När värden trycker "Avsluta &amp; visa resultat" sparas kvällen här.</p></section>
+    <section class="card"><p class="muted">Inga kvällar sparade än. När värden trycker "Avsluta &amp; visa resultat" sparas kvällen här.</p></section>
 }
 else
 {
@@ -38,7 +38,7 @@ else
     }
 
     <section class="card">
-        <h3>🏆 Säsongens lag</h3>
+        <h3>🏆 Tabellen</h3>
         <table class="quiz-table">
             <thead><tr><th>Lag</th><th>Kvällar</th><th>Segrar</th><th>Poäng</th></tr></thead>
             <tbody>
@@ -51,7 +51,7 @@ else
     </section>
 
     <section class="card">
-        <h3>Kvällar</h3>
+        <h3>Gamla kvällar</h3>
         @foreach (var n in nights)
         {
             <details class="quiz-night">

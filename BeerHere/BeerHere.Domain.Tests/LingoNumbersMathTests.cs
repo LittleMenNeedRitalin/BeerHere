@@ -71,7 +71,7 @@ public class LingoNumbersMathTests
                 {
                     var list = words.Split(' ').ToList();
                     if (list.Any(w => w != joiner && w != minus && !val.ContainsKey(w))) { bad.Add($"{d} level {level} {what}: unknown word in «{words}»"); return; }
-                    var got = Read(list, val, joiner, minus == "" ? null : minus, level >= 6, level == 1 ? 5 : 10);
+                    var got = Read(list, val, joiner, minus == "" ? null : minus, level >= 6, val.Values.Max());
                     if (got != expected) bad.Add($"{d} level {level} {what}: «{words}» is {got}, not {expected}");
                 }
                 foreach (var e in p.Examples) Check(e.Foreign, int.Parse(e.Swedish), "example");

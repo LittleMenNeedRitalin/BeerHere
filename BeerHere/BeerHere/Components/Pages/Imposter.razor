@@ -61,7 +61,7 @@ else if (step == Step.Reveal)
                 <span class="imp-secret__text">
                     @if (deal!.Imposters.Contains(shown))
                     {
-                        <b>DU ÄR IMPOSTER</b>
+                        <b>DU ÄR IMPOSTER. Bluffa på.</b>
                         @if (hint) { <small>Kategori: @deal.Category</small> }
                     }
                     else
@@ -89,7 +89,7 @@ else
     <section class="card">
         <h3>Imposter var @string.Join(" och ", deal!.Imposters.Select(i => players[i]))</h3>
         <p>Ordet var <b>@deal.Word</b> (@deal.Category).</p>
-        <p class="small muted">Vad blev det?</p>
+        <p class="small muted">Vad blev det? Hittade ni imposter?</p>
         @if (verdict is null)
         {
             <div class="actions">
@@ -168,7 +168,7 @@ else
     {
         var others = players.Where((_, i) => !deal!.Imposters.Contains(i)).ToList();
         foreach (var p in others) tally[p] += Math.Max(1, sips / 2);
-        verdict = $"Alla andra dricker {Math.Max(1, sips / 2)} klunkar. Imposter delar ut {sips} klunkar till vem hen vill.";
+        verdict = $"Imposter klarade sig. Alla andra dricker {Math.Max(1, sips / 2)} klunkar. Imposter delar ut {sips} klunkar till vem hen vill.";
     }
 
     public void Dispose() { }

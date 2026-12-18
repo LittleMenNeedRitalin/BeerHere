@@ -25,7 +25,7 @@
                     var name = clip;
                     <button type="button" class="trickbtn" @onclick="() => PlayAsync(name)">@Pretty(name)</button>
                 }
-                @if (canSpray) { <button type="button" class="trickbtn" @onclick="SprayAsync" title="Töm magasinet enligt vapnets spraymönster">🔫 Spray</button> }
+                @if (canSpray) { <button type="button" class="trickbtn" @onclick="SprayAsync" title="Töm magasinet mot väggen, enligt vapnets spraymönster">🔫 Spray</button> }
             </div>
         }
         <div class="inspect__stage" id="inspect-stage" @key="Model.Name" hidden="@has3d">
@@ -75,12 +75,12 @@
             <dl class="inspect__facts">
                 @if (Model.PatternSeed is { } seed) { <div><dt>Mönster</dt><dd>#@seed</dd></div> }
                 <div><dt>Värde</dt><dd>🪙 @Model.Value</dd></div>
-                <div><dt>Hittad</dt><dd>@Model.BarName</dd></div>
+                <div><dt>Hittad på</dt><dd>@Model.BarName</dd></div>
                 <div><dt>Datum</dt><dd>@Model.FoundAt.ToLocalTime().ToString("d MMM yyyy", new CultureInfo("sv-SE"))</dd></div>
             </dl>
             <div class="inspect__acts">
-                <button type="button" class="secondary sm" @onclick="FlipAsync">↻ Flippa</button>
-                <button type="button" class="sm" @onclick="CloseAsync">Klar</button>
+                <button type="button" class="secondary sm" @onclick="FlipAsync">↻ Vänd</button>
+                <button type="button" class="sm" @onclick="CloseAsync">Stäng</button>
             </div>
         </div>
     </div>

@@ -42,7 +42,7 @@
     <div class="chat__log" id="chat-log" aria-live="polite">
         @if (lines.Count == 0)
         {
-            <p class="muted" style="text-align:center">Inga meddelanden än. Säg hej! 👋</p>
+            <p class="muted" style="text-align:center">Inget skrivet än. Säg hej 👋</p>
         }
         @foreach (var l in lines)
         {
@@ -54,7 +54,7 @@
         @foreach (var c in checkIns)
         {
             <div class="chat__sys">
-                <span>📍 <strong>@c.VenueName</strong> har startat. Checka in och samla stämpeln.</span>
+                <span>📍 <strong>@c.VenueName</strong> har börjat. Checka in och ta stämpeln.</span>
                 <a class="btn" href="/checkin?ping=@c.PingId.Value">Checka in</a>
             </div>
         }
@@ -62,7 +62,7 @@
 
     <form class="chat__form" @onsubmit="SendAsync">
         <input type="text" @bind="draft" @bind:event="oninput" maxlength="@ChatMessage.TextMaxLength"
-               placeholder="Skriv ett meddelande…" autocomplete="off" aria-label="Meddelande" />
+               placeholder="Skriv nåt…" autocomplete="off" aria-label="Meddelande" />
         <button type="submit" class="chat__send" aria-label="Skicka" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">➤</button>
     </form>
 }

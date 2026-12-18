@@ -66,7 +66,7 @@ else
 
     @if (overview.Sent.Count > 0)
     {
-        <div class="sect"><span>Skickade</span></div>
+        <div class="sect"><span>Skickade, väntar på svar</span></div>
         @foreach (var g in overview.Sent)
         {
             <div class="cgame">
@@ -127,7 +127,7 @@ else
         <div class="card__title"><h2>Ny match</h2></div>
         @if (friends.Count == 0)
         {
-            <p class="muted">Du behöver en vän att spela mot. <a href="/friends">Hitta vänner</a>.</p>
+            <p class="muted">Ingen att spela mot, fan vad tomt. Du behöver en vän att spela mot. <a href="/friends">Hitta vänner</a>.</p>
         }
         else
         {
@@ -222,7 +222,7 @@ else
 
     @if (overview.Finished.Count > 0)
     {
-        <div class="sect"><span>Avslutade</span></div>
+        <div class="sect"><span>Spelade</span></div>
         @foreach (var g in overview.Finished)
         {
             <a class="cgame" href="/pool/@g.Id">

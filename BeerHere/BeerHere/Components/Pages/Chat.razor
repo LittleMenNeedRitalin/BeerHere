@@ -18,11 +18,11 @@
 
 @if (items is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">Laddar samtal…</p>
 }
 else if (items.Count == 0)
 {
-    <div class="empty"><span class="empty__icon">🍻</span>Du har inga vänner att chatta med än. <a href="/friends">Hitta vänner</a></div>
+    <div class="empty"><span class="empty__icon">🍻</span>Du har ingen att chatta med än. <a href="/friends">Hitta vänner</a></div>
 }
 else
 {
@@ -36,7 +36,7 @@ else
                 </span>
                 <span class="conv__text">
                     <strong>@c.Friend.DisplayName</strong>
-                    <span class="muted">@(c.LastText is null ? "Säg hej! 👋" : (c.LastWasMine ? "Du: " : "") + c.LastText)</span>
+                    <span class="muted">@(c.LastText is null ? "Fan vad tyst. Säg hej 👋" : (c.LastWasMine ? "Du: " : "") + c.LastText)</span>
                 </span>
                 <span class="conv__meta">
                     <span class="muted small">@When(c.LastAt)</span>

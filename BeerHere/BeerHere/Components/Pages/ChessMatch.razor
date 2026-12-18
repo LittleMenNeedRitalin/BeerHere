@@ -24,7 +24,7 @@
 @if (view is null)
 {
     <p><a href="/chess">← Schack</a></p>
-    @if (loaded) { <p class="muted">Det partiet hittar vi inte.</p> } else { <p class="muted">Laddar…</p> }
+    @if (loaded) { <p class="muted">Det partiet finns inte.</p> } else { <p class="muted">Laddar…</p> }
 }
 else
 {
@@ -64,7 +64,7 @@ else
     else if (view.Status is ChessGameStatus.Declined or ChessGameStatus.Cancelled)
     {
         <section class="card cinvite">
-            <h2>@(view.Status == ChessGameStatus.Declined ? "Utmaningen avböjdes" : "Utmaningen gick ut")</h2>
+            <h2>@(view.Status == ChessGameStatus.Declined ? "Han tackade nej. Fegis." : "Utmaningen gick ut.")</h2>
             <a class="btn" href="/chess?friend=@opp.User.Id.Value">Kör en till</a>
         </section>
     }
@@ -81,11 +81,11 @@ else
             }
             else if (view.InCheck)
             {
-                <strong>@(view.MyTurn ? "Du står i schack" : $"{opp.User.DisplayName} står i schack")</strong>
+                <strong>@(view.MyTurn ? "Du står i schack, flytta kungen." : $"{opp.User.DisplayName} står i schack.")</strong>
             }
             else
             {
-                <strong>@(view.MyTurn ? "Din tur" : $"{opp.User.DisplayName}s tur")</strong>
+                <strong>@(view.MyTurn ? "Din tur. Alla kollar." : $"{opp.User.DisplayName}s tur")</strong>
             }
         </div>
 
@@ -102,7 +102,7 @@ else
             <div class="cactions">
                 @if (view.DrawOfferedByMe)
                 {
-                    <span class="muted small">Remi föreslaget…</span>
+                    <span class="muted small">Remi föreslaget, väntar på svar.</span>
                 }
                 else if (!view.DrawOfferedToMe)
                 {
@@ -250,7 +250,7 @@ else
     private string InviteLeft()
     {
         var left = view!.InviteExpiresAt - DateTimeOffset.UtcNow;
-        if (left <= TimeSpan.Zero) return "Inbjudan hann gå ut. Bjud in igen!";
+        if (left <= TimeSpan.Zero) return "Inbjudan hann gå ut. Bjud in igen.";
         return left.TotalHours >= 1 ? $"Gäller i {(int)left.TotalHours} tim till." : $"Gäller i {Math.Max(1, (int)left.TotalMinutes)} min till.";
     }
 

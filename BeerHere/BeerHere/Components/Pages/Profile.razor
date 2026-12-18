@@ -61,7 +61,7 @@ else
     </section>
 
     <section class="card">
-        <div class="card__title"><h2>🍺 Hur känns det?</h2></div>
+        <div class="card__title"><h2>🍺 Hur ligger du till?</h2></div>
         <div class="quick">
             @foreach (var s in new[] { UserStatus.Thirsty, UserStatus.Maybe, UserStatus.NotTonight })
             {
@@ -126,7 +126,7 @@ else
         {
             var bytes = Convert.FromBase64String(base64);
             await Run.UseAsync<ProfileService>(s => s.SetAvatarAsync(id, bytes));
-        }, "Profilbilden är uppdaterad.");
+        }, "Ny profilbild. Snygg.");
         StateHasChanged();
         await BindInputAsync();
     }
@@ -141,7 +141,7 @@ else
     }
 
     private Task RemoveAvatarAsync() =>
-        DoAsync(id => Run.UseAsync<ProfileService>(s => s.RemoveAvatarAsync(id)), "Bilden är borttagen.");
+        DoAsync(id => Run.UseAsync<ProfileService>(s => s.RemoveAvatarAsync(id)), "Profilbilden är borttagen.");
 
     private Task RenameAsync() =>
         DoAsync(id => Run.UseAsync<ProfileService>(s => s.RenameAsync(id, nameForm.DisplayName)), "Namnet är sparat.");
@@ -172,7 +172,7 @@ else
         }
         catch (FormatException)
         {
-            message = "Bilden kunde inte läsas.";
+            message = "Bilden gick inte att läsa. Prova en annan.";
             isError = true;
         }
         finally { busy = false; }

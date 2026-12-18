@@ -137,7 +137,7 @@
             var me = await CurrentUser.RequireIdAsync();
             var l = link;
             var clip = await Run.UseAsync<ClipFeedService, ClipView>(s => s.SuggestAsync(me, l));
-            message = clip.Status == BeerHere.Domain.Clips.ClipStatus.Approved ? "Klart! Klippet är med i flödet." : "Tack! Ägaren tittar på det innan det visas.";
+            message = clip.Status == BeerHere.Domain.Clips.ClipStatus.Approved ? "Klippet ligger i flödet nu." : "Ägaren tittar på det innan det visas.";
             link = "";
         }
         catch (DomainException ex) { message = ex.Message; }

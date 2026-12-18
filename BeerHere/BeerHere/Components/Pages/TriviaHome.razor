@@ -32,7 +32,7 @@
         @if (table.Status == TriviaTableStatus.Lobby && !table.IJoined)
         {
             <button class="sm" @onclick="() => JoinAsync(table.Id)" disabled="@busy">Vara med</button>
-            <button class="sm btn--ghost" @onclick="() => LeaveAsync(table.Id)" disabled="@busy">Nej tack</button>
+            <button class="sm btn--ghost" @onclick="() => LeaveAsync(table.Id)" disabled="@busy">Nä</button>
         }
         else { <a class="sm" href="/trivia/@table.Id">Öppna</a> }
     </div>
@@ -42,7 +42,7 @@
     <h3>Nytt bord</h3>
     <FriendPicker Friends="friends" Selected="picked" IsOnline="id => Hub.IsOnline(id)" SelectionChanged="StateHasChangedAsync" />
     <div class="actions"><button type="button" class="btn" @onclick="CreateAsync" disabled="@(busy || picked.Count == 0 || picked.Count > TriviaGame.MaxPlayers - 1)">Bjud in @picked.Count @(picked.Count == 1 ? "vän" : "vänner")</button></div>
-    @if (picked.Count > TriviaGame.MaxPlayers - 1) { <p class="small muted">Högst @(TriviaGame.MaxPlayers - 1) vänner kan vara med.</p> }
+    @if (picked.Count > TriviaGame.MaxPlayers - 1) { <p class="small muted">Högst @(TriviaGame.MaxPlayers - 1) vänner kan vara med, bordet är litet.</p> }
 </section>
 
 @code {

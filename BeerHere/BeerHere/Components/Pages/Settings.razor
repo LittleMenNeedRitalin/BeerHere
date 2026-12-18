@@ -98,7 +98,7 @@ else
 
         @if (pushKey is null)
         {
-            <p class="muted">Notiser är inte påslagna på servern än.</p>
+            <p class="muted">Servern har inte slagit på notiser än.</p>
         }
         else if (push is { Supported: false })
         {
@@ -106,7 +106,7 @@ else
         }
         else if (push is { Permission: "denied" })
         {
-            <p class="error">Notiser är blockerade. Tillåt dem i webbplatsinställningarna.</p>
+            <p class="error">Notiser är nekade av webbläsaren. Tillåt dem i webbplatsinställningarna.</p>
         }
         else if (push is { Subscribed: true } && profile.PushEnabled)
         {
@@ -206,7 +206,7 @@ else
         <div class="card__title"><h2>🚫 Blockerade</h2></div>
         @if (blocked.Count == 0)
         {
-            <p class="muted">Du har inte blockerat någon.</p>
+            <p class="muted">Du har inte blockerat nån.</p>
         }
         @foreach (var b in blocked)
         {
@@ -227,7 +227,7 @@ else
     [
         (NotificationCategory.Friends, "Vänner"), (NotificationCategory.Pings, "Pingar"), (NotificationCategory.Games, "Spel"),
         (NotificationCategory.Items, "Föremål"), (NotificationCategory.Chat, "Chatt"), (NotificationCategory.FriendsAtBars, "Vänner som är på bar"),
-        (NotificationCategory.Challenge, "Utmaningar"), (NotificationCategory.Fun, "Skämt (dookie)"),
+        (NotificationCategory.Challenge, "Utmaningar"),
     ];
     private bool canGothic, gothicOn;
     private IReadOnlyList<UserSummary> blocked = [];
@@ -282,11 +282,11 @@ else
             if (!result.Ok)
                 throw new DomainException(result.Reason == "denied"
                     ? "Du tillät inte notiser i webbläsaren."
-                    : "Kunde inte slå på notiser på den här enheten.");
+                    : "Det gick inte att slå på notiser på den här enheten.");
 
             await Run.UseAsync<ProfileService>(s => s.SavePushSubscriptionAsync(me, result.Endpoint!, result.P256dh!, result.Auth!));
             push = await pushModule.InvokeAsync<PushState>("getState");
-        }, "Notiser är nu på.");
+        }, "Notiser är på.");
     }
 
     private async Task DisablePushAsync()
@@ -307,7 +307,7 @@ else
 
     private Task SendTestAsync() =>
         DoAsync(me => Run.UseAsync<ProfileService>(s => s.SendTestNotificationAsync(me)),
-            "Testnotis skickad. Den borde dyka upp på den här enheten inom några sekunder.");
+            "Testnotis skickad. Den borde dyka upp inom några sekunder.");
 
     // ---- What to be told about ----
 
@@ -343,7 +343,7 @@ else
         {
             var pos = await mapModule.InvokeAsync<GeoPoint?>("getPosition");
             if (pos is null)
-                throw new DomainException("Kunde inte hämta din position. Tillåt platsåtkomst i webbläsaren.");
+                throw new DomainException("Vi hittar dig inte. Tillåt platsåtkomst i webbläsaren och försök igen.");
             await Run.UseAsync<ProfileService>(s => s.UpdatePositionAsync(me, pos.Lat, pos.Lon));
         }, "Din position är uppdaterad.");
     }

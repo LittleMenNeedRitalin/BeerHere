@@ -78,7 +78,7 @@
             </button>
         }
     </div>
-    @if (skinPage is not null && skinResults.Count == 0) { <p class="muted small">Inga skins hittades. Listan hämtas när appen har startat en stund.</p> }
+    @if (skinPage is not null && skinResults.Count == 0) { <p class="muted small">Inga skins hittades. Listan hämtas en stund efter start, så vänta lite.</p> }
     @if (skinPage is not null && skinPage.Total > skinResults.Count)
     {
         <button type="button" class="secondary sm" @onclick="MoreAsync">Visa fler (@(skinPage.Total - skinResults.Count) till)</button>
@@ -102,7 +102,7 @@
             <button type="button" class="quickchip @(opened ? "on" : "")" @onclick="() => opened = true">Öppnad</button>
         </div>
         <label class="field-label" for="gift-msg">Meddelande <span class="muted">(valfritt)</span></label>
-        <input id="gift-msg" type="text" maxlength="@AdminGiftService.MaxMessageLength" @bind="message" placeholder="Till exempel: tack för all hjälp!" />
+        <input id="gift-msg" type="text" maxlength="@AdminGiftService.MaxMessageLength" @bind="message" placeholder="Till exempel: tack för allt" />
 
         <div class="actions">
             <button @onclick="GiveAsync" disabled="@(busy || recipient is null)">Skicka @chosen.Name@(recipient is null ? "" : $" till {recipient.DisplayName}")</button>
@@ -199,7 +199,7 @@
             var me = await CurrentUser.RequireIdAsync();
             var (to, m) = (recipient.Id, message);
             var result = await Run.UseAsync<AdminGiftService, GiftResult>(s => s.SurpriseAsync(me, to, m));
-            done = $"Skickade {result.Skin} till {result.Recipient}. De får se vad det är när de öppnar det.";
+            done = $"Skickade {result.Skin} till {result.Recipient}. Vad det är får hen se först när paketet öppnas.";
         }
         catch (DomainException ex) { error = ex.Message; }
         finally { busy = false; }

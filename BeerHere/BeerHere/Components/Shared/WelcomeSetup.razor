@@ -15,7 +15,7 @@
     <div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
         <div class="welcome__card">
             <h2 id="welcome-title">Välkommen till BeerHere 🍻</h2>
-            <p class="muted">Två snabba saker så du inte missar pingar:</p>
+            <p class="muted">Gör två grejer så du inte missar några pingar:</p>
 
             <ul class="welcome__list">
                 <li class="@(needPush ? "" : "done")">
@@ -28,7 +28,7 @@
                         }
                         else if (pushBlocked)
                         {
-                            <span class="error">Notiser är blockerade. Tillåt dem i webbplatsinställningarna.</span>
+                            <span class="error">Notiser är nekade av webbläsaren. Tillåt dem i webbplatsinställningarna.</span>
                         }
                         else if (!pushAvailable)
                         {
@@ -36,7 +36,7 @@
                         }
                         else
                         {
-                            <span>Så får du en notis när någon pingar dig.</span>
+                            <span>Då får du en notis när nån pingar, även om appen är stängd.</span>
                             <button type="button" class="sm" @ref="primary" @onclick="EnablePushAsync" disabled="@busy">Slå på notiser</button>
                         }
                     </div>
@@ -55,7 +55,7 @@
                         }
                         else
                         {
-                            <span>Då öppnas BeerHere direkt, som en riktig app.</span>
+                            <span>Då öppnas BeerHere direkt, som en vanlig app.</span>
                             <button type="button" class="sm" @onclick="InstallAsync" disabled="@busy">Installera appen</button>
                         }
                     </div>
@@ -159,10 +159,10 @@
             }
             else
             {
-                message = "Det gick inte att slå på notiser just nu. Testa igen i inställningarna.";
+                message = "Notiserna ville inte slå på sig just nu. Försök igen i inställningarna.";
             }
         }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException) { message = "Det gick inte att slå på notiser just nu."; }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { message = "Notiserna ville inte slå på sig just nu."; }
         finally { busy = false; }
         await FinishIfDoneAsync();
     }
@@ -176,9 +176,9 @@
         {
             var outcome = await JS.InvokeAsync<string>("beerInstall.prompt");
             if (outcome == "accepted") needInstall = false;
-            else if (outcome == "unavailable") message = "Det gick inte att installera härifrån. Prova i inställningarna eller via webbläsarens meny.";
+            else if (outcome == "unavailable") message = "Det går inte att installera härifrån. Prova i inställningarna eller via webbläsarens meny.";
         }
-        catch (JSException) { message = "Det gick inte att installera just nu."; }
+        catch (JSException) { message = "Installationen funkade inte just nu."; }
         finally { busy = false; }
         await FinishIfDoneAsync();
     }

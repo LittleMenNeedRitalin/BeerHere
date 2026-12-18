@@ -23,11 +23,11 @@
 
 @if (view is null)
 {
-    <p class="muted">@(loaded ? "Vi hittar inte bordet." : "Laddar…")</p>
+    <p class="muted">@(loaded ? "Bordet finns inte. Någon har städat bort det." : "Laddar…")</p>
 }
 else if (view.Status == ChicagoTableStatus.Cancelled)
 {
-    <p class="muted">Bordet är stängt.</p>
+    <p class="muted">Bordet är stängt. Gå och ta en öl.</p>
 }
 else if (view.Phase is null)
 {
@@ -43,7 +43,7 @@ else if (view.Phase is null)
         @if (!view.IJoined)
         {
             <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.JoinAsync(me, Id))" disabled="@busy">Vara med</button>
-                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">Nej tack</button></div>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">Nä</button></div>
         }
         else if (view.IAmHost)
         {
@@ -74,7 +74,7 @@ else
     @if (view.Phase == ChicagoPhase.Finished)
     {
         <section class="card chi-win">
-            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName vann!</h3>
+            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName tog hem det. Fan vad bra.</h3>
             <p class="small muted">Först till @ChicagoGame.Target poäng.</p>
         </section>
     }
@@ -154,7 +154,7 @@ else
             {
                 <div class="actions">
                     <button type="button" class="btn" @onclick="() => Do(s => s.AnnounceAsync(me, Id, true))" disabled="@busy">Chicago!</button>
-                    <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.AnnounceAsync(me, Id, false))" disabled="@busy">Nej</button>
+                    <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.AnnounceAsync(me, Id, false))" disabled="@busy">Nä</button>
                 </div>
             }
         </section>

@@ -24,7 +24,7 @@ else
         <div class="card__title"><h2>🏅 Topplista bland vänner</h2></div>
         @if (rows.Count < 2)
         {
-            <p class="muted">Du har inga vänner här än. <a href="/friends">Hitta vänner</a> så får du en topplista.</p>
+            <p class="muted">Du ligger ensam på listan. <a href="/friends">Hitta vänner</a> så blir det tävling.</p>
         }
         <ol class="board">
             @foreach (var (r, i) in rows.Select((r, i) => (r, i)))

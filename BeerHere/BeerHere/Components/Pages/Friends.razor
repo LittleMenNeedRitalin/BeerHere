@@ -17,7 +17,7 @@
 
 <div class="page-head">
     <h1>Vänner 👥</h1>
-    <p>@(overview is null ? "Laddar…" : $"{overview.Friends.Count} {(overview.Friends.Count == 1 ? "vän" : "vänner")} · {overview.Friends.Count(f => Hub.IsOnline(f.Id))} online nu")</p>
+    <p>@(overview is null ? "Laddar…" : $"{overview.Friends.Count} {(overview.Friends.Count == 1 ? "vän" : "vänner")} · {overview.Friends.Count(f => Hub.IsOnline(f.Id))} online just nu")</p>
 </div>
 
 @if (message is not null)
@@ -49,11 +49,11 @@ else
 
         @if (sorted.Count == 0)
         {
-            <div class="empty"><span class="empty__icon">🍻</span>Inga vänner ännu. Bjud in någon eller sök upp dem under <button type="button" class="linkbtn" @onclick="() => tab = Tab.Find">Hitta</button>.</div>
+            <div class="empty"><span class="empty__icon">🍻</span>Ingen här än. Bjud in nån eller sök upp dem under <button type="button" class="linkbtn" @onclick="() => tab = Tab.Find">Hitta</button>.</div>
         }
         @if (onlineNow.Count > 0)
         {
-            <div class="group">Online nu</div>
+            <div class="group">Online just nu</div>
             @foreach (var f in onlineNow) { @FriendRow(f, true) }
         }
         @if (others.Count > 0)
@@ -66,7 +66,7 @@ else
     {
         @if (overview.Incoming.Count == 0 && overview.Outgoing.Count == 0)
         {
-            <div class="empty"><span class="empty__icon">📭</span>Inga förfrågningar just nu.</div>
+            <div class="empty"><span class="empty__icon">📭</span>Inga förfrågningar. Fan vad tomt.</div>
         }
         @foreach (var r in overview.Incoming)
         {
@@ -84,7 +84,7 @@ else
             {
                 <div class="friend">
                     <Avatar Name="@o.DisplayName" Id="@o.Id" Version="@o.AvatarVersion" Zoom="true" />
-                    <div class="friend__name"><b>@o.DisplayName</b><span class="small">väntar på svar</span></div>
+                    <div class="friend__name"><b>@o.DisplayName</b><span class="small">har inte svarat än</span></div>
                     <span class="chip">⏳</span>
                 </div>
             }
@@ -106,7 +106,7 @@ else
             }
             @if (term.Trim().Length >= 2 && results.Count == 0)
             {
-                <p class="muted" style="margin-top:.7rem">Inga träffar.</p>
+                <p class="muted" style="margin-top:.7rem">Hittar ingen med det namnet. Stavade du rätt?</p>
             }
         </section>
 
@@ -190,10 +190,10 @@ else
 
     private Task SendRequestAsync(UserId addressee) =>
         RunAsync(me => Run.UseAsync<FriendshipService>(s => s.SendRequestAsync(me, addressee)),
-            "Förfrågan skickad. Personen får en notis direkt.");
+            "Förfrågan är skickad. Personen får en notis.");
 
     private Task AcceptAsync(FriendshipId id) =>
-        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.AcceptAsync(me, id)), "Ni är nu vänner! 🍻", celebrate: true);
+        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.AcceptAsync(me, id)), "Nu är ni vänner. Skål! 🍻", celebrate: true);
 
     private Task DeclineAsync(FriendshipId id) =>
         RunAsync(me => Run.UseAsync<FriendshipService>(s => s.DeclineAsync(me, id)), "Förfrågan nekad.");

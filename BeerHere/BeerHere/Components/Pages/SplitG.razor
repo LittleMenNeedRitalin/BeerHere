@@ -28,7 +28,7 @@
     <section class="card gresult">
         <div class="gresult__score @(r.Score >= 95 ? "gresult__score--top" : "")">@r.Score.ToString("0.#", CultureInfo.InvariantCulture)<small>/ 100</small></div>
         <p><b>@r.Verdict</b></p>
-        <p class="muted small">@(r.Off.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten av G:et@(r.NewBest ? " · 🏆 nytt personbästa!" : "")</p>
+        <p class="muted small">@(r.Off.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten av G:et@(r.NewBest ? " · 🏆 nytt personbästa" : "")</p>
         <div class="actions">
             <button @onclick="AgainAsync">Ny pint</button>
             <a class="btn secondary" href="/splitg">Klar</a>
@@ -79,7 +79,7 @@ else if (bar is null)
                     var pick = b;
                     <button type="button" class="gbar @(stoutReports > 0 ? "gbar--stout" : "")" @onclick="() => Pick(pick)">
                         <b>@(stoutReports > 0 ? "🍺 " : "")@b.Name</b>
-                        <span class="small muted">@(stoutReports > 1 ? $"{stoutReports} har bekräftat stout" : stoutReports == 1 ? "Har stout" : "Har de stout?")</span>
+                        <span class="small muted">@(stoutReports > 1 ? $"{stoutReports} har bekräftat stout" : stoutReports == 1 ? "Har stout" : "Har de stout? Ingen aning")</span>
                     </button>
                 }
             </div>
@@ -195,7 +195,7 @@ else
         {
             var map = await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
             where = await map.InvokeAsync<GeoPoint?>("getPosition");
-            if (where is null) { locateNote = "Vi fick ingen plats. Tillåt platsåtkomst i webbläsaren, eller öppna Split the G från en bar på kartan."; return; }
+            if (where is null) { locateNote = "Vi hittar dig inte. Tillåt plats i webbläsaren, eller öppna Split the G från en bar på kartan."; return; }
 
             var found = await BarService.SearchNearbyAsync(new GeoPosition(where.Lat, where.Lon), 400, false);
             var known = await Run.UseAsync<StoutService, IReadOnlyDictionary<string, int>>(s => s.StoutBarsAsync(found.Select(b => b.ExternalId).ToList()));
@@ -237,7 +237,7 @@ else
             // the position is taken now, so the check is against where the person really is, not against the bar
             var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
             var pos = await module.InvokeAsync<GeoPoint?>("position");
-            if (pos is null) { error = "Vi fick ingen plats. Tillåt platsåtkomst så vi kan se att du är vid baren."; return; }
+            if (pos is null) { error = "Vi hittar dig inte. Tillåt plats så vi kan se att du är vid baren."; return; }
 
             var me = await CurrentUser.RequireIdAsync();
             var (id, name) = (bar.Id, bar.Name);

@@ -34,15 +34,15 @@ else
     {
         case QuizHub.Phase.Lobby:
             <section class="card quiz-hero">
-                <h3>⏳ Snart börjar vi!</h3>
-                <p>Quizet startar när värden trycker på start. Håll sidan öppen.</p>
+                <h3>⏳ Snart kör vi</h3>
+                <p>Quizet startar när värden trycker på start. Låt sidan stå öppen.</p>
             </section>
             break;
 
         case QuizHub.Phase.Finished:
             <section class="card quiz-hero">
-                <h3>🏁 Tack för i kväll!</h3>
-                <p>Slutställning:</p>
+                <h3>🏁 Tack för i kväll</h3>
+                <p>Såhär blev det:</p>
             </section>
             break;
 
@@ -81,7 +81,7 @@ else
                             <span>🎉 Rätt! +@result.Points p</span>
                             @if (result.Speed > 0) { <span class="quiz-result__speed">⚡ +@result.Speed snabbhet</span> }
                         }
-                        else { <span>Inte den här gången – nästa blir er!</span> }
+                        else { <span>Fel den här gången. Nästa tar ni.</span> }
                     </p>
                 }
             </section>
@@ -90,7 +90,7 @@ else
 
     <section class="card">
         <h3>🏆 Ställning</h3>
-        @if (Rank() is { } rank) { <p class="quiz-rank">Ni ligger på plats <strong>@rank.Place</strong> av @rank.Of med <strong>@rank.Points p</strong></p> }
+        @if (Rank() is { } rank) { <p class="quiz-rank">Ni står på plats <strong>@rank.Place</strong> av @rank.Of med <strong>@rank.Points p</strong></p> }
         <QuizStandings Highlight="@team" />
     </section>
 }
