@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<Items.ItemTradeService>();
         services.AddScoped<Items.AdminGiftService>();
         services.AddScoped<Fun.DookieService>();
+        services.AddScoped<Fun.InnerCircleService>();
         services.AddScoped<Fun.SecretMapService>();
         services.AddScoped<Lingo.LingoService>();
         services.AddScoped<Lingo.LingoLeagueService>();

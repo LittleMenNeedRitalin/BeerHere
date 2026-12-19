@@ -115,6 +115,18 @@ public sealed class LingoLeagueService(
     public const int ReviewSize = 5;
     private const int DictionaryMax = 60;
 
+    private const string Closed = "Topplistan öppnas när du har spelat Lingo, eller när en vän som spelar har bjudit in dig.";
+
+    /// <summary>
+    /// The league is only for people who take part: those who have played Lingo themselves, and the friends of someone who plays (so a challenge always reaches them).
+    /// Everybody else neither sees the list nor gets to it.
+    /// </summary>
+    public async Task<bool> CanSeeLeagueAsync(UserId me, CancellationToken ct = default)
+    {
+        var ids = (await friendships.ListFriendIdsAsync(me, ct)).Append(me).Distinct().ToList();
+        return (await progress.ListForManyAsync(ids, ct)).Count > 0;
+    }
+
     public async Task<LingoLeagueView> LeagueAsync(UserId me, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
@@ -122,6 +134,8 @@ public sealed class LingoLeagueService(
         var week = LingoStats.WeekStart(today);
         var ids = (await friendships.ListFriendIdsAsync(me, ct)).Append(me).Distinct().ToList();
         var rows = await progress.ListForManyAsync(ids, ct);
+        if (rows.Count == 0) throw new DomainException(Closed);
+        ids = ids.Where(id => id == me || rows.Any(r => r.UserId == id)).ToList();   // friends who never play are not on the list
         var people = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id);
 
         var result = new List<LingoLeagueRow>();
@@ -146,6 +160,7 @@ public sealed class LingoLeagueService(
         var now = clock.GetUtcNow();
         var ids = (await friendships.ListFriendIdsAsync(me, ct)).Append(me).Distinct().ToList();
         var rows = await progress.ListForManyAsync(ids, ct);
+        ids = ids.Where(id => id == me || rows.Any(r => r.UserId == id)).ToList();
         var people = (await users.GetManyAsync(ids, ct)).ToDictionary(u => u.Id);
 
         var friends = new List<LingoEloRow>();

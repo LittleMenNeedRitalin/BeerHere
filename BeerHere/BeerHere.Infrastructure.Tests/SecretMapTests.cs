@@ -20,7 +20,10 @@ public sealed class SecretMapTests : IAsyncLifetime
         _other = await _app.AddUserAsync("Stina");
         await _app.RunAsync(async sp =>
         {
-            (await sp.GetRequiredService<IUserRepository>().GetAsync(_abbe))!.MakeSuperAdmin();
+            var users = sp.GetRequiredService<IUserRepository>();
+            (await users.GetAsync(_abbe))!.MakeSuperAdmin();
+            (await users.GetAsync(_hampus))!.SetInnerCircle(true);
+            (await users.GetAsync(_bantman))!.SetInnerCircle(true);
             await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
         });
     }

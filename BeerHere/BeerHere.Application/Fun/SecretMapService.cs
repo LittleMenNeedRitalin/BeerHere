@@ -22,7 +22,7 @@ public sealed class SecretMapService(IUserRepository users, ISecretPinRepository
     private async Task<User?> MemberAsync(UserId me, CancellationToken ct)
     {
         var self = await users.GetAsync(me, ct);
-        return self is not null && (self.IsSuperAdmin || DookieService.PartnerNames.Any(n => string.Equals(self.DisplayName, n, StringComparison.OrdinalIgnoreCase))) ? self : null;
+        return self is not null && (self.IsSuperAdmin || self.InnerCircle) ? self : null;
     }
 
     public async Task<IReadOnlyList<SecretPinView>> ListAsync(UserId me, CancellationToken ct = default)

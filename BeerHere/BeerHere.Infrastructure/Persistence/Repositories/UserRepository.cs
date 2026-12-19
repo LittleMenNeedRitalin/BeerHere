@@ -51,6 +51,9 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
     public async Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default) =>
         await db.DomainUsers.Where(u => u.IsSuperAdmin).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<User>> ListInnerCircleAsync(CancellationToken ct = default) =>
+        await db.DomainUsers.Where(u => u.InnerCircle).ToListAsync(ct);
+
     public async Task AddAsync(User user, CancellationToken ct = default) =>
         await db.DomainUsers.AddAsync(user, ct);
 }

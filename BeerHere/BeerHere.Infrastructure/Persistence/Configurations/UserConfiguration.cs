@@ -26,6 +26,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         b.Property(u => u.Status).HasConversion<string>().HasMaxLength(20).HasDefaultValue(UserStatus.None);
         b.Ignore(u => u.AvatarVersion);
         b.Property(u => u.IsSuperAdmin).HasDefaultValue(false);
+        b.Property(u => u.InnerCircle).HasDefaultValue(false);
+        b.Property(u => u.GothicFromStart).HasDefaultValue(false);
         b.Property(u => u.Coins).HasDefaultValue(User.StartingCoins);
         b.Property(u => u.Showcase).HasMaxLength(200).HasDefaultValue("");
         b.Ignore(u => u.ShowcaseIds);

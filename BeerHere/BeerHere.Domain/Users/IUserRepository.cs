@@ -17,6 +17,9 @@ public interface IUserRepository
 
     Task<IReadOnlyList<User>> ListSuperAdminsAsync(CancellationToken ct = default);
 
+    /// <summary>The owner's inner circle (tracked).</summary>
+    Task<IReadOnlyList<User>> ListInnerCircleAsync(CancellationToken ct = default);
+
     /// <summary>Everyone (tracked, so changes can be saved). Used by the rank announcer.</summary>
     Task<IReadOnlyList<User>> ListAllAsync(CancellationToken ct = default);
 

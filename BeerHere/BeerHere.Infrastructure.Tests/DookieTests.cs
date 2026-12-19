@@ -20,7 +20,11 @@ public sealed class DookieTests : IAsyncLifetime
         _other = await _app.AddUserAsync("Stina");
         await _app.RunAsync(async sp =>
         {
-            (await sp.GetRequiredService<IUserRepository>().GetAsync(_abbe))!.MakeSuperAdmin();
+            var users = sp.GetRequiredService<IUserRepository>();
+            (await users.GetAsync(_abbe))!.MakeSuperAdmin();
+            (await users.GetAsync(_hampus))!.SetInnerCircle(true);
+            (await users.GetAsync(_hampus))!.SetGothicFromStart(true);
+            (await users.GetAsync(_bantman))!.SetInnerCircle(true);
             await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
         });
     }
@@ -75,5 +79,28 @@ public sealed class DookieTests : IAsyncLifetime
         Assert.False(await Run(s => s.GothicByDefaultAsync(_abbe)));
         Assert.False(await Run(s => s.GothicByDefaultAsync(_bantman)));
         Assert.False(await Run(s => s.GothicByDefaultAsync(_other)));
+    }
+
+    [Fact]
+    public async Task A_name_gives_no_access_only_the_owners_choice_does()
+    {
+        var copycat = await _app.AddUserAsync("Bantman");   // the same name as a chosen one, but not chosen
+        Assert.False(await Run(s => s.IsInvolvedAsync(copycat)));
+        Assert.False(await Run(s => s.CanChooseGothicAsync(copycat)));
+        await Assert.ThrowsAsync<DomainException>(() => Run(s => s.SendAsync(copycat)));
+        // the owner is offered the chosen ones only, so the copycat gets nothing from the owner either
+        Assert.DoesNotContain(await Run(s => s.ChoicesAsync(_abbe)), c => c.Id == copycat);
+    }
+
+    [Fact]
+    public async Task Only_the_owner_can_change_who_is_in_the_circle()
+    {
+        await Assert.ThrowsAsync<DomainException>(() => _app.RunAsync(sp => sp.GetRequiredService<InnerCircleService>().SetAsync(_hampus, _other, true, false)));
+        await _app.RunAsync(sp => sp.GetRequiredService<InnerCircleService>().SetAsync(_abbe, _other, true, true));
+        Assert.True(await Run(s => s.IsInvolvedAsync(_other)));
+        Assert.True(await Run(s => s.GothicByDefaultAsync(_other)));
+        await _app.RunAsync(sp => sp.GetRequiredService<InnerCircleService>().SetAsync(_abbe, _other, false, true));
+        Assert.False(await Run(s => s.IsInvolvedAsync(_other)));
+        Assert.False(await Run(s => s.GothicByDefaultAsync(_other)));   // goth needs the circle
     }
 }

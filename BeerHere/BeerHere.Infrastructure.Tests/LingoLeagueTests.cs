@@ -53,6 +53,25 @@ public sealed class LingoLeagueTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_league_is_closed_to_people_who_do_not_take_part()
+    {
+        // nobody has played: nobody gets in
+        Assert.False(await League(s => s.CanSeeLeagueAsync(_me)));
+        await Assert.ThrowsAsync<DomainException>(() => League(s => s.LeagueAsync(_me)));
+
+        // Kalle plays: he is in, and so is his friend Lisa (a challenge from him must reach her), but not Olle, who has no friend who plays
+        await Finish(_friend, Today, LingoKind.Sentences, 3);
+        Assert.True(await League(s => s.CanSeeLeagueAsync(_friend)));
+        Assert.True(await League(s => s.CanSeeLeagueAsync(_me)));
+        Assert.False(await League(s => s.CanSeeLeagueAsync(_stranger)));
+        await Assert.ThrowsAsync<DomainException>(() => League(s => s.LeagueAsync(_stranger)));
+
+        // a friend who never plays is not on the list, only the one who does
+        var rows = (await League(s => s.LeagueAsync(_me))).Rows;
+        Assert.Equal(["Kalle", "Lisa"], rows.Select(r => r.User.DisplayName).Order().ToList());
+    }
+
+    [Fact]
     public async Task Hints_cost_points_and_giving_up_gives_none()
     {
         await Finish(_me, Today, LingoKind.Sentences, 4, hints: 2);

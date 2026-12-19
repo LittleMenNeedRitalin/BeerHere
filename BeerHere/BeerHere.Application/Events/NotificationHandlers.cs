@@ -1,4 +1,4 @@
-using BeerHere.Application.Common;
+﻿using BeerHere.Application.Common;
 using BeerHere.Application.Notifications;
 using BeerHere.Domain.Friendships;
 using BeerHere.Domain.Notifications;
@@ -31,7 +31,7 @@ public sealed class FriendRequestAcceptedHandler(IUserRepository users, Notifica
     {
         var addressee = await users.GetAsync(e.Addressee, ct);
         if (addressee is null) return;
-
+        
         await notifications.NotifyAsync(e.Requester, NotificationKind.FriendAccepted,
             $"{addressee.DisplayName} är nu din vän", "Skicka en ping och ta en öl!", "/friends", ct);
     }

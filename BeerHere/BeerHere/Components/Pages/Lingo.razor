@@ -220,7 +220,7 @@
         </section>
     }
 
-    <p class="lingo__league"><a href="/lingo/liga">🏅 Topplista, Elo, ordbok och repetition →</a></p>
+    <p class="lingo__league"><a href="/lingo/liga">@(canLeague ? "🏅 Topplista, Elo, ordbok och repetition →" : "📖 Ordbok och repetition →")</a></p>
 
     <p class="muted small lingo__credit">Samma för alla. Uppgifterna är påhittade men byggda som i <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">Lingolympiaden</a>. Där finns de riktiga.</p>
 </div>
@@ -306,6 +306,7 @@
         date = today;
         me = await CurrentUser.RequireIdAsync();
         await RefreshAsync();
+        canLeague = await Run.UseAsync<LingoLeagueService, bool>(s => s.CanSeeLeagueAsync(me));
         Load();
     }
 
@@ -316,6 +317,7 @@
         foreach (var c in overview.Chapters) saved[(c.Date, c.Level, c.Kind)] = c;
     }
 
+    private bool canLeague;
     private bool DayDone => Chapters.All(c => StateOf(c.Kind).Results.All(r => r == true));
 
     private LingoPuzzle PuzzleOf(LingoKind k)

@@ -81,6 +81,14 @@ public sealed class User : AggregateRoot<UserId>
     public bool IsSuperAdmin { get; private set; }
     public void MakeSuperAdmin() => IsSuperAdmin = true;
 
+    /// <summary>Part of the owner's inner circle: the dookie joke, the secret map and the gothic look. Only the owner can change it (never decided by a display name).</summary>
+    public bool InnerCircle { get; private set; }
+    public void SetInnerCircle(bool value) { InnerCircle = value; if (!value) GothicFromStart = false; }
+
+    /// <summary>Has the gothic look switched on from the start, until they choose otherwise. Only for people in the inner circle.</summary>
+    public bool GothicFromStart { get; private set; }
+    public void SetGothicFromStart(bool value) => GothicFromStart = value && InnerCircle;
+
     public GeoPosition? LastKnownPosition { get; private set; }
     public DateTimeOffset? PositionUpdatedAt { get; private set; }
 

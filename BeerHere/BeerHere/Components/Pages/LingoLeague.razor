@@ -15,7 +15,7 @@
             <a href="/lingo" class="llg__back">← Dagens språk</a>
         </div>
         <div class="llg__tabs" role="tablist">
-            @foreach (var (t, label) in Tabs)
+            @foreach (var (t, label) in Tabs.Where(x => canLeague || (x.Item1 != Tab.League && x.Item1 != Tab.Elo)))
             {
                 var tab2 = t;
                 <button type="button" role="tab" class="llg__tab @(tab == tab2 ? "on" : "")" aria-selected="@(tab == tab2)" @onclick="() => tab = tab2">@label</button>
@@ -205,7 +205,7 @@
     private static readonly System.Globalization.CultureInfo Sv = System.Globalization.CultureInfo.GetCultureInfo("sv-SE");
 
     private Tab tab = Tab.League;
-    private bool loaded;
+    private bool loaded, canLeague;
     private BeerHere.Domain.Users.UserId me;
     private LingoLeagueView? league;
     private LingoEloView? elo;
@@ -223,8 +223,13 @@
     protected override async Task OnInitializedAsync()
     {
         me = await CurrentUser.RequireIdAsync();
-        league = await Run.UseAsync<LingoLeagueService, LingoLeagueView>(s => s.LeagueAsync(me));
-        elo = await Run.UseAsync<LingoLeagueService, LingoEloView>(s => s.EloAsync(me));
+        canLeague = await Run.UseAsync<LingoLeagueService, bool>(s => s.CanSeeLeagueAsync(me));
+        if (canLeague)
+        {
+            league = await Run.UseAsync<LingoLeagueService, LingoLeagueView>(s => s.LeagueAsync(me));
+            elo = await Run.UseAsync<LingoLeagueService, LingoEloView>(s => s.EloAsync(me));
+        }
+        else tab = Tab.Dictionary;
         dictionary = await Run.UseAsync<LingoLeagueService, IReadOnlyList<LingoDictionaryEntry>>(s => s.DictionaryAsync(me));
         review = await Run.UseAsync<LingoLeagueService, IReadOnlyList<LingoReviewItem>>(s => s.ReviewAsync(me));
         reviewOk = new bool[review.Count];

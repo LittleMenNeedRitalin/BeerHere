@@ -1555,6 +1555,16 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("FeltItemId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("GothicFromStart")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("InnerCircle")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("InviteCode")
                         .HasMaxLength(12)
                         .HasColumnType("TEXT");
