@@ -1983,14 +1983,14 @@ a.choice { display: inline-flex; align-items: center; text-decoration: none; }
 .welcome__list li { display: flex; gap: .75rem; align-items: flex-start; }
 .welcome__list li > span { font-size: 1.5rem; line-height: 1.2; }
 .welcome__list b { display: block; }
-.welcome__list div span { color: var(--ink-soft); font-size: .9rem; }
+.welcome__list div span { display: block; color: var(--ink-soft); font-size: .9rem; }
 .welcome__list li.done { opacity: .6; }
 .welcome .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 @media (min-width: 40rem) { .welcome { place-items: center; } }
 @media (prefers-reduced-motion: reduce) { .welcome, .welcome__card { animation: none; } }
 .welcome__list button.sm { margin-top: .4rem; }
 .welcome__list .inline { display: inline; font-weight: 800; color: var(--ink); }
-.welcome .actions .linkbtn { margin-left: auto; }
+.welcome .actions .linkbtn { margin-left: auto; white-space: nowrap; font-size: .85rem; padding-inline: .3rem; min-width: 0; }
 
 /* ---- Rank card: chess-style rating, progress to the next rank and the ladder ---- */
 .rankcard { margin-bottom: 1rem; }
@@ -2647,7 +2647,7 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .streetview__hint { margin: 0; padding: .3rem .8rem; background: var(--bg-elev, #14181f); }
 
 /* Very small phones: the logo is enough, the word makes the top bar collide with the buttons. */
-@media (max-width: 380px) { .topbar .brand__text { display: none; } }
+@media (max-width: 440px) { .topbar .brand__text { display: none; } }
 
 /* Tablets: the name next to the avatar would push the top bar out of the screen. */
 @media (max-width: 899.98px) { .whoami__name { display: none; } .whoami { padding: .15rem; } }
@@ -2756,3 +2756,9 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .tv-level { padding: .5rem 1rem; border-radius: 999px; border: 2px solid var(--line); background: var(--bg-sunken); color: var(--ink); font-weight: 600; }
 .tv-level.is-on { border-color: var(--brand-500); background: color-mix(in srgb, var(--brand-500) 20%, var(--bg-elev)); }
 .tv-levelnote { margin: 0; text-align: right; order: 1; }
+
+/* Small controls get a comfortable touch size on phones. */
+@media (pointer: coarse) {
+    input[type="checkbox"], input[type="radio"] { width: 1.5rem; height: 1.5rem; }
+    .llg__back, .lingo__league a { display: inline-block; padding-block: .5rem; }
+}
