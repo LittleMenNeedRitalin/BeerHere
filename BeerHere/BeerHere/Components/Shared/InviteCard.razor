@@ -7,30 +7,30 @@
 @inject IJSRuntime JS
 
 <section class="card invite" id="invite">
-    <div class="card__title"><h2>💌 Bjud in en vän</h2></div>
+    <div class="card__title"><h2>@L["💌 Bjud in en vän"]</h2></div>
 
     @if (ShowProgress && profile is not null)
     {
         <div class="invite__progress">
             <div class="invite__progress-head">
-                <strong>🎁 Bjud in @InviteRedemption.InvitesPerFreeBeer vänner så bjuder @profile.FreeBeerGiver på en öl</strong>
-                <span class="chip">@profile.InviteProgress av @InviteRedemption.InvitesPerFreeBeer</span>
+                <strong>@L["🎁 Bjud in {0} vänner så bjuder {1} på en öl", InviteRedemption.InvitesPerFreeBeer, profile.FreeBeerGiver]</strong>
+                <span class="chip">@L["{0} av {1}", profile.InviteProgress, InviteRedemption.InvitesPerFreeBeer]</span>
             </div>
             <div class="levelbar" role="progressbar" aria-valuenow="@profile.InviteProgress" aria-valuemin="0" aria-valuemax="@InviteRedemption.InvitesPerFreeBeer">
                 <span style="width:@(profile.InviteProgress * 100 / InviteRedemption.InvitesPerFreeBeer)%"></span>
             </div>
-            <p class="muted small">@(InviteRedemption.InvitesPerFreeBeer - profile.InviteProgress) kvar till nästa öl. Du har bjudit in @profile.InvitedCount @(profile.InvitedCount == 1 ? "vän" : "vänner") totalt@(profile.FreeBeersEarned > 0 ? $" och förtjänat {profile.FreeBeersEarned} gratis öl. Visa notisen för {profile.FreeBeerGiver} när ni ses" : "").</p>
+            <p class="muted small">@L["{0} kvar till nästa öl.", InviteRedemption.InvitesPerFreeBeer - profile.InviteProgress] @InvitedSummary(profile)</p>
         </div>
     }
 
     @if (link is not null)
     {
         <div class="invite__link">
-            <input type="text" readonly value="@link" aria-label="Din inbjudningslänk" @onfocus="SelectAllAsync" id="invite-link" />
+            <input type="text" readonly value="@link" aria-label="@L["Din inbjudningslänk"]" @onfocus="SelectAllAsync" id="invite-link" />
         </div>
         <div class="actions" style="margin-top:.7rem">
-            <button @onclick="ShareAsync">📤 Dela</button>
-            <button class="secondary" @onclick="CopyAsync">📋 Kopiera länk</button>
+            <button @onclick="ShareAsync">@L["📤 Dela"]</button>
+            <button class="secondary" @onclick="CopyAsync">@L["📋 Kopiera länk"]</button>
         </div>
         @if (note is not null)
         {
@@ -49,6 +49,18 @@
     private string? note;
     private InstallNudge? install;
 
+    private string InvitedSummary(ProfileView p)
+    {
+        var one = p.InvitedCount == 1;
+        if (p.FreeBeersEarned > 0)
+            return one
+                ? L["Du har bjudit in {0} vän totalt och förtjänat {1} gratis öl. Visa notisen för {2} när ni ses.", p.InvitedCount, p.FreeBeersEarned, p.FreeBeerGiver]
+                : L["Du har bjudit in {0} vänner totalt och förtjänat {1} gratis öl. Visa notisen för {2} när ni ses.", p.InvitedCount, p.FreeBeersEarned, p.FreeBeerGiver];
+        return one
+            ? L["Du har bjudit in {0} vän totalt.", p.InvitedCount]
+            : L["Du har bjudit in {0} vänner totalt.", p.InvitedCount];
+    }
+
     protected override async Task OnInitializedAsync()
     {
         if (await CurrentUser.GetIdAsync() is not { } me) return;
@@ -60,16 +72,16 @@
     private async Task ShareAsync()
     {
         // The phone's own share sheet (Messages, WhatsApp, ...). Falls back to copying where it does not exist.
-        var result = await JS.InvokeAsync<string>("beerShare", "Bli min vän på BeerHere",
-            "Kom och ta en öl med mig. Gå med via min länk:", link);
-        note = result == "copied" ? "Länken är kopierad. Klistra in den i ett meddelande." : null;
+        var result = await JS.InvokeAsync<string>("beerShare", L["Bli min vän på BeerHere"],
+            L["Kom och ta en öl med mig. Gå med via min länk:"], link);
+        note = result == "copied" ? L["Länken är kopierad. Klistra in den i ett meddelande."] : null;
         if (result is "shared" or "copied") await OfferInstallAsync();
     }
 
     private async Task CopyAsync()
     {
         var result = await JS.InvokeAsync<string>("beerCopy", link);
-        note = result == "copied" ? "Länken är kopierad." : "Kopieringen funkade inte. Markera länken och kopiera själv.";
+        note = result == "copied" ? L["Länken är kopierad."] : L["Kopieringen funkade inte. Markera länken och kopiera själv."];
         if (result == "copied") await OfferInstallAsync();
     }
 

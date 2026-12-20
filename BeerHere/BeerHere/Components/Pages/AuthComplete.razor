@@ -12,42 +12,42 @@
 @inject UserManager<ApplicationUser> UserManager
 @inject NavigationManager Navigation
 
-<PageTitle>Slutför konto</PageTitle>
+<PageTitle>@L["Slutför konto"]</PageTitle>
 
 <div class="auth">
     <div class="page-head">
-        <h1>Nästan klart 🎉</h1>
-        <p>Två grejer till, sen är du inne.</p>
+        <h1>@L["Nästan klart 🎉"]</h1>
+        <p>@L["Två grejer till, sen är du inne."]</p>
     </div>
 
     @if (info is null)
     {
         <div class="card">
-            <p>Googles inloggning gick inte igenom. <a href="/login">Försök igen</a>.</p>
+            <p>@L["Googles inloggning gick inte igenom."] <a href="/login">@L["Försök igen"]</a>.</p>
         </div>
     }
     else
     {
         <div class="card">
-            <p class="muted small">Konto: <strong>@email</strong></p>
+            <p class="muted small">@L["Konto:"] <strong>@email</strong></p>
 
             <EditForm Model="Input" FormName="complete-profile" method="post" OnValidSubmit="CreateAsync">
                 <DataAnnotationsValidator />
 
-                <label for="name">Visningsnamn</label>
+                <label for="name">@L["Visningsnamn"]</label>
                 <InputText id="name" @bind-Value="Input.DisplayName" maxlength="50" autocomplete="nickname" />
                 <ValidationMessage For="() => Input.DisplayName" />
 
-                <label for="dob">Födelsedatum</label>
+                <label for="dob">@L["Födelsedatum"]</label>
                 <InputDate id="dob" @bind-Value="Input.DateOfBirth" autocomplete="bday" />
                 <ValidationMessage For="() => Input.DateOfBirth" />
-                <span class="field-hint">Du måste vara minst 18 år.</span>
+                <span class="field-hint">@L["Du måste vara minst 18 år."]</span>
 
                 @foreach (var e in errors)
                 {
                     <div class="toast toast--err" role="alert">@e</div>
                 }
-                <button type="submit">Skapa konto</button>
+                <button type="submit">@L["Skapa konto"]</button>
             </EditForm>
         </div>
     }

@@ -8,9 +8,9 @@
 @inject CurrentUser CurrentUser
 @inject NavigationManager Nav
 
-<PageTitle>Casino</PageTitle>
+<PageTitle>@L["Casino"]</PageTitle>
 
-<div class="card__title"><h2>🎰 Casino</h2><a class="linkbtn small" href="/inventory">← Förråd</a>@if (coins is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @coins mynt</span> }</div>
+<div class="card__title"><h2>@L["🎰 Casino"]</h2><a class="linkbtn small" href="/inventory">@L["← Förråd"]</a>@if (coins is not null) { <span class="chip chip--hl" title="@L["Dina mynt. De har inget värde utanför appen."]">@L["🪙 {0} mynt", coins]</span> }</div>
 
 @if (error is not null)
 {
@@ -18,8 +18,8 @@
 }
 
 <section class="card">
-    <h3>🎰 Slot machine</h3>
-    <p class="small muted">Lekmynt, inga riktiga pengar. Tre lika ger ett skin av den nivån. Två lika räcker bara för de lägsta nivåerna och ger då ett skin en nivå lägre. Skinnet hamnar oöppnat i förrådet.</p>
+    <h3>@L["🎰 Slot machine"]</h3>
+    <p class="small muted">@L["Lekmynt, inga riktiga pengar. Tre lika ger ett skin av den nivån. Två lika räcker bara för de lägsta nivåerna och ger då ett skin en nivå lägre. Skinnet hamnar oöppnat i förrådet."]</p>
     <div class="slots" aria-live="polite">
         @for (var r = 0; r < 3; r++)
         {
@@ -32,12 +32,12 @@
     @if (!spinning && result is not null)
     {
         <p class="slots__result @(result.WonGradeName is null ? "muted" : "slots__result--win")">
-            @(result.WonGradeName is { } g ? $"Jävlar! Ett {g}-skin väntar i förrådet." : "Ingen vinst den här gången.")
+            @(result.WonGradeName is { } g ? L["Jävlar! Ett {0}-skin väntar i förrådet.", g] : L["Ingen vinst den här gången."])
         </p>
-        @if (result.WonGradeName is not null) { <a class="btn secondary" href="/inventory">Öppna i förrådet</a> }
+        @if (result.WonGradeName is not null) { <a class="btn secondary" href="/inventory">@L["Öppna i förrådet"]</a> }
     }
     <div class="actions">
-        <button type="button" class="btn" @onclick="SpinAsync" disabled="@(busy || coins < CasinoService.SpinPrice)">Dra i spaken · 🪙 @CasinoService.SpinPrice</button>
+        <button type="button" class="btn" @onclick="SpinAsync" disabled="@(busy || coins < CasinoService.SpinPrice)">@L["Dra i spaken · 🪙 {0}", CasinoService.SpinPrice]</button>
     </div>
     <ul class="slots__legend small muted">
         @foreach (var g in CasinoService.Weights.Keys)
@@ -48,8 +48,8 @@
 </section>
 
 <section class="card">
-    <h3>📦 Crate</h3>
-    <p class="small muted">Här finns alla skins. Ju sällsyntare nivå, desto mindre chans. Öppnas med hjulet i förrådet. Betalas med lekmynt.</p>
+    <h3>@L["📦 Crate"]</h3>
+    <p class="small muted">@L["Här finns alla skins. Ju sällsyntare nivå, desto mindre chans. Öppnas med hjulet i förrådet. Betalas med lekmynt."]</p>
     <ul class="slots__legend small muted">
         @foreach (var (g, w) in CasinoService.Weights)
         {
@@ -57,7 +57,7 @@
         }
     </ul>
     <div class="actions">
-        <button type="button" class="btn" @onclick="BuyCrateAsync" disabled="@(busy || coins < CasinoService.CratePrice)">Köp en kista · 🪙 @CasinoService.CratePrice</button>
+        <button type="button" class="btn" @onclick="BuyCrateAsync" disabled="@(busy || coins < CasinoService.CratePrice)">@L["Köp en kista · 🪙 {0}", CasinoService.CratePrice]</button>
     </div>
 </section>
 

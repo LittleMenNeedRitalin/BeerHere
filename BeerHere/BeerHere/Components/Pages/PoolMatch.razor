@@ -16,7 +16,7 @@
 @inject UnreadState UnreadState
 @inject IJSRuntime JS
 
-<PageTitle>Biljard</PageTitle>
+<PageTitle>@L["Biljard"]</PageTitle>
 
 @if (error is not null)
 {
@@ -30,14 +30,14 @@
 
 @if (view is null)
 {
-    <p><a href="/pool">← Biljard</a></p>
-    @if (loaded) { <p class="muted">Det partiet finns inte.</p> } else { <p class="muted">Laddar…</p> }
+    <p><a href="/pool">@L["← Biljard"]</a></p>
+    @if (loaded) { <p class="muted">@L["Det partiet finns inte."]</p> } else { <p class="muted">@L["Laddar…"]</p> }
 }
 else
 {
     var opp = view.Opponent;
     <header class="thread-head">
-        <a class="thread-head__back" href="/pool" aria-label="Tillbaka till biljard">‹</a>
+        <a class="thread-head__back" href="/pool" aria-label="@L["Tillbaka till biljard"]">‹</a>
         <a class="thread-head__who" href="/u/@opp.User.Id.Value">
             <span class="avatar-wrap">
                 <Avatar Name="@opp.User.DisplayName" Small="true" Id="@opp.User.Id" Version="@opp.User.AvatarVersion" />
@@ -45,7 +45,7 @@ else
             </span>
             <span><strong>@opp.User.DisplayName</strong> <span class="muted small">· @PoolService.VariantName(view.Variant)</span></span>
         </a>
-        <button type="button" class="thread-head__profile csound" aria-label="@(soundOn ? "Stäng av ljud" : "Slå på ljud")" title="Ljud" @onclick="ToggleSoundAsync">@(soundOn ? "🔊" : "🔇")</button>
+        <button type="button" class="thread-head__profile csound" aria-label="@(soundOn ? L["Stäng av ljud"] : L["Slå på ljud"])" title="@L["Ljud"]" @onclick="ToggleSoundAsync">@(soundOn ? "🔊" : "🔇")</button>
     </header>
 
     @if (view.Status == PoolStatus.Invited)
@@ -53,22 +53,22 @@ else
         <section class="card cinvite">
             @if (view.IAmChallenger)
             {
-                <h2>Väntar på svar 🎱</h2>
-                <p class="muted">@opp.User.DisplayName har fått din inbjudan. @Terms()</p>
-                <button class="secondary" @onclick="CancelAsync" disabled="@busy">Dra tillbaka</button>
+                <h2>@L["Väntar på svar 🎱"]</h2>
+                <p class="muted">@L["{0} har fått din inbjudan. {1}", opp.User.DisplayName, Terms()]</p>
+                <button class="secondary" @onclick="CancelAsync" disabled="@busy">@L["Dra tillbaka"]</button>
             }
             else
             {
-                <h2>@opp.User.DisplayName vill spela mot dig 🎱</h2>
+                <h2>@L["{0} vill spela mot dig 🎱", opp.User.DisplayName]</h2>
                 <p class="muted">@Terms()</p>
-                @if (view.Stake > view.Me.Coins) { <p class="error">Du har bara @view.Me.Coins mynt, så du kan inte tacka ja.</p> }
+                @if (view.Stake > view.Me.Coins) { <p class="error">@L["Du har bara {0} mynt, så du kan inte tacka ja.", view.Me.Coins]</p> }
                 @if (view.TheirStakeItem is { } theirs)
                 {
-                    <p class="small">@opp.User.DisplayName sätter <b>@theirs.Emoji @theirs.Name</b> (@WearTiers.Name(theirs.Wear), @theirs.Float.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)) som insats.</p>
-                    @if (candidates.Count == 0) { <p class="error small">Du har inget öppnat föremål att sätta emot.</p> }
+                    <p class="small">@L["{0} sätter", opp.User.DisplayName] <b>@theirs.Emoji @theirs.Name</b> (@WearTiers.Name(theirs.Wear), @theirs.Float.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)) @L["som insats."]</p>
+                    @if (candidates.Count == 0) { <p class="error small">@L["Du har inget öppnat föremål att sätta emot."]</p> }
                     else
                     {
-                        <p class="small muted">Välj ett föremål att sätta emot. Vinnaren tar båda.</p>
+                        <p class="small muted">@L["Välj ett föremål att sätta emot. Vinnaren tar båda."]</p>
                         <div class="cchips">
                             @foreach (var c in candidates)
                             {
@@ -79,8 +79,8 @@ else
                     }
                 }
                 <div class="actions">
-                    <button @onclick="AcceptAsync" disabled="@(busy || view.Stake > view.Me.Coins || (view.WantsStakeItem && stakeItem is null))">Spela</button>
-                    <button class="secondary" @onclick="DeclineAsync" disabled="@busy">Nej tack</button>
+                    <button @onclick="AcceptAsync" disabled="@(busy || view.Stake > view.Me.Coins || (view.WantsStakeItem && stakeItem is null))">@L["Spela"]</button>
+                    <button class="secondary" @onclick="DeclineAsync" disabled="@busy">@L["Nej tack"]</button>
                 </div>
             }
         </section>
@@ -88,19 +88,19 @@ else
     else if (view.Status is PoolStatus.Declined or PoolStatus.Cancelled)
     {
         <section class="card cinvite">
-            <h2>@(view.Status == PoolStatus.Declined ? "Han tackade nej. Fegis." : "Utmaningen gick ut.")</h2>
-            <a class="btn" href="/pool?friend=@opp.User.Id.Value">Kör en till</a>
+            <h2>@(view.Status == PoolStatus.Declined ? L["Han tackade nej. Fegis."] : L["Utmaningen gick ut."])</h2>
+            <a class="btn" href="/pool?friend=@opp.User.Id.Value">@L["Kör en till"]</a>
         </section>
     }
     else
     {
         @if (view.MyStakeItem is not null || view.TheirStakeItem is not null)
         {
-            <div class="pool-stake" aria-label="På spel">
-                <span class="small muted">På spel</span>
+            <div class="pool-stake" aria-label="@L["På spel"]">
+                <span class="small muted">@L["På spel"]</span>
                 @foreach (var si in new[] { view.MyStakeItem, view.TheirStakeItem }.OfType<PoolStakeItem>())
                 {
-                    <button type="button" class="stakechip" data-wear="@si.Wear" title="Inspektera @si.Name" @onclick="() => inspecting = si.Model">@si.Emoji @si.Name 🔍</button>
+                    <button type="button" class="stakechip" data-wear="@si.Wear" title="@L["Inspektera {0}", si.Name]" @onclick="() => inspecting = si.Model">@si.Emoji @si.Name 🔍</button>
                 }
             </div>
         }
@@ -108,15 +108,15 @@ else
         <div class="pshell @(full ? "pshell--full" : "")">
         <div class="pgame @TurnClass">
             <div class="phud">
-                <button type="button" class="phud__btn" @onclick="() => showMenu = !showMenu" aria-label="Meny" aria-expanded="@showMenu">☰</button>
-                <button type="button" class="phud__btn phud__btn--ghost" @onclick="ToggleFullAsync" aria-label="@(full ? "Avsluta helskärm" : "Helskärm")" title="@(full ? "Avsluta helskärm" : "Helskärm i liggande")">@(full ? "✕" : "⛶")</button>
+                <button type="button" class="phud__btn" @onclick="() => showMenu = !showMenu" aria-label="@L["Meny"]" aria-expanded="@showMenu">☰</button>
+                <button type="button" class="phud__btn phud__btn--ghost" @onclick="ToggleFullAsync" aria-label="@(full ? L["Avsluta helskärm"] : L["Helskärm"])" title="@(full ? L["Avsluta helskärm"] : L["Helskärm i liggande"])">@(full ? "✕" : "⛶")</button>
                 @Side(view.Me, false)
                 <div class="phud__pot">
                     @if (view.Stake > 0) { <b class="phud__coins">🪙 @(view.Stake * 2)</b> } else { <b class="phud__coins">🎱</b> }
                     <span class="phud__variant">@PoolService.VariantName(view.Variant)</span>
                     @if (view.Variant == PoolVariant.NineBall)
                     {
-                        <span class="ptray ptray--nine" aria-label="Bollar kvar">
+                        <span class="ptray ptray--nine" aria-label="@L["Bollar kvar"]">
                             @for (var n = 1; n <= 9; n++)
                             {
                                 var ball = n;
@@ -134,46 +134,46 @@ else
             @if (showMenu)
             {
                 <div class="pmenu" role="menu">
-                    <button type="button" class="secondary sm" @onclick="ToggleSoundAsync">@(soundOn ? "🔊 Ljud på" : "🔇 Ljud av")</button>
+                    <button type="button" class="secondary sm" @onclick="ToggleSoundAsync">@(soundOn ? L["🔊 Ljud på"] : L["🔇 Ljud av"])</button>
                     @if (view.Status == PoolStatus.Active)
                     {
                         @if (confirmResign)
                         {
-                            <button type="button" class="danger sm" @onclick="ResignAsync" disabled="@busy">Ja, ge upp</button>
-                            <button type="button" class="secondary sm" @onclick="() => confirmResign = false">Avbryt</button>
+                            <button type="button" class="danger sm" @onclick="ResignAsync" disabled="@busy">@L["Ja, ge upp"]</button>
+                            <button type="button" class="secondary sm" @onclick="() => confirmResign = false">@L["Avbryt"]</button>
                         }
-                        else { <button type="button" class="secondary sm" @onclick="() => confirmResign = true">🏳 Ge upp</button> }
+                        else { <button type="button" class="secondary sm" @onclick="() => confirmResign = true">@L["🏳 Ge upp"]</button> }
                     }
-                    <a class="btn--ghost btn sm" href="/pool">Alla partier</a>
+                    <a class="btn--ghost btn sm" href="/pool">@L["Alla partier"]</a>
                 </div>
             }
 
             @if (showSpin)
             {
-                <div class="pspin" role="dialog" aria-label="Vilken del av vita bollen du slår">
+                <div class="pspin" role="dialog" aria-label="@L["Vilken del av vita bollen du slår"]">
                     <div class="pspin__ball" @onclick="OnSpinClick" @onclick:stopPropagation="true">
                         <span class="pspin__dot" style="left:@(SpinDot(spinSide))%;top:@(SpinDot(-spinFollow))%"></span>
-                        <span class="pspin__l pspin__l--t">Följ</span><span class="pspin__l pspin__l--b">Back</span>
-                        <span class="pspin__l pspin__l--l">Vänster</span><span class="pspin__l pspin__l--r">Höger</span>
+                        <span class="pspin__l pspin__l--t">@L["Följ"]</span><span class="pspin__l pspin__l--b">@L["Back"]</span>
+                        <span class="pspin__l pspin__l--l">@L["Vänster"]</span><span class="pspin__l pspin__l--r">@L["Höger"]</span>
                     </div>
                     <p class="small muted">@SpinText()</p>
-                    <div class="actions"><button type="button" class="secondary sm" @onclick="ResetSpin">Mitten</button><button type="button" class="sm" @onclick="() => showSpin = false">Klar</button></div>
+                    <div class="actions"><button type="button" class="secondary sm" @onclick="ResetSpin">@L["Mitten"]</button><button type="button" class="sm" @onclick="() => showSpin = false">@L["Klar"]</button></div>
                 </div>
             }
 
             <div class="pgame__row">
-                <div id="pool-power" class="ppower @(view.Status == PoolStatus.Active && view.MyTurn ? "" : "ppower--off")" aria-label="Kraft" role="slider" aria-valuemin="5" aria-valuemax="100" aria-valuenow="@power">
+                <div id="pool-power" class="ppower @(view.Status == PoolStatus.Active && view.MyTurn ? "" : "ppower--off")" aria-label="@L["Kraft"]" role="slider" aria-valuemin="5" aria-valuemax="100" aria-valuenow="@power">
                     <i class="ppower__fill" style="height:@(power)%"></i>
                     <span class="ppower__label">@power</span>
                 </div>
                 <div class="pool-wrap">
-                    <canvas id="pool-canvas" class="pool-canvas" aria-label="Biljardbord"></canvas>
+                    <canvas id="pool-canvas" class="pool-canvas" aria-label="@L["Biljardbord"]"></canvas>
                     @if (view.Status == PoolStatus.Active)
                     {
                         <div class="pturn pturn--@TurnClass.Replace("pgame--", "")" role="status" aria-live="polite">@TurnBanner()</div>
                     }
                 </div>
-                <aside class="preturn" aria-label="Nedlagda bollar">
+                <aside class="preturn" aria-label="@L["Nedlagda bollar"]">
                     @for (var n = 1; n <= 15; n++)
                     {
                         var ball = n;
@@ -188,20 +188,20 @@ else
             @if (view.Status == PoolStatus.Finished)
             {
                 <strong>@Capitalize(view.ResultText)</strong>
-                @if (view.Stake > 0) { <span class="small">@(view.ResultText!.StartsWith("du vann") ? $" · +{view.Stake * 2} mynt" : $" · −{view.Stake} mynt")</span> }
+                @if (view.Stake > 0) { <span class="small">@(view.ResultText!.StartsWith("du vann") ? L[" · +{0} mynt", view.Stake * 2] : L[" · −{0} mynt", view.Stake])</span> }
             }
             else if (animating)
             {
-                <strong>Skottet rullar…</strong>
+                <strong>@L["Skottet rullar…"]</strong>
             }
             else if (view.MyTurn)
             {
-                <strong>@(view.BallInHand == BallInHand.Anywhere ? "Din tur · vita bollen i hand" : view.BallInHand == BallInHand.Behind ? "Din tur · bryt" : "Din tur")</strong>
+                <strong>@(view.BallInHand == BallInHand.Anywhere ? L["Din tur · vita bollen i hand"] : view.BallInHand == BallInHand.Behind ? L["Din tur · bryt"] : L["Din tur"])</strong>
                 @if (!view.VersusBot) { <span class="small"> · @TimeLeft()</span> }
             }
             else
             {
-                <strong>@(view.VersusBot ? "Datorn tänker…" : opp.User.DisplayName + "s tur")</strong>
+                <strong>@(view.VersusBot ? L["Datorn tänker…"] : L["{0}s tur", opp.User.DisplayName])</strong>
                 @if (!view.VersusBot) { <span class="small"> · @TimeLeft()</span> }
             }
         </div>
@@ -214,23 +214,23 @@ else
         @if (view.Status == PoolStatus.Active)
         {
             <div class="pool-controls @(CanShoot ? "" : "pool-controls--off")">
-                <label class="pfine" aria-label="Finjustera siktet">
+                <label class="pfine" aria-label="@L["Finjustera siktet"]">
                     <span class="small muted">⟲</span>
                     <input type="range" min="-100" max="100" step="1" value="@fine" @oninput="OnFineAsync" @onchange="ResetFine" disabled="@(!CanShoot)" />
                     <span class="small muted">⟳</span>
                 </label>
-                <span class="ppresets" role="group" aria-label="Kraft">
-                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(30)" disabled="@(!CanShoot)">Mjukt</button>
-                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(60)" disabled="@(!CanShoot)">Medel</button>
-                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(95)" disabled="@(!CanShoot)">Hårt</button>
+                <span class="ppresets" role="group" aria-label="@L["Kraft"]">
+                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(30)" disabled="@(!CanShoot)">@L["Mjukt"]</button>
+                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(60)" disabled="@(!CanShoot)">@L["Medel"]</button>
+                    <button type="button" class="secondary sm" @onclick="() => SetPowerAsync(95)" disabled="@(!CanShoot)">@L["Hårt"]</button>
                 </span>
                 @if (view.MyTurn && view.BallInHand != BallInHand.None)
                 {
-                    <button type="button" class="secondary sm" @onclick="PlaceAsync" disabled="@animating">Flytta vita</button>
+                    <button type="button" class="secondary sm" @onclick="PlaceAsync" disabled="@animating">@L["Flytta vita"]</button>
                 }
                 <button class="pool-shoot" @onclick="ShootAsync" disabled="@(!CanShoot || busy)">@ShootLabel()</button>
             </div>
-            @if (view.MustCallPocket) { <p class="muted small pool-hint">Tryck på hålet där åttan ska ner.</p> }
+            @if (view.MustCallPocket) { <p class="muted small pool-hint">@L["Tryck på hålet där åttan ska ner."]</p> }
         }
 
         </div>
@@ -238,8 +238,8 @@ else
         @if (view.Status == PoolStatus.Finished)
         {
             <div class="cactions">
-                <a class="btn sm" href="/pool?friend=@opp.User.Id.Value">Spela igen</a>
-                <a class="btn--ghost btn sm" href="/pool">Alla partier</a>
+                <a class="btn sm" href="/pool?friend=@opp.User.Id.Value">@L["Spela igen"]</a>
+                <a class="btn--ghost btn sm" href="/pool">@L["Alla partier"]</a>
             </div>
         }
     }
@@ -373,33 +373,33 @@ else
 
     // ---- Texts ----
 
-    private string Terms() => $"{PoolService.VariantName(view!.Variant)}, {view.ShotClockLabel}{(view.Stake > 0 ? $", insats {view.Stake} mynt" : ", för skojs skull")}. {InviteLeft()}";
+    private string Terms() => L["{0}, {1}{2}. {3}", PoolService.VariantName(view!.Variant), view.ShotClockLabel, view.Stake > 0 ? L[", insats {0} mynt", view.Stake] : L[", för skojs skull"], InviteLeft()];
 
     private string InviteLeft()
     {
         var left = view!.InviteExpiresAt - DateTimeOffset.UtcNow;
-        if (left <= TimeSpan.Zero) return "Inbjudan hann gå ut. Bjud in igen.";
-        return left.TotalHours >= 1 ? $"Gäller i {(int)left.TotalHours} tim till." : $"Gäller i {Math.Max(1, (int)left.TotalMinutes)} min till.";
+        if (left <= TimeSpan.Zero) return L["Inbjudan hann gå ut. Bjud in igen."];
+        return left.TotalHours >= 1 ? L["Gäller i {0} tim till.", (int)left.TotalHours] : L["Gäller i {0} min till.", Math.Max(1, (int)left.TotalMinutes)];
     }
 
     private string TimeLeft()
     {
         if (view?.TurnEndsAt is not { } end) return "";
         var left = end - DateTimeOffset.UtcNow;
-        if (left <= TimeSpan.Zero) return "tiden är slut";
-        if (left.TotalDays >= 1) return $"{(int)left.TotalDays} d {left.Hours} tim kvar";
-        if (left.TotalHours >= 1) return $"{(int)left.TotalHours}:{left.Minutes:00}:{left.Seconds:00} kvar";
-        return $"{left.Minutes}:{left.Seconds:00} kvar";
+        if (left <= TimeSpan.Zero) return L["tiden är slut"];
+        if (left.TotalDays >= 1) return L["{0} d {1} tim kvar", (int)left.TotalDays, left.Hours];
+        if (left.TotalHours >= 1) return L["{0}:{1:00}:{2:00} kvar", (int)left.TotalHours, left.Minutes, left.Seconds];
+        return L["{0}:{1:00} kvar", left.Minutes, left.Seconds];
     }
 
     private string? LastShotText()
     {
         if (view is null || view.ShotCount == 0 || view.LastShotBy is not { } by) return null;
-        var who = by == view.Me.User.Id ? "Du" : view.Opponent.User.DisplayName;
+        var who = by == view.Me.User.Id ? L["Du"] : view.Opponent.User.DisplayName;
         var potted = view.LastShotPotted.Where(b => b != 0).ToList();
-        var pottedText = potted.Count == 0 ? "" : $" la ner {string.Join(", ", potted)}";
-        if (view.LastShotFoul is { } foul) return $"{who}{pottedText}. Foul: {foul}.";
-        return potted.Count == 0 ? $"{who} missade. Aj." : $"{who}{pottedText}.";
+        var pottedText = potted.Count == 0 ? "" : L[" la ner {0}", string.Join(", ", potted)];
+        if (view.LastShotFoul is { } foul) return L["{0}{1}. Foul: {2}.", who, pottedText, foul];
+        return potted.Count == 0 ? L["{0} missade. Aj.", who] : L["{0}{1}.", who, pottedText];
     }
 
     private static string Capitalize(string? s) => string.IsNullOrEmpty(s) ? "" : char.ToUpper(s[0]) + s[1..];
@@ -418,13 +418,13 @@ else
     {
         var turn = view is { Status: PoolStatus.Active } && view.MyTurn == p.IsMe;
         <div class="cplayer @(turn ? "cplayer--turn" : "")">
-            <span class="cplayer__name">@(p.IsMe ? "Du" : p.User.DisplayName)
+            <span class="cplayer__name">@(p.IsMe ? L["Du"] : p.User.DisplayName)
                 @if (view!.Variant == PoolVariant.EightBall && p.Group != PoolGroup.None)
                 {
-                    <span class="cplayer__elo">@(p.Group == PoolGroup.Solids ? "hela" : "halva")</span>
+                    <span class="cplayer__elo">@(p.Group == PoolGroup.Solids ? L["hela"] : L["halva"])</span>
                 }
             </span>
-            <span class="pool-balls" aria-label="Bollar kvar">
+            <span class="pool-balls" aria-label="@L["Bollar kvar"]">
                 @foreach (var n in p.BallsLeft)
                 {
                     <i class="pball" style="@BallStyle(n)"><b>@n</b></i>
@@ -432,7 +432,7 @@ else
             </span>
             @if (view!.Stake > 0)
             {
-                <span class="cplayer__clock pool-coins" title="Mynt">🪙 @p.Coins</span>
+                <span class="cplayer__clock pool-coins" title="@L["Mynt"]">🪙 @p.Coins</span>
             }
         </div>
     };
@@ -447,15 +447,15 @@ else
     private string TurnBanner()
     {
         if (view is null) return "";
-        if (animating) return "Rullar…";
-        if (!view.MyTurn) return view.VersusBot ? "🤖 Datorn tänker…" : $"{view.Opponent.User.DisplayName} spelar…";
-        if (view.BallInHand == BallInHand.Anywhere) return "Din tur · placera vita bollen";
-        if (view.BallInHand == BallInHand.Behind) return "Din tur · bryt";
-        if (view.MustCallPocket) return "Din tur · välj hål för åttan";
-        return "Din tur · sikta och skjut";
+        if (animating) return L["Rullar…"];
+        if (!view.MyTurn) return view.VersusBot ? L["🤖 Datorn tänker…"] : L["{0} spelar…", view.Opponent.User.DisplayName];
+        if (view.BallInHand == BallInHand.Anywhere) return L["Din tur · placera vita bollen"];
+        if (view.BallInHand == BallInHand.Behind) return L["Din tur · bryt"];
+        if (view.MustCallPocket) return L["Din tur · välj hål för åttan"];
+        return L["Din tur · sikta och skjut"];
     }
 
-    private string ShootLabel() => animating ? "Rullar…" : view is { MyTurn: false } ? "Väntar…" : $"Skjut · {power}";
+    private string ShootLabel() => animating ? L["Rullar…"] : view is { MyTurn: false } ? L["Väntar…"] : L["Skjut · {0}", power];
 
     private async Task SetPowerAsync(int percent)
     {
@@ -537,11 +537,11 @@ else
 
     private string SpinText()
     {
-        if (spinSide == 0 && spinFollow == 0) return "Mitten: ingen spin.";
+        if (spinSide == 0 && spinFollow == 0) return L["Mitten: ingen spin."];
         var parts = new List<string>();
-        if (Math.Abs(spinFollow) >= 0.1) parts.Add(spinFollow > 0 ? "följ (toppspin)" : "back");
-        if (Math.Abs(spinSide) >= 0.1) parts.Add(spinSide > 0 ? "höger" : "vänster");
-        return parts.Count == 0 ? "Nästan mitten." : string.Join(" + ", parts) + ".";
+        if (Math.Abs(spinFollow) >= 0.1) parts.Add(spinFollow > 0 ? L["följ (toppspin)"] : L["back"]);
+        if (Math.Abs(spinSide) >= 0.1) parts.Add(spinSide > 0 ? L["höger"] : L["vänster"]);
+        return parts.Count == 0 ? L["Nästan mitten."] : string.Join(" + ", parts) + ".";
     }
 
     /// <summary>How much of the time for this shot is left, in per cent, for the ring round the player whose turn it is.</summary>
@@ -562,10 +562,10 @@ else
                 <Avatar Name="@p.User.DisplayName" Small="true" Id="@p.User.Id" Version="@p.User.AvatarVersion" />
             </span>
             <span class="pside__info">
-                <span class="pside__name">@(p.IsMe ? "Du" : p.User.DisplayName)@(group != PoolGroup.None && view.Variant == PoolVariant.EightBall ? (group == PoolGroup.Solids ? " · hela" : " · halva") : "")</span>
+                <span class="pside__name">@(p.IsMe ? L["Du"] : p.User.DisplayName)@(group != PoolGroup.None && view.Variant == PoolVariant.EightBall ? (group == PoolGroup.Solids ? L[" · hela"] : L[" · halva"]) : "")</span>
                 @if (view.Variant == PoolVariant.EightBall)
                 {
-                    <span class="ptray" aria-label="Nedlagda bollar">
+                    <span class="ptray" aria-label="@L["Nedlagda bollar"]">
                         @for (var i = 0; i < 7; i++)
                         {
                             var slot = i;
@@ -598,8 +598,8 @@ else
         try
         {
             var aim = await JS.InvokeAsync<AimResult>("beerPool.aim");
-            if (aim.NeedsPlacement) { error = "Placera vita bollen först: tryck på bordet."; busy = false; return; }
-            if (aim.MustCall && aim.CalledPocket is null) { error = "Tryck på det hål där åttan ska ner."; busy = false; return; }
+            if (aim.NeedsPlacement) { error = L["Placera vita bollen först: tryck på bordet."]; busy = false; return; }
+            if (aim.MustCall && aim.CalledPocket is null) { error = L["Tryck på det hål där åttan ska ner."]; busy = false; return; }
             var me = await CurrentUser.RequireIdAsync();
             var (side, follow) = (spinSide, spinFollow);
             await Run.UseAsync<PoolService>(s => s.ShootAsync(me, GameId, aim.Angle, power / 100.0, aim.CueX, aim.CueY, side, follow, aim.CalledPocket));

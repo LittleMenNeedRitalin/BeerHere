@@ -9,9 +9,9 @@
 @inject CurrentUser CurrentUser
 @inject NavigationManager Nav
 
-<PageTitle>Trade-up</PageTitle>
+<PageTitle>@L["Trade-up"]</PageTitle>
 
-<div class="card__title"><h2>♻️ Trade-up</h2><a class="linkbtn small" href="/inventory">← Förråd</a></div>
+<div class="card__title"><h2>♻️ @L["Trade-up"]</h2><a class="linkbtn small" href="/inventory">← @L["Förråd"]</a></div>
 
 @if (error is not null)
 {
@@ -20,13 +20,13 @@
 
 @if (options is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else
 {
     <section class="card">
-        <p class="small">Lämna in skins av samma nivå och få ett skin av nästa nivå.</p>
-        <div class="cchips" role="group" aria-label="Nivå">
+        <p class="small">@L["Lämna in skins av samma nivå och få ett skin av nästa nivå."]</p>
+        <div class="cchips" role="group" aria-label="@L["Nivå"]">
             @foreach (var o in options)
             {
                 var option = o;
@@ -40,8 +40,8 @@ else
     @if (current is not null)
     {
         <div class="sect">
-            <span>Välj @current.Need skins av @current.GradeName</span>
-            <span class="small muted">@selected.Count av @current.Need · ger @current.ResultName</span>
+            <span>@L["Välj {0} skins av {1}", current.Need, current.GradeName]</span>
+            <span class="small muted">@L["{0} av {1} · ger {2}", selected.Count, current.Need, current.ResultName]</span>
         </div>
         <div class="invgrid">
             @foreach (var c in candidates)
@@ -53,13 +53,13 @@ else
                     <b>@item.Name</b>
                     <span class="wearchip">@WearTiers.Name(item.Wear!.Value)</span>
                     <span class="invitem__float">@item.Float!.Value.ToString("0.000000", CultureInfo.InvariantCulture)</span>
-                    @if (item.IsPinned) { <span class="small muted">⭐ favorit</span> }
+                    @if (item.IsPinned) { <span class="small muted">⭐ @L["favorit"]</span> }
                 </button>
             }
         </div>
         <div class="actions">
-            <button @onclick="ContractAsync" disabled="@(busy || selected.Count != current.Need)">Kör kontraktet</button>
-            @if (selected.Count > 0) { <button type="button" class="secondary" @onclick="() => selected.Clear()">Rensa valet</button> }
+            <button @onclick="ContractAsync" disabled="@(busy || selected.Count != current.Need)">@L["Kör kontraktet"]</button>
+            @if (selected.Count > 0) { <button type="button" class="secondary" @onclick="() => selected.Clear()">@L["Rensa valet"]</button> }
         </div>
     }
 }

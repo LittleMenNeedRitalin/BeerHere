@@ -11,58 +11,58 @@
 @if (step == Step.Setup)
 {
     <section class="card">
-        <p class="small muted">Alla får samma hemliga ord, utom imposter som bara vet kategorin. Säg ett ord var som passar, rösta fram vem som bluffar. Mobilen går runt bordet.</p>
+        <p class="small muted">@L["Alla får samma hemliga ord, utom imposter som bara vet kategorin. Säg ett ord var som passar, rösta fram vem som bluffar. Mobilen går runt bordet."]</p>
 
-        <label class="field-label">Spelare (@names.Count)</label>
+        <label class="field-label">@L["Spelare ({0})", names.Count]</label>
         @for (var i = 0; i < names.Count; i++)
         {
             var at = i;
             <div class="imp-row">
-                <input type="text" maxlength="20" value="@names[at]" @onchange="e => names[at] = ((string?)e.Value ?? string.Empty).Trim()" aria-label="Spelare @(at + 1)" />
-                @if (names.Count > ImposterDeal.MinPlayers) { <button type="button" class="linkbtn" @onclick="() => names.RemoveAt(at)" aria-label="Ta bort">✕</button> }
+                <input type="text" maxlength="20" value="@names[at]" @onchange="e => names[at] = ((string?)e.Value ?? string.Empty).Trim()" aria-label="@L["Spelare {0}", at + 1]" />
+                @if (names.Count > ImposterDeal.MinPlayers) { <button type="button" class="linkbtn" @onclick="() => names.RemoveAt(at)" aria-label="@L["Ta bort"]">✕</button> }
             </div>
         }
-        @if (names.Count < ImposterDeal.MaxPlayers) { <button type="button" class="btn btn--ghost sm" @onclick="() => names.Add(string.Empty)">+ Spelare</button> }
+        @if (names.Count < ImposterDeal.MaxPlayers) { <button type="button" class="btn btn--ghost sm" @onclick="() => names.Add(string.Empty)">@L["+ Spelare"]</button> }
 
-        <label class="field-label" for="imp-cat">Kategori</label>
+        <label class="field-label" for="imp-cat">@L["Kategori"]</label>
         <select id="imp-cat" @bind="category">
-            <option value="">Slumpa</option>
+            <option value="">@L["Slumpa"]</option>
             @foreach (var c in ImposterWords.Names) { <option value="@c">@c</option> }
         </select>
 
-        <label class="field-label" for="imp-n">Imposters</label>
+        <label class="field-label" for="imp-n">@L["Imposters"]</label>
         <select id="imp-n" @bind="imposterCount">
             @for (var n = 1; n <= ImposterDeal.MaxImposters(Math.Max(names.Count, ImposterDeal.MinPlayers)); n++) { <option value="@n">@n</option> }
         </select>
 
-        <label class="small"><input type="checkbox" @bind="hint" /> Imposter får se kategorin</label>
+        <label class="small"><input type="checkbox" @bind="hint" /> @L["Imposter får se kategorin"]</label>
 
-        <label class="field-label" for="imp-sips">Klunkar när någon förlorar</label>
+        <label class="field-label" for="imp-sips">@L["Klunkar när någon förlorar"]</label>
         <input id="imp-sips" type="number" min="1" max="10" @bind="sips" />
 
         @if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
-        <div class="actions"><button type="button" class="btn" @onclick="Start">Dela ut orden</button></div>
+        <div class="actions"><button type="button" class="btn" @onclick="Start">@L["Dela ut orden"]</button></div>
     </section>
 }
 else if (step == Step.Reveal)
 {
     <section class="card imp-pass">
-        <p class="small muted">Runda @round · @(shown + 1) av @players.Count</p>
+        <p class="small muted">@L["Runda {0} · {1} av {2}", round, shown + 1, players.Count]</p>
         <h3>@players[shown]</h3>
         @if (!ready)
         {
-            <p>Ge mobilen till <b>@players[shown]</b>. Ingen annan får titta.</p>
-            <div class="actions"><button type="button" class="btn" @onclick="() => ready = true">Jag är @players[shown]</button></div>
+            <p>@((MarkupString)L["Ge mobilen till <b>{0}</b>. Ingen annan får titta.", System.Net.WebUtility.HtmlEncode(players[shown])])</p>
+            <div class="actions"><button type="button" class="btn" @onclick="() => ready = true">@L["Jag är {0}", players[shown]]</button></div>
         }
         else
         {
-            <p class="small muted">Håll nedtryckt för att se. Släpp när du läst.</p>
-            <button type="button" class="imp-secret" aria-label="Håll nedtryckt för att se ditt ord">
+            <p class="small muted">@L["Håll nedtryckt för att se. Släpp när du läst."]</p>
+            <button type="button" class="imp-secret" aria-label="@L["Håll nedtryckt för att se ditt ord"]">
                 <span class="imp-secret__text">
                     @if (deal!.Imposters.Contains(shown))
                     {
-                        <b>DU ÄR IMPOSTER. Bluffa på.</b>
-                        @if (hint) { <small>Kategori: @deal.Category</small> }
+                        <b>@L["DU ÄR IMPOSTER. Bluffa på."]</b>
+                        @if (hint) { <small>@L["Kategori: {0}", deal.Category]</small> }
                     }
                     else
                     {
@@ -71,36 +71,36 @@ else if (step == Step.Reveal)
                     }
                 </span>
             </button>
-            <div class="actions"><button type="button" class="btn" @onclick="Next">@(shown + 1 < players.Count ? "Klart, nästa" : "Klart, börja spela")</button></div>
+            <div class="actions"><button type="button" class="btn" @onclick="Next">@(shown + 1 < players.Count ? L["Klart, nästa"] : L["Klart, börja spela"])</button></div>
         }
     </section>
 }
 else if (step == Step.Play)
 {
     <section class="card">
-        <h3>Prata och rösta</h3>
-        <p><b>@players[deal!.Starter]</b> börjar. Säg ett ord var som visar att du känner till ordet, men utan att avslöja det för imposter. Sedan pekar alla ut en misstänkt samtidigt.</p>
-        <p class="small muted">Kategori: @deal.Category · @deal.Imposters.Count imposter@(deal.Imposters.Count > 1 ? "s" : "")</p>
-        <div class="actions"><button type="button" class="btn" @onclick="() => step = Step.Result">Avslöja</button></div>
+        <h3>@L["Prata och rösta"]</h3>
+        <p>@((MarkupString)L["<b>{0}</b> börjar. Säg ett ord var som visar att du känner till ordet, men utan att avslöja det för imposter. Sedan pekar alla ut en misstänkt samtidigt.", System.Net.WebUtility.HtmlEncode(players[deal!.Starter])])</p>
+        <p class="small muted">@(deal.Imposters.Count > 1 ? L["Kategori: {0} · {1} imposters", deal.Category, deal.Imposters.Count] : L["Kategori: {0} · 1 imposter", deal.Category])</p>
+        <div class="actions"><button type="button" class="btn" @onclick="() => step = Step.Result">@L["Avslöja"]</button></div>
     </section>
 }
 else
 {
     <section class="card">
-        <h3>Imposter var @string.Join(" och ", deal!.Imposters.Select(i => players[i]))</h3>
-        <p>Ordet var <b>@deal.Word</b> (@deal.Category).</p>
-        <p class="small muted">Vad blev det? Hittade ni imposter?</p>
+        <h3>@(L["Imposter var {0}", string.Join(L[" och "], deal!.Imposters.Select(i => players[i]))])</h3>
+        <p>@((MarkupString)L["Ordet var <b>{0}</b> ({1})."  , System.Net.WebUtility.HtmlEncode(deal.Word), System.Net.WebUtility.HtmlEncode(deal.Category)])</p>
+        <p class="small muted">@L["Vad blev det? Hittade ni imposter?"]</p>
         @if (verdict is null)
         {
             <div class="actions">
-                <button type="button" class="btn" @onclick="Caught">Imposter pekades ut</button>
-                <button type="button" class="btn btn--ghost" @onclick="Escaped">Imposter klarade sig</button>
+                <button type="button" class="btn" @onclick="Caught">@L["Imposter pekades ut"]</button>
+                <button type="button" class="btn btn--ghost" @onclick="Escaped">@L["Imposter klarade sig"]</button>
             </div>
         }
         else
         {
             <p class="imp-verdict">@verdict</p>
-            <div class="actions"><button type="button" class="btn" @onclick="NewRound">Ny runda</button></div>
+            <div class="actions"><button type="button" class="btn" @onclick="NewRound">@L["Ny runda"]</button></div>
         }
     </section>
 }
@@ -108,7 +108,7 @@ else
 @if (tally.Count > 0 && step != Step.Reveal)
 {
     <section class="card">
-        <h3>Klunkar</h3>
+        <h3>@L["Klunkar"]</h3>
         <ul class="plain">
             @foreach (var (name, count) in tally.OrderByDescending(t => t.Value)) { <li>@name <b>@count</b></li> }
         </ul>
@@ -132,8 +132,8 @@ else
     private void Start()
     {
         error = null;
-        players = names.Select((n, i) => string.IsNullOrWhiteSpace(n) ? "Spelare " + (i + 1) : n.Trim()).ToList();
-        if (players.Distinct(StringComparer.OrdinalIgnoreCase).Count() != players.Count) { error = "Två spelare heter samma sak. Ge dem olika namn."; return; }
+        players = names.Select((n, i) => string.IsNullOrWhiteSpace(n) ? L["Spelare {0}", i + 1] : n.Trim()).ToList();
+        if (players.Distinct(StringComparer.OrdinalIgnoreCase).Count() != players.Count) { error = L["Två spelare heter samma sak. Ge dem olika namn."]; return; }
         if (imposterCount > ImposterDeal.MaxImposters(players.Count)) imposterCount = ImposterDeal.MaxImposters(players.Count);
         sips = Math.Clamp(sips, 1, 10);
         foreach (var p in players) tally.TryAdd(p, 0);
@@ -161,14 +161,14 @@ else
     {
         var who = deal!.Imposters.Select(i => players[i]).ToList();
         foreach (var p in who) tally[p] += sips;
-        verdict = $"{string.Join(" och ", who)} dricker {sips} klunkar. Men får imposter gissa ordet rätt delas straffet ut till alla andra i stället.";
+        verdict = L["{0} dricker {1} klunkar. Men får imposter gissa ordet rätt delas straffet ut till alla andra i stället.", string.Join(L[" och "], who), sips];
     }
 
     private void Escaped()
     {
         var others = players.Where((_, i) => !deal!.Imposters.Contains(i)).ToList();
         foreach (var p in others) tally[p] += Math.Max(1, sips / 2);
-        verdict = $"Imposter klarade sig. Alla andra dricker {Math.Max(1, sips / 2)} klunkar. Imposter delar ut {sips} klunkar till vem hen vill.";
+        verdict = L["Imposter klarade sig. Alla andra dricker {0} klunkar. Imposter delar ut {1} klunkar till vem hen vill.", Math.Max(1, sips / 2), sips];
     }
 
     public void Dispose() { }

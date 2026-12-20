@@ -6,15 +6,15 @@
 
 @* Looks at an item up close, like in the game: turn it with a finger, tap to flip it over, and read its float, grade, pattern and value. *@
 
-<div class="inspect" role="dialog" aria-modal="true" aria-label="Inspektera @Model.Name" style="--rarity:@Model.Color" @onclick="CloseAsync">
+<div class="inspect" role="dialog" aria-modal="true" aria-label="@L["Inspektera {0}", Model.Name]" style="--rarity:@Model.Color" @onclick="CloseAsync">
     <div class="inspect__panel" @onclick:stopPropagation="true">
-        <button type="button" class="inspect__close" @onclick="CloseAsync" aria-label="Stäng">✕</button>
+        <button type="button" class="inspect__close" @onclick="CloseAsync" aria-label="@L["Stäng"]">✕</button>
 
         <div class="inspect__3d" id="inspect-3d" hidden="@(!has3d)"></div>
         @if (modelNote is not null) { <p class="small muted" role="status">@modelNote</p> }
         @if (has3d && (clips.Count > 0 || modelTricks.Count > 0 || canSpray))
         {
-            <div class="inspect__tricks" role="group" aria-label="Animationer">
+            <div class="inspect__tricks" role="group" aria-label="@L["Animationer"]">
                 @foreach (var t in modelTricks)
                 {
                     var id = t.Id;
@@ -25,7 +25,7 @@
                     var name = clip;
                     <button type="button" class="trickbtn" @onclick="() => PlayAsync(name)">@Pretty(name)</button>
                 }
-                @if (canSpray) { <button type="button" class="trickbtn" @onclick="SprayAsync" title="Töm magasinet mot väggen, enligt vapnets spraymönster">🔫 Spray</button> }
+                @if (canSpray) { <button type="button" class="trickbtn" @onclick="SprayAsync" title="@L["Töm magasinet mot väggen, enligt vapnets spraymönster"]">🔫 @L["Spray"]</button> }
             </div>
         }
         <div class="inspect__stage" id="inspect-stage" @key="Model.Name" hidden="@has3d">
@@ -47,7 +47,7 @@
             </div>
             <div class="inspect__shadow" aria-hidden="true"></div>
         </div>
-        <div class="inspect__tricks" role="group" aria-label="Trick" hidden="@has3d">
+        <div class="inspect__tricks" role="group" aria-label="@L["Trick"]" hidden="@has3d">
             @foreach (var t in flatTricks)
             {
                 var id = t.Id;
@@ -62,7 +62,7 @@
                 @if (Model.GradeName is { } grade) { <span class="gradechip">@grade</span> }
                 <span class="chip">@Model.KindLabel</span>
                 @if (Model.PatternLabel is { } pattern) { <span class="gradechip gradechip--gem">@pattern</span> }
-                @if (Model.StatTrak is { } wins) { <span class="stattrak" title="Partier vunna med den här kön">StatTrak™ @wins</span> }
+                @if (Model.StatTrak is { } wins) { <span class="stattrak" title="@L["Partier vunna med den här kön"]">StatTrak™ @wins</span> }
             </div>
 
             <div class="inspect__float">
@@ -73,14 +73,14 @@
             <div class="floatscale small muted" aria-hidden="true"><span>FN</span><span>MW</span><span>FT</span><span>WW</span><span>BS</span></div>
 
             <dl class="inspect__facts">
-                @if (Model.PatternSeed is { } seed) { <div><dt>Mönster</dt><dd>#@seed</dd></div> }
-                <div><dt>Värde</dt><dd>🪙 @Model.Value</dd></div>
-                <div><dt>Hittad på</dt><dd>@Model.BarName</dd></div>
-                <div><dt>Datum</dt><dd>@Model.FoundAt.ToLocalTime().ToString("d MMM yyyy", new CultureInfo("sv-SE"))</dd></div>
+                @if (Model.PatternSeed is { } seed) { <div><dt>@L["Mönster"]</dt><dd>#@seed</dd></div> }
+                <div><dt>@L["Värde"]</dt><dd>🪙 @Model.Value</dd></div>
+                <div><dt>@L["Hittad på"]</dt><dd>@Model.BarName</dd></div>
+                <div><dt>@L["Datum"]</dt><dd>@Model.FoundAt.ToLocalTime().ToString("d MMM yyyy", new CultureInfo(L.IsEnglish ? "en-GB" : "sv-SE"))</dd></div>
             </dl>
             <div class="inspect__acts">
-                <button type="button" class="secondary sm" @onclick="FlipAsync">↻ Vänd</button>
-                <button type="button" class="sm" @onclick="CloseAsync">Stäng</button>
+                <button type="button" class="secondary sm" @onclick="FlipAsync">↻ @L["Vänd"]</button>
+                <button type="button" class="sm" @onclick="CloseAsync">@L["Stäng"]</button>
             </div>
         </div>
     </div>
@@ -92,7 +92,7 @@
 
     private bool started, has3d;
     private sealed record Trick(string Id, string Label);
-    private IReadOnlyList<Trick> flatTricks = [new("inspect", "🔍 Inspect"), new("spin", "🌀 Snurra"), new("toss", "🤹 Kasta"), new("twirl", "⚡ Twirl")];
+    private IReadOnlyList<Trick> flatTricks = [new("inspect", "🔍 Inspect"), new("spin", Loc.Translate("🌀 Snurra")), new("toss", Loc.Translate("🤹 Kasta")), new("twirl", "⚡ Twirl")];
     private IReadOnlyList<string> clips = [];
     private IReadOnlyList<Trick> modelTricks = [];
     private bool canSpray;

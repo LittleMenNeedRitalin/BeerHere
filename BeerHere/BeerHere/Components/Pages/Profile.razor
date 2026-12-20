@@ -12,7 +12,7 @@
 @inject IJSRuntime JS
 @inject UnreadState TopBar
 
-<PageTitle>Min profil</PageTitle>
+<PageTitle>@L["Min profil"]</PageTitle>
 
 @if (message is not null)
 {
@@ -21,27 +21,27 @@
 
 @if (profile is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else
 {
     <ProfileHero Name="@profile.DisplayName" Id="me" AvatarVersion="@profile.AvatarVersion" Status="profile.Status" Data="shelf">
         <AvatarAction>
-            <label class="avatar-edit" for="avatar-file" title="Byt profilbild" aria-label="Byt profilbild" aria-disabled="@busy">📷</label>
+            <label class="avatar-edit" for="avatar-file" title="@L["Byt profilbild"]" aria-label="@L["Byt profilbild"]" aria-disabled="@busy">📷</label>
         </AvatarAction>
     </ProfileHero>
     <input id="avatar-file" type="file" accept="image/*" hidden />
     @if (profile.AvatarVersion is not null)
     {
-        <p class="phero__remove"><button type="button" class="linkbtn small" @onclick="RemoveAvatarAsync" disabled="@busy">Ta bort profilbilden</button></p>
+        <p class="phero__remove"><button type="button" class="linkbtn small" @onclick="RemoveAvatarAsync" disabled="@busy">@L["Ta bort profilbilden"]</button></p>
     }
 
     <CollectorProfileView Target="me!.Value" Own="true" Loaded="OnShelfLoaded" />
 
     @if (shelf is { IsSuperAdmin: true })
     {
-        <a class="card invteaser" href="/admin/gifts"><span class="invteaser__icon">🎁</span><span class="invteaser__text"><b>Admin</b><span class="small muted">Ge bort skins</span></span><span class="muted">→</span></a>
-    <a class="card invteaser" href="/admin/circle"><span class="invteaser__icon">🗝️</span><span class="invteaser__text"><b>Admin</b><span class="small muted">Innersta kretsen</span></span><span class="muted">→</span></a>
+        <a class="card invteaser" href="/admin/gifts"><span class="invteaser__icon">🎁</span><span class="invteaser__text"><b>Admin</b><span class="small muted">@L["Ge bort skins"]</span></span><span class="muted">→</span></a>
+    <a class="card invteaser" href="/admin/circle"><span class="invteaser__icon">🗝️</span><span class="invteaser__text"><b>Admin</b><span class="small muted">@L["Innersta kretsen"]</span></span><span class="muted">→</span></a>
     }
 
     <ProfileShowcase Owner="me!.Value" />
@@ -51,18 +51,18 @@ else
     <MemoriesPreview />
 
     <section class="card">
-        <div class="card__title"><h2>✏️ Namn</h2></div>
+        <div class="card__title"><h2>✏️ @L["Namn"]</h2></div>
         <EditForm Model="nameForm" OnValidSubmit="RenameAsync">
             <DataAnnotationsValidator />
-            <label for="display-name">Visningsnamn</label>
+            <label for="display-name">@L["Visningsnamn"]</label>
             <InputText id="display-name" @bind-Value="nameForm.DisplayName" maxlength="50" autocomplete="nickname" />
             <ValidationMessage For="() => nameForm.DisplayName" />
-            <p style="margin-top:.8rem"><button type="submit" disabled="@busy">Spara namn</button></p>
+            <p style="margin-top:.8rem"><button type="submit" disabled="@busy">@L["Spara namn"]</button></p>
         </EditForm>
     </section>
 
     <section class="card">
-        <div class="card__title"><h2>🍺 Hur ligger du till?</h2></div>
+        <div class="card__title"><h2>🍺 @L["Hur ligger du till?"]</h2></div>
         <div class="quick">
             @foreach (var s in new[] { UserStatus.Thirsty, UserStatus.Maybe, UserStatus.NotTonight })
             {
@@ -70,7 +70,7 @@ else
             }
             @if (profile.Status != UserStatus.None)
             {
-                <button type="button" class="quickchip" disabled="@busy" @onclick="() => SetStatusAsync(UserStatus.None)">Rensa</button>
+                <button type="button" class="quickchip" disabled="@busy" @onclick="() => SetStatusAsync(UserStatus.None)">@L["Rensa"]</button>
             }
         </div>
     </section>
@@ -79,7 +79,7 @@ else
     <InviteCard />
 
     <p class="muted small" style="text-align:center">
-        <a href="/settings">Notiser, slumpade pingar och blockerade →</a>
+        <a href="/settings">@L["Notiser, slumpade pingar och blockerade →"]</a>
     </p>
 }
 
@@ -127,7 +127,7 @@ else
         {
             var bytes = Convert.FromBase64String(base64);
             await Run.UseAsync<ProfileService>(s => s.SetAvatarAsync(id, bytes));
-        }, "Ny profilbild. Snygg.");
+        }, L["Ny profilbild. Snygg."]);
         StateHasChanged();
         await BindInputAsync();
     }
@@ -142,15 +142,15 @@ else
     }
 
     private Task RemoveAvatarAsync() =>
-        DoAsync(id => Run.UseAsync<ProfileService>(s => s.RemoveAvatarAsync(id)), "Profilbilden är borttagen.");
+        DoAsync(id => Run.UseAsync<ProfileService>(s => s.RemoveAvatarAsync(id)), L["Profilbilden är borttagen."]);
 
     private Task RenameAsync() =>
-        DoAsync(id => Run.UseAsync<ProfileService>(s => s.RenameAsync(id, nameForm.DisplayName)), "Namnet är sparat.");
+        DoAsync(id => Run.UseAsync<ProfileService>(s => s.RenameAsync(id, nameForm.DisplayName)), L["Namnet är sparat."]);
 
     private async Task SetStatusAsync(UserStatus status)
     {
         await DoAsync(id => Run.UseAsync<ProfileService>(s => s.SetStatusAsync(id, status)),
-            status == UserStatus.None ? "Statusen är rensad." : "Statusen är satt.");
+            status == UserStatus.None ? L["Statusen är rensad."] : L["Statusen är satt."]);
         if (status == UserStatus.Thirsty && !isError)
             await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.3, count = 60 });
     }
@@ -173,7 +173,7 @@ else
         }
         catch (FormatException)
         {
-            message = "Bilden gick inte att läsa. Prova en annan.";
+            message = L["Bilden gick inte att läsa. Prova en annan."];
             isError = true;
         }
         finally { busy = false; }

@@ -3,7 +3,7 @@
 @* The board. Tap a piece to see where it can go, tap a square to move. The server decides what is allowed: this only shows it. *@
 
 <div class="cboard-wrap">
-    <div class="cboard @(Interactive ? "cboard--live" : "")" role="grid" aria-label="Schackbräde">
+    <div class="cboard @(Interactive ? "cboard--live" : "")" role="grid" aria-label="@L["Schackbräde"]">
         @foreach (var sq in Squares())
         {
             var piece = position.At(sq);
@@ -27,14 +27,14 @@
 
     @if (promoting is not null)
     {
-        <div class="cpromo" role="dialog" aria-label="Välj pjäs">
-            <span>Gör om till</span>
+        <div class="cpromo" role="dialog" aria-label="@L["Välj pjäs"]">
+            <span>@L["Gör om till"]</span>
             @foreach (var kind in new[] { Piece.Queen, Piece.Rook, Piece.Bishop, Piece.Knight })
             {
                 var k = kind;
                 <button type="button" class="cpromo__btn" @onclick="() => PromoteAsync(k)"><ChessPieceIcon Piece="@(IAmWhite ? k : -k)" /></button>
             }
-            <button type="button" class="secondary sm" @onclick="CancelPromotion">Avbryt</button>
+            <button type="button" class="secondary sm" @onclick="CancelPromotion">@L["Avbryt"]</button>
         </div>
     }
 </div>
@@ -93,9 +93,9 @@
     {
         var name = Math.Abs(piece) switch
         {
-            Piece.Pawn => "bonde", Piece.Knight => "springare", Piece.Bishop => "löpare", Piece.Rook => "torn", Piece.Queen => "dam", Piece.King => "kung", _ => "tom",
+            Piece.Pawn => Loc.Translate("bonde"), Piece.Knight => Loc.Translate("springare"), Piece.Bishop => Loc.Translate("löpare"), Piece.Rook => Loc.Translate("torn"), Piece.Queen => Loc.Translate("dam"), Piece.King => Loc.Translate("kung"), _ => Loc.Translate("tom"),
         };
-        return piece == 0 ? $"{Move.SquareName(sq)}, tom" : $"{Move.SquareName(sq)}, {(piece > 0 ? "vit" : "svart")} {name}";
+        return piece == 0 ? string.Format(Loc.Translate("{0}, tom"), Move.SquareName(sq)) : string.Format(Loc.Translate("{0}, {1} {2}"), Move.SquareName(sq), piece > 0 ? Loc.Translate("vit") : Loc.Translate("svart"), name);
     }
 
     private void ClearSelection()

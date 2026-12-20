@@ -1,9 +1,27 @@
 namespace BeerHere.Services;
 
 /// <summary>English versions of the Swedish texts in the app. The Swedish text is the key; see <see cref="Loc"/>.</summary>
-public static class EnglishTexts
+public static partial class EnglishTexts
 {
-    public static readonly IReadOnlyDictionary<string, string> Map = new Dictionary<string, string>
+    /// <summary>All the texts. They live in several files (one per part of the app); the first English text given for a Swedish text wins.</summary>
+    public static readonly IReadOnlyDictionary<string, string> Map = Build();
+
+    private static Dictionary<string, string> Build()
+    {
+        var all = new Dictionary<string, string>();
+        foreach (var part in new[] { ShellTexts(), AuthTexts(), PlaceTexts(), SocialTexts(), GameTexts(), ItemTexts(), MoreTexts() })
+            foreach (var (sv, en) in part) all.TryAdd(sv, en);
+        return all;
+    }
+
+    private static partial Dictionary<string, string> AuthTexts();
+    private static partial Dictionary<string, string> PlaceTexts();
+    private static partial Dictionary<string, string> SocialTexts();
+    private static partial Dictionary<string, string> GameTexts();
+    private static partial Dictionary<string, string> ItemTexts();
+    private static partial Dictionary<string, string> MoreTexts();
+
+    private static Dictionary<string, string> ShellTexts() => new()
     {
         // ----- shell -----
         ["Huvudmeny"] = "Main menu",

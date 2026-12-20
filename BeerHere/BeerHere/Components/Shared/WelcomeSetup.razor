@@ -14,49 +14,49 @@
 {
     <div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
         <div class="welcome__card">
-            <h2 id="welcome-title">Välkommen till BeerHere 🍻</h2>
-            <p class="muted">Gör två grejer så du inte missar några pingar:</p>
+            <h2 id="welcome-title">@L["Välkommen till BeerHere 🍻"]</h2>
+            <p class="muted">@L["Gör två grejer så du inte missar några pingar:"]</p>
 
             <ul class="welcome__list">
                 <li class="@(needPush ? "" : "done")">
                     <span aria-hidden="true">@(needPush ? "🔔" : "✅")</span>
                     <div>
-                        <b>Slå på notiser</b>
+                        <b>@L["Slå på notiser"]</b>
                         @if (!needPush)
                         {
-                            <span>Klart på den här enheten.</span>
+                            <span>@L["Klart på den här enheten."]</span>
                         }
                         else if (pushBlocked)
                         {
-                            <span class="error">Notiser är nekade av webbläsaren. Tillåt dem i webbplatsinställningarna.</span>
+                            <span class="error">@L["Notiser är nekade av webbläsaren. Tillåt dem i webbplatsinställningarna."]</span>
                         }
                         else if (!pushAvailable)
                         {
-                            <span>Lägg till appen på hemskärmen först.</span>
+                            <span>@L["Lägg till appen på hemskärmen först."]</span>
                         }
                         else
                         {
-                            <span>Då får du en notis när nån pingar, även om appen är stängd.</span>
-                            <button type="button" class="sm" @ref="primary" @onclick="EnablePushAsync" disabled="@busy">Slå på notiser</button>
+                            <span>@L["Då får du en notis när nån pingar, även om appen är stängd."]</span>
+                            <button type="button" class="sm" @ref="primary" @onclick="EnablePushAsync" disabled="@busy">@L["Slå på notiser"]</button>
                         }
                     </div>
                 </li>
                 <li class="@(needInstall ? "" : "done")">
                     <span aria-hidden="true">@(needInstall ? "📲" : "✅")</span>
                     <div>
-                        <b>Lägg till appen på hemskärmen</b>
+                        <b>@L["Lägg till appen på hemskärmen"]</b>
                         @if (!needInstall)
                         {
-                            <span>Klart.</span>
+                            <span>@L["Klart."]</span>
                         }
                         else if (installState == "ios")
                         {
-                            <span>Tryck på <b class="inline">Dela</b>-knappen <span class="inline" aria-hidden="true">⎙</span> i Safari och välj <b class="inline">Lägg till på hemskärmen</b>.</span>
+                            <span>@L["Tryck på"] <b class="inline">@L["Dela"]</b>@L["-knappen"] <span class="inline" aria-hidden="true">⎙</span> @L["i Safari och välj"] <b class="inline">@L["Lägg till på hemskärmen"]</b>.</span>
                         }
                         else
                         {
-                            <span>Då öppnas BeerHere direkt, som en vanlig app.</span>
-                            <button type="button" class="sm" @onclick="InstallAsync" disabled="@busy">Installera appen</button>
+                            <span>@L["Då öppnas BeerHere direkt, som en vanlig app."]</span>
+                            <button type="button" class="sm" @onclick="InstallAsync" disabled="@busy">@L["Installera appen"]</button>
                         }
                     </div>
                 </li>
@@ -70,12 +70,12 @@
             <div class="actions">
                 @if (needPush || needInstall)
                 {
-                    <button type="button" class="secondary" @onclick="LaterAsync">Senare</button>
-                    <button type="button" class="linkbtn" @onclick="GoToSettingsAsync">Inställningar →</button>
+                    <button type="button" class="secondary" @onclick="LaterAsync">@L["Senare"]</button>
+                    <button type="button" class="linkbtn" @onclick="GoToSettingsAsync">@L["Inställningar →"]</button>
                 }
                 else
                 {
-                    <button type="button" @ref="doneButton" @onclick="LaterAsync">Klar 🍻</button>
+                    <button type="button" @ref="doneButton" @onclick="LaterAsync">@L["Klar 🍻"]</button>
                 }
             </div>
         </div>
@@ -155,14 +155,14 @@
             else if (result.Reason == "denied")
             {
                 pushBlocked = true;
-                message = "Du tillät inte notiser. Du kan slå på dem senare i inställningarna.";
+                message = L["Du tillät inte notiser. Du kan slå på dem senare i inställningarna."];
             }
             else
             {
-                message = "Notiserna ville inte slå på sig just nu. Försök igen i inställningarna.";
+                message = L["Notiserna ville inte slå på sig just nu. Försök igen i inställningarna."];
             }
         }
-        catch (Exception ex) when (ex is JSException or InvalidOperationException) { message = "Notiserna ville inte slå på sig just nu."; }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { message = L["Notiserna ville inte slå på sig just nu."]; }
         finally { busy = false; }
         await FinishIfDoneAsync();
     }
@@ -176,9 +176,9 @@
         {
             var outcome = await JS.InvokeAsync<string>("beerInstall.prompt");
             if (outcome == "accepted") needInstall = false;
-            else if (outcome == "unavailable") message = "Det går inte att installera härifrån. Prova i inställningarna eller via webbläsarens meny.";
+            else if (outcome == "unavailable") message = L["Det går inte att installera härifrån. Prova i inställningarna eller via webbläsarens meny."];
         }
-        catch (JSException) { message = "Installationen funkade inte just nu."; }
+        catch (JSException) { message = L["Installationen funkade inte just nu."]; }
         finally { busy = false; }
         await FinishIfDoneAsync();
     }

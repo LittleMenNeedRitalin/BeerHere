@@ -7,23 +7,23 @@
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
-<PageTitle>Inbjudan till BeerHere</PageTitle>
+<PageTitle>@L["Inbjudan till BeerHere"]</PageTitle>
 
 <div class="auth">
     @if (!loaded)
     {
-        <p class="muted">Laddar…</p>
+        <p class="muted">@L["Laddar…"]</p>
     }
     else if (inviter is null)
     {
-        <div class="empty"><span class="empty__icon">🤷</span>Inbjudan funkar inte längre. Be om en ny.</div>
-        <p class="auth__alt"><a href="/">Till startsidan</a></p>
+        <div class="empty"><span class="empty__icon">🤷</span>@L["Inbjudan funkar inte längre. Be om en ny."]</div>
+        <p class="auth__alt"><a href="/">@L["Till startsidan"]</a></p>
     }
     else
     {
         <section class="card invite-hero">
             <Avatar Name="@inviter.DisplayName" Id="@inviter.Id" Version="@inviter.AvatarVersion" Zoom="true" />
-            <h1>@inviter.DisplayName bjuder in dig till BeerHere 🍻</h1>
+            <h1>@L["{0} bjuder in dig till BeerHere 🍻", inviter.DisplayName]</h1>
 
             @if (error is not null)
             {
@@ -32,12 +32,12 @@
 
             @if (signedIn)
             {
-                <button class="sheet__send" @onclick="AcceptAsync" disabled="@busy">🍺 Bli vän med @inviter.DisplayName</button>
+                <button class="sheet__send" @onclick="AcceptAsync" disabled="@busy">@L["🍺 Bli vän med {0}", inviter.DisplayName]</button>
             }
             else
             {
-                <a class="btn sheet__send" href="@($"/register?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">Skapa konto och gå med</a>
-                <p class="auth__alt">Har du redan ett konto? <a href="@($"/login?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">Logga in</a></p>
+                <a class="btn sheet__send" href="@($"/register?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">@L["Skapa konto och gå med"]</a>
+                <p class="auth__alt">@L["Har du redan ett konto?"] <a href="@($"/login?returnUrl={Uri.EscapeDataString($"/invite/{Code}")}")">@L["Logga in"]</a></p>
             }
 
             @* Whoever opens an invitation is about to start using the app: offer the home-screen install right away. *@

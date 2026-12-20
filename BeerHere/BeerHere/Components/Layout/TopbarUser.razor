@@ -12,7 +12,7 @@
 @* Shown in the top bar for signed-in users: who you are, and a live notification bell. *@
 
 <div class="topuser">
-    <a href="/notifications" class="bell" aria-label="@(unread > 0 ? $"{unread} olästa notiser" : "Notiser")" title="Notiser">
+    <a href="/notifications" class="bell" aria-label="@(unread > 0 ? L["{0} olästa notiser", unread] : L["Notiser"])" title="@L["Notiser"]">
         <span aria-hidden="true">🔔</span>
         @if (unread > 0)
         {
@@ -22,7 +22,7 @@
 
     @if (name is not null)
     {
-        <a href="/profile" class="whoami" title="Inloggad som @name. Öppna din profil">
+        <a href="/profile" class="whoami" title="@L["Inloggad som {0}. Öppna din profil", name]">
             <Avatar Name="@name" Small="true" Id="@meId" Version="@avatarVersion" />
             <span class="whoami__name">@name</span>
         </a>

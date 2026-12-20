@@ -8,46 +8,46 @@
 @* An interactive 3D xenomorph drawn from code (js/xeno3d.js), inspired by H.R. Giger's design. The texts are about the creature of the films. *@
 <div class="page-head">
     <h1>👽 Xenomorph</h1>
-    <p>Dra för att vrida, nyp eller rulla för att zooma, tryck på en del för att läsa om den.</p>
+    <p>@L["Dra för att vrida, nyp eller rulla för att zooma, tryck på en del för att läsa om den."]</p>
 </div>
 
-<div class="xeno__stages" role="tablist" aria-label="Stadium">
+<div class="xeno__stages" role="tablist" aria-label="@L["Stadium"]">
     @foreach (var (id, label) in Stages)
     {
-        <button type="button" role="tab" class="@(stage == id ? "on" : "")" aria-selected="@(stage == id)" @onclick="() => SetStageAsync(id)">@label</button>
+        <button type="button" role="tab" class="@(stage == id ? "on" : "")" aria-selected="@(stage == id)" @onclick="() => SetStageAsync(id)">@L[label]</button>
     }
 </div>
 
 <div class="xeno__stage" @ref="stageEl">
     @if (failed)
     {
-        <p class="xeno__fail">3D går inte att visa i den här webbläsaren.</p>
+        <p class="xeno__fail">@L["3D går inte att visa i den här webbläsaren."]</p>
     }
 </div>
 
 <div class="xeno__actions">
     @if (stage == "adult")
     {
-        <button type="button" class="secondary" @onclick='() => ActAsync("jaw")'>🦷 Käften</button>
-        <button type="button" class="secondary" @onclick='() => ActAsync("strike")'>🌀 Svansslag</button>
-        <button type="button" class="secondary" @onclick='() => ActAsync("acid")'>🧪 Syra</button>
-        <button type="button" class="secondary" @onclick='() => ActAsync("screech")'>😱 Skrik</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("jaw")'>@L["🦷 Käften"]</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("strike")'>@L["🌀 Svansslag"]</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("acid")'>@L["🧪 Syra"]</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("screech")'>@L["😱 Skrik"]</button>
     }
     @if (stage == "egg")
     {
-        <button type="button" class="secondary" @onclick='() => ActAsync("egg")'>🥚 Öppna / stäng</button>
+        <button type="button" class="secondary" @onclick='() => ActAsync("egg")'>@L["🥚 Öppna / stäng"]</button>
     }
-    <button type="button" class="@(scan ? "" : "secondary")" aria-pressed="@scan" @onclick="ToggleScanAsync">📡 Skanna</button>
-    <button type="button" class="@(tracker ? "" : "secondary")" aria-pressed="@tracker" @onclick="ToggleTrackerAsync">📟 Spårare</button>
-    <button type="button" class="@(sound ? "" : "secondary")" aria-pressed="@sound" @onclick="ToggleSoundAsync">@(sound ? "🔊 Ljud på" : "🔈 Ljud av")</button>
+    <button type="button" class="@(scan ? "" : "secondary")" aria-pressed="@scan" @onclick="ToggleScanAsync">@L["📡 Skanna"]</button>
+    <button type="button" class="@(tracker ? "" : "secondary")" aria-pressed="@tracker" @onclick="ToggleTrackerAsync">@L["📟 Spårare"]</button>
+    <button type="button" class="@(sound ? "" : "secondary")" aria-pressed="@sound" @onclick="ToggleSoundAsync">@(sound ? L["🔊 Ljud på"] : L["🔈 Ljud av"])</button>
 </div>
 
 @if (stage == "adult")
 {
-    <div class="xeno__parts" role="group" aria-label="Delar">
+    <div class="xeno__parts" role="group" aria-label="@L["Delar"]">
         @foreach (var (id, label) in AdultParts)
         {
-            <button type="button" class="chip @(part == id ? "is-on" : "")" aria-pressed="@(part == id)" @onclick="() => PickAsync(id)">@label</button>
+            <button type="button" class="chip @(part == id ? "is-on" : "")" aria-pressed="@(part == id)" @onclick="() => PickAsync(id)">@L[label]</button>
         }
     </div>
 }
@@ -57,7 +57,7 @@
     <p>@Body</p>
     @if (part == "" && stage == "adult")
     {
-        <p class="small muted">Fullvuxen xenomorf, en så kallad drönare. Pröva att låta den öppna käften.</p>
+        <p class="small muted">@L["Fullvuxen xenomorf, en så kallad drönare. Pröva att låta den öppna käften."]</p>
     }
 </section>
 
@@ -88,14 +88,14 @@
     private string stage = "adult", part = "";
     private bool scan, failed, tracker, sound;
 
-    private string Title => part != "" && Texts.TryGetValue(part, out var t) ? t.Title : stage switch { "egg" => "Ägget", "facehugger" => "Facehugger", "burster" => "Chestburster", _ => "Xenomorfen" };
-    private string Body => part != "" && Texts.TryGetValue(part, out var t) ? t.Text : stage switch
+    private string Title => L[part != "" && Texts.TryGetValue(part, out var t) ? t.Title : stage switch { "egg" => "Ägget", "facehugger" => "Facehugger", "burster" => "Chestburster", _ => "Xenomorfen" }];
+    private string Body => L[part != "" && Texts.TryGetValue(part, out var t) ? t.Text : stage switch
     {
         "egg" => Texts["egg"].Text,
         "facehugger" => Texts["facehugger"].Text,
         "burster" => Texts["burster"].Text,
         _ => "Ett vuxet djur i en rovdjurslik hukställning: långt svart huvud, ringad svans, rör på ryggen och ett yttre skelett som ser ut att vara både djur och maskin. Tryck på en del för att läsa mer.",
-    };
+    }];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

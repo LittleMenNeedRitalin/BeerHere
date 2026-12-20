@@ -11,9 +11,9 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-<PageTitle>Byten</PageTitle>
+<PageTitle>@L["Byten"]</PageTitle>
 
-<div class="card__title"><h2>🔁 Byten</h2><a class="linkbtn small" href="/inventory">← Förråd</a></div>
+<div class="card__title"><h2>🔁 @L["Byten"]</h2><a class="linkbtn small" href="/inventory">← @L["Förråd"]</a></div>
 
 @if (error is not null)
 {
@@ -30,22 +30,22 @@
 
 @if (overview is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else
 {
     @if (overview.Incoming.Count > 0)
     {
-        <div class="sect"><span>Bud till dig</span></div>
+        <div class="sect"><span>@L["Bud till dig"]</span></div>
         @foreach (var t in overview.Incoming)
         {
             <section class="card trade">
-                <p><b>@t.Other.DisplayName</b> @(t.IsGift ? "vill ge dig något:" : "vill byta:")</p>
-                @TradeLine("Du får", t.Receive)
-                @if (!t.IsGift) { @TradeLine("Du ger", t.Give) }
+                <p><b>@t.Other.DisplayName</b> @(t.IsGift ? L["vill ge dig något:"] : L["vill byta:"])</p>
+                @TradeLine(L["Du får"], t.Receive)
+                @if (!t.IsGift) { @TradeLine(L["Du ger"], t.Give) }
                 <div class="actions">
-                    <button class="sm" @onclick="() => AnswerAsync(t.Id, true)" disabled="@busy">@(t.IsGift ? "Ta emot" : "Byt")</button>
-                    <button class="secondary sm" @onclick="() => AnswerAsync(t.Id, false)" disabled="@busy">Nä tack</button>
+                    <button class="sm" @onclick="() => AnswerAsync(t.Id, true)" disabled="@busy">@(t.IsGift ? L["Ta emot"] : L["Byt"])</button>
+                    <button class="secondary sm" @onclick="() => AnswerAsync(t.Id, false)" disabled="@busy">@L["Nä tack"]</button>
                 </div>
             </section>
         }
@@ -53,29 +53,29 @@ else
 
     @if (overview.Outgoing.Count > 0)
     {
-        <div class="sect"><span>Skickade bud</span></div>
+        <div class="sect"><span>@L["Skickade bud"]</span></div>
         @foreach (var t in overview.Outgoing)
         {
             <section class="card trade">
-                <p>Till <b>@t.Other.DisplayName</b> @(t.IsGift ? "(present)" : "")</p>
-                @TradeLine("Du ger", t.Give)
-                @if (!t.IsGift) { @TradeLine("Du vill ha", t.Receive) }
-                <button class="secondary sm" @onclick="() => CancelAsync(t.Id)" disabled="@busy">Ångra budet</button>
+                <p>@L["Till"] <b>@t.Other.DisplayName</b> @(t.IsGift ? L["(present)"] : "")</p>
+                @TradeLine(L["Du ger"], t.Give)
+                @if (!t.IsGift) { @TradeLine(L["Du vill ha"], t.Receive) }
+                <button class="secondary sm" @onclick="() => CancelAsync(t.Id)" disabled="@busy">@L["Ångra budet"]</button>
             </section>
         }
     }
 
     <section class="card">
-        <div class="card__title"><h2>Nytt bud</h2></div>
+        <div class="card__title"><h2>@L["Nytt bud"]</h2></div>
         @if (friends.Count == 0)
         {
-            <p class="muted">Man kan inte byta med sig själv. Du behöver en vän. <a href="/friends">Hitta vänner</a>.</p>
+            <p class="muted">@L["Man kan inte byta med sig själv. Du behöver en vän."] <a href="/friends">@L["Hitta vänner"]</a>.</p>
         }
         else
         {
-            <label class="field-label" for="trade-friend">Vem?</label>
+            <label class="field-label" for="trade-friend">@L["Vem?"]</label>
             <select id="trade-friend" @bind="friendId" @bind:after="OnFriendChangedAsync">
-                <option value="">Välj en vän…</option>
+                <option value="">@L["Välj en vän…"]</option>
                 @foreach (var (f, online, _) in friends)
                 {
                     <option value="@f.Id.Value">@(online ? "🟢 " : "") @f.DisplayName</option>
@@ -84,9 +84,9 @@ else
 
             @if (friend is not null)
             {
-                <label class="field-label">Du ger <span class="muted">(välj upp till @ItemTrade.MaxItemsEachWay)</span></label>
-                @if (mine.Count == 0) { <p class="muted small">Du har inget ledigt att ge.</p> }
-                <div class="cchips" role="group" aria-label="Du ger">
+                <label class="field-label">@L["Du ger"] <span class="muted">(@L["välj upp till {0}", ItemTrade.MaxItemsEachWay])</span></label>
+                @if (mine.Count == 0) { <p class="muted small">@L["Du har inget ledigt att ge."]</p> }
+                <div class="cchips" role="group" aria-label="@L["Du ger"]">
                     @foreach (var i in mine)
                     {
                         var item = i;
@@ -94,9 +94,9 @@ else
                     }
                 </div>
 
-                <label class="field-label">Du vill ha <span class="muted">(inget val är en present)</span></label>
-                @if (theirs.Count == 0) { <p class="muted small">@friend.DisplayName har inga lediga öppnade föremål.</p> }
-                <div class="cchips" role="group" aria-label="Du vill ha">
+                <label class="field-label">@L["Du vill ha"] <span class="muted">(@L["inget val är en present"])</span></label>
+                @if (theirs.Count == 0) { <p class="muted small">@L["{0} har inga lediga öppnade föremål.", friend.DisplayName]</p> }
+                <div class="cchips" role="group" aria-label="@L["Du vill ha"]">
                     @foreach (var i in theirs)
                     {
                         var item = i;
@@ -105,7 +105,7 @@ else
                 </div>
 
                 <div class="actions">
-                    <button @onclick="OfferAsync" disabled="@(busy || give.Count == 0)">@(want.Count == 0 ? "Skänk som present" : "Sänd bud")</button>
+                    <button @onclick="OfferAsync" disabled="@(busy || give.Count == 0)">@(want.Count == 0 ? L["Skänk som present"] : L["Sänd bud"])</button>
                 </div>
             }
         }
@@ -113,12 +113,12 @@ else
 
     @if (overview.Finished.Count > 0)
     {
-        <div class="sect"><span>Gamla byten</span></div>
+        <div class="sect"><span>@L["Gamla byten"]</span></div>
         @foreach (var t in overview.Finished)
         {
             <div class="cgame">
                 <span class="cgame__who"><span>@(t.Status == TradeStatus.Accepted ? "✅" : "✖️")</span>
-                    <span><b>@t.Other.DisplayName</b><span class="small muted"> · @(t.Status switch { TradeStatus.Accepted => "gjort", TradeStatus.Declined => "nekat", _ => "gick ut" })</span></span></span>
+                    <span><b>@t.Other.DisplayName</b><span class="small muted"> · @(t.Status switch { TradeStatus.Accepted => L["gjort"], TradeStatus.Declined => L["nekat"], _ => L["gick ut"] })</span></span></span>
                 <span class="muted small">@t.Give.Count ↔ @t.Receive.Count</span>
             </div>
         }
@@ -181,7 +181,7 @@ else
             <span class="small muted">@label</span>
             @foreach (var i in items)
             {
-                <button type="button" class="stakechip" data-wear="@i.Wear" title="Inspektera" disabled="@(i.Model is null)" @onclick="() => inspecting = i.Model">@i.Emoji @i.Name · @WearTiers.Name(i.Wear) @Fmt(i.Float)@(i.Available ? " 🔍" : " (borta)")</button>
+                <button type="button" class="stakechip" data-wear="@i.Wear" title="@L["Inspektera"]" disabled="@(i.Model is null)" @onclick="() => inspecting = i.Model">@i.Emoji @i.Name · @WearTiers.Name(i.Wear) @Fmt(i.Float)@(i.Available ? " 🔍" : " " + L["(borta)"])</button>
             }
         </div>
     };
@@ -197,7 +197,7 @@ else
             var to = friend.Id;
             var (g, w) = (give.ToList(), want.ToList());
             await Run.UseAsync<ItemTradeService, Guid>(s => s.OfferAsync(me, to, g, w));
-            message = "Budet är skickat. Nu är det bara att vänta.";
+            message = L["Budet är skickat. Nu är det bara att vänta."];
             give.Clear();
             want.Clear();
         }
@@ -214,7 +214,7 @@ else
         try
         {
             var me = await CurrentUser.RequireIdAsync();
-            if (accept) { await Run.UseAsync<ItemTradeService>(s => s.AcceptAsync(me, id)); message = "Bytet är klart. Kolla i förrådet."; }
+            if (accept) { await Run.UseAsync<ItemTradeService>(s => s.AcceptAsync(me, id)); message = L["Bytet är klart. Kolla i förrådet."]; }
             else await Run.UseAsync<ItemTradeService>(s => s.DeclineAsync(me, id));
         }
         catch (DomainException ex) { error = ex.Message; }

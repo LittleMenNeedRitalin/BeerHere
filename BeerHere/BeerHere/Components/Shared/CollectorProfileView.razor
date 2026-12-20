@@ -16,10 +16,10 @@
 else if (data is not null)
 {
     <div class="pstats">
-        <div><b>@data.Stamps</b><span>Stämplar</span></div>
-        <div><b>@data.Bars</b><span>Barer</span></div>
-        <div><b>@data.Friends</b><span>Vänner</span></div>
-        <div><b>@data.Invited</b><span>Inbjudna</span></div>
+        <div><b>@data.Stamps</b><span>@L["Stämplar"]</span></div>
+        <div><b>@data.Bars</b><span>@L["Barer"]</span></div>
+        <div><b>@data.Friends</b><span>@L["Vänner"]</span></div>
+        <div><b>@data.Invited</b><span>@L["Inbjudna"]</span></div>
     </div>
 
     <RankCard Data="data" Celebrate="Own" />
@@ -33,10 +33,10 @@ else if (data is not null)
             <span class="chip chip--hl">@collected / @data.Collection.Count</span>
         </div>
         <div class="levelbar" aria-hidden="true"><span style="width:@(pct)%"></span></div>
-        <p class="muted small"><a href="/checkin">Checka in</a>, så samlar du stämplar.</p>
+        <p class="muted small"><a href="/checkin">@L["Checka in"]</a>@L[", så samlar du stämplar."]</p>
         @if (data.Collection.Count == 0)
         {
-            <p class="muted">Barerna laddas. Kom tillbaka om en stund.</p>
+            <p class="muted">@L["Barerna laddas. Kom tillbaka om en stund."]</p>
         }
         <div class="stamps2">
             @foreach (var bar in shown)
@@ -53,14 +53,14 @@ else if (data is not null)
         </div>
         @if (data.Collection.Count > 12)
         {
-            <button type="button" class="linkbtn small" @onclick="() => showAllStamps = !showAllStamps">@(showAllStamps ? "Visa färre" : $"Visa alla {data.Collection.Count}")</button>
+            <button type="button" class="linkbtn small" @onclick="() => showAllStamps = !showAllStamps">@(showAllStamps ? L["Visa färre"] : L["Visa alla {0}", data.Collection.Count])</button>
         }
     </section>
 
     @if (data.OtherStamps.Count > 0)
     {
         <section class="card">
-            <div class="card__title"><h2>📍 Stämplar från andra ställen</h2></div>
+            <div class="card__title"><h2>📍 @L["Stämplar från andra ställen"]</h2></div>
             <div class="stamps">
                 @foreach (var bar in data.OtherStamps)
                 {
@@ -109,7 +109,7 @@ else if (data is not null)
         }
     }
 
-    private static string TileTitle(CollectionBar bar) => bar.Collected ? bar.Name : bar.Name + " (inte samlad än)";
+    private static string TileTitle(CollectionBar bar) => bar.Collected ? bar.Name : bar.Name + " (" + Loc.Translate("inte samlad än") + ")";
 
     private static string Icon(BarKind kind) => kind switch
     {

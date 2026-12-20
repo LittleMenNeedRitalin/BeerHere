@@ -12,10 +12,10 @@
 @inject IRealtimeHub Hub
 @inject NavigationManager Nav
 
-<PageTitle>Trivia</PageTitle>
+<PageTitle>@L["Trivia"]</PageTitle>
 
-<div class="card__title"><h2>🥧 Trivia</h2></div>
-<p class="small muted">Frågesport med bräde och tärning. Samla alla sex bitar och svara rätt på sista frågan. Två till sex spelare, alla på sin egen telefon.</p>
+<div class="card__title"><h2>@L["🥧 Trivia"]</h2></div>
+<p class="small muted">@L["Frågesport med bräde och tärning. Samla alla sex bitar och svara rätt på sista frågan. Två till sex spelare, alla på sin egen telefon."]</p>
 
 @if (error is not null)
 {
@@ -27,22 +27,22 @@
     var table = t;
     <div class="cgame @(table.Status == TriviaTableStatus.Lobby && !table.IJoined ? "cgame--hot" : "")">
         <a class="cgame__who" href="/trivia/@table.Id">
-            <span><b>@table.Host.DisplayName</b>s bord
-                <span class="small muted"> · @(table.Status == TriviaTableStatus.Lobby ? "väntar på spelare" : "pågår") · @string.Join(", ", table.Lobby.Where(l => l.Joined).Select(l => l.User.DisplayName))</span></span></a>
+            <span><b>@table.Host.DisplayName</b>@L["s bord"]
+                <span class="small muted"> · @(table.Status == TriviaTableStatus.Lobby ? L["väntar på spelare"] : L["pågår"]) · @string.Join(", ", table.Lobby.Where(l => l.Joined).Select(l => l.User.DisplayName))</span></span></a>
         @if (table.Status == TriviaTableStatus.Lobby && !table.IJoined)
         {
-            <button class="sm" @onclick="() => JoinAsync(table.Id)" disabled="@busy">Vara med</button>
-            <button class="sm btn--ghost" @onclick="() => LeaveAsync(table.Id)" disabled="@busy">Nä</button>
+            <button class="sm" @onclick="() => JoinAsync(table.Id)" disabled="@busy">@L["Vara med"]</button>
+            <button class="sm btn--ghost" @onclick="() => LeaveAsync(table.Id)" disabled="@busy">@L["Nä"]</button>
         }
-        else { <a class="sm" href="/trivia/@table.Id">Öppna</a> }
+        else { <a class="sm" href="/trivia/@table.Id">@L["Öppna"]</a> }
     </div>
 }
 
 <section class="card">
-    <h3>Nytt bord</h3>
+    <h3>@L["Nytt bord"]</h3>
     <FriendPicker Friends="friends" Selected="picked" IsOnline="id => Hub.IsOnline(id)" SelectionChanged="StateHasChangedAsync" />
-    <div class="actions"><button type="button" class="btn" @onclick="CreateAsync" disabled="@(busy || picked.Count == 0 || picked.Count > TriviaGame.MaxPlayers - 1)">Bjud in @picked.Count @(picked.Count == 1 ? "vän" : "vänner")</button></div>
-    @if (picked.Count > TriviaGame.MaxPlayers - 1) { <p class="small muted">Högst @(TriviaGame.MaxPlayers - 1) vänner kan vara med, bordet är litet.</p> }
+    <div class="actions"><button type="button" class="btn" @onclick="CreateAsync" disabled="@(busy || picked.Count == 0 || picked.Count > TriviaGame.MaxPlayers - 1)">@(picked.Count == 1 ? L["Bjud in {0} vän", picked.Count] : L["Bjud in {0} vänner", picked.Count])</button></div>
+    @if (picked.Count > TriviaGame.MaxPlayers - 1) { <p class="small muted">@L["Högst {0} vänner kan vara med, bordet är litet.", TriviaGame.MaxPlayers - 1]</p> }
 </section>
 
 @code {

@@ -5,12 +5,12 @@
     var src = $"/avatars/{id.Value}?v={version}";
     if (Zoom)
     {
-        <button type="button" class="avatar-zoom" aria-label="Visa profilbilden stor" @onclick="() => open = true" @onclick:stopPropagation="true">
+        <button type="button" class="avatar-zoom" aria-label="@L["Visa profilbilden stor"]" @onclick="() => open = true" @onclick:stopPropagation="true">
             <img class="avatar avatar--img @(Small ? "avatar--sm" : "")" src="@src" alt="" loading="lazy" decoding="async" />
         </button>
         @if (open)
         {
-            <ImageViewer Items="items" Index="0" Label="Profilbild" OnClose="() => open = false" />
+            <ImageViewer Items="items" Index="0" Label="@L["Profilbild"]" OnClose="() => open = false" />
         }
     }
     else
@@ -40,7 +40,7 @@ else
     protected override void OnParametersSet()
     {
         items = Id is { } id && Version is { } v
-            ? [new ViewerItem($"/avatars/{id.Value}?v={v}", Name, $"Profilbild på {Name}")]
+            ? [new ViewerItem($"/avatars/{id.Value}?v={v}", Name, L["Profilbild på {0}", Name])]
             : [];
     }
 

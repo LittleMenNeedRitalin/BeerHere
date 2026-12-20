@@ -9,8 +9,8 @@
     <a class="card invteaser @(view.Unopened > 0 ? "invteaser--new" : "")" href="/inventory">
         <span class="invteaser__icon">📦</span>
         <span class="invteaser__text">
-            <b>Förråd</b>
-            <span class="small muted">@(view.Unopened > 0 ? $"{view.Unopened} oöppnade väntar" : $"{view.Items.Count} saker i förrådet")</span>
+            <b>@L["Förråd"]</b>
+            <span class="small muted">@(view.Unopened > 0 ? L["{0} oöppnade väntar", view.Unopened] : L["{0} saker i förrådet", view.Items.Count])</span>
         </span>
         <span class="muted">→</span>
     </a>

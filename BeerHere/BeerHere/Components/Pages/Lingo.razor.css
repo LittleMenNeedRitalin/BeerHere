@@ -52,6 +52,9 @@
 /* the highlighter */
 .lingo__toks { display: inline; }
 .lingo__tok { all: unset; cursor: pointer; border-radius: .35rem; padding: .05rem .15rem; margin: -.05rem -.1rem; transition: background .15s; }
+/* a bigger place to touch than the word itself, without changing how it looks */
+.lingo__tok { position: relative; }
+.lingo__tok::after { content: ""; position: absolute; inset: -.5rem -.35rem; }
 .lingo__tok:hover { background: color-mix(in srgb, var(--brand-500) 14%, transparent); }
 .lingo__tok:focus-visible { outline: 2px solid var(--brand-500); outline-offset: 1px; }
 .lingo__tok.is-sel { background: var(--brand-500); color: var(--on-brand, #fff); }

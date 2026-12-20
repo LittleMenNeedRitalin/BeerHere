@@ -14,7 +14,7 @@
 @inject UnreadState UnreadState
 @inject IJSRuntime JS
 
-<PageTitle>Schack</PageTitle>
+<PageTitle>@L["Schack"]</PageTitle>
 
 @if (error is not null)
 {
@@ -23,14 +23,14 @@
 
 @if (view is null)
 {
-    <p><a href="/chess">← Schack</a></p>
-    @if (loaded) { <p class="muted">Det partiet finns inte.</p> } else { <p class="muted">Laddar…</p> }
+    <p><a href="/chess">@L["← Schack"]</a></p>
+    @if (loaded) { <p class="muted">@L["Det partiet finns inte."]</p> } else { <p class="muted">@L["Laddar…"]</p> }
 }
 else
 {
     var opp = view.Opponent;
     <header class="thread-head">
-        <a class="thread-head__back" href="/chess" aria-label="Tillbaka till schack">‹</a>
+        <a class="thread-head__back" href="/chess" aria-label="@L["Tillbaka till schack"]">‹</a>
         <a class="thread-head__who" href="/u/@opp.User.Id.Value">
             <span class="avatar-wrap">
                 <Avatar Name="@opp.User.DisplayName" Small="true" Id="@opp.User.Id" Version="@opp.User.AvatarVersion" />
@@ -38,7 +38,7 @@ else
             </span>
             <span><strong>@opp.User.DisplayName</strong> <span class="muted small">· @view.TimeControl.Label</span></span>
         </a>
-        <button type="button" class="thread-head__profile csound" aria-label="@(soundOn ? "Stäng av ljud" : "Slå på ljud")" title="Ljud" @onclick="ToggleSoundAsync">@(soundOn ? "🔊" : "🔇")</button>
+        <button type="button" class="thread-head__profile csound" aria-label="@(soundOn ? L["Stäng av ljud"] : L["Slå på ljud"])" title="@L["Ljud"]" @onclick="ToggleSoundAsync">@(soundOn ? "🔊" : "🔇")</button>
     </header>
 
     @if (view.Status == ChessGameStatus.Invited)
@@ -46,17 +46,17 @@ else
         <section class="card cinvite">
             @if (view.IAmChallenger)
             {
-                <h2>Väntar på svar ♟️</h2>
-                <p class="muted">@opp.User.DisplayName har fått din inbjudan (@view.TimeControl.Label). @InviteLeft()</p>
-                <button class="secondary" @onclick="CancelAsync" disabled="@busy">Dra tillbaka</button>
+                <h2>@L["Väntar på svar ♟️"]</h2>
+                <p class="muted">@L["{0} har fått din inbjudan ({1}). {2}", opp.User.DisplayName, view.TimeControl.Label, InviteLeft()]</p>
+                <button class="secondary" @onclick="CancelAsync" disabled="@busy">@L["Dra tillbaka"]</button>
             }
             else
             {
-                <h2>@opp.User.DisplayName vill spela mot dig ♟️</h2>
-                <p class="muted">@view.TimeControl.Label · du spelar @(view.IAmWhite ? "vit" : "svart"). @InviteLeft()</p>
+                <h2>@L["{0} vill spela mot dig ♟️", opp.User.DisplayName]</h2>
+                <p class="muted">@L["{0} · du spelar {1}. {2}", view.TimeControl.Label, view.IAmWhite ? L["vit"] : L["svart"], InviteLeft()]</p>
                 <div class="actions">
-                    <button @onclick="AcceptAsync" disabled="@busy">Spela</button>
-                    <button class="secondary" @onclick="DeclineAsync" disabled="@busy">Nej tack</button>
+                    <button @onclick="AcceptAsync" disabled="@busy">@L["Spela"]</button>
+                    <button class="secondary" @onclick="DeclineAsync" disabled="@busy">@L["Nej tack"]</button>
                 </div>
             }
         </section>
@@ -64,8 +64,8 @@ else
     else if (view.Status is ChessGameStatus.Declined or ChessGameStatus.Cancelled)
     {
         <section class="card cinvite">
-            <h2>@(view.Status == ChessGameStatus.Declined ? "Han tackade nej. Fegis." : "Utmaningen gick ut.")</h2>
-            <a class="btn" href="/chess?friend=@opp.User.Id.Value">Kör en till</a>
+            <h2>@(view.Status == ChessGameStatus.Declined ? L["Han tackade nej. Fegis."] : L["Utmaningen gick ut."])</h2>
+            <a class="btn" href="/chess?friend=@opp.User.Id.Value">@L["Kör en till"]</a>
         </section>
     }
     else
@@ -81,11 +81,11 @@ else
             }
             else if (view.InCheck)
             {
-                <strong>@(view.MyTurn ? "Du står i schack, flytta kungen." : $"{opp.User.DisplayName} står i schack.")</strong>
+                <strong>@(view.MyTurn ? L["Du står i schack, flytta kungen."] : L["{0} står i schack.", opp.User.DisplayName])</strong>
             }
             else
             {
-                <strong>@(view.MyTurn ? "Din tur. Alla kollar." : $"{opp.User.DisplayName}s tur")</strong>
+                <strong>@(view.MyTurn ? L["Din tur. Alla kollar."] : L["{0}s tur", opp.User.DisplayName])</strong>
             }
         </div>
 
@@ -94,36 +94,36 @@ else
             @if (view.DrawOfferedToMe)
             {
                 <div class="cdraw">
-                    <span>@opp.User.DisplayName föreslår remi.</span>
-                    <button class="sm" @onclick="() => AnswerDrawAsync(true)" disabled="@busy">Ta remi</button>
-                    <button class="secondary sm" @onclick="() => AnswerDrawAsync(false)" disabled="@busy">Nej</button>
+                    <span>@L["{0} föreslår remi.", opp.User.DisplayName]</span>
+                    <button class="sm" @onclick="() => AnswerDrawAsync(true)" disabled="@busy">@L["Ta remi"]</button>
+                    <button class="secondary sm" @onclick="() => AnswerDrawAsync(false)" disabled="@busy">@L["Nej"]</button>
                 </div>
             }
             <div class="cactions">
                 @if (view.DrawOfferedByMe)
                 {
-                    <span class="muted small">Remi föreslaget, väntar på svar.</span>
+                    <span class="muted small">@L["Remi föreslaget, väntar på svar."]</span>
                 }
                 else if (!view.DrawOfferedToMe)
                 {
-                    <button class="secondary sm" @onclick="OfferDrawAsync" disabled="@busy">Föreslå remi</button>
+                    <button class="secondary sm" @onclick="OfferDrawAsync" disabled="@busy">@L["Föreslå remi"]</button>
                 }
                 @if (confirmResign)
                 {
-                    <button class="danger sm" @onclick="ResignAsync" disabled="@busy">Ja, ge upp</button>
-                    <button class="secondary sm" @onclick="() => confirmResign = false">Avbryt</button>
+                    <button class="danger sm" @onclick="ResignAsync" disabled="@busy">@L["Ja, ge upp"]</button>
+                    <button class="secondary sm" @onclick="() => confirmResign = false">@L["Avbryt"]</button>
                 }
                 else
                 {
-                    <button class="secondary sm" @onclick="() => confirmResign = true">Ge upp</button>
+                    <button class="secondary sm" @onclick="() => confirmResign = true">@L["Ge upp"]</button>
                 }
             </div>
         }
         else if (view.Status == ChessGameStatus.Finished)
         {
             <div class="cactions">
-                <a class="btn sm" href="/chess?friend=@opp.User.Id.Value">Spela igen</a>
-                <a class="btn--ghost btn sm" href="/chess">Alla partier</a>
+                <a class="btn sm" href="/chess?friend=@opp.User.Id.Value">@L["Spela igen"]</a>
+                <a class="btn--ghost btn sm" href="/chess">@L["Alla partier"]</a>
             </div>
         }
 
@@ -131,7 +131,7 @@ else
 
         @if (view.Moves.Count > 0)
         {
-            <ol class="cmoves" aria-label="Dragen">
+            <ol class="cmoves" aria-label="@L["Dragen"]">
                 @for (var i = 0; i < view.Moves.Count; i += 2)
                 {
                     <li><span class="cmoves__n">@(i / 2 + 1).</span> <span>@view.Moves[i]</span> <span>@(i + 1 < view.Moves.Count ? view.Moves[i + 1] : "")</span></li>
@@ -219,7 +219,7 @@ else
     private static string Clock(long ms)
     {
         var t = TimeSpan.FromMilliseconds(ms);
-        if (t.TotalDays >= 1) return $"{(int)t.TotalDays} d {t.Hours} tim";
+        if (t.TotalDays >= 1) return string.Format(Loc.Translate("{0} d {1} tim"), (int)t.TotalDays, t.Hours);
         if (t.TotalHours >= 1) return $"{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}";
         if (t.TotalSeconds < 20) return $"{t.Seconds}.{t.Milliseconds / 100}";
         return $"{t.Minutes}:{t.Seconds:00}";
@@ -231,10 +231,10 @@ else
         var running = view is { Status: ChessGameStatus.Active } && p.IsWhite == WhiteToMove;
         var low = view is { Status: ChessGameStatus.Active } && !view.TimeControl.PerMove && ms < 20_000;
         <div class="cplayer @(running ? "cplayer--turn" : "")">
-            <span class="cplayer__side" title="@(p.IsWhite ? "Vit" : "Svart")">@(p.IsWhite ? "⚪" : "⚫")</span>
-            <span class="cplayer__name">@(p.IsMe ? "Du" : p.User.DisplayName) <span class="cplayer__elo" title="Schackrating@(p.Standing.Provisional ? " (ungefärlig)" : "")">@p.Standing.Rating@(p.Standing.Provisional ? "?" : "")</span></span>
+            <span class="cplayer__side" title="@(p.IsWhite ? L["Vit"] : L["Svart"])">@(p.IsWhite ? "⚪" : "⚫")</span>
+            <span class="cplayer__name">@(p.IsMe ? L["Du"] : p.User.DisplayName) <span class="cplayer__elo" title="@(L["Schackrating"] + (p.Standing.Provisional ? L[" (ungefärlig)"] : ""))">@p.Standing.Rating@(p.Standing.Provisional ? "?" : "")</span></span>
             @{ var lead = material.Lead(p.IsWhite); var taken = material.TakenBy(p.IsWhite); }
-            <span class="cplayer__taken" title="@(taken.Count == 0 ? "Inget taget än" : "Tagna pjäser")">
+            <span class="cplayer__taken" title="@(taken.Count == 0 ? L["Inget taget än"] : L["Tagna pjäser"])">
                 @foreach (var t in taken) { <i class="ctaken ctaken--@t">@TakenGlyph(t, p.IsWhite)</i> }
                 @if (lead != 0) { <b class="clead @(lead > 0 ? "clead--up" : "clead--down")">@(lead > 0 ? "+" : "−")@Math.Abs(lead)</b> }
             </span>
@@ -250,8 +250,8 @@ else
     private string InviteLeft()
     {
         var left = view!.InviteExpiresAt - DateTimeOffset.UtcNow;
-        if (left <= TimeSpan.Zero) return "Inbjudan hann gå ut. Bjud in igen.";
-        return left.TotalHours >= 1 ? $"Gäller i {(int)left.TotalHours} tim till." : $"Gäller i {Math.Max(1, (int)left.TotalMinutes)} min till.";
+        if (left <= TimeSpan.Zero) return L["Inbjudan hann gå ut. Bjud in igen."];
+        return left.TotalHours >= 1 ? L["Gäller i {0} tim till.", (int)left.TotalHours] : L["Gäller i {0} min till.", Math.Max(1, (int)left.TotalMinutes)];
     }
 
     private static string Capitalize(string? s) => string.IsNullOrEmpty(s) ? "" : char.ToUpper(s[0]) + s[1..];

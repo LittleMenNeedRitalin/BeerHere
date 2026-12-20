@@ -6,11 +6,11 @@
 @inject SignInManager<ApplicationUser> SignInManager
 @inject NavigationManager Navigation
 
-<PageTitle>Logga in</PageTitle>
+<PageTitle>@L["Logga in"]</PageTitle>
 
 <div class="auth">
     <div class="page-head">
-        <h1>Kom in, vi har öppet 🍺</h1>
+        <h1>@L["Kom in, vi har öppet 🍺"]</h1>
     </div>
 
     @if (ErrorMessage() is { } external)
@@ -22,11 +22,11 @@
         <GoogleButton ReturnUrl="@ReturnUrl" />
         <EditForm Model="Input" FormName="login" method="post" OnValidSubmit="LoginAsync">
             <DataAnnotationsValidator />
-            <label for="email">E-post</label>
+            <label for="email">@L["E-post"]</label>
             <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
             <ValidationMessage For="() => Input.Email" />
 
-            <label for="password">Lösenord</label>
+            <label for="password">@L["Lösenord"]</label>
             <InputText id="password" type="password" @bind-Value="Input.Password" autocomplete="current-password" />
             <ValidationMessage For="() => Input.Password" />
 
@@ -34,10 +34,10 @@
             {
                 <div class="toast toast--err" role="alert">@error</div>
             }
-            <button type="submit">Logga in</button>
+            <button type="submit">@L["Logga in"]</button>
         </EditForm>
     </div>
-    <p class="auth__alt">Inget konto än? <a href="@RegisterLink">Registrera dig</a></p>
+    <p class="auth__alt">@L["Inget konto än?"] <a href="@RegisterLink">@L["Registrera dig"]</a></p>
 </div>
 
 @code {
@@ -50,10 +50,10 @@
     // Why a sign-in through another service did not work.
     private string? ErrorMessage() => Error switch
     {
-        "email-exists" => "Det finns redan ett konto med den e-postadressen. Logga in med ditt lösenord i stället.",
-        "locked" => "Kontot är låst en stund efter för många försök. Vänta lite.",
-        "noemail" => "Google gav oss ingen e-postadress, så vi kunde inte släppa in dig.",
-        "external" => "Inloggningen med Google avbröts. Försök igen.",
+        "email-exists" => L["Det finns redan ett konto med den e-postadressen. Logga in med ditt lösenord i stället."],
+        "locked" => L["Kontot är låst en stund efter för många försök. Vänta lite."],
+        "noemail" => L["Google gav oss ingen e-postadress, så vi kunde inte släppa in dig."],
+        "external" => L["Inloggningen med Google avbröts. Försök igen."],
         _ => null,
     };
 
@@ -68,8 +68,8 @@
             return;
         }
         error = result.IsLockedOut
-            ? "Kontot är låst en stund efter för många försök. Vänta lite."
-            : "Fel e-post eller lösenord.";
+            ? L["Kontot är låst en stund efter för många försök. Vänta lite."]
+            : L["Fel e-post eller lösenord."];
     }
 
     private static string SafeReturnUrl(string? url) =>

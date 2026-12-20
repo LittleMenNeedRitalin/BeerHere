@@ -17,32 +17,32 @@
 @inject UnreadState UnreadState
 @inject TimeProvider Clock
 
-<PageTitle>@(friend?.DisplayName ?? "Chatt")</PageTitle>
+<PageTitle>@(friend?.DisplayName ?? L["Chatt"])</PageTitle>
 
 @if (error is not null)
 {
-    <p><a href="/chat">← Chatt</a></p>
+    <p><a href="/chat">← @L["Chatt"]</a></p>
     <div class="toast toast--err" role="alert">@error</div>
 }
 
 @if (friend is not null)
 {
     <header class="thread-head">
-        <a class="thread-head__back" href="/chat" aria-label="Tillbaka till chatt">‹</a>
+        <a class="thread-head__back" href="/chat" aria-label="@L["Tillbaka till chatt"]">‹</a>
         <a class="thread-head__who" href="/u/@friend.Id.Value">
             <span class="avatar-wrap">
                 <Avatar Name="@friend.DisplayName" Small="true" Id="@friend.Id" Version="@friend.AvatarVersion" />
-                @if (Hub.IsOnline(friend.Id)) { <span class="presence presence--on" title="Online"></span> }
+                @if (Hub.IsOnline(friend.Id)) { <span class="presence presence--on" title="@L["Online"]"></span> }
             </span>
-            <span><strong>@friend.DisplayName</strong> <span class="muted small">· @(Hub.IsOnline(friend.Id) ? "online" : "offline")</span></span>
+            <span><strong>@friend.DisplayName</strong> <span class="muted small">· @(Hub.IsOnline(friend.Id) ? L["online"] : L["offline"])</span></span>
         </a>
-        <a class="thread-head__profile" href="/u/@friend.Id.Value" aria-label="Öppna profil">👤</a>
+        <a class="thread-head__profile" href="/u/@friend.Id.Value" aria-label="@L["Öppna profil"]">👤</a>
     </header>
 
     <div class="chat__log" id="chat-log" aria-live="polite">
         @if (lines.Count == 0)
         {
-            <p class="muted" style="text-align:center">Inget skrivet än. Säg hej 👋</p>
+            <p class="muted" style="text-align:center">@L["Inget skrivet än. Säg hej 👋"]</p>
         }
         @foreach (var l in lines)
         {
@@ -54,16 +54,16 @@
         @foreach (var c in checkIns)
         {
             <div class="chat__sys">
-                <span>📍 <strong>@c.VenueName</strong> har börjat. Checka in och ta stämpeln.</span>
-                <a class="btn" href="/checkin?ping=@c.PingId.Value">Checka in</a>
+                <span>📍 <strong>@c.VenueName</strong> @L["har börjat. Checka in och ta stämpeln."]</span>
+                <a class="btn" href="/checkin?ping=@c.PingId.Value">@L["Checka in"]</a>
             </div>
         }
     </div>
 
     <form class="chat__form" @onsubmit="SendAsync">
         <input type="text" @bind="draft" @bind:event="oninput" maxlength="@ChatMessage.TextMaxLength"
-               placeholder="Skriv nåt…" autocomplete="off" aria-label="Meddelande" />
-        <button type="submit" class="chat__send" aria-label="Skicka" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">➤</button>
+               placeholder="@L["Skriv nåt…"]" autocomplete="off" aria-label="@L["Meddelande"]" />
+        <button type="submit" class="chat__send" aria-label="@L["Skicka"]" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">➤</button>
     </form>
 }
 

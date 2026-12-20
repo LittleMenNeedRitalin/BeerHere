@@ -10,12 +10,12 @@
 @if (view is not null && (view.Items.Count > 0 || view.Mine))
 {
     <section class="card showcase">
-        <div class="card__title"><h2>⭐ Favoriter</h2>@if (view.Mine) { <a class="linkbtn small" href="/inventory">Välj →</a> }</div>
+        <div class="card__title"><h2>⭐ @L["Favoriter"]</h2>@if (view.Mine) { <a class="linkbtn small" href="/inventory">@L["Välj →"]</a> }</div>
         <div class="showcase__row">
             @foreach (var item in view.Items)
             {
                 var model = item;
-                <button type="button" class="showcase__item" style="--c:@model.Color" @onclick="() => inspecting = model" aria-label="Inspektera @model.Name">
+                <button type="button" class="showcase__item" style="--c:@model.Color" @onclick="() => inspecting = model" aria-label="@L["Inspektera {0}", model.Name]">
                     @if (model.ImageUrl is { } url) { <img src="@url" alt="" loading="lazy" onerror="this.style.visibility='hidden'" /> }
                     else { <span class="showcase__emoji">@model.Emoji</span> }
                     <span class="showcase__name">@model.Name</span>

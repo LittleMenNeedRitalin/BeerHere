@@ -12,9 +12,9 @@
 @inject IGameEvents Events
 @inject NavigationManager Nav
 
-<PageTitle>Chicago</PageTitle>
+<PageTitle>@L["Chicago"]</PageTitle>
 
-<div class="card__title"><h2>🃏 Chicago</h2><a class="linkbtn small" href="/chicago">← Borden</a></div>
+<div class="card__title"><h2>@L["🃏 Chicago"]</h2><a class="linkbtn small" href="/chicago">@L["← Borden"]</a></div>
 
 @if (error is not null)
 {
@@ -23,35 +23,35 @@
 
 @if (view is null)
 {
-    <p class="muted">@(loaded ? "Bordet finns inte. Någon har städat bort det." : "Laddar…")</p>
+    <p class="muted">@(loaded ? L["Bordet finns inte. Någon har städat bort det."] : L["Laddar…"])</p>
 }
 else if (view.Status == ChicagoTableStatus.Cancelled)
 {
-    <p class="muted">Bordet är stängt. Gå och ta en öl.</p>
+    <p class="muted">@L["Bordet är stängt. Gå och ta en öl."]</p>
 }
 else if (view.Phase is null)
 {
     @* the lobby *@
     <section class="card">
-        <h3>@view.Host.DisplayName bjuder in</h3>
+        <h3>@L["{0} bjuder in", view.Host.DisplayName]</h3>
         <ul class="plain">
             @foreach (var p in view.Lobby)
             {
-                <li>@(p.Joined ? "✅" : "⏳") @p.User.DisplayName @if (p.IsHost) { <span class="chip">värd</span> }</li>
+                <li>@(p.Joined ? "✅" : "⏳") @p.User.DisplayName @if (p.IsHost) { <span class="chip">@L["värd"]</span> }</li>
             }
         </ul>
         @if (!view.IJoined)
         {
-            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.JoinAsync(me, Id))" disabled="@busy">Vara med</button>
-                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">Nä</button></div>
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.JoinAsync(me, Id))" disabled="@busy">@L["Vara med"]</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">@L["Nä"]</button></div>
         }
         else if (view.IAmHost)
         {
-            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.StartAsync(me, Id))" disabled="@(busy || view.Lobby.Count(l => l.Joined) < ChicagoGame.MinPlayers)">Starta spelet</button>
-                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.CancelAsync(me, Id))" disabled="@busy">Stäng bordet</button></div>
-            @if (view.Lobby.Count(l => l.Joined) < ChicagoGame.MinPlayers) { <p class="small muted">Vänta tills någon har sagt ja.</p> }
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.StartAsync(me, Id))" disabled="@(busy || view.Lobby.Count(l => l.Joined) < ChicagoGame.MinPlayers)">@L["Starta spelet"]</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.CancelAsync(me, Id))" disabled="@busy">@L["Stäng bordet"]</button></div>
+            @if (view.Lobby.Count(l => l.Joined) < ChicagoGame.MinPlayers) { <p class="small muted">@L["Vänta tills någon har sagt ja."]</p> }
         }
-        else { <p class="small muted">Väntar på att @view.Host.DisplayName startar.</p> }
+        else { <p class="small muted">@L["Väntar på att {0} startar.", view.Host.DisplayName]</p> }
     </section>
 }
 else
@@ -68,21 +68,21 @@ else
                 </div>
             }
         </div>
-        <p class="small muted">Runda @view.Round@(view.Phase == ChicagoPhase.Exchange ? $" · byte {view.ExchangeNo} av {ChicagoGame.Exchanges}" : "")@(view.TrickNo > 0 && view.Phase == ChicagoPhase.Play ? $" · stick {view.TrickNo} av 5" : "") · @view.DeckLeft kort kvar i leken</p>
+        <p class="small muted">@L["Runda {0}", view.Round]@(view.Phase == ChicagoPhase.Exchange ? L[" · byte {0} av {1}", view.ExchangeNo, ChicagoGame.Exchanges] : "")@(view.TrickNo > 0 && view.Phase == ChicagoPhase.Play ? L[" · stick {0} av 5", view.TrickNo] : "")@L[" · {0} kort kvar i leken", view.DeckLeft]</p>
     </section>
 
     @if (view.Phase == ChicagoPhase.Finished)
     {
         <section class="card chi-win">
-            <h3>🏆 @view.Seats[view.WinnerSeat!.Value].User.DisplayName tog hem det. Fan vad bra.</h3>
-            <p class="small muted">Först till @ChicagoGame.Target poäng.</p>
+            <h3>@L["🏆 {0} tog hem det. Fan vad bra.", view.Seats[view.WinnerSeat!.Value].User.DisplayName]</h3>
+            <p class="small muted">@L["Först till {0} poäng.", ChicagoGame.Target]</p>
         </section>
     }
 
     @if (view.Phase is ChicagoPhase.Play or ChicagoPhase.RoundOver or ChicagoPhase.Finished)
     {
         <section class="card">
-            <h3>@(view.Phase == ChicagoPhase.Play ? "Sticket" : "Sista sticket")</h3>
+            <h3>@(view.Phase == ChicagoPhase.Play ? L["Sticket"] : L["Sista sticket"])</h3>
             <div class="chi-trick">
                 @foreach (var s in view.Seats)
                 {
@@ -96,7 +96,7 @@ else
     {
         @* the trick is cleared as soon as it is taken, so the one before is shown here: otherwise whoever played last never sees what the others played *@
         <section class="card">
-            <h3>Förra sticket · @view.Seats[lastTrick.WinnerSeat].User.DisplayName tog det</h3>
+            <h3>@L["Förra sticket · {0} tog det", view.Seats[lastTrick.WinnerSeat].User.DisplayName]</h3>
             <div class="chi-trick">
                 @for (var i = 0; i < view.Seats.Count; i++)
                 {
@@ -109,30 +109,30 @@ else
     @if (view.Phase is ChicagoPhase.RoundOver or ChicagoPhase.Finished && view.RoundLog.Count > 0)
     {
         <section class="card">
-            <h3>Rundan gav</h3>
+            <h3>@L["Rundan gav"]</h3>
             <ul class="plain">
                 @foreach (var l in view.RoundLog) { <li>@l.Name <b>@(l.Points > 0 ? "+" : "")@l.Points</b> <span class="muted">@l.Text</span></li> }
             </ul>
-            @if (view.Phase == ChicagoPhase.RoundOver) { <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.NextRoundAsync(me, Id))" disabled="@busy">Nästa runda</button></div> }
+            @if (view.Phase == ChicagoPhase.RoundOver) { <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.NextRoundAsync(me, Id))" disabled="@busy">@L["Nästa runda"]</button></div> }
         </section>
     }
 
     @if (view.MySeat >= 0)
     {
         <section class="card">
-            <h3>Dina kort</h3>
+            <h3>@L["Dina kort"]</h3>
             @if (view.CanExchange)
             {
-                <p class="small muted">Byte @view.ExchangeNo av @ChicagoGame.Exchanges. Tryck på de kort du vill byta bort, eller behåll alla.</p>
+                <p class="small muted">@L["Byte {0} av {1}. Tryck på de kort du vill byta bort, eller behåll alla.", view.ExchangeNo, ChicagoGame.Exchanges]</p>
             }
             else if (view.CanAnnounce)
             {
-                <p>Säg Chicago om du tror att du tar alla fem stick: +@ChicagoGame.ChicagoPoints om det går, −@ChicagoGame.ChicagoPoints om inte.</p>
+                <p>@L["Säg Chicago om du tror att du tar alla fem stick: +{0} om det går, −{0} om inte.", ChicagoGame.ChicagoPoints]</p>
             }
-            else if (view.Phase == ChicagoPhase.Exchange) { <p class="small muted">Du har bytt. Väntar på de andra.</p> }
-            else if (view.Phase == ChicagoPhase.Announce) { <p class="small muted">Du har bestämt dig. Väntar på de andra.</p> }
-            else if (view.MyTurn) { <p><b>Din tur.</b> @(view.Legal.Count < view.MyHand.Count ? "Du måste följa färg." : "")</p> }
-            else if (view.Phase == ChicagoPhase.Play) { <p class="small muted">Väntar på @view.Seats.First(s => s.IsTurn).User.DisplayName.</p> }
+            else if (view.Phase == ChicagoPhase.Exchange) { <p class="small muted">@L["Du har bytt. Väntar på de andra."]</p> }
+            else if (view.Phase == ChicagoPhase.Announce) { <p class="small muted">@L["Du har bestämt dig. Väntar på de andra."]</p> }
+            else if (view.MyTurn) { <p><b>@L["Din tur."]</b> @(view.Legal.Count < view.MyHand.Count ? L["Du måste följa färg."] : "")</p> }
+            else if (view.Phase == ChicagoPhase.Play) { <p class="small muted">@L["Väntar på {0}.", view.Seats.First(s => s.IsTurn).User.DisplayName]</p> }
 
             <div class="chi-hand">
                 @foreach (var c in view.MyHand)
@@ -148,13 +148,13 @@ else
 
             @if (view.CanExchange)
             {
-                <div class="actions"><button type="button" class="btn" @onclick="ExchangeAsync" disabled="@busy">@(swap.Count == 0 ? "Behåll alla" : $"Byt {swap.Count}")</button></div>
+                <div class="actions"><button type="button" class="btn" @onclick="ExchangeAsync" disabled="@busy">@(swap.Count == 0 ? L["Behåll alla"] : L["Byt {0}", swap.Count])</button></div>
             }
             @if (view.CanAnnounce)
             {
                 <div class="actions">
-                    <button type="button" class="btn" @onclick="() => Do(s => s.AnnounceAsync(me, Id, true))" disabled="@busy">Chicago!</button>
-                    <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.AnnounceAsync(me, Id, false))" disabled="@busy">Nä</button>
+                    <button type="button" class="btn" @onclick="() => Do(s => s.AnnounceAsync(me, Id, true))" disabled="@busy">@L["Chicago!"]</button>
+                    <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.AnnounceAsync(me, Id, false))" disabled="@busy">@L["Nä"]</button>
                 </div>
             }
         </section>
@@ -193,7 +193,7 @@ else
         loaded = true;
     }
 
-    private static string Status(ChicagoSeatView s) => s.IsTurn ? "spelar" : s.Chicago == true ? "Chicago!" : s.TricksWon > 0 ? s.TricksWon + " stick" : s.Decided ? "klar" : s.Exchanged ? "har bytt" : "";
+    private static string Status(ChicagoSeatView s) => s.IsTurn ? Loc.Translate("spelar") : s.Chicago == true ? Loc.Translate("Chicago!") : s.TricksWon > 0 ? string.Format(Loc.Translate("{0} stick"), s.TricksWon) : s.Decided ? Loc.Translate("klar") : s.Exchanged ? Loc.Translate("har bytt") : "";
 
     private void Pick(string card)
     {

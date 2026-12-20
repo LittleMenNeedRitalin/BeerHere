@@ -4,24 +4,24 @@
    Safari on iPhone/iPad (two manual steps). Hidden once installed, and for 14 days after "Inte nu". See js/install.js. *@
 @if (state is "prompt" or "ios")
 {
-    <div class="install-nudge" role="region" aria-label="Installera BeerHere">
+    <div class="install-nudge" role="region" aria-label="@L["Installera BeerHere"]">
         <span class="install-nudge__icon" aria-hidden="true">📲</span>
         <div class="install-nudge__body">
-            <strong>Lägg till BeerHere som app</strong>
-            <p>Öppnas från hemskärmen, och du får en notis när vännerna svarar.</p>
+            <strong>@L["Lägg till BeerHere som app"]</strong>
+            <p>@L["Öppnas från hemskärmen, och du får en notis när vännerna svarar."]</p>
             @if (state == "ios")
             {
                 <ol class="install-nudge__steps">
-                    <li>Tryck på <b>Dela</b>-knappen <span aria-hidden="true">⎙</span> i Safari.</li>
-                    <li>Välj <b>Lägg till på hemskärmen</b>.</li>
+                    <li>@L["Tryck på"] <b>@L["Dela"]</b>@L["-knappen"] <span aria-hidden="true">⎙</span> @L["i Safari."]</li>
+                    <li>@L["Välj"] <b>@L["Lägg till på hemskärmen"]</b>.</li>
                 </ol>
             }
             <div class="actions">
                 @if (state == "prompt")
                 {
-                    <button type="button" @onclick="InstallAsync">Installera appen</button>
+                    <button type="button" @onclick="InstallAsync">@L["Installera appen"]</button>
                 }
-                <button type="button" class="secondary" @onclick="SnoozeAsync">Inte nu</button>
+                <button type="button" class="secondary" @onclick="SnoozeAsync">@L["Inte nu"]</button>
             </div>
         </div>
     </div>

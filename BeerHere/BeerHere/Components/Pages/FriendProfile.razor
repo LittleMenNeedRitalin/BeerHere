@@ -4,16 +4,16 @@
 @using BeerHere.Domain.Users
 @using BeerHere.Services
 
-<PageTitle>@(profile?.User.DisplayName ?? "Profil")</PageTitle>
+<PageTitle>@(profile?.User.DisplayName ?? L["Profil"])</PageTitle>
 
-<p><a href="/friends">← Vänner</a></p>
+<p><a href="/friends">← @L["Vänner"]</a></p>
 
 @if (profile is not null)
 {
     <ProfileHero Name="@profile.User.DisplayName" Id="profile.User.Id" AvatarVersion="@profile.User.AvatarVersion" Status="profile.User.Status" Data="profile" />
     <div class="phero__actions">
-        <a class="btn" href="/chat/@UserGuid">💬 Chatta</a>
-        <a class="btn secondary" href="/pings?friend=@UserGuid">🍻 Pinga</a>
+        <a class="btn" href="/chat/@UserGuid">💬 @L["Chatta"]</a>
+        <a class="btn secondary" href="/pings?friend=@UserGuid">🍻 @L["Pinga"]</a>
     </div>
 }
 

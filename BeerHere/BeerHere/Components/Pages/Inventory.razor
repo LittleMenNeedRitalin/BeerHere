@@ -8,9 +8,9 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-<PageTitle>Förråd</PageTitle>
+<PageTitle>@L["Förråd"]</PageTitle>
 
-<div class="card__title"><h2>📦 Förråd</h2><a class="linkbtn small" href="/trades">🔁 Byten</a><a class="linkbtn small" href="/tradeup">♻️ Trade-up</a><a class="linkbtn small" href="/casino">🎰 Casino</a><a class="linkbtn small" href="/spray">🔫 Spray-duell</a>@if (view is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @view.Coins mynt</span> }</div>
+<div class="card__title"><h2>📦 @L["Förråd"]</h2><a class="linkbtn small" href="/trades">🔁 @L["Byten"]</a><a class="linkbtn small" href="/tradeup">♻️ @L["Trade-up"]</a><a class="linkbtn small" href="/casino">🎰 @L["Casino"]</a><a class="linkbtn small" href="/spray">🔫 @L["Spray-duell"]</a>@if (view is not null) { <span class="chip chip--hl" title="@L["Dina mynt. De har inget värde utanför appen."]">🪙 @L["{0} mynt", view.Coins]</span> }</div>
 
 @if (error is not null)
 {
@@ -19,27 +19,27 @@
 
 @if (view is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else if (view.Items.Count == 0)
 {
     <section class="card">
-        <p>Du har inget. Fan. Checka in på en bar så får du något.</p>
-        <a class="btn" href="/checkin">Checka in</a>
+        <p>@L["Du har inget. Fan. Checka in på en bar så får du något."]</p>
+        <a class="btn" href="/checkin">@L["Checka in"]</a>
     </section>
 }
 else
 {
     @if (view.Unopened > 0)
     {
-        <div class="sect"><span>Oöppnade (@view.Unopened)</span></div>
+        <div class="sect"><span>@L["Oöppnade ({0})", view.Unopened]</span></div>
         <div class="invgrid">
             @foreach (var i in view.Items.Where(i => !i.IsOpen))
             {
-                <button type="button" class="invitem invitem--closed" @onclick="() => OpenAsync(i.Id)" disabled="@busy" aria-label="Öppna föremål från @i.BarName">
+                <button type="button" class="invitem invitem--closed" @onclick="() => OpenAsync(i.Id)" disabled="@busy" aria-label="@L["Öppna föremål från {0}", i.BarName]">
                     <span class="invitem__emoji">📦</span>
                     <b>@i.BarName</b>
-                    <span class="small">Öppna, kolla vad du fick</span>
+                    <span class="small">@L["Öppna, kolla vad du fick"]</span>
                 </button>
             }
         </div>
@@ -48,7 +48,7 @@ else
     @if (view.Items.Any(i => i.IsOpen))
     {
         <div class="sect">
-            <span>Dina saker (@view.Items.Count(i => i.IsOpen))</span>
+            <span>@L["Dina saker ({0})", view.Items.Count(i => i.IsOpen)]</span>
             <span class="small muted">@BestText()</span>
         </div>
         <div class="invgrid">
@@ -57,31 +57,31 @@ else
                 <div class="invitem @(justOpened == i.Id ? "invitem--new" : "") @(i.IsSkin ? "invitem--skin" : "")" data-wear="@i.Wear" style="@(i.Color is { } c ? $"--grade:{c}" : "")">
                     @if (i.ImageUrl is { } picture)
                     {
-                        <button type="button" class="invimg" @onclick="() => Inspect(i)" aria-label="Inspektera @i.Name">
+                        <button type="button" class="invimg" @onclick="() => Inspect(i)" aria-label="@L["Inspektera {0}", i.Name]">
                             <img src="@picture" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'" />
                         </button>
                     }
                     else
                     {
-                        <button type="button" class="invimg invimg--emoji" @onclick="() => Inspect(i)" aria-label="Inspektera @i.Name"><span class="invitem__emoji">@i.Emoji</span></button>
+                        <button type="button" class="invimg invimg--emoji" @onclick="() => Inspect(i)" aria-label="@L["Inspektera {0}", i.Name]"><span class="invitem__emoji">@i.Emoji</span></button>
                     }
                     <b>@i.Name</b>
                     <span class="small muted">@(i.GradeName ?? i.BarName)</span>
                     <span class="wearchip">@WearTiers.Name(i.Wear!.Value)</span>
                     @if (i.PatternLabel is { } gem) { <span class="gradechip gradechip--gem">@gem</span> }
-                    @if (i.StatTrak is { } wins) { <span class="stattrak" title="Partier vunna med den här kön">StatTrak™ @wins</span> }
+                    @if (i.StatTrak is { } wins) { <span class="stattrak" title="@L["Partier vunna med den här kön"]">StatTrak™ @wins</span> }
                     <span class="invitem__float">@Fmt(i.Float!.Value, i.IsSkin ? "0.000000" : "0.0000")</span>
                     <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
-                    @if (i.PatternSeed is { } seed) { <span class="small muted">Mönster #@seed</span> }
-                    @if (i.IsLocked) { <span class="small muted">Används i ett spel just nu</span> }
+                    @if (i.PatternSeed is { } seed) { <span class="small muted">@L["Mönster #{0}", seed]</span> }
+                    @if (i.IsLocked) { <span class="small muted">@L["Används i ett spel just nu"]</span> }
                     <div class="invitem__acts">
-                        <button type="button" class="secondary sm" @onclick="() => Inspect(i)">🔍 Inspektera</button>
-                        <button type="button" class="@(i.IsPinned ? "" : "secondary") sm" @onclick="() => TogglePinAsync(i)" disabled="@busy" title="Visa som favorit på din profil">@(i.IsPinned ? "⭐" : "☆") Favorit</button>
+                        <button type="button" class="secondary sm" @onclick="() => Inspect(i)">🔍 @L["Inspektera"]</button>
+                        <button type="button" class="@(i.IsPinned ? "" : "secondary") sm" @onclick="() => TogglePinAsync(i)" disabled="@busy" title="@L["Visa som favorit på din profil"]">@(i.IsPinned ? "⭐" : "☆") @L["Favorit"]</button>
                         @if (i.KindKey is "ko" or "duk")
                         {
-                            <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? "Vald ✓" : "Ta med till biljarden")</button>
+                            <button type="button" class="@(i.IsEquipped ? "" : "secondary") sm" @onclick="() => ToggleEquipAsync(i)" disabled="@(busy || i.IsLocked)">@(i.IsEquipped ? L["Vald ✓"] : L["Ta med till biljarden"])</button>
                         }
-                        <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@(busy || i.IsLocked)">Sälj · 🪙 @i.Value</button>
+                        <button type="button" class="secondary sm" @onclick="() => SellAsync(i.Id)" disabled="@(busy || i.IsLocked)">@L["Sälj"] · 🪙 @i.Value</button>
                     </div>
                 </div>
             }
@@ -90,7 +90,7 @@ else
 
     @if (floatList.Count > 0)
     {
-        <div class="sect"><span>🏅 Renast i hela gänget</span><span class="small muted">lägst float</span></div>
+        <div class="sect"><span>🏅 @L["Renast i hela gänget"]</span><span class="small muted">@L["lägst float"]</span></div>
         <ol class="board">
             @foreach (var (r, i) in floatList.Select((r, i) => (r, i)))
             {
@@ -98,7 +98,7 @@ else
                     <span class="board__pos">@(i + 1)</span>
                     <span class="avatar-wrap"><Avatar Name="@r.Person.DisplayName" Small="true" Id="@r.Person.Id" Version="@r.Person.AvatarVersion" /></span>
                     <span class="board__who">
-                        <b>@(r.IsMe ? "Du" : r.Person.DisplayName)</b>
+                        <b>@(r.IsMe ? L["Du"] : r.Person.DisplayName)</b>
                         <button type="button" class="linkbtn small flt" @onclick="() => inspecting = r.Best">@r.Best.Emoji @r.Best.Name</button>
                     </span>
                     <b class="board__elo" style="font-size:.95rem">@Fmt(r.Best.Float, r.Best.IsSkin ? "0.000000" : "0.0000")</b>
@@ -111,7 +111,7 @@ else
 
 @if (reel is not null)
 {
-    <div class="reel" role="dialog" aria-modal="true" aria-label="Öppnar föremål">
+    <div class="reel" role="dialog" aria-modal="true" aria-label="@L["Öppnar föremål"]">
         <div class="reel__viewport">
             <span class="reel__marker" aria-hidden="true"></span>
             <div class="reel__strip @(reel.Go ? "reel__strip--go" : "")" style="--n:@ReelWinnerIndex">
@@ -131,14 +131,14 @@ else
                 <h2>@reel.Result.Name</h2>
                 <p class="muted">@(reel.Result.GradeName ?? reel.Result.BarName) · @WearTiers.Name(reel.Result.Wear!.Value) · @Fmt(reel.Result.Float!.Value, reel.Result.IsSkin ? "0.000000" : "0.0000")</p>
                 <div class="actions">
-                    <button type="button" class="secondary" @onclick="() => { Inspect(reel.Result); reel = null; }">🔍 Inspektera</button>
-                    <button type="button" @onclick="() => reel = null">Klart</button>
+                    <button type="button" class="secondary" @onclick="() => { Inspect(reel.Result); reel = null; }">🔍 @L["Inspektera"]</button>
+                    <button type="button" @onclick="() => reel = null">@L["Klart"]</button>
                 </div>
             </div>
         }
         else
         {
-            <button type="button" class="secondary sm reel__skip" @onclick="SkipReel">Hoppa över</button>
+            <button type="button" class="secondary sm reel__skip" @onclick="SkipReel">@L["Hoppa över"]</button>
         }
     </div>
 }
@@ -197,7 +197,7 @@ else
     private string BestText()
     {
         var best = view!.Items.Where(i => i.IsOpen).MinBy(i => i.Float);
-        return best is null ? "" : $"Renast i samlingen: {Fmt(best.Float!.Value, "0.000000")}";
+        return best is null ? "" : L["Renast i samlingen: {0}", Fmt(best.Float!.Value, "0.000000")];
     }
 
     /// <summary>Opens an item with a spinning reel that slows down on what it is, like opening a case.</summary>

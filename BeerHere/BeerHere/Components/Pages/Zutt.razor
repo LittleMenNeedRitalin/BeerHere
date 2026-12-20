@@ -11,12 +11,12 @@
 @inject NavigationManager Nav
 
 @* A private map for the owner and a few chosen people. For anyone else this page does not exist: they are sent to the start page. *@
-<PageTitle>Karta</PageTitle>
+<PageTitle>@L["Karta"]</PageTitle>
 <HeadContent><meta name="robots" content="noindex, nofollow" /></HeadContent>
 
 @if (allowed)
 {
-    <div class="card__title"><h2>📍 Kartan</h2><a class="linkbtn small" href="/">← Tillbaka</a></div>
+    <div class="card__title"><h2>@L["📍 Kartan"]</h2><a class="linkbtn small" href="/">@L["← Tillbaka"]</a></div>
 
     @if (error is not null)
     {
@@ -28,29 +28,29 @@
     @if (pickedLat is { } plat && pickedLng is { } plng)
     {
         <section class="card">
-            <label class="field-label" for="pin-title">Rubrik</label>
+            <label class="field-label" for="pin-title">@L["Rubrik"]</label>
             <input id="pin-title" type="text" maxlength="@SecretPin.TitleMaxLength" @bind="title" @bind:event="oninput" />
-            <label class="field-label" for="pin-note">Anteckning</label>
+            <label class="field-label" for="pin-note">@L["Anteckning"]</label>
             <input id="pin-note" type="text" maxlength="@SecretPin.NoteMaxLength" @bind="note" @bind:event="oninput" />
-            <label class="small"><input type="checkbox" @bind="calm" /> Lugn plats</label>
+            <label class="small"><input type="checkbox" @bind="calm" /> @L["Lugn plats"]</label>
             <div class="actions">
-                <button type="button" class="btn" @onclick="SaveAsync" disabled="@(busy || string.IsNullOrWhiteSpace(title))">Spara</button>
-                <button type="button" class="btn btn--ghost" @onclick="CancelPickAsync">Avbryt</button>
+                <button type="button" class="btn" @onclick="SaveAsync" disabled="@(busy || string.IsNullOrWhiteSpace(title))">@L["Spara"]</button>
+                <button type="button" class="btn btn--ghost" @onclick="CancelPickAsync">@L["Avbryt"]</button>
             </div>
         </section>
     }
     else
     {
-        <p class="small muted">Tryck på kartan för att sätta ut en markering.</p>
+        <p class="small muted">@L["Tryck på kartan för att sätta ut en markering."]</p>
     }
 
     @if (selected is { } s)
     {
         <section class="card">
-            <h3>@s.Title @if (s.Calm) { <span class="chip">lugn</span> }</h3>
+            <h3>@s.Title @if (s.Calm) { <span class="chip">@L["lugn"]</span> }</h3>
             @if (s.Note.Length > 0) { <p>@s.Note</p> }
             <p class="small muted">@s.By · @s.CreatedAt.ToLocalTime().ToString("d MMM")</p>
-            @if (s.CanRemove) { <button type="button" class="btn btn--ghost" @onclick="() => RemoveAsync(s.Id)" disabled="@busy">Ta bort</button> }
+            @if (s.CanRemove) { <button type="button" class="btn btn--ghost" @onclick="() => RemoveAsync(s.Id)" disabled="@busy">@L["Ta bort"]</button> }
         </section>
     }
 

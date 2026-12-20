@@ -15,21 +15,21 @@
 @* A chat with the friend you are playing against, in the game itself. The same messages as in the chat page. *@
 <section class="chatpanel @(open ? "chatpanel--open" : "")">
     <button type="button" class="chatpanel__toggle" @onclick="ToggleAsync" aria-expanded="@open">
-        💬 Chatt med @FriendName@if (!open && unread > 0) { <b class="chatpanel__dot">@unread</b> }
+        💬 @L["Chatt med {0}", FriendName]@if (!open && unread > 0) { <b class="chatpanel__dot">@unread</b> }
     </button>
 
     @if (open)
     {
         <div class="chat__log chatpanel__log" id="@LogId" aria-live="polite">
-            @if (lines.Count == 0) { <p class="muted small" style="text-align:center">Fan vad tyst. Skriv nåt 👋</p> }
+            @if (lines.Count == 0) { <p class="muted small" style="text-align:center">@L["Fan vad tyst. Skriv nåt 👋"]</p> }
             @foreach (var l in lines)
             {
                 <div class="chat__msg @(l.Mine ? "chat__msg--mine" : "")"><span class="chat__bubble">@l.Text</span></div>
             }
         </div>
         <form class="chat__form" @onsubmit="SendAsync">
-            <input type="text" @bind="draft" @bind:event="oninput" maxlength="@ChatMessage.TextMaxLength" placeholder="Skriv nåt…" autocomplete="off" aria-label="Meddelande" />
-            <button type="submit" class="chat__send" aria-label="Skicka" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">➤</button>
+            <input type="text" @bind="draft" @bind:event="oninput" maxlength="@ChatMessage.TextMaxLength" placeholder="@L["Skriv nåt…"]" autocomplete="off" aria-label="@L["Meddelande"]" />
+            <button type="submit" class="chat__send" aria-label="@L["Skicka"]" disabled="@(busy || string.IsNullOrWhiteSpace(draft))">➤</button>
         </form>
         @if (error is not null) { <p class="error small">@error</p> }
     }

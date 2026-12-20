@@ -11,9 +11,9 @@
 @inject CurrentUser CurrentUser
 @inject IJSRuntime JS
 
-<PageTitle>Spray-duell</PageTitle>
+<PageTitle>@L["Spray-duell"]</PageTitle>
 
-<div class="card__title"><h2>🔫 Spray-duell</h2><a class="linkbtn small" href="/inventory">← Förråd</a>@if (coins is not null) { <span class="chip chip--hl" title="Dina mynt. De har inget värde utanför appen.">🪙 @coins mynt</span> }</div>
+<div class="card__title"><h2>🔫 @L["Spray-duell"]</h2><a class="linkbtn small" href="/inventory">← @L["Förråd"]</a>@if (coins is not null) { <span class="chip chip--hl" title="@L["Dina mynt. De har inget värde utanför appen."]">🪙 @L["{0} mynt", coins]</span> }</div>
 
 @if (error is not null)
 {
@@ -21,30 +21,30 @@
 }
 
 <section class="card">
-    <h3>Utmana en vän</h3>
-    <p class="small muted">Båda tömmer ett magasin mot samma vägg. Den vars träffar ligger närmast mitten tar båda insatserna (lekmynt, inga riktiga pengar). Det mesta är tur, men ett rent skin sprider lite mindre.</p>
+    <h3>@L["Utmana en vän"]</h3>
+    <p class="small muted">@L["Båda tömmer ett magasin mot samma vägg. Den vars träffar ligger närmast mitten tar båda insatserna (lekmynt, inga riktiga pengar). Det mesta är tur, men ett rent skin sprider lite mindre."]</p>
     @if (weapons.Count == 0)
     {
-        <p class="small muted">Du har inget vapen. Du behöver ett öppnat skin av AK-47, M4A4, M4A1-S eller Desert Eagle. Försök få ett i <a href="/casino">casinot</a>.</p>
+        <p class="small muted">@L["Du har inget vapen. Du behöver ett öppnat skin av AK-47, M4A4, M4A1-S eller Desert Eagle. Försök få ett i"] <a href="/casino">@L["casinot"]</a>.</p>
     }
     else if (friends.Count == 0)
     {
-        <p class="small muted">Du har ingen att köra mot. Bjud in någon under <a href="/friends">Vänner</a>.</p>
+        <p class="small muted">@L["Du har ingen att köra mot. Bjud in någon under"] <a href="/friends">@L["Vänner"]</a>.</p>
     }
     else
     {
-        <label class="field-label" for="duel-friend">Vem?</label>
+        <label class="field-label" for="duel-friend">@L["Vem?"]</label>
         <select id="duel-friend" @bind="friendId">
-            <option value="">Välj motståndare</option>
+            <option value="">@L["Välj motståndare"]</option>
             @foreach (var f in friends) { <option value="@f.Id.Value">@f.DisplayName</option> }
         </select>
-        <label class="field-label" for="duel-weapon">Ditt vapen</label>
+        <label class="field-label" for="duel-weapon">@L["Ditt vapen"]</label>
         <select id="duel-weapon" @bind="weaponId">
             @foreach (var w in weapons) { <option value="@w.ItemId">@w.Name · float @w.Float.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)</option> }
         </select>
-        <label class="field-label" for="duel-stake">Insats (mynt)</label>
+        <label class="field-label" for="duel-stake">@L["Insats (mynt)"]</label>
         <input id="duel-stake" type="number" min="@SprayDuel.MinStake" max="@SprayDuel.MaxStake" @bind="stake" />
-        <div class="actions"><button type="button" class="btn" @onclick="ChallengeAsync" disabled="@(busy || friendId == "" || weaponId == "")">Utmana · 🪙 @stake</button></div>
+        <div class="actions"><button type="button" class="btn" @onclick="ChallengeAsync" disabled="@(busy || friendId == "" || weaponId == "")">@L["Utmana"] · 🪙 @stake</button></div>
     }
 </section>
 
@@ -54,24 +54,24 @@
     <section class="card">
         @if (duel.IAmChallenger)
         {
-            <p>Väntar på <b>@duel.Opponent.DisplayName</b> · insats 🪙 @duel.Stake · ditt vapen: @duel.ChallengerWeapon</p>
-            <button type="button" class="btn btn--ghost" @onclick="() => CancelAsync(duel.Id)" disabled="@busy">Ångra utmaningen</button>
+            <p>@L["Väntar på"] <b>@duel.Opponent.DisplayName</b> · @L["insats"] 🪙 @duel.Stake · @L["ditt vapen:"] @duel.ChallengerWeapon</p>
+            <button type="button" class="btn btn--ghost" @onclick="() => CancelAsync(duel.Id)" disabled="@busy">@L["Ångra utmaningen"]</button>
         }
         else
         {
-            <p><b>@duel.Challenger.DisplayName</b> utmanar dig · insats 🪙 @duel.Stake · utmanarens vapen: @duel.ChallengerWeapon</p>
+            <p><b>@duel.Challenger.DisplayName</b> @L["utmanar dig"] · @L["insats"] 🪙 @duel.Stake · @L["utmanarens vapen:"] @duel.ChallengerWeapon</p>
             @if (weapons.Count > 0)
             {
-                <label class="field-label" for="@("acc-" + duel.Id)">Ditt vapen</label>
+                <label class="field-label" for="@("acc-" + duel.Id)">@L["Ditt vapen"]</label>
                 <select id="@("acc-" + duel.Id)" @onchange="e => accepting[duel.Id] = Guid.Parse((string)e.Value!)">
                     @foreach (var w in weapons) { <option value="@w.ItemId">@w.Name · float @w.Float.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)</option> }
                 </select>
                 <div class="actions">
-                    <button type="button" class="btn" @onclick="() => AcceptAsync(duel.Id)" disabled="@busy">Ta duellen · 🪙 @duel.Stake</button>
-                    <button type="button" class="btn btn--ghost" @onclick="() => DeclineAsync(duel.Id)" disabled="@busy">Nä tack</button>
+                    <button type="button" class="btn" @onclick="() => AcceptAsync(duel.Id)" disabled="@busy">@L["Ta duellen"] · 🪙 @duel.Stake</button>
+                    <button type="button" class="btn btn--ghost" @onclick="() => DeclineAsync(duel.Id)" disabled="@busy">@L["Nä tack"]</button>
                 </div>
             }
-            else { <p class="small muted">Du har inget vapen. <button type="button" class="linkbtn" @onclick="() => DeclineAsync(duel.Id)">Tacka nej</button></p> }
+            else { <p class="small muted">@L["Du har inget vapen."] <button type="button" class="linkbtn" @onclick="() => DeclineAsync(duel.Id)">@L["Tacka nej"]</button></p> }
         }
     </section>
 }
@@ -82,13 +82,13 @@
     var mine = duel.IAmChallenger ? duel.Challenger : duel.Opponent;
     <section class="card">
         <p>
-            <b>@duel.Challenger.DisplayName</b> mot <b>@duel.Opponent.DisplayName</b> · 🪙 @duel.Stake ·
-            @if (duel.Draw) { <span>oavgjort</span> }
-            else if (duel.WinnerId == mine.Id) { <span class="slots__result--win">du vann, fett</span> }
-            else { <span class="muted">du förlorade. Skit också</span> }
+            <b>@duel.Challenger.DisplayName</b> @L["mot"] <b>@duel.Opponent.DisplayName</b> · 🪙 @duel.Stake ·
+            @if (duel.Draw) { <span>@L["oavgjort"]</span> }
+            else if (duel.WinnerId == mine.Id) { <span class="slots__result--win">@L["du vann, fett"]</span> }
+            else { <span class="muted">@L["du förlorade. Skit också"]</span> }
         </p>
         <div id="@("replay-" + duel.Id)"></div>
-        <button type="button" class="btn btn--ghost" @onclick="() => ReplayAsync(duel, true)">▶ Spela upp igen</button>
+        <button type="button" class="btn btn--ghost" @onclick="() => ReplayAsync(duel, true)">▶ @L["Spela upp igen"]</button>
     </section>
 }
 

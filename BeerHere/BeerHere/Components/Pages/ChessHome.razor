@@ -14,9 +14,9 @@
 @inject IRealtimeHub Hub
 @inject NavigationManager Nav
 
-<PageTitle>Schack</PageTitle>
+<PageTitle>@L["Schack"]</PageTitle>
 
-<div class="card__title"><h2>♟️ Schack</h2></div>
+<div class="card__title"><h2>@L["♟️ Schack"]</h2></div>
 
 @if (error is not null)
 {
@@ -25,69 +25,69 @@
 
 @if (overview is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else
 {
     @if (overview.Invitations.Count > 0)
     {
-        <div class="sect"><span>Utmaningar till dig</span></div>
+        <div class="sect"><span>@L["Utmaningar till dig"]</span></div>
         @foreach (var g in overview.Invitations)
         {
             <div class="cgame cgame--hot">
                 <a class="cgame__who" href="/chess/@g.Id"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
                     <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.TimeLabel</span></span></a>
-                <button class="sm" @onclick="() => AnswerAsync(g.Id, true)" disabled="@busy">Spela</button>
-                <button class="secondary sm" @onclick="() => AnswerAsync(g.Id, false)" disabled="@busy">Nej</button>
+                <button class="sm" @onclick="() => AnswerAsync(g.Id, true)" disabled="@busy">@L["Spela"]</button>
+                <button class="secondary sm" @onclick="() => AnswerAsync(g.Id, false)" disabled="@busy">@L["Nej"]</button>
             </div>
         }
     }
 
     @if (overview.Playing.Count > 0)
     {
-        <div class="sect"><span>Pågående</span></div>
+        <div class="sect"><span>@L["Pågående"]</span></div>
         @foreach (var g in overview.Playing)
         {
             <a class="cgame @(g.MyTurn ? "cgame--hot" : "")" href="/chess/@g.Id">
                 <span class="cgame__who"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
                     <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.TimeLabel</span></span></span>
-                <span class="chip @(g.MyTurn ? "chip--hl" : "")">@(g.MyTurn ? "Din tur" : "Väntar")</span>
+                <span class="chip @(g.MyTurn ? "chip--hl" : "")">@(g.MyTurn ? L["Din tur"] : L["Väntar"])</span>
             </a>
         }
     }
 
     @if (overview.Sent.Count > 0)
     {
-        <div class="sect"><span>Skickade, väntar på svar</span></div>
+        <div class="sect"><span>@L["Skickade, väntar på svar"]</span></div>
         @foreach (var g in overview.Sent)
         {
             <div class="cgame">
                 <a class="cgame__who" href="/chess/@g.Id"><Avatar Name="@g.Opponent.DisplayName" Small="true" Id="@g.Opponent.Id" Version="@g.Opponent.AvatarVersion" />
                     <span><b>@g.Opponent.DisplayName</b><span class="small muted"> · @g.TimeLabel</span></span></a>
-                <button class="secondary sm" @onclick="() => CancelAsync(g.Id)" disabled="@busy">Dra tillbaka</button>
+                <button class="secondary sm" @onclick="() => CancelAsync(g.Id)" disabled="@busy">@L["Dra tillbaka"]</button>
             </div>
         }
     }
 
     <section class="card cnew">
-        <div class="card__title"><h2>Ny match</h2></div>
+        <div class="card__title"><h2>@L["Ny match"]</h2></div>
         @if (friends.Count == 0)
         {
-            <p class="muted">Ingen att spela mot, fan vad tomt. Du behöver en vän att spela mot. <a href="/friends">Hitta vänner</a>.</p>
+            <p class="muted">@L["Ingen att spela mot, fan vad tomt. Du behöver en vän att spela mot."] <a href="/friends">@L["Hitta vänner"]</a>.</p>
         }
         else
         {
-            <label class="field-label" for="chess-friend">Vem?</label>
+            <label class="field-label" for="chess-friend">@L["Vem?"]</label>
             <select id="chess-friend" @bind="friendId" @bind:after="OnFriendChanged">
-                <option value="">Välj vän…</option>
+                <option value="">@L["Välj vän…"]</option>
                 @foreach (var (f, online) in friends)
                 {
                     <option value="@f.Id.Value">@(online ? "🟢 " : "") @f.DisplayName</option>
                 }
             </select>
 
-            <label class="field-label">Tid</label>
-            <div class="cchips" role="group" aria-label="Tid för live-parti">
+            <label class="field-label">@L["Tid"]</label>
+            <div class="cchips" role="group" aria-label="@L["Tid för live-parti"]">
                 @foreach (var p in LivePresets)
                 {
                     var preset = p;
@@ -96,9 +96,9 @@ else
             </div>
             @if (selectedFriend is not null && !FriendOnline)
             {
-                <p class="muted small">@selectedFriend.DisplayName är inte online, så live-schack går inte. Välj dagsschack.</p>
+                <p class="muted small">@L["{0} är inte online, så live-schack går inte. Välj dagsschack.", selectedFriend.DisplayName]</p>
             }
-            <div class="cchips" role="group" aria-label="Tid för dagsschack">
+            <div class="cchips" role="group" aria-label="@L["Tid för dagsschack"]">
                 @foreach (var p in DailyPresets)
                 {
                     var preset = p;
@@ -107,28 +107,28 @@ else
             </div>
 
             <div class="ccustom">
-                <button type="button" class="linkbtn small" @onclick="() => custom = !custom">Egen tid @(custom ? "▴" : "▾")</button>
+                <button type="button" class="linkbtn small" @onclick="() => custom = !custom">@L["Egen tid"] @(custom ? "▴" : "▾")</button>
                 @if (custom)
                 {
                     <div class="ccustom__row">
-                        <label>Live: minuter <input type="number" min="1" max="180" @bind="customMinutes" @bind:after="PickCustomLive" /></label>
-                        <label>+ sek per drag <input type="number" min="0" max="60" @bind="customBonus" @bind:after="PickCustomLive" /></label>
+                        <label>@L["Live: minuter"] <input type="number" min="1" max="180" @bind="customMinutes" @bind:after="PickCustomLive" /></label>
+                        <label>@L["+ sek per drag"] <input type="number" min="0" max="60" @bind="customBonus" @bind:after="PickCustomLive" /></label>
                     </div>
                     <div class="ccustom__row">
-                        <label>Dagsschack: timmar per drag <input type="number" min="1" max="168" @bind="customHours" @bind:after="PickCustomDaily" /></label>
+                        <label>@L["Dagsschack: timmar per drag"] <input type="number" min="1" max="168" @bind="customHours" @bind:after="PickCustomDaily" /></label>
                     </div>
                 }
             </div>
 
-            <label class="field-label">Du spelar</label>
-            <div class="cchips" role="group" aria-label="Färg">
-                <button type="button" class="quickchip @(color == ColorChoice.White ? "on" : "")" @onclick="() => color = ColorChoice.White">⚪ Vit</button>
-                <button type="button" class="quickchip @(color == ColorChoice.Black ? "on" : "")" @onclick="() => color = ColorChoice.Black">⚫ Svart</button>
-                <button type="button" class="quickchip @(color == ColorChoice.Random ? "on" : "")" @onclick="() => color = ColorChoice.Random">🎲 Slump</button>
+            <label class="field-label">@L["Du spelar"]</label>
+            <div class="cchips" role="group" aria-label="@L["Färg"]">
+                <button type="button" class="quickchip @(color == ColorChoice.White ? "on" : "")" @onclick="() => color = ColorChoice.White">@L["⚪ Vit"]</button>
+                <button type="button" class="quickchip @(color == ColorChoice.Black ? "on" : "")" @onclick="() => color = ColorChoice.Black">@L["⚫ Svart"]</button>
+                <button type="button" class="quickchip @(color == ColorChoice.Random ? "on" : "")" @onclick="() => color = ColorChoice.Random">@L["🎲 Slump"]</button>
             </div>
 
             <div class="actions">
-                <button @onclick="ChallengeAsync" disabled="@(busy || selectedFriend is null || (time.IsLive && !FriendOnline))">Bjud in @(selectedFriend?.DisplayName) · @time.Label</button>
+                <button @onclick="ChallengeAsync" disabled="@(busy || selectedFriend is null || (time.IsLive && !FriendOnline))">@L["Bjud in"] @(selectedFriend?.DisplayName) · @time.Label</button>
             </div>
         }
     </section>
@@ -136,7 +136,7 @@ else
     @if (standings.Count > 1)
     {
         <section class="card">
-            <div class="card__title"><h2>🏅 Rankning</h2><span class="muted small">Schack-elo bland vänner</span></div>
+            <div class="card__title"><h2>@L["🏅 Rankning"]</h2><span class="muted small">@L["Schack-elo bland vänner"]</span></div>
             <ol class="board">
                 @foreach (var (r, i) in standings.Select((r, i) => (r, i)))
                 {
@@ -147,10 +147,10 @@ else
                             @if (r.Online && !r.IsMe) { <span class="presence presence--on" title="Online"></span> }
                         </span>
                         <span class="board__who">
-                            <b>@(r.IsMe ? "Du" : r.User.DisplayName)</b>
-                            <span class="small muted">@(r.Standing.Games == 0 ? "Inget parti än" : $"{r.Standing.Wins} v · {r.Standing.Draws} o · {r.Standing.Losses} f")</span>
+                            <b>@(r.IsMe ? L["Du"] : r.User.DisplayName)</b>
+                            <span class="small muted">@(r.Standing.Games == 0 ? L["Inget parti än"] : L["{0} v · {1} o · {2} f", r.Standing.Wins, r.Standing.Draws, r.Standing.Losses])</span>
                         </span>
-                        <b class="board__elo" title="@(r.Standing.Provisional ? "Ungefärlig, tills du spelat 10 partier" : "Schackrating")">@r.Standing.Rating@(r.Standing.Provisional ? "?" : "")</b>
+                        <b class="board__elo" title="@(r.Standing.Provisional ? L["Ungefärlig, tills du spelat 10 partier"] : L["Schackrating"])">@r.Standing.Rating@(r.Standing.Provisional ? "?" : "")</b>
                     </li>
                 }
             </ol>
@@ -159,7 +159,7 @@ else
 
     @if (overview.Finished.Count > 0)
     {
-        <div class="sect"><span>Spelade</span></div>
+        <div class="sect"><span>@L["Spelade"]</span></div>
         @foreach (var g in overview.Finished)
         {
             <a class="cgame" href="/chess/@g.Id">

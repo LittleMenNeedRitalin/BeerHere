@@ -13,11 +13,11 @@
 @inject IRealtimeHub Hub
 @inject IJSRuntime JS
 
-<PageTitle>Vänner</PageTitle>
+<PageTitle>@L["Vänner"]</PageTitle>
 
 <div class="page-head">
-    <h1>Vänner 👥</h1>
-    <p>@(overview is null ? "Laddar…" : $"{overview.Friends.Count} {(overview.Friends.Count == 1 ? "vän" : "vänner")} · {overview.Friends.Count(f => Hub.IsOnline(f.Id))} online just nu")</p>
+    <h1>@L["Vänner"] 👥</h1>
+    <p>@(overview is null ? L["Laddar…"] : (overview.Friends.Count == 1 ? L["{0} vän · {1} online just nu", overview.Friends.Count, overview.Friends.Count(f => Hub.IsOnline(f.Id))] : L["{0} vänner · {1} online just nu", overview.Friends.Count, overview.Friends.Count(f => Hub.IsOnline(f.Id))]))</p>
 </div>
 
 @if (message is not null)
@@ -29,16 +29,16 @@
 
 @if (overview is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else
 {
-    <div class="tabs2" role="tablist" aria-label="Vänner">
-        <button type="button" role="tab" class="@(tab == Tab.Friends ? "on" : "")" aria-selected="@(tab == Tab.Friends)" @onclick="() => tab = Tab.Friends">Vänner</button>
+    <div class="tabs2" role="tablist" aria-label="@L["Vänner"]">
+        <button type="button" role="tab" class="@(tab == Tab.Friends ? "on" : "")" aria-selected="@(tab == Tab.Friends)" @onclick="() => tab = Tab.Friends">@L["Vänner"]</button>
         <button type="button" role="tab" class="@(tab == Tab.Requests ? "on" : "")" aria-selected="@(tab == Tab.Requests)" @onclick="() => tab = Tab.Requests">
-            Förfrågningar @if (overview.Incoming.Count > 0) { <span class="chip chip--warn">@overview.Incoming.Count</span> }
+            @L["Förfrågningar"] @if (overview.Incoming.Count > 0) { <span class="chip chip--warn">@overview.Incoming.Count</span> }
         </button>
-        <button type="button" role="tab" class="@(tab == Tab.Find ? "on" : "")" aria-selected="@(tab == Tab.Find)" @onclick="() => tab = Tab.Find">Hitta</button>
+        <button type="button" role="tab" class="@(tab == Tab.Find ? "on" : "")" aria-selected="@(tab == Tab.Find)" @onclick="() => tab = Tab.Find">@L["Hitta"]</button>
     </div>
 
     @if (tab == Tab.Friends)
@@ -49,16 +49,16 @@ else
 
         @if (sorted.Count == 0)
         {
-            <div class="empty"><span class="empty__icon">🍻</span>Ingen här än. Bjud in nån eller sök upp dem under <button type="button" class="linkbtn" @onclick="() => tab = Tab.Find">Hitta</button>.</div>
+            <div class="empty"><span class="empty__icon">🍻</span>@L["Ingen här än. Bjud in nån eller sök upp dem under"] <button type="button" class="linkbtn" @onclick="() => tab = Tab.Find">@L["Hitta"]</button>.</div>
         }
         @if (onlineNow.Count > 0)
         {
-            <div class="group">Online just nu</div>
+            <div class="group">@L["Online just nu"]</div>
             @foreach (var f in onlineNow) { @FriendRow(f, true) }
         }
         @if (others.Count > 0)
         {
-            <div class="group">@(onlineNow.Count > 0 ? "Övriga" : "Vänner")</div>
+            <div class="group">@(onlineNow.Count > 0 ? L["Övriga"] : L["Vänner"])</div>
             @foreach (var f in others) { @FriendRow(f, false) }
         }
     }
@@ -66,25 +66,25 @@ else
     {
         @if (overview.Incoming.Count == 0 && overview.Outgoing.Count == 0)
         {
-            <div class="empty"><span class="empty__icon">📭</span>Inga förfrågningar. Fan vad tomt.</div>
+            <div class="empty"><span class="empty__icon">📭</span>@L["Inga förfrågningar. Fan vad tomt."]</div>
         }
         @foreach (var r in overview.Incoming)
         {
             <div class="friend">
                 <Avatar Name="@r.From.DisplayName" Id="@r.From.Id" Version="@r.From.AvatarVersion" Zoom="true" />
-                <div class="friend__name"><b>@r.From.DisplayName</b><span class="small">vill bli din vän</span></div>
-                <button class="sm" @onclick="() => AcceptAsync(r.Id)">Acceptera</button>
-                <button class="friend__btn" aria-label="Neka" title="Neka" @onclick="() => DeclineAsync(r.Id)">✕</button>
+                <div class="friend__name"><b>@r.From.DisplayName</b><span class="small">@L["vill bli din vän"]</span></div>
+                <button class="sm" @onclick="() => AcceptAsync(r.Id)">@L["Acceptera"]</button>
+                <button class="friend__btn" aria-label="@L["Neka"]" title="@L["Neka"]" @onclick="() => DeclineAsync(r.Id)">✕</button>
             </div>
         }
         @if (overview.Outgoing.Count > 0)
         {
-            <div class="group">Skickade förfrågningar</div>
+            <div class="group">@L["Skickade förfrågningar"]</div>
             @foreach (var o in overview.Outgoing)
             {
                 <div class="friend">
                     <Avatar Name="@o.DisplayName" Id="@o.Id" Version="@o.AvatarVersion" Zoom="true" />
-                    <div class="friend__name"><b>@o.DisplayName</b><span class="small">har inte svarat än</span></div>
+                    <div class="friend__name"><b>@o.DisplayName</b><span class="small">@L["har inte svarat än"]</span></div>
                     <span class="chip">⏳</span>
                 </div>
             }
@@ -93,20 +93,20 @@ else
     else
     {
         <section class="card">
-            <div class="card__title"><h2>Hitta vänner</h2></div>
-            <input type="search" placeholder="Sök på namn…" aria-label="Sök på namn"
+            <div class="card__title"><h2>@L["Hitta vänner"]</h2></div>
+            <input type="search" placeholder="@L["Sök på namn…"]" aria-label="@L["Sök på namn"]"
                    @bind="term" @bind:event="oninput" @onkeyup="SearchAsync" />
             @foreach (var u in results)
             {
                 <div class="row">
                     <Avatar Name="@u.DisplayName" Id="@u.Id" Version="@u.AvatarVersion" Zoom="true" />
                     <span class="row__main">@u.DisplayName</span>
-                    <button class="sm" @onclick="() => SendRequestAsync(u.Id)">Lägg till</button>
+                    <button class="sm" @onclick="() => SendRequestAsync(u.Id)">@L["Lägg till"]</button>
                 </div>
             }
             @if (term.Trim().Length >= 2 && results.Count == 0)
             {
-                <p class="muted" style="margin-top:.7rem">Hittar ingen med det namnet. Stavade du rätt?</p>
+                <p class="muted" style="margin-top:.7rem">@L["Hittar ingen med det namnet. Stavade du rätt?"]</p>
             }
         </section>
 
@@ -132,7 +132,7 @@ else
         <div class="friend">
             <span class="avatar-wrap">
                 <a href="/u/@f.Id.Value" tabindex="-1" aria-hidden="true"><Avatar Name="@f.DisplayName" Id="@f.Id" Version="@f.AvatarVersion" /></a>
-                <span class="presence @(online ? "presence--on" : "")" title="@(online ? "Online" : "Offline")"></span>
+                <span class="presence @(online ? "presence--on" : "")" title="@(online ? L["Online"] : L["Offline"])"></span>
             </span>
             <div class="friend__name">
                 <b><a href="/u/@f.Id.Value">@f.DisplayName</a></b>
@@ -145,10 +145,10 @@ else
             {
                 <span class="chip chip--hl">@StatusText.Label(f.Status)</span>
             }
-            <a class="friend__btn" href="/chat/@f.Id.Value" aria-label="Chatta med @f.DisplayName" title="Chatta">💬</a>
-            <a class="friend__btn" href="/chess?friend=@f.Id.Value" aria-label="Schack mot @f.DisplayName" title="Schack">♟️</a>
-            <a class="friend__btn" href="/pool?friend=@f.Id.Value" aria-label="Biljard mot @f.DisplayName" title="Biljard">🎱</a>
-            <a class="friend__btn friend__btn--go" href="/pings?friend=@f.Id.Value" aria-label="Pinga @f.DisplayName" title="Pinga">🍻</a>
+            <a class="friend__btn" href="/chat/@f.Id.Value" aria-label="@L["Chatta med {0}", f.DisplayName]" title="@L["Chatta"]">💬</a>
+            <a class="friend__btn" href="/chess?friend=@f.Id.Value" aria-label="@L["Schack mot {0}", f.DisplayName]" title="@L["Schack"]">♟️</a>
+            <a class="friend__btn" href="/pool?friend=@f.Id.Value" aria-label="@L["Biljard mot {0}", f.DisplayName]" title="@L["Biljard"]">🎱</a>
+            <a class="friend__btn friend__btn--go" href="/pings?friend=@f.Id.Value" aria-label="@L["Pinga {0}", f.DisplayName]" title="@L["Pinga"]">🍻</a>
         </div>
     };
 
@@ -190,13 +190,13 @@ else
 
     private Task SendRequestAsync(UserId addressee) =>
         RunAsync(me => Run.UseAsync<FriendshipService>(s => s.SendRequestAsync(me, addressee)),
-            "Förfrågan är skickad. Personen får en notis.");
+            L["Förfrågan är skickad. Personen får en notis."]);
 
     private Task AcceptAsync(FriendshipId id) =>
-        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.AcceptAsync(me, id)), "Nu är ni vänner. Skål! 🍻", celebrate: true);
+        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.AcceptAsync(me, id)), L["Nu är ni vänner. Skål! 🍻"], celebrate: true);
 
     private Task DeclineAsync(FriendshipId id) =>
-        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.DeclineAsync(me, id)), "Förfrågan nekad.");
+        RunAsync(me => Run.UseAsync<FriendshipService>(s => s.DeclineAsync(me, id)), L["Förfrågan nekad."]);
 
     private async Task RunAsync(Func<UserId, Task> action, string success, bool celebrate = false)
     {

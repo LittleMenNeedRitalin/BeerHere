@@ -10,28 +10,28 @@
 
 @* A new made-up people every day, told in three chapters: their sentences, their numbers and their writing.
    Inspired by the Swedish Linguistics Olympiad (lingolympiad.org). *@
-<PageTitle>Dagens språk</PageTitle>
+<PageTitle>@L["Dagens språk"]</PageTitle>
 
 <div class="lingo">
     <section class="card lingo__head">
         <div class="card__title">
-            <h2>🗣️ Dagens språk</h2>
+            <h2>🗣️ @L["Dagens språk"]</h2>
             <div class="lingo__nav">
-                <button type="button" class="secondary" @onclick="() => Move(-1)" disabled="@(!CanGoBack)" aria-label="Föregående dag">‹</button>
-                <button type="button" class="secondary" @onclick="() => Move(1)" disabled="@(date >= today)" aria-label="Nästa dag">›</button>
+                <button type="button" class="secondary" @onclick="() => Move(-1)" disabled="@(!CanGoBack)" aria-label="@L["Föregående dag"]">‹</button>
+                <button type="button" class="secondary" @onclick="() => Move(1)" disabled="@(date >= today)" aria-label="@L["Nästa dag"]">›</button>
             </div>
         </div>
         <div class="lingo__title">
             <span class="lingo__lang">@puzzle.LanguageName</span>
-            <span class="lingo__stars" title="Svårighet @puzzle.Level av @LingoGenerator.Levels">@(new string('★', puzzle.Level))<span class="lingo__stars--off">@(new string('★', LingoGenerator.Levels - puzzle.Level))</span></span>
+            <span class="lingo__stars" title="@L["Svårighet {0} av {1}", puzzle.Level, LingoGenerator.Levels]">@(new string('★', puzzle.Level))<span class="lingo__stars--off">@(new string('★', LingoGenerator.Levels - puzzle.Level))</span></span>
         </div>
-        <p class="muted small">@DateLabel@(levelOverride is not null ? " · övning" : "")@(DayDone ? " · klart ✓" : "")</p>
+        <p class="muted small">@DateLabel@(levelOverride is not null ? " · " + L["övning"] : "")@(DayDone ? " · " + L["klart ✓"] : "")</p>
         @if (overview is { Streak: > 0 } o)
         {
-            <p class="lingo__streak" title="Dagar i rad när du klarat alla tre kapitlen. Bäst hittills: @o.BestStreak">🔥 @o.Streak @(o.Streak == 1 ? "dag" : "dagar") i rad</p>
+            <p class="lingo__streak" title="@L["Dagar i rad när du klarat alla tre kapitlen. Bäst hittills: {0}", o.BestStreak]">🔥 @(o.Streak == 1 ? L["{0} dag i rad", o.Streak] : L["{0} dagar i rad", o.Streak])</p>
         }
 
-        <div class="lingo__chapters" role="tablist" aria-label="Kapitel">
+        <div class="lingo__chapters" role="tablist" aria-label="@L["Kapitel"]">
             @foreach (var (k, label) in Chapters)
             {
                 var kind2 = k;
@@ -39,15 +39,15 @@
                 var count = s.Results.Count(r => r == true);
                 var done = count == s.Results.Length;
                 <button type="button" role="tab" class="lingo__chapter @(kind == kind2 ? "on" : "") @(done ? "is-done" : "")" aria-selected="@(kind == kind2)" @onclick="() => SetKind(kind2)">
-                    <span>@label</span>
+                    <span>@L[label]</span>
                     <small>@(done ? "✓" : $"{count}/{s.Results.Length}")</small>
                 </button>
             }
         </div>
 
         <p>@puzzle.Intro</p>
-        <div class="lingo__levels" role="group" aria-label="Svårighet">
-            <span class="small muted">Nivå (6–8 är svåra):</span>
+        <div class="lingo__levels" role="group" aria-label="@L["Svårighet"]">
+            <span class="small muted">@L["Nivå (6–8 är svåra):"]</span>
             @for (var l = 1; l <= LingoGenerator.Levels; l++)
             {
                 var level = l;
@@ -61,8 +61,8 @@
         <section class="card lingo__trophy" role="status">
             <span class="lingo__trophy-icon" aria-hidden="true">🏆</span>
             <div>
-                <strong>Du har knäckt hela @puzzle.LanguageName!</strong>
-                <p class="muted small">Alla tre kapitel klara. Ta en öl.</p>
+                <strong>@L["Du har knäckt hela {0}!", puzzle.LanguageName]</strong>
+                <p class="muted small">@L["Alla tre kapitel klara. Ta en öl."]</p>
             </div>
         </section>
     }
@@ -70,7 +70,7 @@
     <section class="card">
         <div class="card__title">
             <h3>@puzzle.ExamplesTitle</h3>
-            <span class="small muted">Tryck på @(kind == LingoKind.Script ? "ett tecken" : "ett ord") för att markera det</span>
+            <span class="small muted">@(kind == LingoKind.Script ? L["Tryck på ett tecken för att markera det"] : L["Tryck på ett ord för att markera det"])</span>
         </div>
         @if (kind == LingoKind.Script)
         {
@@ -88,7 +88,7 @@
         }
         else if (kind == LingoKind.Numbers)
         {
-            <p class="lingo__how-note">Varje rad är ett tal: orden först, siffrorna under. Ta reda på hur talen byggs ihop.</p>
+            <p class="lingo__how-note">@L["Varje rad är ett tal: orden först, siffrorna under. Ta reda på hur talen byggs ihop."]</p>
         }
         <ol class="lingo__examples @(kind == LingoKind.Script ? "is-script" : kind == LingoKind.Numbers ? "is-numbers" : "")">
             @foreach (var e in puzzle.Examples)
@@ -104,16 +104,16 @@
         {
             <div class="lingo__note">
                 <span class="lingo__foreign lingo__note-word">@sel</span>
-                <label class="lingo__note-label">betyder
-                    <input type="text" autocomplete="off" spellcheck="false" placeholder="din gissning"
+                <label class="lingo__note-label">@L["betyder"]
+                    <input type="text" autocomplete="off" spellcheck="false" placeholder="@L["din gissning"]"
                            @bind:get="NoteOf(sel)" @bind:set="v => SetNote(sel, v)" @bind:event="oninput" />
                 </label>
-                <button type="button" class="secondary" @onclick="CloseNoteAsync">Klar</button>
+                <button type="button" class="secondary" @onclick="CloseNoteAsync">@L["Klar"]</button>
             </div>
         }
         @if (state.Notes.Count > 0)
         {
-            <div class="lingo__notes" aria-label="Dina anteckningar">
+            <div class="lingo__notes" aria-label="@L["Dina anteckningar"]">
                 @foreach (var (word, meaning) in state.Notes.OrderBy(n => n.Key))
                 {
                     var w = word;
@@ -125,7 +125,7 @@
 
     <section class="card">
         <div class="card__title">
-            <h3>Dina uppgifter</h3>
+            <h3>@L["Dina uppgifter"]</h3>
             <span class="chip @(solved == puzzle.Tasks.Count ? "chip--going" : "")">@solved / @puzzle.Tasks.Count</span>
         </div>
         @for (var i = 0; i < puzzle.Tasks.Count; i++)
@@ -156,7 +156,7 @@
                     </div>
                     @if (state.Results[i] == false)
                     {
-                        <p class="lingo__miss small">Fel tecken. Titta igen.</p>
+                        <p class="lingo__miss small">@L["Fel tecken. Titta igen."]</p>
                     }
                 }
                 else
@@ -165,7 +165,7 @@
                         <input id="lingo-@i" type="text" autocomplete="off" autocapitalize="none" spellcheck="false"
                                placeholder="@puzzle.Placeholder(task)"
                                @bind="state.Answers[index]" @bind:event="oninput" @onkeydown="e => KeyDownAsync(e, index)" />
-                        <button type="button" @onclick="() => CheckAsync(index)" disabled="@string.IsNullOrWhiteSpace(state.Answers[index])">Rätta</button>
+                        <button type="button" @onclick="() => CheckAsync(index)" disabled="@string.IsNullOrWhiteSpace(state.Answers[index])">@L["Rätta"]</button>
                     </div>
                     @if (state.Results[i] == false)
                     {
@@ -177,10 +177,10 @@
 
         @if (solved == puzzle.Tasks.Count)
         {
-            <div class="lingo__win" role="status">🎉 Alla rätt@(state.Hints == 0 ? " utan en enda ledtråd" : "")! Kapitlet är klart.</div>
+            <div class="lingo__win" role="status">🎉 @(state.Hints == 0 ? L["Alla rätt utan en enda ledtråd! Kapitlet är klart."] : L["Alla rätt! Kapitlet är klart."])</div>
             @if (NextChapter is { } next)
             {
-                <button type="button" class="lingo__next" @onclick="() => SetKind(next.Kind)">Nästa kapitel: @next.Label →</button>
+                <button type="button" class="lingo__next" @onclick="() => SetKind(next.Kind)">@L["Nästa kapitel: {0} →", L[next.Label]]</button>
             }
         }
         else if (!state.GaveUp)
@@ -188,9 +188,9 @@
             <div class="lingo__help">
                 @if (state.Hints < puzzle.Hints.Count)
                 {
-                    <button type="button" class="secondary" @onclick="HintAsync">💡 Ledtråd (@(puzzle.Hints.Count - state.Hints) kvar)</button>
+                    <button type="button" class="secondary" @onclick="HintAsync">💡 @L["Ledtråd ({0} kvar)", puzzle.Hints.Count - state.Hints]</button>
                 }
-                <button type="button" class="secondary" @onclick="GiveUpAsync">Visa facit</button>
+                <button type="button" class="secondary" @onclick="GiveUpAsync">@L["Visa facit"]</button>
             </div>
         }
 
@@ -203,7 +203,7 @@
     @if (solved == puzzle.Tasks.Count || state.GaveUp)
     {
         <section class="card">
-            <h3>Så fungerade @puzzle.LanguageName</h3>
+            <h3>@L["Så fungerade {0}", puzzle.LanguageName]</h3>
             <ul class="lingo__rules">
                 @foreach (var rule in puzzle.Rules)
                 {
@@ -220,9 +220,9 @@
         </section>
     }
 
-    <p class="lingo__league"><a href="/lingo/liga">@(canLeague ? "🏅 Topplista, Elo, ordbok och repetition →" : "📖 Ordbok och repetition →")</a></p>
+    <p class="lingo__league"><a href="/lingo/liga">@(canLeague ? L["🏅 Topplista, Elo, ordbok och repetition →"] : L["📖 Ordbok och repetition →"])</a></p>
 
-    <p class="muted small lingo__credit">Samma för alla. Uppgifterna är påhittade men byggda som i <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">Lingolympiaden</a>. Där finns de riktiga.</p>
+    <p class="muted small lingo__credit">@L["Samma för alla. Uppgifterna är påhittade men byggda som i"] <a href="https://www.lingolympiad.org" target="_blank" rel="noopener">@L["Lingolympiaden"]</a>@L[". Där finns de riktiga."]</p>
 </div>
 
 @code {
@@ -249,22 +249,22 @@
     private string DotLabel(int dot) => puzzle.Level switch
     {
         < 5 => "",
-        _ => dot <= 3 ? "k" : dot <= 6 ? "v" : dot == 7 ? (puzzle.Level >= 6 ? "lång" : "") : (puzzle.Level >= 7 ? "n" : ""),
+        _ => dot <= 3 ? "k" : dot <= 6 ? "v" : dot == 7 ? (puzzle.Level >= 6 ? L["lång"] : "") : (puzzle.Level >= 7 ? "n" : ""),
     };
 
     private static IEnumerable<string> ScriptHow(int level)
     {
-        yield return "Varje tecken är en stavelse: en konsonant och en vokal, eller bara en vokal.";
+        yield return Loc.Translate("Varje tecken är en stavelse: en konsonant och en vokal, eller bara en vokal.");
         if (level >= 5)
         {
-            yield return "Prickarna till vänster visar konsonanten (k) och prickarna till höger vokalen (v).";
-            yield return "Några stavelser finns inte i exemplen. Räkna ut dem från delarna.";
+            yield return Loc.Translate("Prickarna till vänster visar konsonanten (k) och prickarna till höger vokalen (v).");
+            yield return Loc.Translate("Några stavelser finns inte i exemplen. Räkna ut dem från delarna.");
         }
-        else if (level >= 4) yield return "Vokalerna har egna tecken när de står ensamma.";
-        else yield return "Samma tecken betyder alltid samma stavelse.";
-        if (level >= 6) yield return "Pricken nere till vänster betyder lång vokal. Då sägs vokalen två gånger.";
-        if (level >= 7) yield return "Pricken nere till höger betyder att stavelsen slutar på n.";
-        yield return level >= 8 ? "Orden läses från höger till vänster." : "Orden läses från vänster till höger.";
+        else if (level >= 4) yield return Loc.Translate("Vokalerna har egna tecken när de står ensamma.");
+        else yield return Loc.Translate("Samma tecken betyder alltid samma stavelse.");
+        if (level >= 6) yield return Loc.Translate("Pricken nere till vänster betyder lång vokal. Då sägs vokalen två gånger.");
+        if (level >= 7) yield return Loc.Translate("Pricken nere till höger betyder att stavelsen slutar på n.");
+        yield return level >= 8 ? Loc.Translate("Orden läses från höger till vänster.") : Loc.Translate("Orden läses från vänster till höger.");
     }
 
     private static readonly (LingoKind Kind, string Label)[] Chapters =
@@ -298,7 +298,7 @@
     private bool CanGoBack => date > today.AddDays(-DaysBack);
     private bool AllDone => Chapters.All(c => StateOf(c.Kind).Results.All(r => r == true));
     private (LingoKind Kind, string Label)? NextChapter => Chapters.Where(c => c.Kind != kind && StateOf(c.Kind).Results.Any(r => r != true)).Select(c => ((LingoKind, string)?)c).FirstOrDefault();
-    private string DateLabel => date == today ? "Idag" : date == today.AddDays(-1) ? "Igår" : date.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
+    private string DateLabel => date == today ? L["Idag"] : date == today.AddDays(-1) ? L["Igår"] : date.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo(L.IsEnglish ? "en-GB" : "sv-SE"));
 
     protected override async Task OnInitializedAsync()
     {
@@ -413,8 +413,8 @@
     private string Miss(int index)
     {
         var (right, total, letters) = puzzle.Match(index, state.Answers[index]);
-        if (right == 0) return "Inte riktigt. Titta på exemplen igen.";
-        return $"Nästan! {right} av {total} {(letters ? "tecken" : "ord")} på rätt plats.";
+        if (right == 0) return L["Inte riktigt. Titta på exemplen igen."];
+        return letters ? L["Nästan! {0} av {1} tecken på rätt plats.", right, total] : L["Nästan! {0} av {1} ord på rätt plats.", right, total];
     }
 
     // ----- the highlighter and the notebook -----

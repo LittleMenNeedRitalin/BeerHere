@@ -6,35 +6,35 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-<PageTitle>Lingo: liga</PageTitle>
+<PageTitle>@L["Lingo: liga"]</PageTitle>
 
 <div class="llg">
     <section class="card">
         <div class="card__title">
             <h2>🏅 Lingo</h2>
-            <a href="/lingo" class="llg__back">← Dagens språk</a>
+            <a href="/lingo" class="llg__back">← @L["Dagens språk"]</a>
         </div>
         <div class="llg__tabs" role="tablist">
             @foreach (var (t, label) in Tabs.Where(x => canLeague || (x.Item1 != Tab.League && x.Item1 != Tab.Elo)))
             {
                 var tab2 = t;
-                <button type="button" role="tab" class="llg__tab @(tab == tab2 ? "on" : "")" aria-selected="@(tab == tab2)" @onclick="() => tab = tab2">@label</button>
+                <button type="button" role="tab" class="llg__tab @(tab == tab2 ? "on" : "")" aria-selected="@(tab == tab2)" @onclick="() => tab = tab2">@L[label]</button>
             }
         </div>
     </section>
 
     @if (!loaded)
     {
-        <p class="muted">Hämtar…</p>
+        <p class="muted">@L["Hämtar…"]</p>
     }
     else if (tab == Tab.League)
     {
         <section class="card">
             <div class="card__title">
-                <h3>Veckans poäng</h3>
-                <span class="small muted">sedan @league!.WeekStart.ToString("d MMM", Sv)</span>
+                <h3>@L["Veckans poäng"]</h3>
+                <span class="small muted">@L["sedan {0}", league!.WeekStart.ToString("d MMM", Sv)]</span>
             </div>
-            <p class="muted small">10 poäng per nivå och kapitel, 5 mindre för varje ledtråd. Facit ger 0.</p>
+            <p class="muted small">@L["10 poäng per nivå och kapitel, 5 mindre för varje ledtråd. Facit ger 0."]</p>
             <ol class="llg__rows">
                 @for (var i = 0; i < league.Rows.Count; i++)
                 {
@@ -45,23 +45,23 @@
                         <span class="llg__who">
                             <b>@r.User.DisplayName</b>
                             <small class="muted">
-                                idag @r.TodayChapters/3
+                                @L["idag {0}/3", r.TodayChapters]
                                 @if (r.Streak > 0) { <text> · 🔥 @r.Streak</text> }
                                 · Elo @r.Elo
                             </small>
                         </span>
-                        <span class="llg__pts">@r.WeekPoints<small> p</small></span>
+                        <span class="llg__pts">@r.WeekPoints<small> @L["p"]</small></span>
                         @if (!r.IsMe)
                         {
                             var id = r.User.Id;
-                            <button type="button" class="secondary llg__challenge" disabled="@(challenged.Contains(id))" @onclick="() => ChallengeAsync(id)">@(challenged.Contains(id) ? "Skickad" : "Utmana")</button>
+                            <button type="button" class="secondary llg__challenge" disabled="@(challenged.Contains(id))" @onclick="() => ChallengeAsync(id)">@(challenged.Contains(id) ? L["Skickad"] : L["Utmana"])</button>
                         }
                     </li>
                 }
             </ol>
             @if (league.Rows.Count == 1)
             {
-                <p class="muted small">Du är ensam i toppen, vilket är lätt. Lägg till vänner så syns de här.</p>
+                <p class="muted small">@L["Du är ensam i toppen, vilket är lätt. Lägg till vänner så syns de här."]</p>
             }
             @if (message is not null) { <p class="small muted" role="status">@message</p> }
         </section>
@@ -73,18 +73,18 @@
                 <h3>Elo</h3>
                 <span class="chip">@elo!.Me.Title</span>
             </div>
-            <div class="llg__elo-big"><b>@elo.Me.Rating</b><small class="muted">högst @elo.Me.Peak · @elo.Me.Games spel</small></div>
-            <p class="muted small">Alla börjar på 1000. Varje klart kapitel är ett spel mot nivån. Svåra nivåer ger mer. Ledtråd ger mindre, och facit drar ner.</p>
+            <div class="llg__elo-big"><b>@elo.Me.Rating</b><small class="muted">@L["högst {0} · {1} spel", elo.Me.Peak, elo.Me.Games]</small></div>
+            <p class="muted small">@L["Alla börjar på 1000. Varje klart kapitel är ett spel mot nivån. Svåra nivåer ger mer. Ledtråd ger mindre, och facit drar ner."]</p>
         </section>
         <section class="card">
-            <h3>Vänner</h3>
+            <h3>@L["Vänner"]</h3>
             <ol class="llg__rows">
                 @for (var i = 0; i < elo.Friends.Count; i++)
                 {
                     var f = elo.Friends[i];
                     <li class="llg__row llg__row--elo @(f.IsMe ? "is-me" : "")">
                         <span class="llg__rank">@(i + 1)</span>
-                        <span class="llg__who"><b>@f.User.DisplayName</b><small class="muted">@LingoElo.TitleFor(f.Rating) · @f.Games spel</small></span>
+                        <span class="llg__who"><b>@f.User.DisplayName</b><small class="muted">@LingoElo.TitleFor(f.Rating) · @L["{0} spel", f.Games]</small></span>
                         <span class="llg__pts">@f.Rating</span>
                     </li>
                 }
@@ -93,13 +93,13 @@
         @if (elo.Recent.Count > 0)
         {
             <section class="card">
-                <h3>Senaste spelen</h3>
+                <h3>@L["Senaste spelen"]</h3>
                 <ul class="llg__hist">
                     @for (var i = 0; i < elo.Recent.Count; i++)
                     {
                         var c = elo.Recent[i];
                         <li>
-                            <span>@elo.RecentLanguages[i] <small class="muted">@KindLabel(c.Kind) · nivå @c.Level@(c.GaveUp ? " · facit" : "")</small></span>
+                            <span>@elo.RecentLanguages[i] <small class="muted">@KindLabel(c.Kind) · @L["nivå {0}", c.Level]@(c.GaveUp ? " · " + L["facit"] : "")</small></span>
                             <b class="@(c.Delta >= 0 ? "llg__up" : "llg__down")">@(c.Delta >= 0 ? "+" : "")@c.Delta</b>
                         </li>
                     }
@@ -111,12 +111,12 @@
     {
         <section class="card">
             <div class="card__title">
-                <h3>Ordbok</h3>
-                <span class="chip">@dictionary!.Count språk</span>
+                <h3>@L["Ordbok"]</h3>
+                <span class="chip">@L["{0} språk", dictionary!.Count]</span>
             </div>
             @if (dictionary.Count == 0)
             {
-                <p class="muted">Tomt här, du har inte klarat något än. Klara ett kapitel så börjar språken samlas här.</p>
+                <p class="muted">@L["Tomt här, du har inte klarat något än. Klara ett kapitel så börjar språken samlas här."]</p>
             }
             @foreach (var e in dictionary)
             {
@@ -139,16 +139,16 @@
     {
         <section class="card">
             <div class="card__title">
-                <h3>Repetition</h3>
+                <h3>@L["Repetition"]</h3>
                 @if (review.Count > 0) { <span class="chip @(reviewDone == review.Count ? "chip--going" : "")">@reviewDone / @review.Count</span> }
             </div>
             @if (review.Count == 0)
             {
-                <p class="muted">Repetitionen kommer från språk du har löst tidigare. Klara uppgifter på minst tre olika dagar eller kapitel, så dyker den upp här.</p>
+                <p class="muted">@L["Repetitionen kommer från språk du har löst tidigare. Klara uppgifter på minst tre olika dagar eller kapitel, så dyker den upp här."]</p>
             }
             else
             {
-                <p class="muted small">Minns du dem eller inte? Fem uppgifter från språk du har löst förut. Samma fem hela dagen.</p>
+                <p class="muted small">@L["Minns du dem eller inte? Fem uppgifter från språk du har löst förut. Samma fem hela dagen."]</p>
                 @for (var i = 0; i < review.Count; i++)
                 {
                     var index = i;
@@ -180,19 +180,19 @@
                             <div class="llg__input">
                                 <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@p.Placeholder(task)"
                                        @bind="reviewTyped[index]" @bind:event="oninput" @onkeydown="e => ReviewKey(e, index)" />
-                                <button type="button" disabled="@string.IsNullOrWhiteSpace(reviewTyped[index])" @onclick="() => Answer(index, reviewTyped[index])">Rätta</button>
+                                <button type="button" disabled="@string.IsNullOrWhiteSpace(reviewTyped[index])" @onclick="() => Answer(index, reviewTyped[index])">@L["Rätta"]</button>
                             </div>
                         }
-                        @if (reviewMiss[i] && !reviewOk[i]) { <p class="small llg__miss">Fel. Försök igen.</p> }
+                        @if (reviewMiss[i] && !reviewOk[i]) { <p class="small llg__miss">@L["Fel. Försök igen."]</p> }
                         @if (!reviewOk[i])
                         {
-                            <button type="button" class="linklike small" @onclick="() => Show(index)">Visa svaret</button>
+                            <button type="button" class="linklike small" @onclick="() => Show(index)">@L["Visa svaret"]</button>
                         }
                     </div>
                 }
                 @if (reviewDone == review.Count)
                 {
-                    <div class="llg__win" role="status">Alla fem klara. Najs.</div>
+                    <div class="llg__win" role="status">@L["Alla fem klara. Najs."]</div>
                 }
             }
         </section>
@@ -202,7 +202,7 @@
 @code {
     private enum Tab { League, Elo, Dictionary, Review }
     private static readonly (Tab, string)[] Tabs = [(Tab.League, "Topplista"), (Tab.Elo, "Elo"), (Tab.Dictionary, "Ordbok"), (Tab.Review, "Repetition")];
-    private static readonly System.Globalization.CultureInfo Sv = System.Globalization.CultureInfo.GetCultureInfo("sv-SE");
+    private System.Globalization.CultureInfo Sv => System.Globalization.CultureInfo.GetCultureInfo(L.IsEnglish ? "en-GB" : "sv-SE");
 
     private Tab tab = Tab.League;
     private bool loaded, canLeague;
@@ -246,7 +246,7 @@
     }
 
     private static string ChapterIcon(LingoKind k) => k switch { LingoKind.Numbers => "🔢", LingoKind.Script => "✍️", _ => "💬" };
-    private static string KindLabel(LingoKind k) => k switch { LingoKind.Numbers => "räkneord", LingoKind.Script => "skrift", _ => "meningar" };
+    private static string KindLabel(LingoKind k) => k switch { LingoKind.Numbers => Loc.Translate("räkneord"), LingoKind.Script => Loc.Translate("skrift"), _ => Loc.Translate("meningar") };
 
     private void Answer(int index, string? typed)
     {
@@ -266,6 +266,6 @@
             challenged.Add(friend);
             message = null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { message = "Det gick inte att skicka just nu. Försök igen snart."; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { message = L["Det gick inte att skicka just nu. Försök igen snart."]; }
     }
 }

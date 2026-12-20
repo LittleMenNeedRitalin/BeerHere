@@ -12,66 +12,66 @@
 @inject TimeProvider Time
 
 @* One place for the games and the daily things, with a line of status where there is something to say. *@
-<PageTitle>Spel</PageTitle>
+<PageTitle>@L["Spel"]</PageTitle>
 
 <div class="games">
     <section class="card">
-        <h2>🎲 Spel</h2>
+        <h2>@L["🎲 Spel"]</h2>
     </section>
 
-    <h3 class="games__group">Idag</h3>
+    <h3 class="games__group">@L["Idag"]</h3>
     <div class="games__grid">
         <a class="game @(lingoLeft == 0 ? "is-done" : "")" href="/lingo">
             <span class="game__ico" aria-hidden="true">🗣️</span>
-            <span class="game__text"><b>Dagens språk</b><small>Tre uppgifter om dagen</small></span>
-            @if (lingoLeft is not null) { <span class="game__status @(lingoLeft == 0 ? "is-ok" : "")">@(lingoLeft == 0 ? "Klart ✓" : $"{3 - lingoLeft} av 3")</span> }
+            <span class="game__text"><b>@L["Dagens språk"]</b><small>@L["Tre uppgifter om dagen"]</small></span>
+            @if (lingoLeft is not null) { <span class="game__status @(lingoLeft == 0 ? "is-ok" : "")">@(lingoLeft == 0 ? L["Klart ✓"] : L["{0} av 3", 3 - lingoLeft])</span> }
         </a>
         <a class="game" href="/korsord">
             <span class="game__ico" aria-hidden="true">🧩</span>
-            <span class="game__text"><b>Dagens korsord</b><small>Nytt korsord varje dag</small></span>
+            <span class="game__text"><b>@L["Dagens korsord"]</b><small>@L["Nytt korsord varje dag"]</small></span>
         </a>
         <a class="game" href="/lingo/liga">
             <span class="game__ico" aria-hidden="true">🏅</span>
-            <span class="game__text"><b>Lingo-liga</b><small>Topplista, Elo och ordbok</small></span>
+            <span class="game__text"><b>@L["Lingo-liga"]</b><small>@L["Topplista, Elo och ordbok"]</small></span>
         </a>
     </div>
 
-    <h3 class="games__group">Mot vänner</h3>
+    <h3 class="games__group">@L["Mot vänner"]</h3>
     <div class="games__grid">
         <a class="game" href="/chess">
             <span class="game__ico game__ico--svg" aria-hidden="true"><ChessNavIcon /></span>
-            <span class="game__text"><b>Schack</b><small>Live eller över tid</small></span>
+            <span class="game__text"><b>@L["Schack"]</b><small>@L["Live eller över tid"]</small></span>
             @if (Status(chess) is { } cs) { <span class="game__status is-turn">@cs</span> }
         </a>
         <a class="game" href="/pool">
             <span class="game__ico game__ico--svg" aria-hidden="true"><PoolNavIcon /></span>
-            <span class="game__text"><b>Biljard</b><small>Åtta- och nioboll</small></span>
+            <span class="game__text"><b>@L["Biljard"]</b><small>@L["Åtta- och nioboll"]</small></span>
             @if (Status(pool) is { } ps) { <span class="game__status is-turn">@ps</span> }
         </a>
         <a class="game" href="/trivia">
             <span class="game__ico" aria-hidden="true">🥧</span>
-            <span class="game__text"><b>Trivia</b><small>Samla alla sex bitar</small></span>
+            <span class="game__text"><b>@L["Trivia"]</b><small>@L["Samla alla sex bitar"]</small></span>
             @if (Status(trivia) is { } ts) { <span class="game__status is-turn">@ts</span> }
         </a>
         <a class="game" href="/chicago">
             <span class="game__ico" aria-hidden="true">🃏</span>
-            <span class="game__text"><b>Chicago</b><small>Kortspel</small></span>
+            <span class="game__text"><b>@L["Chicago"]</b><small>@L["Kortspel"]</small></span>
         </a>
         <a class="game" href="/imposter">
             <span class="game__ico" aria-hidden="true">🕵️</span>
-            <span class="game__text"><b>Imposter</b><small>Hitta den som ljuger</small></span>
+            <span class="game__text"><b>@L["Imposter"]</b><small>@L["Hitta den som ljuger"]</small></span>
         </a>
     </div>
 
-    <h3 class="games__group">Kvällen</h3>
+    <h3 class="games__group">@L["Kvällen"]</h3>
     <div class="games__grid">
         <a class="game" href="/quiz">
             <span class="game__ico" aria-hidden="true">🎵</span>
-            <span class="game__text"><b>Musikquiz</b><small>Live på krogen</small></span>
+            <span class="game__text"><b>@L["Musikquiz"]</b><small>@L["Live på krogen"]</small></span>
         </a>
         <a class="game" href="/flode">
             <span class="game__ico" aria-hidden="true">🎬</span>
-            <span class="game__text"><b>Flödet</b><small>Korta filmer från kvällen</small></span>
+            <span class="game__text"><b>@L["Flödet"]</b><small>@L["Korta filmer från kvällen"]</small></span>
         </a>
     </div>
 </div>
@@ -82,8 +82,8 @@
 
     private static string? Status((int Invites, int MyTurn)? s) => s switch
     {
-        { MyTurn: > 0 } x => x.MyTurn == 1 ? "Din tur" : $"Din tur ({x.MyTurn})",
-        { Invites: > 0 } x => x.Invites == 1 ? "1 inbjudan" : $"{x.Invites} inbjudningar",
+        { MyTurn: > 0 } x => x.MyTurn == 1 ? Loc.Translate("Din tur") : string.Format(Loc.Translate("Din tur ({0})"), x.MyTurn),
+        { Invites: > 0 } x => x.Invites == 1 ? Loc.Translate("1 inbjudan") : string.Format(Loc.Translate("{0} inbjudningar"), x.Invites),
         _ => null,
     };
 
