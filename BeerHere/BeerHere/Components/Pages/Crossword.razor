@@ -6,18 +6,18 @@
 @inject TimeProvider Time
 
 @* A small daily crossword in the style of the New York Times Mini: tap a square, type, and the clue follows. The same puzzle for everyone. *@
-<PageTitle>Dagens korsord</PageTitle>
+<PageTitle>@L["Dagens korsord"]</PageTitle>
 
 <div class="kw">
     <section class="card kw__head">
         <div class="card__title">
-            <h2>🧩 Dagens korsord</h2>
+            <h2>🧩 @L["Dagens korsord"]</h2>
             <div class="kw__nav">
-                <button type="button" class="secondary" @onclick="() => Move(-1)" disabled="@(!CanGoBack)" aria-label="Föregående dag">‹</button>
-                <button type="button" class="secondary" @onclick="() => Move(1)" disabled="@(date >= today)" aria-label="Nästa dag">›</button>
+                <button type="button" class="secondary" @onclick="() => Move(-1)" disabled="@(!CanGoBack)" aria-label="@L["Föregående dag"]">‹</button>
+                <button type="button" class="secondary" @onclick="() => Move(1)" disabled="@(date >= today)" aria-label="@L["Nästa dag"]">›</button>
             </div>
         </div>
-        <p class="muted small">@DateLabel · <span class="kw__time" aria-label="Tid">@Elapsed</span></p>
+        <p class="muted small">@DateLabel · <span class="kw__time" aria-label="@L["Tid"]">@Elapsed</span></p>
     </section>
 
     @if (state.Solved)
@@ -25,8 +25,8 @@
         <section class="card kw__win" role="status">
             <span class="kw__win-icon" aria-hidden="true">🎉</span>
             <div>
-                <strong>Klart på @Elapsed. Fan vad bra.</strong>
-                <p class="muted small">@(state.Aids == 0 ? "Utan hjälp. Sjukt." : state.Aids == 1 ? "Med en hjälp." : $"Med {state.Aids} hjälp.")</p>
+                <strong>@L["Klart på {0}. Fan vad bra.", Elapsed]</strong>
+                <p class="muted small">@(state.Aids == 0 ? L["Utan hjälp. Sjukt."] : state.Aids == 1 ? L["Med en hjälp."] : L["Med {0} hjälp.", state.Aids])</p>
             </div>
         </section>
     }
@@ -35,13 +35,13 @@
         @if (current is { } cur)
         {
             <div class="kw__clue" aria-live="polite">
-                <button type="button" class="secondary kw__step" @onclick="() => Step(-1)" aria-label="Föregående ledtråd">‹</button>
-                <p><b>@cur.Number @(cur.Direction == CrossDirection.Across ? "vågrätt" : "lodrätt")</b> @cur.Clue</p>
-                <button type="button" class="secondary kw__step" @onclick="() => Step(1)" aria-label="Nästa ledtråd">›</button>
+                <button type="button" class="secondary kw__step" @onclick="() => Step(-1)" aria-label="@L["Föregående ledtråd"]">‹</button>
+                <p><b>@cur.Number @(cur.Direction == CrossDirection.Across ? L["vågrätt"] : L["lodrätt"])</b> @cur.Clue</p>
+                <button type="button" class="secondary kw__step" @onclick="() => Step(1)" aria-label="@L["Nästa ledtråd"]">›</button>
             </div>
         }
 
-        <div class="kw__grid" role="grid" aria-label="Korsord">
+        <div class="kw__grid" role="grid" aria-label="@L["Korsord"]">
             @for (var rr = 0; rr < puzzle.Size; rr++)
             {
                 for (var cc = 0; cc < puzzle.Size; cc++)
@@ -62,19 +62,19 @@
         </div>
 
         <div class="kw__tools">
-            <button type="button" class="secondary" @onclick="CheckAll" disabled="@state.Solved">✓ Rätta</button>
-            <button type="button" class="secondary" @onclick="RevealLetter" disabled="@state.Solved">💡 Visa bokstav</button>
-            <button type="button" class="secondary" @onclick="Restart">↺ Börja om</button>
+            <button type="button" class="secondary" @onclick="CheckAll" disabled="@state.Solved">✓ @L["Rätta"]</button>
+            <button type="button" class="secondary" @onclick="RevealLetter" disabled="@state.Solved">💡 @L["Visa bokstav"]</button>
+            <button type="button" class="secondary" @onclick="Restart">↺ @L["Börja om"]</button>
         </div>
 
-        <div class="kw__keys" aria-label="Tangentbord">
+        <div class="kw__keys" aria-label="@L["Tangentbord"]">
             @foreach (var line in KeyRows)
             {
                 <div class="kw__keyrow">
                     @foreach (var key in line)
                     {
                         var k = key;
-                        <button type="button" class="kw__key" @onclick="() => Press(k)" aria-label="@(k == '⌫' ? "Radera" : k.ToString())">@k</button>
+                        <button type="button" class="kw__key" @onclick="() => Press(k)" aria-label="@(k == '⌫' ? L["Radera"].ToString() : k.ToString())">@k</button>
                     }
                 </div>
             }
@@ -83,7 +83,7 @@
 
     <section class="card kw__clues">
         <div>
-            <h3>Vågrätt</h3>
+            <h3>@L["Vågrätt"]</h3>
             <ul>
                 @foreach (var e in puzzle.Entries.Where(e => e.Direction == CrossDirection.Across))
                 {
@@ -93,7 +93,7 @@
             </ul>
         </div>
         <div>
-            <h3>Lodrätt</h3>
+            <h3>@L["Lodrätt"]</h3>
             <ul>
                 @foreach (var e in puzzle.Entries.Where(e => e.Direction == CrossDirection.Down))
                 {
@@ -104,7 +104,7 @@
         </div>
     </section>
 
-    <p class="muted small">Nytt korsord varje dag. Tryck på en ruta för att skriva, tryck igen för att byta riktning.</p>
+    <p class="muted small">@L["Nytt korsord varje dag. Tryck på en ruta för att skriva, tryck igen för att byta riktning."]</p>
 </div>
 
 @code {
@@ -136,7 +136,7 @@
     private System.Threading.Timer? ticker;
 
     private bool CanGoBack => date > today.AddDays(-DaysBack);
-    private string DateLabel => date == today ? "Idag" : date == today.AddDays(-1) ? "Igår" : date.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
+    private string DateLabel => date == today ? L["Idag"].ToString() : date == today.AddDays(-1) ? L["Igår"].ToString() : date.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("sv-SE"));
     private CrossEntry? current => puzzle.EntryAt(row, col, dir) ?? puzzle.EntryAt(row, col, dir == CrossDirection.Across ? CrossDirection.Down : CrossDirection.Across);
 
     private string Elapsed
@@ -190,7 +190,7 @@
         return string.Join(' ', parts);
     }
 
-    private string CellLabel(int r, int c) => $"Rad {r + 1}, kolumn {c + 1}, {(state.Letters[r][c] == ' ' ? "tom" : state.Letters[r][c].ToString())}";
+    private string CellLabel(int r, int c) => L["Rad {0}, kolumn {1}, {2}", r + 1, c + 1, state.Letters[r][c] == ' ' ? L["tom"].ToString() : state.Letters[r][c].ToString()];
 
     private void Select(int r, int c)
     {

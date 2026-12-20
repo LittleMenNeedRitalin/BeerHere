@@ -12,10 +12,10 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Split the G</PageTitle>
+<PageTitle>@L["Split the G"]</PageTitle>
 
 <div class="page-head">
-    <h1>Split the G 🍺</h1>
+    <h1>@L["Split the G"] 🍺</h1>
 </div>
 
 @if (error is not null)
@@ -28,10 +28,10 @@
     <section class="card gresult">
         <div class="gresult__score @(r.Score >= 95 ? "gresult__score--top" : "")">@r.Score.ToString("0.#", CultureInfo.InvariantCulture)<small>/ 100</small></div>
         <p><b>@r.Verdict</b></p>
-        <p class="muted small">@(r.Off.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten av G:et@(r.NewBest ? " · 🏆 nytt personbästa" : "")</p>
+        <p class="muted small">@L["{0} % från mitten av G:et", r.Off.ToString("0.#", CultureInfo.InvariantCulture)]@(r.NewBest ? " · 🏆 " + L["nytt personbästa"] : "")</p>
         <div class="actions">
-            <button @onclick="AgainAsync">Ny pint</button>
-            <a class="btn secondary" href="/splitg">Klar</a>
+            <button @onclick="AgainAsync">@L["Ny pint"]</button>
+            <a class="btn secondary" href="/splitg">@L["Klar"]</a>
         </div>
     </section>
 }
@@ -40,36 +40,36 @@ else if (bar is null)
     @if (challenge is { } c)
     {
         <section class="card gchallenge">
-            <div class="card__title"><h2>🏆 Veckans utmaning</h2><span class="muted small">@Left(c.EndsAt)</span></div>
+            <div class="card__title"><h2>🏆 @L["Veckans utmaning"]</h2><span class="muted small">@Left(c.EndsAt)</span></div>
             <p class="gchallenge__bar"><b>🖤 @c.BarName</b></p>
-            <p class="muted small">@(c.MyBest is { } mb ? $"Ditt bästa: {mb.ToString("0.#", CultureInfo.InvariantCulture)}" : "Du har inte mätt här än")@(c.Board.Count > 0 ? $" · leder: {(c.Board[0].Mine ? "du" : c.Board[0].Who.DisplayName)} {c.Board[0].Score.ToString("0.#", CultureInfo.InvariantCulture)}" : "")</p>
-            <div class="actions"><button @onclick="StartChallenge">Mät här</button></div>
-            @if (c.LastWinner is { } lw) { <p class="muted small">Förra veckan: 🏆 @lw.Who.DisplayName, @lw.Score.ToString("0.#", CultureInfo.InvariantCulture) på @lw.BarName</p> }
+            <p class="muted small">@(c.MyBest is { } mb ? L["Ditt bästa: {0}", mb.ToString("0.#", CultureInfo.InvariantCulture)] : L["Du har inte mätt här än"])@(c.Board.Count > 0 ? " · " + L["leder: {0} {1}", (c.Board[0].Mine ? L["du"] : c.Board[0].Who.DisplayName), c.Board[0].Score.ToString("0.#", CultureInfo.InvariantCulture)] : "")</p>
+            <div class="actions"><button @onclick="StartChallenge">@L["Mät här"]</button></div>
+            @if (c.LastWinner is { } lw) { <p class="muted small">@L["Förra veckan: 🏆 {0}, {1} på {2}", lw.Who.DisplayName, lw.Score.ToString("0.#", CultureInfo.InvariantCulture), lw.BarName]</p> }
         </section>
     }
 
     @if (duels.Count > 0)
     {
-        <div class="sect"><span>Dueller</span><span class="muted small">@record?.Wins V · @record?.Losses F · @record?.Draws O</span></div>
+        <div class="sect"><span>@L["Dueller"]</span><span class="muted small">@L["{0} V · {1} F · {2} O", record?.Wins, record?.Losses, record?.Draws]</span></div>
         @foreach (var d in duels)
         {
             <a class="cgame" href="/splitg/d/@d.Id">
-                <span class="cgame__who"><span><b>@d.BarName</b><span class="small muted"> · @(d.Other?.Who.DisplayName ?? "väntar på en kompis")</span></span></span>
+                <span class="cgame__who"><span><b>@d.BarName</b><span class="small muted"> · @(d.Other?.Who.DisplayName ?? L["väntar på en kompis"])</span></span></span>
                 <span class="muted small">@DuelLabel(d)</span>
             </a>
         }
     }
 
     <section class="card">
-        <div class="card__title"><h2>Var står du?</h2></div>
+        <div class="card__title"><h2>@L["Var står du?"]</h2></div>
         @if (locating)
         {
-            <p class="muted">Letar efter barer nära dig…</p>
+            <p class="muted">@L["Letar efter barer nära dig…"]</p>
         }
         else if (nearby.Count == 0)
         {
-            <p class="muted">@(locateNote ?? "Inga barer hittades nära dig.")</p>
-            <button @onclick="LocateAsync">Testa igen</button>
+            <p class="muted">@(locateNote ?? L["Inga barer hittades nära dig."])</p>
+            <button @onclick="LocateAsync">@L["Testa igen"]</button>
         }
         else
         {
@@ -79,7 +79,7 @@ else if (bar is null)
                     var pick = b;
                     <button type="button" class="gbar @(stoutReports > 0 ? "gbar--stout" : "")" @onclick="() => Pick(pick)">
                         <b>@(stoutReports > 0 ? "🍺 " : "")@b.Name</b>
-                        <span class="small muted">@(stoutReports > 1 ? $"{stoutReports} har bekräftat stout" : stoutReports == 1 ? "Har stout" : "Har de stout? Ingen aning")</span>
+                        <span class="small muted">@(stoutReports > 1 ? L["{0} har bekräftat stout", stoutReports] : stoutReports == 1 ? L["Har stout"] : L["Har de stout? Ingen aning"])</span>
                     </button>
                 }
             </div>
@@ -96,10 +96,10 @@ else if (capturing)
 else
 {
     <section class="card">
-        <div class="card__title"><h2>@bar.Name</h2><button type="button" class="linkbtn small" @onclick="ChangeBar">Byt bar</button></div>
+        <div class="card__title"><h2>@bar.Name</h2><button type="button" class="linkbtn small" @onclick="ChangeBar">@L["Byt bar"]</button></div>
         <div class="actions">
-            <button @onclick="() => capturing = true">📸 Mät mitt glas</button>
-            <button class="secondary" disabled="@busy" @onclick="DuelAsync">⚔️ Bjud in en kompis</button>
+            <button @onclick="() => capturing = true">📸 @L["Mät mitt glas"]</button>
+            <button class="secondary" disabled="@busy" @onclick="DuelAsync">⚔️ @L["Bjud in en kompis"]</button>
         </div>
     </section>
 }
@@ -108,19 +108,19 @@ else
 {
     @if (board.Friends.Count > 0)
     {
-        <div class="sect"><span>Bäst bland vänner</span></div>
+        <div class="sect"><span>@L["Bäst bland vänner"]</span></div>
         @foreach (var (e, i) in board.Friends.Select((e, i) => (e, i)))
         {
             <a class="cgame" href="/splitg/s/@e.Id">
                 <span class="cgame__who"><span class="gplace">@(i + 1)</span><Avatar Name="@e.Who.DisplayName" Small="true" Id="@e.Who.Id" Version="@e.Who.AvatarVersion" />
-                    <span><b>@(e.Mine ? "Du" : e.Who.DisplayName)</b><span class="small muted"> · @e.BarName</span></span></span>
+                    <span><b>@(e.Mine ? L["Du"] : e.Who.DisplayName)</b><span class="small muted"> · @e.BarName</span></span></span>
                 <b>@e.Score.ToString("0.#", CultureInfo.InvariantCulture)</b>
             </a>
         }
     }
     @if (board.Mine.Count > 0)
     {
-        <div class="sect"><span>Dina senaste</span></div>
+        <div class="sect"><span>@L["Dina senaste"]</span></div>
         @foreach (var e in board.Mine)
         {
             <a class="cgame" href="/splitg/s/@e.Id">
@@ -179,9 +179,9 @@ else
 
     private static string DuelLabel(DuelView d) => d.Status switch
     {
-        DuelStatus.Open => "Väntar på kompis",
-        DuelStatus.Active => d.Me.Done ? "Väntar på kompisen" : "Din tur att fota",
-        DuelStatus.Finished => d.Draw ? "Oavgjort" : d.IWon ? "🏆 Vunnen" : "Förlorad",
+        DuelStatus.Open => Loc.Translate("Väntar på kompis"),
+        DuelStatus.Active => d.Me.Done ? Loc.Translate("Väntar på kompisen") : Loc.Translate("Din tur att fota"),
+        DuelStatus.Finished => d.Draw ? Loc.Translate("Oavgjort") : d.IWon ? Loc.Translate("🏆 Vunnen") : Loc.Translate("Förlorad"),
         _ => "",
     };
 
@@ -195,7 +195,7 @@ else
         {
             var map = await JS.InvokeAsync<IJSObjectReference>("import", "/js/map.js");
             where = await map.InvokeAsync<GeoPoint?>("getPosition");
-            if (where is null) { locateNote = "Vi hittar dig inte. Tillåt plats i webbläsaren, eller öppna Split the G från en bar på kartan."; return; }
+            if (where is null) { locateNote = L["Vi hittar dig inte. Tillåt plats i webbläsaren, eller öppna Split the G från en bar på kartan."]; return; }
 
             var found = await BarService.SearchNearbyAsync(new GeoPosition(where.Lat, where.Lon), 400, false);
             var known = await Run.UseAsync<StoutService, IReadOnlyDictionary<string, int>>(s => s.StoutBarsAsync(found.Select(b => b.ExternalId).ToList()));
@@ -217,7 +217,7 @@ else
     private static string Left(DateTimeOffset ends)
     {
         var d = ends - DateTimeOffset.UtcNow;
-        return d.TotalHours < 1 ? "slutar snart" : d.TotalDays < 1 ? $"{(int)d.TotalHours} tim kvar" : $"{(int)d.TotalDays} d kvar";
+        return d.TotalHours < 1 ? Loc.Translate("slutar snart") : d.TotalDays < 1 ? string.Format(Loc.Translate("{0} tim kvar"), (int)d.TotalHours) : string.Format(Loc.Translate("{0} d kvar"), (int)d.TotalDays);
     }
 
     private void StartChallenge()
@@ -237,7 +237,7 @@ else
             // the position is taken now, so the check is against where the person really is, not against the bar
             var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
             var pos = await module.InvokeAsync<GeoPoint?>("position");
-            if (pos is null) { error = "Vi hittar dig inte. Tillåt plats så vi kan se att du är vid baren."; return; }
+            if (pos is null) { error = L["Vi hittar dig inte. Tillåt plats så vi kan se att du är vid baren."]; return; }
 
             var me = await CurrentUser.RequireIdAsync();
             var (id, name) = (bar.Id, bar.Name);

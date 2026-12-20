@@ -92,10 +92,10 @@
 
     private sealed class CompleteModel
     {
-        [Required(ErrorMessage = "Ange ett visningsnamn."), StringLength(50)]
+        [LocRequired(ErrorMessage = "Ange ett visningsnamn."), LocStringLength(50, ErrorMessage = "Högst 50 tecken.")]
         public string DisplayName { get; set; } = "";
 
-        [Required(ErrorMessage = "Ange födelsedatum.")]
+        [LocRequired(ErrorMessage = "Ange födelsedatum.")]
         public DateTime? DateOfBirth { get; set; }
     }
 }

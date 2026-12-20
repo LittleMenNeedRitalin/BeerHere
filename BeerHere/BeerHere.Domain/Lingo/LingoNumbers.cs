@@ -29,7 +29,8 @@ internal static class LingoNumbers
         _ => throw new ArgumentOutOfRangeException(nameof(b)),
     };
 
-    public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt) => lv >= 6 ? TryBuildVigesimal(date, lv, salt) : TryBuildDecimal(date, lv, salt);
+    public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt) =>
+        lv == 8 && IsMathDay(date) ? TryBuildMath(date, lv, salt) : lv >= 6 ? TryBuildVigesimal(date, lv, salt) : TryBuildDecimal(date, lv, salt);
 
     /// <summary>
     /// Levels 6 to 8: a system that counts in twenties and fives, like some real languages do. There are words for 1 to 4, 5, 10 and 20.
@@ -295,5 +296,143 @@ internal static class LingoNumbers
             $"Ett ord gratis: «{clue}» betyder {clueMeaning}.",
         };
         return new LingoPuzzle(date, lv, name, intro, examples, tasks, hints, rules, words, LingoKind.Numbers);
+    }
+
+    /// <summary>The hard number chapter has a second form on every other day: sums written in the language itself, with no Swedish at all.</summary>
+    internal static bool IsMathDay(DateOnly date) => (date.DayNumber + (int)LingoGenerator.Edition) % 2 == 0;
+
+    /// <summary>
+    /// "Räknestund" (level 8): only sums such as "A • B = C", written entirely in the made-up language. There is no Swedish and no digits, so the meaning of every
+    /// word has to be worked out from the sums alone. The examples are picked until exactly one reading of the words fits all of them.
+    /// </summary>
+    private static LingoPuzzle? TryBuildMath(DateOnly date, int lv, int salt)
+    {
+        var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xA24BAED4963EE407UL + LingoGenerator.Edition * 0x632BE59BD9B4E019UL + (ulong)salt * 6151UL + (ulong)lv * 92821UL + 0x51ED27UL);
+        var b = rng.Pick(new[] { 6, 7, 8 });
+        var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
+        var vowels = rng.Shuffled("aeiou").Take(4).ToList();
+        var used = new HashSet<string>();
+        string Root(int syllables)
+        {
+            for (var tries = 0; tries < 500; tries++)
+            {
+                var r = "";
+                for (var i = 0; i < syllables; i++) r += consonants[rng.Int(9)].ToString() + vowels[rng.Int(vowels.Count)];
+                if (used.Any(u => u[..2] == r[..2])) continue;
+                used.Add(r);
+                return r;
+            }
+            throw new InvalidOperationException("Out of roots.");
+        }
+
+        // word[v] says the number v for 1 <= v < b, and baseWord says b itself
+        var word = new string[b];
+        for (var v = 1; v < b; v++) word[v] = Root(2);
+        var baseWord = Root(2);
+        var conj = Root(1);
+        var limit = b * b;   // numbers below this can be said
+
+        List<string> Say(int n)
+        {
+            int t = n / b, u = n % b;
+            if (t == 0) return [word[u]];
+            var parts = new List<string>();
+            if (t == 1) parts.Add(baseWord); else { parts.Add(word[t]); parts.Add(baseWord); }
+            if (u > 0) { parts.Add(conj); parts.Add(word[u]); }
+            return parts;
+        }
+        string Text(int n) => string.Join(' ', Say(n));
+
+        // all the ways to read the words: value[i] is the number word i stands for (words 0..b-2 are the digits, word b-1 the base)
+        var wordIndex = new Dictionary<string, int>();
+        for (var v = 1; v < b; v++) wordIndex[word[v]] = v - 1;
+        wordIndex[baseWord] = b - 1;
+        var readings = new List<int[]>();
+        void Permute(int[] a, int k)
+        {
+            if (k == a.Length) { readings.Add((int[])a.Clone()); return; }
+            for (var i = k; i < a.Length; i++) { (a[k], a[i]) = (a[i], a[k]); Permute(a, k + 1); (a[k], a[i]) = (a[i], a[k]); }
+        }
+        Permute(Enumerable.Range(1, b).ToArray(), 0);
+
+        // which words make up each number, as indexes: the first (or only) part, the second part when the first is a multiplier, and the part after the joining word
+        var first = new int[limit]; var second = new int[limit]; var tail = new int[limit];
+        for (var n = 1; n < limit; n++)
+        {
+            var s = Say(n);
+            var cj = s.IndexOf(conj);
+            var head = cj < 0 ? s : s.Take(cj).ToList();
+            first[n] = wordIndex[head[0]]; second[n] = head.Count > 1 ? wordIndex[head[1]] : -1; tail[n] = cj < 0 ? -1 : wordIndex[s[cj + 1]];
+        }
+        int Read(int[] value, int n) => (second[n] < 0 ? value[first[n]] : value[first[n]] * value[second[n]]) + (tail[n] < 0 ? 0 : value[tail[n]]);
+        bool Fits(int[] v, (int A, char Op, int B, int C) q) => (q.Op == '+' ? Read(v, q.A) + Read(v, q.B) : Read(v, q.A) * Read(v, q.B)) == Read(v, q.C);
+
+        var sums = new List<(int A, char Op, int B, int C)>();
+        for (var x = 1; x < limit; x++)
+            for (var y = x; y < limit; y++)
+            {
+                if (x + y < limit) sums.Add((x, '+', y, x + y));
+                if (x >= 2 && y >= 2 && x <= b && y <= b + 1 && x * y < limit) sums.Add((x, '•', y, x * y));
+            }
+        // small sums first (with some shuffling), so the first rows are easy to read
+        var order = sums.Select(q => (q, key: q.A + q.B + q.C + rng.Int(14))).OrderBy(t => t.key).Select(t => t.q).ToList();
+
+        // every word has to turn up, so each sum is taken only if it shows a word that has not been seen yet; a few easy ones are added to that
+        var chosen = new List<(int A, char Op, int B, int C)>();
+        var seenWords = new HashSet<string>();
+        var allWords = word.Skip(1).Append(baseWord).Append(conj).ToHashSet();
+        foreach (var q in order)
+        {
+            if (seenWords.IsSupersetOf(allWords)) break;
+            var parts = new[] { q.A, q.B, q.C }.SelectMany(Say).ToList();
+            if (parts.Any(p => !seenWords.Contains(p))) { chosen.Add(q); foreach (var p in parts) seenWords.Add(p); }
+        }
+        foreach (var q in order) { if (chosen.Count >= 11) break; if (!chosen.Contains(q)) chosen.Add(q); }
+        chosen = chosen.OrderBy(q => q.A + q.B + q.C).ToList();
+        var alive = readings.Where(v => chosen.All(q => Fits(v, q))).ToList();
+        if (alive.Count != 1 || chosen.Count < 8) return null;
+
+        string Eq(int a, char op, int c, int r) => $"{Text(a)} {op} {Text(c)} = {Text(r)}";
+        var examples = chosen.Select(s => new LingoExample(Eq(s.A, s.Op, s.B, s.C), "")).ToList();
+
+        // tasks: sums not shown yet, made only of words the examples have used
+        var seen = chosen.SelectMany(s => new[] { s.A, s.B, s.C }).SelectMany(Say).ToHashSet();
+        var shown = chosen.Select(s => (s.A, s.Op, s.B)).ToHashSet();
+        var fresh = order.Where(s => !shown.Contains((s.A, s.Op, s.B)) && !shown.Contains((s.B, s.Op, s.A))
+                                     && new[] { s.A, s.B, s.C }.SelectMany(Say).All(seen.Contains) && s.C >= b).ToList();
+        if (fresh.Count < 5) return null;
+        var tasks = new List<LingoTask>();
+        for (var i = 0; i < 5; i++)
+        {
+            var s = fresh[i];
+            tasks.Add(i % 5 is 1 or 3
+                ? new LingoTask($"{Text(s.A)} {s.Op} ? = {Text(s.C)}", true, Text(s.B))
+                : new LingoTask($"{Text(s.A)} {s.Op} {Text(s.B)} = ?", true, Text(s.C)));
+        }
+        var (name, place) = LingoGenerator.Identity(date);
+        var noun = GroupNoun(b);
+        var intro = $"Så räknar {name}, språket {place}. Kapitel 2: här finns inga svenska ord, bara räknestycken på språket självt. Ta reda på vad orden betyder genom att räkna.";
+        var rules = new List<string>
+        {
+            "Räknestycken skrivs med • (gånger), + (plus) och = (är lika med). Allt annat är språkets egna ord.",
+            $"Det finns ett eget ord för varje tal upp till {b - 1}, och ett för grundtalet «{baseWord}».",
+            $"Ett {noun} sägs med bara «{baseWord}». Flera {noun} sägs med siffran före «{baseWord}».",
+            $"Efter {noun}en står det lilla ordet «{conj}», sedan den ensamma siffran. Det ordet är inget tal.",
+        };
+
+        var words = new List<LingoWord>();
+        for (var v = 1; v < b; v++) words.Add(new LingoWord(word[v], v.ToString(CultureInfo.InvariantCulture)));
+        words.Add(new LingoWord(baseWord, b.ToString(CultureInfo.InvariantCulture)));
+        words.Add(new LingoWord(conj, "och"));
+
+        var free = rng.Pick(seen.Where(w => w != conj).ToList());
+        var freeValue = words.First(w => w.Foreign == free).Swedish;
+        var hints = new List<string>
+        {
+            "Börja med räknestycken där en av delarna är ett ensamt ord. Ett tal gånger sig självt eller plus sig självt säger mest.",
+            "Det finns bara en möjlig betydelse för varje ord, och den går att räkna sig fram till. Pröva och se om stycket stämmer.",
+            $"Ett ord gratis: «{free}» är talet {freeValue}.",
+        };
+        return new LingoPuzzle(date, lv, name, intro, examples, tasks, hints, rules, words, LingoKind.Numbers, IsMath: true);
     }
 }

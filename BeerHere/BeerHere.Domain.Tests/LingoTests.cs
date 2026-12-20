@@ -125,4 +125,21 @@ public class LingoTests
             Assert.True(allLetters.Except(rootLetters).Count() >= 3, $"{d:yyyy-MM-dd}: endings should use their own letters");
         }
     }
+
+    [Fact]
+    public void An_article_that_changes_before_some_sounds_turns_up_on_hard_levels_and_is_never_asked_blind()
+    {
+        var found = 0;
+        for (var d = Monday; d < Monday.AddDays(730); d = d.AddDays(1))
+            foreach (var level in new[] { 6, 7, 8 })
+            {
+                var p = LingoGenerator.For(d, level);
+                if (!p.Rules.Any(r => r.Contains("närmast ordet"))) continue;
+                found++;
+                // the examples must show the article both ways, otherwise the change could not be worked out
+                var prefixes = p.Examples.SelectMany(e => e.Foreign.Split(' ')).Where(w => w.Contains('-')).Select(w => w[..w.IndexOf('-')]).Distinct().ToList();
+                Assert.True(prefixes.Count >= 2, $"{d} level {level}: article shown only as {string.Join(",", prefixes)}");
+            }
+        Assert.True(found > 20, $"only {found} puzzles used it");
+    }
 }

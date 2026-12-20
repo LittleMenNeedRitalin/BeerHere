@@ -8,7 +8,7 @@
 {
     var cur = Items[Index];
     <div class="viewer" @ref="root" role="dialog" aria-modal="true" aria-label="@Label" @onclick="CloseAsync">
-        <button type="button" class="viewer__close" aria-label="Stäng" @onclick="CloseAsync" @onclick:stopPropagation="true">✕</button>
+        <button type="button" class="viewer__close" aria-label="@L["Stäng"]" @onclick="CloseAsync" @onclick:stopPropagation="true">✕</button>
         <div class="viewer__body" @onclick:stopPropagation="true">
             @if (cur.IsVideo)
             {
@@ -22,8 +22,8 @@
         </div>
         @if (Items.Count > 1)
         {
-            <button type="button" class="viewer__nav viewer__nav--prev" aria-label="Föregående" @onclick="() => StepAsync(-1)" @onclick:stopPropagation="true">‹</button>
-            <button type="button" class="viewer__nav viewer__nav--next" aria-label="Nästa" @onclick="() => StepAsync(1)" @onclick:stopPropagation="true">›</button>
+            <button type="button" class="viewer__nav viewer__nav--prev" aria-label="@L["Föregående"]" @onclick="() => StepAsync(-1)" @onclick:stopPropagation="true">‹</button>
+            <button type="button" class="viewer__nav viewer__nav--next" aria-label="@L["Nästa"]" @onclick="() => StepAsync(1)" @onclick:stopPropagation="true">›</button>
         }
     </div>
 }
@@ -33,7 +33,7 @@
     [Parameter] public int Index { get; set; }
     [Parameter] public EventCallback<int> IndexChanged { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
-    [Parameter] public string Label { get; set; } = "Stor bild";
+    [Parameter] public string Label { get; set; } = Loc.Translate("Stor bild");
 
     private ElementReference root;
     private IJSObjectReference? module;

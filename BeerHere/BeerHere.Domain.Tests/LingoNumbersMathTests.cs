@@ -58,6 +58,7 @@ public class LingoNumbersMathTests
             for (var d = start; d < start.AddDays(365); d = d.AddDays(1))
             {
                 var p = LingoGenerator.For(d, level, LingoKind.Numbers);
+                if (p.IsMath) continue;   // the sums have their own test below
                 var val = new Dictionary<string, int>();
                 string joiner = "", minus = "";
                 foreach (var w in p.Words)
@@ -77,6 +78,44 @@ public class LingoNumbersMathTests
                 foreach (var e in p.Examples) Check(e.Foreign, int.Parse(e.Swedish), "example");
                 foreach (var t in p.Tasks) Check(t.ToForeign ? t.Answer : t.Prompt, int.Parse(t.ToForeign ? t.Prompt : t.Answer), "task");
             }
+        Assert.True(bad.Count == 0, $"{bad.Count} wrong. First: " + string.Join(" | ", bad.Take(5)));
+    }
+
+    [Fact]
+    public void The_sums_of_the_hard_level_are_true_have_no_swedish_or_digits_and_only_use_words_the_examples_showed()
+    {
+        var bad = new List<string>();
+        var sums = 0;
+        var start = new DateOnly(2026, 12, 14);
+        for (var d = start; d < start.AddDays(2 * 365); d = d.AddDays(1))
+        {
+            var p = LingoGenerator.For(d, 8, LingoKind.Numbers);
+            if (!p.IsMath) continue;
+            sums++;
+            var val = new Dictionary<string, int>();
+            var joiner = "";
+            foreach (var w in p.Words) { if (w.Swedish == "och") joiner = w.Foreign; else val[w.Foreign] = int.Parse(w.Swedish); }
+            var b = val.Values.Max();
+
+            int Number(string words) => Read(words.Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList(), val, joiner, null, false, b);
+            bool True(string left, char op, string right, string result) => (op == '+' ? Number(left) + Number(right) : Number(left) * Number(right)) == Number(result);
+            void Equation(string text, string? fill, string what)
+            {
+                if (fill is not null) text = text.Replace("?", fill);
+                var m = System.Text.RegularExpressions.Regex.Match(text, @"^(.+?) ([+•]) (.+?) = (.+)$");
+                if (!m.Success || !True(m.Groups[1].Value, m.Groups[2].Value[0], m.Groups[3].Value, m.Groups[4].Value)) bad.Add($"{d} {what}: «{text}» is not a true sum");
+                if (text.Any(char.IsDigit)) bad.Add($"{d} {what}: a digit in «{text}»");
+            }
+            foreach (var e in p.Examples) { Equation(e.Foreign, null, "example"); if (e.Swedish != "") bad.Add($"{d}: Swedish in an example"); }
+            var shown = p.Examples.SelectMany(e => e.Foreign.Split(' ')).ToHashSet();
+            foreach (var t in p.Tasks)
+            {
+                if (!t.ToForeign) bad.Add($"{d}: a task that asks for Swedish");
+                Equation(t.Prompt, t.Answer, "task");
+                if (t.Prompt.Split(' ').Concat(t.Answer.Split(' ')).Any(w => w is not ("+" or "•" or "=" or "?") && !shown.Contains(w))) bad.Add($"{d}: a task uses a word no example showed");
+            }
+        }
+        Assert.True(sums > 300, "there should be many sum days");
         Assert.True(bad.Count == 0, $"{bad.Count} wrong. First: " + string.Join(" | ", bad.Take(5)));
     }
 

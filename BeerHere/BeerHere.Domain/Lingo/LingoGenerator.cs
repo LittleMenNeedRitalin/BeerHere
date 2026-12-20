@@ -131,6 +131,9 @@ public static class LingoGenerator
         public bool Past, ObjectMark, Adjectives, AdjectiveBefore, AdjectiveAgrees, VerbAgrees, Negation, Classes;
         public bool Definite, Possessive, Future, Question, QuestionAtStart;
         public Place DefPlace, FuturePlace;
+        public bool DefAssimilate;        // the article "ul-" turns into "um-", "us-" ... before some sounds, like il-/is- in Maltese
+        public char DefLetter, DefVowel;
+        public HashSet<char> Sun = [];
         public string DefAffix = "", PossMineAffix = "", PossYourAffix = "", FutureAffix = "", QuestionWord = "";
         public string PluralAffix = "", PastAffix = "", ObjectAffix = "", AgreeAffix = "", NegAffix = "", PluralAffixB = "";
         public NegMode NegMode;
@@ -154,7 +157,7 @@ public static class LingoGenerator
             // det: 0 none, 1 definite, 2 "my", 3 "your". These come before the object ending.
             noun = det switch
             {
-                1 => DefPlace == Place.Prefix ? DefAffix + noun : noun + DefAffix,
+                1 => DefAssimilate ? DefVowel.ToString() + (Sun.Contains(noun[0]) ? noun[0] : DefLetter) + "-" + noun : DefPlace == Place.Prefix ? DefAffix + noun : noun + DefAffix,
                 2 => noun + PossMineAffix,
                 3 => noun + PossYourAffix,
                 _ => noun,
@@ -267,7 +270,14 @@ public static class LingoGenerator
         {
             switch (ex)
             {
-                case Extra.Definite: g.Definite = true; g.DefPlace = rng.Chance(50) ? Place.Prefix : Place.Suffix; g.DefAffix = ExtraAffix(); break;
+                case Extra.Definite:
+                    g.Definite = true; g.DefPlace = rng.Chance(50) ? Place.Prefix : Place.Suffix; g.DefAffix = ExtraAffix();
+                    if (lv >= 6 && g.PluralPlace != Place.Prefix && rng.Chance(60))
+                    {
+                        g.DefAssimilate = true; g.DefPlace = Place.Prefix;
+                        g.DefLetter = g.DefAffix[0]; g.DefVowel = g.DefAffix[1]; g.DefAffix = g.DefVowel.ToString() + g.DefLetter + "-";
+                    }
+                    break;
                 case Extra.Possessive: g.Possessive = true; g.PossMineAffix = ExtraAffix(); g.PossYourAffix = ExtraAffix(); break;
                 case Extra.Future: g.Future = true; g.FuturePlace = rng.Pick(new[] { Place.Suffix, Place.Prefix, Place.Particle }); g.FutureAffix = ExtraAffix(); break;
                 default: g.Question = true; g.QuestionAtStart = rng.Chance(50); g.QuestionWord = ExtraAffix(); break;
@@ -295,6 +305,13 @@ public static class LingoGenerator
         var adjectives = g.Adjectives ? rng.Shuffled(AdjectivesSv).Take(3).ToList() : [];
         var adjectiveRoots = adjectives.Select(_ => NewRoot()).ToList();
 
+        // the article changes before some of the sounds: the nouns the examples show it with must tell both kinds apart
+        if (g.DefAssimilate)
+        {
+            char f0 = nounRoots[0][0], f2 = nounRoots[2][0], f5 = nounRoots[5][0];
+            if (f0 == f2 || f0 == f5 || f2 == f5) return null;
+            g.Sun = [f0, f2];
+        }
         var nounClass = nouns.Select(_ => g.Classes ? rng.Int(2) : 0).ToArray();
         var irrNoun = -1; string irrPluralRoot = "";
         var irrVerb = -1; string irrPastRoot = "";
@@ -408,6 +425,13 @@ public static class LingoGenerator
             irrPastRoot = NewRoot();
         }
         var examples = specs.Select(s => { var (f, sv) = Render(s); return new LingoExample(f, sv); }).ToList();
+        // first letters of the nouns seen with the article: a task may only use a noun whose first letter is among them
+        var defSeen = new HashSet<char>();
+        foreach (var sp in specs)
+        {
+            if (sp.SubjectDet == 1) defSeen.Add(NounForm(sp.Subject, sp.SubjectPlural)[0]);
+            if (sp.ObjectDet == 1) defSeen.Add(NounForm(sp.Object, sp.ObjectPlural)[0]);
+        }
 
         // The tasks: new sentences with words and rules the examples have shown, but never a sentence that is already there.
         var seen = new HashSet<string>(examples.Select(e => e.Foreign));
@@ -433,6 +457,11 @@ public static class LingoGenerator
                     Extra.Question => spec with { Question = true },
                     _ => spec,
                 };
+                if (g.DefAssimilate && extra == Extra.Definite)
+                {
+                    var first = onSubject ? NounForm(spec.Subject, spec.SubjectPlural)[0] : NounForm(spec.Object, spec.ObjectPlural)[0];
+                    if (!defSeen.Contains(first)) continue;
+                }
                 var foreign = Render(spec).Foreign;
                 if (!seen.Add(foreign)) continue;
                 return spec;
@@ -495,7 +524,8 @@ public static class LingoGenerator
             _ => $"Nekande: «{g.NegAffix}» sätts sist i verbet (som «inte»).",
         });
         var objectAfter = g.ObjectMark ? " Objektändelsen kommer efter." : "";
-        if (g.Definite) rules.Add(g.DefPlace == Place.Prefix
+        if (g.Definite && g.DefAssimilate) rules.Add($"Bestämd form (som «katten» eller «den stora katten»): «{g.DefAffix}» sätts framför substantivet. Men före vissa ljud ändras bokstaven närmast ordet i «{g.DefAffix.TrimEnd('-')}» så att den blir densamma som ordets första bokstav.{objectAfter}");
+        else if (g.Definite) rules.Add(g.DefPlace == Place.Prefix
             ? $"Bestämd form (som «katten» eller «den stora katten»): «{g.DefAffix}» sätts framför substantivet.{objectAfter}"
             : $"Bestämd form (som «katten» eller «den stora katten»): «{g.DefAffix}» sätts sist i substantivet.{objectAfter}");
         if (g.Possessive) rules.Add($"Ägande: «{g.PossMineAffix}» sist i substantivet betyder «min» eller «mina», «{g.PossYourAffix}» betyder «din» eller «dina».{objectAfter}");

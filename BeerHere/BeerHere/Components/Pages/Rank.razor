@@ -6,7 +6,7 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-<PageTitle>Rank och topplista</PageTitle>
+<PageTitle>@L["Rank och topplista"]</PageTitle>
 
 @if (error is not null)
 {
@@ -14,17 +14,17 @@
 }
 else if (profile is null || rows is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else
 {
     <RankCard Data="profile" ShowLeaderboardLink="false" Celebrate="true" />
 
     <section class="card">
-        <div class="card__title"><h2>🏅 Topplista bland vänner</h2></div>
+        <div class="card__title"><h2>@L["🏅 Topplista bland vänner"]</h2></div>
         @if (rows.Count < 2)
         {
-            <p class="muted">Du ligger ensam på listan. <a href="/friends">Hitta vänner</a> så blir det tävling.</p>
+            <p class="muted">@L["Du ligger ensam på listan."] <a href="/friends">@L["Hitta vänner"]</a> @L["så blir det tävling."]</p>
         }
         <ol class="board">
             @foreach (var (r, i) in rows.Select((r, i) => (r, i)))
@@ -33,7 +33,7 @@ else
                     <span class="board__pos">@(i + 1)</span>
                     <a href="@(r.IsMe ? "/profile" : $"/u/{r.UserId.Value}")" tabindex="-1" aria-hidden="true"><Avatar Name="@r.Name" Id="@r.UserId" Version="@r.AvatarVersion" /></a>
                     <span class="board__who">
-                        <a href="@(r.IsMe ? "/profile" : $"/u/{r.UserId.Value}")"><b>@(r.IsMe ? "Du" : r.Name)</b></a>
+                        <a href="@(r.IsMe ? "/profile" : $"/u/{r.UserId.Value}")"><b>@(r.IsMe ? L["Du"] : r.Name)</b></a>
                         <span class="small rankline"><RankIcon Rank="r.Rank" /> @r.Rank.Name</span>
                     </span>
                     <b class="board__elo">@r.Rating</b>

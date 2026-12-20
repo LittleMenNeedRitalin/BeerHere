@@ -40,6 +40,7 @@ public static partial class EnglishTexts
         ["Registrera"] = "Sign up",
         ["Nu small det."] = "Something broke.",
         ["Ladda om"] = "Reload",
+        ["Varje rad är ett räknestycke på språket självt. Inga svenska ord: räkna dig fram till vad orden betyder."] = "Every row is a sum in the language itself. No English words: work out what the words mean by counting.",
 
         // ----- settings -----
         ["Inloggad som {0}. "] = "Logged in as {0}. ",

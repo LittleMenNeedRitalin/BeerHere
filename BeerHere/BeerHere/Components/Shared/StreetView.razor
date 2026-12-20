@@ -5,14 +5,14 @@
    the buttons or the scroll wheel. Only shown when a Google Maps key is set (Google:MapsKey). *@
 @if (Open && Enabled)
 {
-    <div class="streetview" role="dialog" aria-label="Gatuvy">
+    <div class="streetview" role="dialog" aria-label="@L["Gatuvy"]">
         <div class="streetview__bar">
-            <b>👁 @(string.IsNullOrWhiteSpace(Title) ? "Gatuvy" : Title)</b>
-            <a class="small" href="@GoogleLink" target="_blank" rel="noopener noreferrer">Öppna i Google Maps ↗</a>
-            <button type="button" class="secondary sm" @onclick="Close">Stäng ✕</button>
+            <b>👁 @(string.IsNullOrWhiteSpace(Title) ? L["Gatuvy"] : Title)</b>
+            <a class="small" href="@GoogleLink" target="_blank" rel="noopener noreferrer">@L["Öppna i Google Maps ↗"]</a>
+            <button type="button" class="secondary sm" @onclick="Close">@L["Stäng ✕"]</button>
         </div>
-        <iframe class="streetview__frame" title="Gatuvy" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="@Src"></iframe>
-        <p class="small muted streetview__hint">Dra för att se dig omkring. Pilarna i bilden tar dig längs gatan.</p>
+        <iframe class="streetview__frame" title="@L["Gatuvy"]" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="@Src"></iframe>
+        <p class="small muted streetview__hint">@L["Dra för att se dig omkring. Pilarna i bilden tar dig längs gatan."]</p>
     </div>
 }
 

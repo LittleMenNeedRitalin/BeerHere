@@ -17,15 +17,15 @@
 @inject IRealtimeHub Hub
 @inject IJSRuntime JS
 
-<PageTitle>Pingar</PageTitle>
+<PageTitle>@L["Pingar"]</PageTitle>
 
 <div class="page-head">
-    <h1>Pingar 🍻</h1>
+    <h1>@L["Pingar 🍻"]</h1>
 </div>
 
 @if (checkInCount > 0)
 {
-    <a class="card checkin-banner" href="/checkin">📍 Du kan checka in nu och få en stämpel →</a>
+    <a class="card checkin-banner" href="/checkin">@L["📍 Du kan checka in nu och få en stämpel →"]</a>
 }
 
 @if (message is not null)
@@ -35,21 +35,21 @@
 
 @if (reportTarget is { } rt)
 {
-    <section class="card card--alert" aria-label="Rapportera användare">
-        <div class="card__title"><h2>Rapportera @rt.Creator.DisplayName</h2></div>
-        <label for="reason">Vad gäller det?</label>
+    <section class="card card--alert" aria-label="@L["Rapportera användare"]">
+        <div class="card__title"><h2>@L["Rapportera {0}", rt.Creator.DisplayName]</h2></div>
+        <label for="reason">@L["Vad gäller det?"]</label>
         <select id="reason" @bind="reportReason">
             @foreach (var r in Enum.GetValues<ReportReason>())
             {
                 <option value="@r">@ReasonLabel(r)</option>
             }
         </select>
-        <label for="details">Beskriv gärna <span class="muted">(valfritt)</span></label>
+        <label for="details">@L["Beskriv gärna"] <span class="muted">@L["(valfritt)"]</span></label>
         <input id="details" type="text" maxlength="500" @bind="reportDetails" />
-        <label class="check"><input type="checkbox" @bind="reportAlsoBlock" /> Blockera också användaren</label>
+        <label class="check"><input type="checkbox" @bind="reportAlsoBlock" /> @L["Blockera också användaren"]</label>
         <div class="actions">
-            <button class="danger" @onclick="SendReportAsync" disabled="@busy">Skicka rapport</button>
-            <button class="secondary" @onclick="() => reportTarget = null">Avbryt</button>
+            <button class="danger" @onclick="SendReportAsync" disabled="@busy">@L["Skicka rapport"]</button>
+            <button class="secondary" @onclick="() => reportTarget = null">@L["Avbryt"]</button>
         </div>
     </section>
 }
@@ -57,12 +57,12 @@
 <section class="newping">
     <button type="button" class="newping__head" @onclick="() => showForm = !showForm" aria-expanded="@showForm">
         <span class="newping__plus" aria-hidden="true">@(showForm ? "−" : "+")</span>
-        <span>Skicka en ping</span>
+        <span>@L["Skicka en ping"]</span>
     </button>
-    <div class="newping__quick" aria-label="Snabbval för tid">
-        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeIn(TimeSpan.FromHours(1)))">⏱ Om 1 tim</button>
-        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeAt(19, 0))">🌆 Ikväll 19:00</button>
-        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeAt(18, 0, tomorrow: true))">🗓 Imorgon 18:00</button>
+    <div class="newping__quick" aria-label="@L["Snabbval för tid"]">
+        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeIn(TimeSpan.FromHours(1)))">@L["⏱ Om 1 tim"]</button>
+        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeAt(19, 0))">@L["🌆 Ikväll 19:00"]</button>
+        <button type="button" class="quickchip" @onclick="() => QuickTime(() => SetTimeAt(18, 0, tomorrow: true))">@L["🗓 Imorgon 18:00"]</button>
     </div>
 
     @if (showForm)
@@ -70,30 +70,30 @@
         <EditForm Model="form" OnValidSubmit="CreateAsync">
             <DataAnnotationsValidator />
 
-            <label for="venue">Var?</label>
-            <InputText id="venue" @bind-Value="form.VenueName" maxlength="100" placeholder="Baren eller stället" />
+            <label for="venue">@L["Var?"]</label>
+            <InputText id="venue" @bind-Value="form.VenueName" maxlength="100" placeholder="@L["Baren eller stället"]" />
             <ValidationMessage For="() => form.VenueName" />
             <span class="field-hint">
-                Vill du pinga <strong>okända i närheten</strong>? Tryck på en bar på <a href="/">kartan</a> och välj målgrupp där.
+                @L["Vill du pinga"] <strong>@L["okända i närheten"]</strong>@L["? Tryck på en bar på"] <a href="/">@L["kartan"]</a> @L["och välj målgrupp där."]
             </span>
 
-            <label for="when">När?</label>
+            <label for="when">@L["När?"]</label>
             <InputDate id="when" Type="InputDateType.DateTimeLocal" @bind-Value="form.When" />
             <ValidationMessage For="() => form.When" />
 
-            <label for="msg">Meddelande <span class="muted">(valfritt)</span></label>
-            <InputText id="msg" @bind-Value="form.Message" maxlength="280" placeholder="Nån sugen på en öl?" />
-            <div class="quick" aria-label="Förslag på meddelande">
+            <label for="msg">@L["Meddelande"] <span class="muted">@L["(valfritt)"]</span></label>
+            <InputText id="msg" @bind-Value="form.Message" maxlength="280" placeholder="@L["Nån sugen på en öl?"]" />
+            <div class="quick" aria-label="@L["Förslag på meddelande"]">
                 @foreach (var s in Suggestions)
                 {
                     <button type="button" class="quickchip @(form.Message == s ? "on" : "")" @onclick="() => form.Message = s">@s</button>
                 }
             </div>
 
-            <label for="who">Vem ska få pingen?</label>
+            <label for="who">@L["Vem ska få pingen?"]</label>
             <select id="who" @bind="who">
-                <option value="all">Alla mina vänner</option>
-                <option value="picked">Utvalda vänner…</option>
+                <option value="all">@L["Alla mina vänner"]</option>
+                <option value="picked">@L["Utvalda vänner…"]</option>
             </select>
             @if (who == "picked")
             {
@@ -107,17 +107,17 @@
 
 @if (feed is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else if (feed.Count == 0)
 {
-    <div class="empty"><span class="empty__icon">🫗</span>Ingen har pingat. Pinga själv då.</div>
+    <div class="empty"><span class="empty__icon">🫗</span>@L["Ingen har pingat. Pinga själv då."]</div>
 }
 else
 {
     @foreach (var (title, pings) in Groups())
     {
-        <div class="sect"><span>@title</span><span class="tiny">@pings.Count @(pings.Count == 1 ? "aktiv" : "aktiva")</span></div>
+        <div class="sect"><span>@title</span><span class="tiny">@pings.Count @(pings.Count == 1 ? L["aktiv"] : L["aktiva"])</span></div>
         @foreach (var p in pings)
         {
             <PingCard @key="p.Id" Ping="p"
@@ -140,12 +140,12 @@ else
     private IDisposable? subscription;
     private Timer? tick;
 
-    private static readonly string[] Suggestions =
+    private static string[] Suggestions =>
     [
-        "Nån sugen på en öl? 🍺",
-        "After work? 🍻",
-        "Fredagsöl 🍻",
-        "Bara en lugn öl och snack 🍺",
+        Loc.Translate("Nån sugen på en öl? 🍺"),
+        Loc.Translate("After work? 🍻"),
+        Loc.Translate("Fredagsöl 🍻"),
+        Loc.Translate("Bara en lugn öl och snack 🍺"),
     ];
 
     private PingView? reportTarget;
@@ -159,9 +159,9 @@ else
         var all = feed ?? [];
         var groups = new (string, PingOrigin)[]
         {
-            ("Dina pingar", PingOrigin.Mine),
-            ("Från dina vänner", PingOrigin.Friend),
-            ("Från andra i närheten", PingOrigin.Nearby),
+            (L["Dina pingar"], PingOrigin.Mine),
+            (L["Från dina vänner"], PingOrigin.Friend),
+            (L["Från andra i närheten"], PingOrigin.Nearby),
         };
         foreach (var (title, origin) in groups)
         {
@@ -241,7 +241,7 @@ else
     {
         var picked = who == "picked" ? pickedFriends.ToList() : null;
         if (picked is { Count: 0 })
-            throw new DomainException("Kryssa i minst en vän, eller välj Alla mina vänner. Du måste pinga nån.");
+            throw new DomainException(L["Kryssa i minst en vän, eller välj Alla mina vänner. Du måste pinga nån."]);
 
         await Run.UseAsync<PingService, PingId>(s => s.CreateAsync(me, new CreatePingCommand(
             form.VenueName, null, AppTime.FromLocal(form.When), form.Message, PingAudience.Friends,
@@ -250,24 +250,24 @@ else
         form.Message = null;
         who = "all";
         pickedFriends.Clear();
-    }, who == "picked" ? "Pingen är ute till dina utvalda vänner." : "Pingen är ute till alla dina vänner.", celebrate: true);
+    }, who == "picked" ? L["Pingen är ute till dina utvalda vänner."] : L["Pingen är ute till alla dina vänner."], celebrate: true);
 
     private Task StateHasChangedAsync() => InvokeAsync(StateHasChanged);
 
     private string SendLabel => who == "picked"
-        ? (pickedFriends.Count == 1 ? "Pinga 1 vän" : $"Pinga {pickedFriends.Count} vänner")
-        : "Pinga mina vänner";
+        ? (pickedFriends.Count == 1 ? L["Pinga 1 vän"] : L["Pinga {0} vänner", pickedFriends.Count])
+        : L["Pinga mina vänner"];
 
     private Task RespondAsync(PingId id, PingAnswer answer) =>
-        RunAsync(me => Run.UseAsync<PingService>(s => s.RespondAsync(me, id, answer.Kind, answer.Comment)), "Svaret är sparat.",
+        RunAsync(me => Run.UseAsync<PingService>(s => s.RespondAsync(me, id, answer.Kind, answer.Comment)), L["Svaret är sparat."],
             celebrate: answer.Kind == ResponseKind.Going);
 
     private Task CancelAsync(PingId id) =>
-        RunAsync(me => Run.UseAsync<PingService>(s => s.CancelAsync(me, id)), "Pingen är avbruten.");
+        RunAsync(me => Run.UseAsync<PingService>(s => s.CancelAsync(me, id)), L["Pingen är avbruten."]);
 
     private Task BlockAsync(PingView ping) =>
         RunAsync(me => Run.UseAsync<SafetyService>(s => s.BlockAsync(me, ping.Creator.Id)),
-            $"{ping.Creator.DisplayName} är blockerad. Du ser inte längre personens pingar.");
+            L["{0} är blockerad. Du ser inte längre personens pingar.", ping.Creator.DisplayName]);
 
     private async Task SendReportAsync()
     {
@@ -276,7 +276,7 @@ else
         var details = reportDetails;
         var alsoBlock = reportAlsoBlock;
         await RunAsync(me => Run.UseAsync<SafetyService>(s => s.ReportAsync(me, target.Creator.Id, reason, details, alsoBlock)),
-            "Rapporten är skickad. Vi tittar på det.");
+            L["Rapporten är skickad. Vi tittar på det."]);
         reportTarget = null;
         reportDetails = null;
     }
@@ -302,11 +302,11 @@ else
 
     private static string ReasonLabel(ReportReason r) => r switch
     {
-        ReportReason.Harassment => "Trakasserier eller hot",
-        ReportReason.Spam => "Spam",
-        ReportReason.FakeProfile => "Falsk profil",
-        ReportReason.Inappropriate => "Olämpligt beteende",
-        _ => "Annat",
+        ReportReason.Harassment => Loc.Translate("Trakasserier eller hot"),
+        ReportReason.Spam => Loc.Translate("Spam"),
+        ReportReason.FakeProfile => Loc.Translate("Falsk profil"),
+        ReportReason.Inappropriate => Loc.Translate("Olämpligt beteende"),
+        _ => Loc.Translate("Annat"),
     };
 
     public void Dispose()
@@ -321,8 +321,7 @@ else
 
     private sealed class PingForm
     {
-        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ange en bar eller plats.")]
-        public string VenueName { get; set; } = "";
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ange en bar eller plats.")]        public string VenueName { get; set; } = "";
 
         [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Ange tid.")]
         public DateTime When { get; set; }

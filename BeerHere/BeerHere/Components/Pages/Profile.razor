@@ -184,7 +184,7 @@ else
 
     private sealed class NameForm
     {
-        [Required(ErrorMessage = "Ange ett namn."), StringLength(50, ErrorMessage = "Högst 50 tecken.")]
+        [LocRequired(ErrorMessage = "Ange ett namn."), LocStringLength(50, ErrorMessage = "Högst 50 tecken.")]
         public string DisplayName { get; set; } = "";
     }
 

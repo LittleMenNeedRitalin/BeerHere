@@ -126,6 +126,14 @@ internal static class LingoScript
         for (var i = 0; i < 5; i++)
         {
             var w = taskWords[i];
+            if (i == 2 && lv >= 2)
+            {
+                // gap: the signs are shown together with the word in letters, one syllable of it missing; give the missing syllable
+                var hole = rng.Int(w.Count);
+                var spelled = string.Concat(w.Select((x, k) => k == hole ? "_" : x.Latin));
+                tasks.Add(new LingoTask(Glyphs(w) + "   =   " + spelled, false, w[hole].Latin));
+                continue;
+            }
             if (i < 3) { tasks.Add(new LingoTask(Glyphs(w), false, Latin(w))); continue; }
             // choices differ from the right one in a single syllable that shares its consonant or its vowel
             var choices = new List<string> { Glyphs(w) };

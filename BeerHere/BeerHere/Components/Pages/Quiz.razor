@@ -7,12 +7,12 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-<PageTitle>Musikquiz</PageTitle>
+<PageTitle>@L["Musikquiz"]</PageTitle>
 
 <div class="card__title">
     <h2>🎵 @QuizData.Active.Title</h2>
-    <a class="linkbtn small" href="/quiz/historia">📜 Historik</a>
-    @if (role is QuizRoles.Role.Host or QuizRoles.Role.Owner) { <a class="linkbtn small" href="/quiz/host">🎤 Värdvy</a> }
+    <a class="linkbtn small" href="/quiz/historia">📜 @L["Historik"]</a>
+    @if (role is QuizRoles.Role.Host or QuizRoles.Role.Owner) { <a class="linkbtn small" href="/quiz/host">🎤 @L["Värdvy"]</a> }
 </div>
 
 @if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
@@ -20,29 +20,29 @@
 @if (team is null)
 {
     <section class="card quiz-hero">
-        <h3>Gå med i ett lag</h3>
-        <p class="small muted">Skriv ert lagnamn. Alla i laget skriver samma namn, så delar ni svaren.</p>
-        <input class="input quiz-input" maxlength="40" placeholder="Lagnamn" @bind="teamName" @bind:event="oninput" @onkeydown="JoinOnEnter" />
-        <button class="btn quiz-big" disabled="@string.IsNullOrWhiteSpace(teamName)" @onclick="Join">Gå med</button>
+        <h3>@L["Gå med i ett lag"]</h3>
+        <p class="small muted">@L["Skriv ert lagnamn. Alla i laget skriver samma namn, så delar ni svaren."]</p>
+        <input class="input quiz-input" maxlength="40" placeholder="@L["Lagnamn"]" @bind="teamName" @bind:event="oninput" @onkeydown="JoinOnEnter" />
+        <button class="btn quiz-big" disabled="@string.IsNullOrWhiteSpace(teamName)" @onclick="Join">@L["Gå med"]</button>
     </section>
 }
 else
 {
-    <p class="small">Lag: <strong>@team</strong> · <button class="linkbtn small" @onclick="LeaveTeam">byt lag</button></p>
+    <p class="small">@L["Lag"]: <strong>@team</strong> · <button class="linkbtn small" @onclick="LeaveTeam">@L["byt lag"]</button></p>
 
     @switch (Hub.State)
     {
         case QuizHub.Phase.Lobby:
             <section class="card quiz-hero">
-                <h3>⏳ Snart kör vi</h3>
-                <p>Quizet startar när värden trycker på start. Låt sidan stå öppen.</p>
+                <h3>⏳ @L["Snart kör vi"]</h3>
+                <p>@L["Quizet startar när värden trycker på start. Låt sidan stå öppen."]</p>
             </section>
             break;
 
         case QuizHub.Phase.Finished:
             <section class="card quiz-hero">
-                <h3>🏁 Tack för i kväll</h3>
-                <p>Såhär blev det:</p>
+                <h3>🏁 @L["Tack för i kväll"]</h3>
+                <p>@L["Såhär blev det:"]</p>
             </section>
             break;
 
@@ -51,37 +51,37 @@ else
             var saved = Hub.AnswerOf(team, q.Number);
             <section class="card quiz-stage">
                 <div class="quiz-stage__head">
-                    <span class="quiz-round">Runda @Hub.CurrentRound.Number · @Hub.CurrentRound.Title</span>
-                    <span class="quiz-num">Fråga @q.Number / @QuizData.Questions.Length</span>
+                    <span class="quiz-round">@L["Runda {0}", Hub.CurrentRound.Number] · @Hub.CurrentRound.Title</span>
+                    <span class="quiz-num">@L["Fråga {0} / {1}", q.Number, QuizData.Questions.Length]</span>
                 </div>
-                <p class="quiz-ask">@q.Ask @(q.Points > 1 ? $"({q.Points} p)" : "")</p>
+                <p class="quiz-ask">@q.Ask @(q.Points > 1 ? "(" + L["{0} p", q.Points] + ")" : "")</p>
                 <p class="small muted">@Hub.CurrentRound.Help</p>
 
                 @if (Hub.State == QuizHub.Phase.Question)
                 {
-                    <input class="input quiz-input" maxlength="120" placeholder="Ert svar" @bind="draft" @bind:event="oninput" @onkeydown="SendOnEnter" />
-                    <button class="btn quiz-big" disabled="@string.IsNullOrWhiteSpace(draft)" @onclick="Send">@(saved is null ? "Skicka svar" : "Ändra svar")</button>
+                    <input class="input quiz-input" maxlength="120" placeholder="@L["Ert svar"]" @bind="draft" @bind:event="oninput" @onkeydown="SendOnEnter" />
+                    <button class="btn quiz-big" disabled="@string.IsNullOrWhiteSpace(draft)" @onclick="Send">@(saved is null ? L["Skicka svar"] : L["Ändra svar"])</button>
                 }
                 else
                 {
-                    <p class="chip">🔒 Svaren är stängda</p>
+                    <p class="chip">🔒 @L["Svaren är stängda"]</p>
                 }
-                @if (saved is not null) { <p class="quiz-saved">✔ Ert svar: <strong>@saved</strong></p> }
+                @if (saved is not null) { <p class="quiz-saved">✔ @L["Ert svar:"] <strong>@saved</strong></p> }
 
                 @if (Hub.ShowAnswers)
                 {
                     var result = Hub.ResultOf(team, q.Number);
                     <div class="quiz-answer quiz-answer--shown">
-                        <span class="small muted">Rätt svar</span>
+                        <span class="small muted">@L["Rätt svar"]</span>
                         <strong>@q.Answer</strong>
                     </div>
                     <p class="quiz-result @(result.Correct ? "quiz-result--yes" : "quiz-result--no")">
                         @if (result.Correct)
                         {
-                            <span>🎉 Rätt! +@result.Points p</span>
-                            @if (result.Speed > 0) { <span class="quiz-result__speed">⚡ +@result.Speed snabbhet</span> }
+                            <span>🎉 @L["Rätt! +{0} p", result.Points]</span>
+                            @if (result.Speed > 0) { <span class="quiz-result__speed">⚡ @L["+{0} snabbhet", result.Speed]</span> }
                         }
-                        else { <span>Fel den här gången. Nästa tar ni.</span> }
+                        else { <span>@L["Fel den här gången. Nästa tar ni."]</span> }
                     </p>
                 }
             </section>
@@ -89,8 +89,8 @@ else
     }
 
     <section class="card">
-        <h3>🏆 Ställning</h3>
-        @if (Rank() is { } rank) { <p class="quiz-rank">Ni står på plats <strong>@rank.Place</strong> av @rank.Of med <strong>@rank.Points p</strong></p> }
+        <h3>🏆 @L["Ställning"]</h3>
+        @if (Rank() is { } rank) { <p class="quiz-rank">@((MarkupString)L["Ni står på plats <strong>{0}</strong> av {1} med <strong>{2} p</strong>", rank.Place, rank.Of, rank.Points])</p> }
         <QuizStandings Highlight="@team" />
     </section>
 }

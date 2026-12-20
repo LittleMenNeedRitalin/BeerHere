@@ -88,7 +88,7 @@
         }
         else if (kind == LingoKind.Numbers)
         {
-            <p class="lingo__how-note">@L["Varje rad är ett tal: orden först, siffrorna under. Ta reda på hur talen byggs ihop."]</p>
+            <p class="lingo__how-note">@(puzzle.IsMath ? L["Varje rad är ett räknestycke på språket självt. Inga svenska ord: räkna dig fram till vad orden betyder."] : L["Varje rad är ett tal: orden först, siffrorna under. Ta reda på hur talen byggs ihop."])</p>
         }
         <ol class="lingo__examples @(kind == LingoKind.Script ? "is-script" : kind == LingoKind.Numbers ? "is-numbers" : "")">
             @foreach (var e in puzzle.Examples)
@@ -135,7 +135,7 @@
             <div class="lingo__task @(state.Results[i] == true ? "is-ok" : state.Results[i] == false ? "is-bad" : "")">
                 <label for="lingo-@i" class="lingo__prompt">
                     <span class="lingo__dir">@puzzle.DirectionLabel(task)</span>
-                    <span class="@(task.ToForeign && task.Choices is null ? "lingo__swedish" : "lingo__foreign") @(kind == LingoKind.Numbers && task.ToForeign ? "lingo__digits" : "") @(kind == LingoKind.Script && !task.ToForeign ? "lingo__glyphs" : "")">@task.Prompt</span>
+                    <span class="@(task.ToForeign && task.Choices is null && !puzzle.IsMath ? "lingo__swedish" : "lingo__foreign") @(kind == LingoKind.Numbers && task.ToForeign && !puzzle.IsMath ? "lingo__digits" : "") @(kind == LingoKind.Script && !task.ToForeign ? "lingo__glyphs" : "")">@task.Prompt</span>
                 </label>
                 @if (state.Results[i] == true || state.GaveUp)
                 {

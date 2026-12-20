@@ -7,28 +7,28 @@
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
 
-<PageTitle>Quiz · Venue</PageTitle>
+<PageTitle>@L["Quiz · Venue"]</PageTitle>
 
 @if (role is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else if (role == QuizRoles.Role.Player)
 {
     <section class="card">
-        <h2>🎨 Venue</h2>
-        <p>Den här sidan är bara för quizvärdar.</p>
-        <a class="btn" href="/quiz">Till quizet</a>
+        <h2>🎨 @L["Venue"]</h2>
+        <p>@L["Den här sidan är bara för quizvärdar."]</p>
+        <a class="btn" href="/quiz">@L["Till quizet"]</a>
     </section>
 }
 else if (edit is null)
 {
     <div class="card__title">
-        <h2>🎨 Venue</h2>
-        <a class="linkbtn small" href="/quiz/host">🎤 Värdvy</a>
-        <a class="linkbtn small" href="/quiz/editor">✏️ Quiz</a>
+        <h2>🎨 @L["Venue"]</h2>
+        <a class="linkbtn small" href="/quiz/host">🎤 @L["Värdvy"]</a>
+        <a class="linkbtn small" href="/quiz/editor">✏️ @L["Quiz"]</a>
     </div>
-    <p class="small muted">Ett venue är ett ställe där ni kör quizet: namn, titel, färger, typsnitt och logga på storbilden. Välj vilket som gäller i värdvyn innan ni startar.</p>
+    <p class="small muted">@L["Ett venue är ett ställe där ni kör quizet: namn, titel, färger, typsnitt och logga på storbilden. Välj vilket som gäller i värdvyn innan ni startar."]</p>
     @if (message is not null) { <div class="toast" role="status">@message</div> }
 
     <section class="card">
@@ -40,22 +40,22 @@ else if (edit is null)
                     <b>@(v.Name.Length > 0 ? v.Name : "–")</b> <span>@(v.TitleTop + v.TitleBottom)</span>
                 </div>
                 <div class="quiz-edit__btns">
-                    @if (Hub.Venue.Id == v.Id) { <span class="chip">valt</span> }
-                    else { <button class="btn btn--sm" @onclick="() => Use(v)">Använd</button> }
-                    @if (!v.BuiltIn) { <button class="btn btn--sm secondary" @onclick="() => Open(v)">Ändra</button> }
-                    <button class="btn btn--sm secondary" @onclick="() => Copy(v)">Kopiera</button>
-                    @if (!v.BuiltIn) { <button class="btn btn--sm secondary" disabled="@(Hub.Venue.Id == v.Id)" @onclick="() => Remove(v)">Ta bort</button> }
+                    @if (Hub.Venue.Id == v.Id) { <span class="chip">@L["valt"]</span> }
+                    else { <button class="btn btn--sm" @onclick="() => Use(v)">@L["Använd"]</button> }
+                    @if (!v.BuiltIn) { <button class="btn btn--sm secondary" @onclick="() => Open(v)">@L["Ändra"]</button> }
+                    <button class="btn btn--sm secondary" @onclick="() => Copy(v)">@L["Kopiera"]</button>
+                    @if (!v.BuiltIn) { <button class="btn btn--sm secondary" disabled="@(Hub.Venue.Id == v.Id)" @onclick="() => Remove(v)">@L["Ta bort"]</button> }
                 </div>
             </div>
         }
-        <div class="quiz-edit__row"><button class="btn" @onclick="NewVenue">＋ Nytt ställe</button></div>
+        <div class="quiz-edit__row"><button class="btn" @onclick="NewVenue">＋ @L["Nytt ställe"]</button></div>
     </section>
 }
 else
 {
     <div class="card__title">
-        <h2>🎨 @(edit.Name.Length == 0 ? "Nytt ställe" : edit.Name)</h2>
-        <button class="linkbtn small" @onclick="Close">← Tillbaka</button>
+        <h2>🎨 @(edit.Name.Length == 0 ? L["Nytt ställe"] : edit.Name)</h2>
+        <button class="linkbtn small" @onclick="Close">← @L["Tillbaka"]</button>
     </div>
     @if (message is not null) { <div class="toast" role="status">@message</div> }
     @if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
@@ -68,33 +68,33 @@ else
     </section>
 
     <section class="card venue-form">
-        <label class="small muted">Stället <input class="input" maxlength="24" @bind="edit.Name" @bind:event="oninput" /></label>
-        <label class="small muted">Rad under titeln (valfri) <input class="input" maxlength="60" @bind="edit.Kicker" @bind:event="oninput" /></label>
+        <label class="small muted">@L["Stället"] <input class="input" maxlength="24" @bind="edit.Name" @bind:event="oninput" /></label>
+        <label class="small muted">@L["Rad under titeln (valfri)"] <input class="input" maxlength="60" @bind="edit.Kicker" @bind:event="oninput" /></label>
         <div class="venue-form__two">
-            <label class="small muted">Titel, rad 1 <input class="input" maxlength="16" @bind="edit.TitleTop" @bind:event="oninput" /></label>
-            <label class="small muted">Titel, rad 2 <input class="input" maxlength="16" @bind="edit.TitleBottom" @bind:event="oninput" /></label>
+            <label class="small muted">@L["Titel, rad 1"] <input class="input" maxlength="16" @bind="edit.TitleTop" @bind:event="oninput" /></label>
+            <label class="small muted">@L["Titel, rad 2"] <input class="input" maxlength="16" @bind="edit.TitleBottom" @bind:event="oninput" /></label>
         </div>
         <div class="venue-form__three">
-            <label class="small muted">Bakgrund <input type="color" @bind="edit.Background" @bind:event="oninput" /></label>
-            <label class="small muted">Text <input type="color" @bind="edit.Text" @bind:event="oninput" /></label>
-            <label class="small muted">Accent <input type="color" @bind="edit.Accent" @bind:event="oninput" /></label>
+            <label class="small muted">@L["Bakgrund"] <input type="color" @bind="edit.Background" @bind:event="oninput" /></label>
+            <label class="small muted">@L["Text"] <input type="color" @bind="edit.Text" @bind:event="oninput" /></label>
+            <label class="small muted">@L["Accent"] <input type="color" @bind="edit.Accent" @bind:event="oninput" /></label>
         </div>
-        <label class="small muted">Typsnitt
+        <label class="small muted">@L["Typsnitt"]
             <select value="@edit.Font" @onchange="e => edit.Font = e.Value?.ToString() ?? edit.Font">
                 @foreach (var (key, f) in Venue.Fonts) { <option value="@key">@f.Label</option> }
             </select>
         </label>
-        <label class="small"><input type="checkbox" checked="@edit.Disc" @onchange="e => edit.Disc = e.Value is true" /> Snurrande skiva i bakgrunden</label>
-        <label class="small"><input type="checkbox" checked="@edit.Uppercase" @onchange="e => edit.Uppercase = e.Value is true" /> Versaler</label>
-        <label class="small muted">Logga (PNG, JPG eller WebP, högst 250 kB)
+        <label class="small"><input type="checkbox" checked="@edit.Disc" @onchange="e => edit.Disc = e.Value is true" /> @L["Snurrande skiva i bakgrunden"]</label>
+        <label class="small"><input type="checkbox" checked="@edit.Uppercase" @onchange="e => edit.Uppercase = e.Value is true" /> @L["Versaler"]</label>
+        <label class="small muted">@L["Logga (PNG, JPG eller WebP, högst 250 kB)"]
             <InputFile OnChange="LoadLogoAsync" accept="image/png,image/jpeg,image/webp" />
         </label>
-        @if (edit.Logo is not null) { <button class="btn btn--sm secondary" @onclick="() => edit.Logo = null">Ta bort loggan</button> }
+        @if (edit.Logo is not null) { <button class="btn btn--sm secondary" @onclick="() => edit.Logo = null">@L["Ta bort loggan"]</button> }
     </section>
 
     <section class="card">
-        <button class="btn" @onclick="Save">💾 Spara</button>
-        <button class="btn secondary" @onclick="Close">Stäng</button>
+        <button class="btn" @onclick="Save">💾 @L["Spara"]</button>
+        <button class="btn secondary" @onclick="Close">@L["Stäng"]</button>
     </section>
 }
 
@@ -125,30 +125,30 @@ else
 
     private void Open(Venue v) { edit = From(v); message = error = null; }
     private void NewVenue() { edit = From(Venue.Default with { Name = "" }); edit.Id = Venue.NewId(); message = error = null; }
-    private void Copy(Venue v) { edit = From(v); edit.Id = Venue.NewId(); edit.Name = v.Name + " (kopia)"; message = error = null; }
+    private void Copy(Venue v) { edit = From(v); edit.Id = Venue.NewId(); edit.Name = v.Name + " (" + L["kopia"] + ")"; message = error = null; }
     private void Close() { edit = null; error = null; }
-    private void Use(Venue v) { Hub.SelectVenue(v.Id); message = $"Använder {v.Name}."; }
-    private void Remove(Venue v) { Venues.Delete(v.Id); message = $"Tog bort {v.Name}."; }
+    private void Use(Venue v) { Hub.SelectVenue(v.Id); message = L["Använder {0}.", v.Name]; }
+    private void Remove(Venue v) { Venues.Delete(v.Id); message = L["Tog bort {0}.", v.Name]; }
 
     private void Save()
     {
         error = null;
         var saved = Venues.Save(edit!.ToVenue());
         edit = From(saved);
-        message = "Sparat. Välj det i värdvyn (eller här) för att använda det.";
+        message = L["Sparat. Välj det i värdvyn (eller här) för att använda det."];
     }
 
     private async Task LoadLogoAsync(InputFileChangeEventArgs e)
     {
         error = null;
         var file = e.File;
-        if (file.ContentType is not ("image/png" or "image/jpeg" or "image/webp")) { error = "Loggan ska vara PNG, JPG eller WebP."; return; }
-        if (file.Size > 250_000) { error = "Loggan är för stor. Högst 250 kB."; return; }
+        if (file.ContentType is not ("image/png" or "image/jpeg" or "image/webp")) { error = L["Loggan ska vara PNG, JPG eller WebP."]; return; }
+        if (file.Size > 250_000) { error = L["Loggan är för stor. Högst 250 kB."]; return; }
         await using var stream = file.OpenReadStream(250_000);
         using var ms = new MemoryStream();
         await stream.CopyToAsync(ms);
         var logo = $"data:{file.ContentType};base64,{Convert.ToBase64String(ms.ToArray())}";
-        if (!Venue.IsLogo(logo)) { error = "Loggan går inte att använda. Prova en mindre bild."; return; }
+        if (!Venue.IsLogo(logo)) { error = L["Loggan går inte att använda. Prova en mindre bild."]; return; }
         edit!.Logo = logo;
     }
 }

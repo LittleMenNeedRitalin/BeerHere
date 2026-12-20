@@ -3,7 +3,7 @@
 
 @* One square in the memory grid: the picture (or the first frame of a clip) with the bar and date on it. *@
 
-<button type="button" class="shot" aria-label="Öppna minne från @Item.BarName" @onclick="OnOpen">
+<button type="button" class="shot" aria-label="@L["Öppna minne från {0}", Item.BarName]" @onclick="OnOpen">
     @if (Item.IsVideo)
     {
         <video src="/stamp-photos/@Item.StampId#t=0.1" preload="metadata" muted playsinline tabindex="-1"></video>
@@ -11,13 +11,15 @@
     }
     else
     {
-        <img src="/stamp-photos/@Item.StampId" alt="Minne från @Item.BarName" loading="lazy" decoding="async" />
+        <img src="/stamp-photos/@Item.StampId" alt="@L["Minne från {0}", Item.BarName]" loading="lazy" decoding="async" />
     }
     <span class="shot__cap">@Item.BarName · @Item.Day.ToString("d MMM", Swedish)</span>
 </button>
 
 @code {
-    private static readonly CultureInfo Swedish = new("sv-SE");
+    private static readonly CultureInfo SwedishCulture = new("sv-SE");
+    private static readonly CultureInfo EnglishCulture = new("en-GB");
+    private static CultureInfo Swedish => Loc.IsEnglishNow ? EnglishCulture : SwedishCulture;   // date follows the language
 
     [Parameter, EditorRequired] public Memory Item { get; set; } = default!;
     [Parameter] public EventCallback OnOpen { get; set; }

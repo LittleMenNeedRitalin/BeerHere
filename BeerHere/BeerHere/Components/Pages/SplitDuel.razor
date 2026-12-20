@@ -11,10 +11,10 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Split the G-duell</PageTitle>
+<PageTitle>@L["Split the G-duell"]</PageTitle>
 
 <div class="page-head">
-    <h1>⚔️ Split the G-duell</h1>
+    <h1>⚔️ @L["Split the G-duell"]</h1>
     <p>@(view?.BarName)</p>
 </div>
 
@@ -25,66 +25,66 @@
 
 @if (view is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else if (view.Status == DuelStatus.Open)
 {
     <section class="card gqr">
-        <p><b>Låt kompisen skanna koden</b></p>
+        <p><b>@L["Låt kompisen skanna koden"]</b></p>
         <div id="gqr" class="gqr__code"></div>
-        <div class="actions"><button class="secondary" @onclick="CancelAsync">Avbryt</button></div>
+        <div class="actions"><button class="secondary" @onclick="CancelAsync">@L["Avbryt"]</button></div>
     </section>
 }
 else if (view.Status == DuelStatus.Active && !view.Me.Done)
 {
     <section class="card">
-        <p>@(view.Other?.Who.DisplayName) är med. Ta en bild på ditt glas.</p>
-        <SplitCapture Url="@($"/splitg/duel/{Id}")" SubmitText="Skicka in mitt glas" OnSubmitted="SubmittedAsync" OnCancel="BackAsync" />
+        <p>@L["{0} är med. Ta en bild på ditt glas.", view.Other?.Who.DisplayName]</p>
+        <SplitCapture Url="@($"/splitg/duel/{Id}")" SubmitText="@L["Skicka in mitt glas"]" OnSubmitted="SubmittedAsync" OnCancel="BackAsync" />
     </section>
 }
 else if (view.Status == DuelStatus.Active)
 {
     <section class="card gresult">
-        <p><b>Ditt glas är inne.</b></p>
-        <p class="muted">Väntar på att @(view.Other?.Who.DisplayName) ska skicka in sitt.</p>
+        <p><b>@L["Ditt glas är inne."]</b></p>
+        <p class="muted">@L["Väntar på att {0} ska skicka in sitt.", view.Other?.Who.DisplayName]</p>
     </section>
 }
 else if (view.Status == DuelStatus.Finished)
 {
     <section class="card gresult">
-        <div class="gduel__verdict">@(view.Draw ? "Oavgjort. Lika." : view.IWon ? "🏆 Du vann" : $"{view.Winner?.DisplayName} vann")</div>
+        <div class="gduel__verdict">@(view.Draw ? L["Oavgjort. Lika."] : view.IWon ? L["🏆 Du vann"] : L["{0} vann", view.Winner?.DisplayName])</div>
         <div class="gduel">
             <div class="gduel__side @(view.IWon ? "gduel__side--win" : "")">
-                <b>Du</b>
+                <b>@L["Du"]</b>
                 <span class="gduel__score">@view.Me.Score?.ToString("0.#", CultureInfo.InvariantCulture)</span>
-                <span class="muted small">@view.Me.Off?.ToString("0.#", CultureInfo.InvariantCulture) % från mitten</span>
-                @if (view.Me.SplitId is { } mine) { <SplitMarked Id="mine" Marks="view.Me.Marks" Alt="Ditt glas" /> }
+                <span class="muted small">@L["{0} % från mitten", view.Me.Off?.ToString("0.#", CultureInfo.InvariantCulture)]</span>
+                @if (view.Me.SplitId is { } mine) { <SplitMarked Id="mine" Marks="view.Me.Marks" Alt="@L["Ditt glas"]" /> }
             </div>
             <div class="gduel__side @(!view.IWon && !view.Draw ? "gduel__side--win" : "")">
                 <b>@view.Other?.Who.DisplayName</b>
                 <span class="gduel__score">@view.Other?.Score?.ToString("0.#", CultureInfo.InvariantCulture)</span>
-                <span class="muted small">@view.Other?.Off?.ToString("0.#", CultureInfo.InvariantCulture) % från mitten</span>
-                @if (view.Other?.SplitId is { } theirs) { <SplitMarked Id="theirs" Marks="view.Other.Marks" Alt="Kompisens glas" /> }
+                <span class="muted small">@L["{0} % från mitten", view.Other?.Off?.ToString("0.#", CultureInfo.InvariantCulture)]</span>
+                @if (view.Other?.SplitId is { } theirs) { <SplitMarked Id="theirs" Marks="view.Other.Marks" Alt="@L["Kompisens glas"]" /> }
             </div>
         </div>
         <div class="actions">
-            <a class="btn" href="/splitg">Tillbaka</a>
-            @if (!view.IWon && !view.Draw) { <button class="secondary" @onclick="DisputeAsync">🚩 Bestrid</button> }
+            <a class="btn" href="/splitg">@L["Tillbaka"]</a>
+            @if (!view.IWon && !view.Draw) { <button class="secondary" @onclick="DisputeAsync">🚩 @L["Bestrid"]</button> }
         </div>
     </section>
 }
 else if (view.Status == DuelStatus.Disputed)
 {
     <section class="card">
-        <p><b>Bestriden.</b> Duellen räknas inte för någon.</p>
-        <a class="btn" href="/splitg">Tillbaka</a>
+        <p><b>@L["Bestriden."]</b> @L["Duellen räknas inte för någon."]</p>
+        <a class="btn" href="/splitg">@L["Tillbaka"]</a>
     </section>
 }
 else
 {
     <section class="card">
-        <p class="muted">Den här duellen är avbruten eller har gått ut.</p>
-        <a class="btn" href="/splitg">Tillbaka</a>
+        <p class="muted">@L["Den här duellen är avbruten eller har gått ut."]</p>
+        <a class="btn" href="/splitg">@L["Tillbaka"]</a>
     </section>
 }
 
@@ -135,7 +135,7 @@ else
                 var origin = await module.InvokeAsync<string>("origin");
                 await module.InvokeVoidAsync("drawQr", "gqr", $"{origin}/splitg/join/{code}");
             }
-            catch (JSException) { error = "QR-koden gick inte att visa. Testa igen."; StateHasChanged(); }
+            catch (JSException) { error = L["QR-koden gick inte att visa. Testa igen."]; StateHasChanged(); }
         }
     }
 

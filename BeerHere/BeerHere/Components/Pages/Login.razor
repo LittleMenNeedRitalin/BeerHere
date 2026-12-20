@@ -79,10 +79,10 @@
 
     private sealed class LoginModel
     {
-        [Required(ErrorMessage = "Ange e-post."), EmailAddress(ErrorMessage = "Ogiltig e-post.")]
+        [LocRequired(ErrorMessage = "Ange e-post."), LocEmailAddress(ErrorMessage = "Ogiltig e-post.")]
         public string Email { get; set; } = "";
 
-        [Required(ErrorMessage = "Ange lösenord.")]
+        [LocRequired(ErrorMessage = "Ange lösenord.")]
         public string Password { get; set; } = "";
     }
 }

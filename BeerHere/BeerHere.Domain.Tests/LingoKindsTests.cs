@@ -5,6 +5,11 @@ namespace BeerHere.Domain.Tests;
 
 public class LingoKindsTests
 {
+    private const string Gap = "   =   ";
+    // the signs of a reading task or of a gap task (signs, then the word with one syllable missing)
+    private static string SignsOf(LingoTask t) => t.Prompt.Split(Gap)[0];
+    private static string FilledWord(LingoTask t) => t.Prompt.Contains(Gap) ? t.Prompt.Split(Gap)[1].Replace("_", t.Answer) : t.Answer;
+
     private static readonly DateOnly Start = new(2026, 12, 14);
 
     [Fact]
@@ -90,13 +95,13 @@ public class LingoKindsTests
                         Assert.Contains(t.Answer, c);
                         Assert.DoesNotContain(c, exampleGlyphs.Contains);
                     }
-                    else Assert.False(exampleGlyphs.Contains(t.Prompt), $"{where}: task is an example");
+                    else Assert.False(exampleGlyphs.Contains(SignsOf(t)), $"{where}: task is an example");
                 }
                 // levels 1-4: every syllable of every task word has been shown (a sign is learned from at least one example)
                 if (level < 5)
                 {
                     var shown = p.Examples.SelectMany(e => e.Foreign).ToHashSet();
-                    foreach (var t in p.Tasks) foreach (var ch in t.Choices is null ? t.Prompt : t.Answer) Assert.True(shown.Contains(ch), $"{where}: sign never shown");
+                    foreach (var t in p.Tasks) foreach (var ch in t.Choices is null ? SignsOf(t) : t.Answer) Assert.True(shown.Contains(ch), $"{where}: sign never shown");
                 }
                 for (var i = 0; i < p.Tasks.Count; i++) Assert.True(p.Check(i, p.Tasks[i].Answer), where);
                 Assert.False(p.Check(3, "x"));
@@ -123,7 +128,7 @@ public class LingoKindsTests
         {
             var p = LingoGenerator.For(d, 5, LingoKind.Script);
             var shown = p.Examples.SelectMany(e => e.Foreign).ToHashSet();
-            Assert.Contains(p.Tasks, t => (t.Choices is null ? t.Prompt : t.Answer).Any(ch => !shown.Contains(ch)));
+            Assert.Contains(p.Tasks, t => (t.Choices is null ? SignsOf(t) : t.Answer).Any(ch => !shown.Contains(ch)));
         }
     }
 
@@ -152,7 +157,7 @@ public class LingoKindsTests
                 return sb.ToString();
             }
             foreach (var e in p.Examples) Assert.Equal(e.Swedish, Decode(e.Foreign));
-            foreach (var t in p.Tasks) Assert.Equal(t.Choices is null ? t.Answer : t.Prompt, Decode(t.Choices is null ? t.Prompt : t.Answer));
+            foreach (var t in p.Tasks) Assert.Equal(t.Choices is null ? FilledWord(t) : t.Prompt, Decode(t.Choices is null ? SignsOf(t) : t.Answer));
             // the extra dots are shown in the examples, at least twice each
             var all = string.Concat(p.Examples.Select(e => e.Foreign));
             Assert.True(all.Count(c => (c & 0x40) != 0) >= 2, $"{d:yyyy-MM-dd}: long vowel never shown");

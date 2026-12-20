@@ -8,19 +8,19 @@
 @inject UnreadState UnreadState
 @inject TimeProvider Clock
 
-<PageTitle>Notiser</PageTitle>
+<PageTitle>@L["Notiser"]</PageTitle>
 
 <div class="page-head">
-    <h1>Notiser 🔔</h1>
+    <h1>@L["Notiser 🔔"]</h1>
 </div>
 
 @if (items is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else if (items.Count == 0)
 {
-    <div class="empty"><span class="empty__icon">🔕</span>Inga notiser. Skönt.</div>
+    <div class="empty"><span class="empty__icon">🔕</span>@L["Inga notiser. Skönt."]</div>
 }
 else
 {
@@ -29,12 +29,12 @@ else
 
     @if (fresh.Count > 0)
     {
-        <div class="group">Nya</div>
+        <div class="group">@L["Nya"]</div>
         @foreach (var n in fresh) { @Note(n, true) }
     }
     @if (older.Count > 0)
     {
-        <div class="group">@(fresh.Count > 0 ? "Tidigare" : "Notiser")</div>
+        <div class="group">@(fresh.Count > 0 ? L["Tidigare"] : L["Notiser"])</div>
         @foreach (var n in older) { @Note(n, false) }
     }
 }
@@ -63,7 +63,7 @@ else
             </span>
             <span class="note__time">
                 <span class="muted small">@Ago(n.CreatedAt)</span>
-                @if (isNew) { <span class="note__dot" aria-label="Ny"></span> }
+                @if (isNew) { <span class="note__dot" aria-label="@L["Ny"]"></span> }
             </span>
         </a>
     };
@@ -90,9 +90,9 @@ else
     private string Ago(DateTimeOffset at)
     {
         var d = Clock.GetUtcNow() - at;
-        return d.TotalMinutes < 1 ? "nyss"
-            : d.TotalMinutes < 60 ? $"{(int)d.TotalMinutes} min sedan"
-            : d.TotalHours < 24 ? $"{(int)d.TotalHours} tim sedan"
-            : $"{(int)d.TotalDays} d sedan";
+        return d.TotalMinutes < 1 ? L["nyss"]
+            : d.TotalMinutes < 60 ? L["{0} min sedan", (int)d.TotalMinutes]
+            : d.TotalHours < 24 ? L["{0} tim sedan", (int)d.TotalHours]
+            : L["{0} d sedan", (int)d.TotalDays];
     }
 }

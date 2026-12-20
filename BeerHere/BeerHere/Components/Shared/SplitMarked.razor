@@ -17,7 +17,7 @@
 @code {
     [Parameter, EditorRequired] public Guid Id { get; set; }
     [Parameter] public SplitMarks? Marks { get; set; }
-    [Parameter] public string Alt { get; set; } = "Glaset";
+    [Parameter] public string Alt { get; set; } = Loc.Translate("Glaset");
 
     private static string Pct(double v) => (Math.Clamp(v, 0, 1) * 100).ToString("0.##", CultureInfo.InvariantCulture) + "%";
 }

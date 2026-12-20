@@ -16,22 +16,22 @@
             <span class="rankcard__next small">
                 @if (Data.NextRank is { } next)
                 {
-                    <span>@(next.MinRating - Data.Rating) till @next.Name</span>
+                    <span>@L["{0} till {1}", next.MinRating - Data.Rating, next.Name]</span>
                 }
                 else
                 {
-                    <span>Toppen. Det finns inget högre.</span>
+                    <span>@L["Toppen. Det finns inget högre."]</span>
                 }
             </span>
         </div>
         <div class="rankcard__elo"><b>@Data.Rating</b><span>elo</span></div>
     </div>
-    <div class="levelbar rankcard__bar" role="img" aria-label="@Pct procent till nästa rank"><span style="width:@(Pct)%"></span></div>
+    <div class="levelbar rankcard__bar" role="img" aria-label="@L["{0} procent till nästa rank", Pct]"><span style="width:@(Pct)%"></span></div>
 
-    <ol class="ladder" aria-label="Alla ranker">
+    <ol class="ladder" aria-label="@L["Alla ranker"]">
         @foreach (var r in Ranking.Ranks)
         {
-            <li class="ladder__step @(r.Number == Data.Rank.Number ? "ladder__step--now" : Data.Rating >= r.MinRating ? "ladder__step--done" : "")" data-rank="@r.Number" title="@r.Name från @r.MinRating elo">
+            <li class="ladder__step @(r.Number == Data.Rank.Number ? "ladder__step--now" : Data.Rating >= r.MinRating ? "ladder__step--done" : "")" data-rank="@r.Number" title="@L["{0} från {1} elo", r.Name, r.MinRating]">
                 <span class="ladder__icon"><RankIcon Rank="r" /></span>
                 <span class="ladder__name">@r.Name</span>
             </li>
@@ -39,10 +39,10 @@
     </ol>
 
     <div class="rankcard__foot">
-        <button type="button" class="linkbtn small" aria-expanded="@showMore" @onclick="() => showMore = !showMore">Detaljer @(showMore ? "▴" : "▾")</button>
+        <button type="button" class="linkbtn small" aria-expanded="@showMore" @onclick="() => showMore = !showMore">@L["Detaljer"] @(showMore ? "▴" : "▾")</button>
         @if (ShowLeaderboardLink)
         {
-            <a class="linkbtn small" href="/rank">Topplista →</a>
+            <a class="linkbtn small" href="/rank">@L["Topplista →"]</a>
         }
     </div>
 
@@ -55,7 +55,7 @@
                 {
                     <li class="elopart @(p.Elo < 0 ? "elopart--neg" : "")">
                         <span class="elopart__icon" aria-hidden="true">@p.Emoji</span>
-                        <span class="elopart__label">@p.Label@(p.Count > 0 ? $" · {p.Count}" : "")@(p.Capped ? " (max)" : "")</span>
+                        <span class="elopart__label">@p.Label@(p.Count > 0 ? $" · {p.Count}" : "")@(p.Capped ? L[" (max)"] : "")</span>
                         <b class="elopart__elo">@(p.Elo > 0 ? "+" : "")@p.Elo</b>
                     </li>
                 }

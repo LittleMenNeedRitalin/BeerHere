@@ -8,10 +8,10 @@
 @inject IJSRuntime JS
 @inject NavigationManager Nav
 
-<PageTitle>Split the G-duell</PageTitle>
+<PageTitle>@L["Split the G-duell"]</PageTitle>
 
 <div class="page-head">
-    <h1>⚔️ Split the G-duell</h1>
+    <h1>⚔️ @L["Split the G-duell"]</h1>
 </div>
 
 @if (error is not null)
@@ -21,21 +21,21 @@
 
 @if (invite is null)
 {
-    @if (error is null) { <p class="muted">Laddar inbjudan…</p> }
+    @if (error is null) { <p class="muted">@L["Laddar inbjudan…"]</p> }
 }
 else
 {
     <section class="card">
-        <p><b>@invite.Challenger.DisplayName</b> utmanar dig på duell på <b>@invite.BarName</b>.</p>
+        <p>@((MarkupString)L["<b>{0}</b> utmanar dig på duell på <b>{1}</b>.", System.Net.WebUtility.HtmlEncode(invite.Challenger.DisplayName), System.Net.WebUtility.HtmlEncode(invite.BarName)])</p>
         @if (invite.Reason is not null)
         {
             <p class="muted">@invite.Reason</p>
         }
         else
         {
-            <div class="actions"><button disabled="@busy" @onclick="JoinAsync">Jag är här, kör</button></div>
+            <div class="actions"><button disabled="@busy" @onclick="JoinAsync">@L["Jag är här, kör"]</button></div>
         }
-        <a class="linkbtn small" href="/splitg">Tillbaka</a>
+        <a class="linkbtn small" href="/splitg">@L["Tillbaka"]</a>
     </section>
 }
 
@@ -67,7 +67,7 @@ else
         {
             var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
             var pos = await module.InvokeAsync<GeoPoint?>("position");
-            if (pos is null) { error = "Vi hittar dig inte. Tillåt plats så vi kan se att du är vid baren."; return; }
+            if (pos is null) { error = L["Vi hittar dig inte. Tillåt plats så vi kan se att du är vid baren."]; return; }
 
             var me = await CurrentUser.RequireIdAsync();
             var code = Code;

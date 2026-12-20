@@ -16,29 +16,29 @@
     <div class="camera">
         <div class="camera__stage">
             <video id="gcam" class="camera__video" autoplay playsinline muted></video>
-            <span class="camera__caption">Ta hela glaset, med G:et väl synligt</span>
+            <span class="camera__caption">@L["Ta hela glaset, med G:et väl synligt"]</span>
         </div>
         <div class="camera__acts">
-            <button type="button" class="sheet__send" disabled="@(!cameraOn || busy)" @onclick="TakeAsync">📸 Ta bild</button>
-            <button type="button" class="btn secondary" @onclick="OnCancel">Avbryt</button>
+            <button type="button" class="sheet__send" disabled="@(!cameraOn || busy)" @onclick="TakeAsync">📸 @L["Ta bild"]</button>
+            <button type="button" class="btn secondary" @onclick="OnCancel">@L["Avbryt"]</button>
         </div>
     </div>
 }
 <canvas id="gmark" class="gmark @(shotTaken ? "" : "gmark--hidden")"></canvas>
 @if (shotTaken)
 {
-    <p class="muted small">Dra de gröna linjerna till G:ets topp och botten.</p>
+    <p class="muted small">@L["Dra de gröna linjerna till G:ets topp och botten."]</p>
     @if (ready)
     {
-        <div class="gscore"><b>@Live.ToString("0.#", CultureInfo.InvariantCulture)</b><span class="muted small"> / 100 · @(LiveOff.ToString("0.#", CultureInfo.InvariantCulture)) % från mitten</span></div>
+        <div class="gscore"><b>@Live.ToString("0.#", CultureInfo.InvariantCulture)</b><span class="muted small"> / 100 · @L["{0} % från mitten", LiveOff.ToString("0.#", CultureInfo.InvariantCulture)]</span></div>
     }
     else
     {
-        <p class="gscore muted" style="font-size:1rem">Flytta de gröna linjerna så de matchar glaset.</p>
+        <p class="gscore muted" style="font-size:1rem">@L["Flytta de gröna linjerna så de matchar glaset."]</p>
     }
     <div class="actions">
         <button disabled="@(busy || !ready)" @onclick="SubmitAsync">@SubmitText</button>
-        <button class="secondary" disabled="@busy" @onclick="OpenCameraAsync">Ta om</button>
+        <button class="secondary" disabled="@busy" @onclick="OpenCameraAsync">@L["Ta om"]</button>
     </div>
 }
 
@@ -47,7 +47,7 @@
     [Parameter, EditorRequired] public string Url { get; set; } = "";
     /// <summary>Extra query text that goes along (the bar, for a normal split).</summary>
     [Parameter] public string Extra { get; set; } = "";
-    [Parameter] public string SubmitText { get; set; } = "Spara min split";
+    [Parameter] public string SubmitText { get; set; } = Loc.Translate("Spara min split");
     [Parameter] public EventCallback<SplitResult> OnSubmitted { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
@@ -86,8 +86,8 @@
         cameraOn = res.Ok;
         if (!res.Ok)
             error = res.Reason == "denied"
-                ? "Kameran är blockerad. Öppna webbplatsens inställningar och tillåt kameran."
-                : "Kameran startade inte. Du behöver en kamera för att mäta en split.";
+                ? L["Kameran är blockerad. Öppna webbplatsens inställningar och tillåt kameran."]
+                : L["Kameran startade inte. Du behöver en kamera för att mäta en split."];
         StateHasChanged();
     }
 
@@ -96,7 +96,7 @@
         var m = await ModuleAsync();
         self ??= DotNetObjectReference.Create(this);
         var marks = await m.InvokeAsync<Marks?>("capture", "gcam", "gmark", self);
-        if (marks is null) { error = "Kameran är inte redo än. Vänta en sekund och försök igen."; return; }
+        if (marks is null) { error = L["Kameran är inte redo än. Vänta en sekund och försök igen."]; return; }
         (top, bottom, line) = (marks.Top, marks.Bottom, marks.Line);
         shotTaken = true;
         ready = false;

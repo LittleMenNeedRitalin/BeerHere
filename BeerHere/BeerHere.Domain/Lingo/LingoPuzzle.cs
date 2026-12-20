@@ -26,7 +26,8 @@ public sealed record LingoPuzzle(
     IReadOnlyList<string> Hints,
     IReadOnlyList<string> Rules,
     IReadOnlyList<LingoWord> Words,
-    LingoKind Kind = LingoKind.Sentences)
+    LingoKind Kind = LingoKind.Sentences,
+    bool IsMath = false)
 {
     public string ExamplesTitle => Kind switch { LingoKind.Numbers => "Så räknar de", LingoKind.Script => "Så skriver de", _ => "Så skriver de" };
     public string WordsTitle => Kind == LingoKind.Script ? "Alla tecken" : "Ordlista";
@@ -34,14 +35,14 @@ public sealed record LingoPuzzle(
     /// <summary>The line above a task: what you are asked to do.</summary>
     public string DirectionLabel(LingoTask task) => Kind switch
     {
-        LingoKind.Numbers => task.ToForeign ? "Skriv med " + LanguageName + "s ord" : "Skriv med siffror",
+        LingoKind.Numbers => IsMath ? "Räkna ut, med " + LanguageName + "s ord" : task.ToForeign ? "Skriv med " + LanguageName + "s ord" : "Skriv med siffror",
         LingoKind.Script => task.Choices is not null ? "Vilket är rätt tecken?" : "Läs det",
         _ => task.ToForeign ? "Till " + LanguageName : "Till svenska",
     };
 
     public string Placeholder(LingoTask task) => Kind switch
     {
-        LingoKind.Numbers => task.ToForeign ? "Skriv orden" : "Skriv talet",
+        LingoKind.Numbers => IsMath ? "Skriv svaret med orden" : task.ToForeign ? "Skriv orden" : "Skriv talet",
         LingoKind.Script => "Skriv med bokstäver",
         _ => task.ToForeign ? "Skriv på " + LanguageName : "Skriv på svenska",
     };

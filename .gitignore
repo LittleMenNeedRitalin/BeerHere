@@ -9,3 +9,6 @@ App_Data/
 
 # skin list and pictures fetched at run time
 skins/
+
+# local database copies made by the nightly backup
+backups/

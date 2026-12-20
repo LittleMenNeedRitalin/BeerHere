@@ -9,10 +9,10 @@
 @inject CurrentUser CurrentUser
 @inject IJSRuntime JS
 
-<PageTitle>Checka in</PageTitle>
+<PageTitle>@L["Checka in"]</PageTitle>
 
 <div class="page-head">
-    <h1>Checka in 📍</h1>
+    <h1>@L["Checka in 📍"]</h1>
 </div>
 
 @if (message is not null)
@@ -22,13 +22,13 @@
 
 @if (options is null)
 {
-    <p class="muted">Laddar…</p>
+    <p class="muted">@L["Laddar…"]</p>
 }
 else if (options.Count == 0)
 {
     <div class="empty">
         <span class="empty__icon">🍻</span>
-        Inget att checka in på just nu.
+        @L["Inget att checka in på just nu."]
     </div>
 }
 else
@@ -38,11 +38,11 @@ else
         <section class="card checkin">
             <h2>@o.VenueName</h2>
             @if (o.Address is not null) { <div class="muted small">📍 @o.Address</div> }
-            <div class="muted small">Pingen startar @AppTime.ToLocal(o.StartsAt).ToString("HH:mm")</div>
+            <div class="muted small">@L["Pingen startar {0}", AppTime.ToLocal(o.StartsAt).ToString("HH:mm")]</div>
 
             @if (o.CheckedIn)
             {
-                <p class="success" style="margin-top:.7rem">✓ Incheckad. Du har stämpeln.</p>
+                <p class="success" style="margin-top:.7rem">@L["✓ Incheckad. Du har stämpeln."]</p>
             }
             else if (shooting == o.PingId)
             {
@@ -50,48 +50,48 @@ else
                     <div class="camera__stage">
                         <video id="cam" class="camera__video" autoplay playsinline muted></video>
                         <span class="camera__frame" aria-hidden="true"></span>
-                        <span class="camera__caption">@(filming ? "● Spelar in… (ingen ljudupptagning)" : "Få med skylten eller namnet")</span>
+                        <span class="camera__caption">@(filming ? L["● Spelar in… (ingen ljudupptagning)"] : L["Få med skylten eller namnet"])</span>
                     </div>
                     <div class="camera__acts">
                         @if (filming)
                         {
-                            <button type="button" class="sheet__send" @onclick="StopFilmingAsync">⏹ Stoppa och checka in</button>
+                            <button type="button" class="sheet__send" @onclick="StopFilmingAsync">@L["⏹ Stoppa och checka in"]</button>
                         }
                         else
                         {
-                            <button type="button" class="sheet__send" disabled="@busy" @onclick="() => TakePhotoAsync(o.PingId)">📸 Ta bild och checka in</button>
+                            <button type="button" class="sheet__send" disabled="@busy" @onclick="() => TakePhotoAsync(o.PingId)">@L["📸 Ta bild och checka in"]</button>
                             @if (canFilm)
                             {
-                                <button type="button" class="secondary" disabled="@busy" @onclick="() => FilmAsync(o.PingId)">🎥 Filma (@FilmSeconds s)</button>
+                                <button type="button" class="secondary" disabled="@busy" @onclick="() => FilmAsync(o.PingId)">@L["🎥 Filma ({0} s)", FilmSeconds]</button>
                             }
                         }
                     </div>
                     @if (!filming)
                     {
-                        <button type="button" class="linkbtn small" disabled="@busy" @onclick="StopCameraAsync">Avbryt</button>
+                        <button type="button" class="linkbtn small" disabled="@busy" @onclick="StopCameraAsync">@L["Avbryt"]</button>
                     }
                     <div class="camera__hint">
-                        <strong>Vad ska jag fota eller filma?</strong>
+                        <strong>@L["Vad ska jag fota eller filma?"]</strong>
                         <ul>
-                            <li>🪧 <b>Skylten eller namnet</b> på baren, ute eller inne</li>
-                            <li>🍻 <b>Disken eller taparna</b>, eller något typiskt för stället</li>
-                            <li>🍺 <b>Ölen</b> med glaset, menyn eller bordet i bild</li>
+                            <li>🪧 <b>@L["Skylten eller namnet"]</b> @L["på baren, ute eller inne"]</li>
+                            <li>🍻 <b>@L["Disken eller taparna"]</b>@L[", eller något typiskt för stället"]</li>
+                            <li>🍺 <b>@L["Ölen"]</b> @L["med glaset, menyn eller bordet i bild"]</li>
                         </ul>
                     </div>
                 </div>
             }
             else
             {
-                <button class="sheet__send" style="margin-top:.7rem" disabled="@busy" @onclick="() => OpenCameraAsync(o.PingId)">📸 Fota eller filma och checka in</button>
+                <button class="sheet__send" style="margin-top:.7rem" disabled="@busy" @onclick="() => OpenCameraAsync(o.PingId)">@L["📸 Fota eller filma och checka in"]</button>
             }
 
             @if (o.Photos is { Count: > 0 } shots)
             {
-                <div class="group">Kvällens bilder och filmer</div>
+                <div class="group">@L["Kvällens bilder och filmer"]</div>
                 <div class="shots">
                     @foreach (var p in shots)
                     {
-                        <button type="button" class="shot" aria-label="Visa större" @onclick="() => OpenViewer(shots, p)">
+                        <button type="button" class="shot" aria-label="@L["Visa större"]"@onclick="() => OpenViewer(shots, p)">
                             @if (p.IsVideo)
                             {
                                 <video src="/stamp-photos/@p.StampId#t=0.1" preload="metadata" muted playsinline></video>
@@ -99,9 +99,9 @@ else
                             }
                             else
                             {
-                                <img src="/stamp-photos/@p.StampId" alt="Bild från @o.VenueName av @p.Name" loading="lazy" />
+                                <img src="/stamp-photos/@p.StampId" alt="@L["Bild från {0} av {1}", o.VenueName, p.Name]"loading="lazy" />
                             }
-                            <span class="shot__cap">@(p.Mine ? "Du" : p.Name)</span>
+                            <span class="shot__cap">@(p.Mine ? L["Du"] : p.Name)</span>
                         </button>
                     }
                 </div>
@@ -152,7 +152,7 @@ else
 
     private void OpenViewer(IReadOnlyList<CheckInPhoto> list, CheckInPhoto item)
     {
-        viewItems = list.Select(p => new ViewerItem($"/stamp-photos/{p.StampId}", p.Mine ? "Du" : p.Name, $"Bild av {p.Name}", p.IsVideo)).ToList();
+        viewItems = list.Select(p => new ViewerItem($"/stamp-photos/{p.StampId}", p.Mine ? L["Du"] : p.Name, L["Bild av {0}", p.Name], p.IsVideo)).ToList();
         viewIndex = list.ToList().IndexOf(item);
     }
 
@@ -172,8 +172,8 @@ else
             shooting = null;
             isError = true;
             message = started.Reason == "denied"
-                ? "Kameran är blockerad. Öppna webbplatsens inställningar och tillåt kameran för att checka in."
-                : "Kameran startade inte. Du behöver en kamera för att checka in.";
+                ? L["Kameran är blockerad. Öppna webbplatsens inställningar och tillåt kameran för att checka in."]
+                : L["Kameran startade inte. Du behöver en kamera för att checka in."];
             return;
         }
         canFilm = await camera.InvokeAsync<bool>("canFilm");
@@ -213,20 +213,20 @@ else
             if (result.Ok)
             {
                 await StopCameraAsync();
-                message = "Incheckad. Stämpeln ligger i din samling 🍺";
+                message = L["Incheckad. Stämpeln ligger i din samling 🍺"];
                 isError = false;
                 await JS.InvokeVoidAsync("beerConfetti", new { x = 0.5, y = 0.4, count = 70 });
             }
             else
             {
-                message = result.Error ?? "Det gick inte att checka in. Testa igen.";
+                message = result.Error ?? L["Det gick inte att checka in. Testa igen."];
                 isError = true;
             }
         }
         catch (JSException)
         {
             filming = false;
-            message = "Kameran slutade fungera. Testa igen.";
+            message = L["Kameran slutade fungera. Testa igen."];
             isError = true;
         }
         finally { busy = false; }
