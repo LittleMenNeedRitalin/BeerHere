@@ -102,12 +102,6 @@
                 <div class="dropbanner dropbanner--@dropLevel">@(dropLevel == 2 ? "🔥" : "✨") <b>@BarDrops.Label(dropLevel)</b> hela veckan. Det du hittar här är oftare renare.</div>
             }
             <div class="baritems">
-                <span class="small muted">Föremål här</span>
-                @foreach (var item in BarItems.ForBar(bar.ExternalId, bar.Name))
-                {
-                    var found = foundHere.Contains(item.Kind.Key);
-                    <span class="baritem @(found ? "baritem--found" : "")" title="@item.Name">@item.Kind.Emoji @item.Name@(found ? " ✓" : "")@(BarItems.IsCosmetic(item.Kind.Key) ? " · biljard" : "")</span>
-                }
                 @if (barSkin is { } sk)
                 {
                     <div class="barskin" style="--c:@sk.Color">
@@ -426,17 +420,15 @@
         await LoadViewportAsync();
     }
 
-    private HashSet<string> foundHere = [];
     private BarSkinView? barSkin;
     private int unopenedHere;
 
     /// <summary>Opens or closes the ping form. The message starts out empty.</summary>
     private void TogglePingForm(int dropLevel) => showPingForm = !showPingForm;
 
-    /// <summary>What the user has already found at the selected bar, so the sheet can tick those off.</summary>
+    /// <summary>The skin that can turn up at the selected bar, and how many unopened finds the user has there.</summary>
     private async Task LoadFoundAsync(string barId)
     {
-        foundHere = [];
         unopenedHere = 0;
         barSkin = null;
         try
@@ -444,10 +436,9 @@
             var me = await CurrentUser.RequireIdAsync();
             barSkin = await Run.UseAsync<InventoryService, BarSkinView?>(s => s.BarSkinAsync(barId));
             var inventory = await Run.UseAsync<InventoryService, InventoryView>(s => s.GetAsync(me));
-            foundHere = inventory.Items.Where(i => i.BarId == barId && i.IsOpen).Select(i => i.KindKey).ToHashSet();
             unopenedHere = inventory.Items.Count(i => i.BarId == barId && !i.IsOpen);
         }
-        catch (Exception) { /* the sheet works without the ticks */ }
+        catch (Exception) { /* the sheet works without them */ }
     }
 
     [JSInvokable]

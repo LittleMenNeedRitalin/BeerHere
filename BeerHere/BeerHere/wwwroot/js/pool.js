@@ -601,8 +601,9 @@
                 powerBar.style.touchAction = "none";
                 const set = ev => {
                     if (!interactive || anim) return;
-                    const along = ev.target === powerBar && powerBar.clientHeight > 0 ? ev.offsetY / powerBar.clientHeight : (ev.clientY - powerBar.getBoundingClientRect().top) / powerBar.getBoundingClientRect().height;
-                    power = Math.max(0.05, Math.min(1, 1 - along));
+                    const box = powerBar.getBoundingClientRect();
+                    if (box.width > box.height) power = Math.max(0.05, Math.min(1, (ev.clientX - box.left) / box.width));   // lying down under the table on a narrow phone: right is hard
+                    else power = Math.max(0.05, Math.min(1, 1 - (ev.clientY - box.top) / box.height));
                     tellPower(); draw();
                 };
                 powerBar.onpointerdown = ev => { powerBar.setPointerCapture(ev.pointerId); powerBar._drag = true; set(ev); };

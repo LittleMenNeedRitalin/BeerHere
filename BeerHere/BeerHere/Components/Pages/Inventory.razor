@@ -69,7 +69,6 @@ else
                     <span class="small muted">@(i.GradeName ?? i.BarName)</span>
                     <span class="wearchip">@WearTiers.Name(i.Wear!.Value)</span>
                     @if (i.PatternLabel is { } gem) { <span class="gradechip gradechip--gem">@gem</span> }
-                    @if (i.StatTrak is { } wins) { <span class="stattrak" title="@L["Partier vunna med den här kön"]">StatTrak™ @wins</span> }
                     <span class="invitem__float">@Fmt(i.Float!.Value, i.IsSkin ? "0.000000" : "0.0000")</span>
                     <span class="floatbar" aria-hidden="true"><i style="left:@(Fmt(i.Float!.Value * 100, "0.##"))%"></i></span>
                     @if (i.PatternSeed is { } seed) { <span class="small muted">@L["Mönster #{0}", seed]</span> }

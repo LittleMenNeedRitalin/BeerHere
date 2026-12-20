@@ -2762,3 +2762,14 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
     input[type="checkbox"], input[type="radio"] { width: 1.5rem; height: 1.5rem; }
     .llg__back, .lingo__league a { display: inline-block; padding-block: .5rem; }
 }
+
+/* ---- An upright phone: the table takes the whole width, with the power and the potted balls in a strip under it ---- */
+@media (max-width: 600px) and (orientation: portrait) {
+    :root:not(.pool-fs) .pgame__row { flex-wrap: wrap; row-gap: .45rem; }
+    :root:not(.pool-fs) .pgame__row .pool-wrap { order: 1; flex: 1 1 100%; }
+    :root:not(.pool-fs) .ppower { order: 2; flex: 1 1 0; width: auto; height: 1.9rem; min-width: 0; }
+    :root:not(.pool-fs) .ppower__fill { top: 0; right: auto; width: var(--p); height: auto !important; border-radius: 99px 0 0 99px; background: linear-gradient(90deg, #3fd45f, #e8e24a 60%, #ef5a3a); transition: width .06s linear; }
+    :root:not(.pool-fs) .ppower__label { top: 50%; transform: translateY(-50%); left: .6rem; right: auto; }
+    :root:not(.pool-fs) .preturn { order: 3; width: auto; min-width: 5.5rem; height: 1.9rem; flex-direction: row; flex-wrap: nowrap; padding: 0 .35rem; justify-content: flex-start; }
+    :root:not(.pool-fs) .preturn .pball { width: 1.15rem; height: 1.15rem; }
+}

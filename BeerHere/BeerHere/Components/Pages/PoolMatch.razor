@@ -163,7 +163,7 @@ else
 
             <div class="pgame__row">
                 <div id="pool-power" class="ppower @(view.Status == PoolStatus.Active && view.MyTurn ? "" : "ppower--off")" aria-label="@L["Kraft"]" role="slider" aria-valuemin="5" aria-valuemax="100" aria-valuenow="@power">
-                    <i class="ppower__fill" style="height:@(power)%"></i>
+                    <i class="ppower__fill" style="height:@(power)%;--p:@(power)%"></i>
                     <span class="ppower__label">@power</span>
                 </div>
                 <div class="pool-wrap">
