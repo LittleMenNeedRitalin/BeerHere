@@ -29,11 +29,11 @@ public class LingoTests
     }
 
     [Theory]
-    [InlineData(DayOfWeek.Monday, 1)]
-    [InlineData(DayOfWeek.Tuesday, 2)]
-    [InlineData(DayOfWeek.Thursday, 3)]
-    [InlineData(DayOfWeek.Saturday, 4)]
-    [InlineData(DayOfWeek.Sunday, 5)]
+    [InlineData(DayOfWeek.Monday, 2)]
+    [InlineData(DayOfWeek.Wednesday, 4)]
+    [InlineData(DayOfWeek.Friday, 6)]
+    [InlineData(DayOfWeek.Saturday, 7)]
+    [InlineData(DayOfWeek.Sunday, 8)]
     public void Difficulty_follows_the_weekday(DayOfWeek day, int level)
     {
         var date = Monday; while (date.DayOfWeek != day) date = date.AddDays(1);

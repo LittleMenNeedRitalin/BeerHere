@@ -26,13 +26,13 @@ public static class LingoGenerator
 
     public static int LevelFor(DayOfWeek day) => day switch
     {
-        DayOfWeek.Monday => 1,
-        DayOfWeek.Tuesday => 2,
-        DayOfWeek.Wednesday => 2,
-        DayOfWeek.Thursday => 3,
-        DayOfWeek.Friday => 3,
-        DayOfWeek.Saturday => 4,
-        _ => 5,
+        DayOfWeek.Monday => 2,
+        DayOfWeek.Tuesday => 3,
+        DayOfWeek.Wednesday => 4,
+        DayOfWeek.Thursday => 5,
+        DayOfWeek.Friday => 6,
+        DayOfWeek.Saturday => 7,
+        _ => 8,
     };
 
     /// <summary>The puzzle for a date. Pass <paramref name="level"/> to practise at another difficulty than the weekday's.</summary>
