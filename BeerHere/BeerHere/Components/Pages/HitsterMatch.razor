@@ -1,0 +1,323 @@
+@page "/hitster/{Id:guid}"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Hitster
+@using BeerHere.Application.Notifications
+@using BeerHere.Domain.Hitster
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Services
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IGameEvents Events
+@inject IJSRuntime JS
+
+<PageTitle>@L["Hitster"]</PageTitle>
+
+<div class="card__title"><h2>@L["🎧 Hitster"]</h2><a class="linkbtn small" href="/hitster">@L["← Spelen"]</a></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    <p class="muted">@(loaded ? L["Spelet finns inte. Någon har städat bort det."] : L["Laddar…"])</p>
+}
+else if (view.Status == HitsterTableStatus.Cancelled)
+{
+    <p class="muted">@L["Spelet är stängt. Gå och ta en öl."]</p>
+}
+else if (view.Phase is null)
+{
+    @* the lobby *@
+    <section class="card">
+        <h3>@L["{0} bjuder in", view.Host.DisplayName]</h3>
+        <ul class="plain">
+            @foreach (var p in view.Lobby)
+            {
+                <li>@(p.Joined ? "✅" : "⏳") @p.User.DisplayName@if (p.IsHost) { <text> </text><span class="chip">@L["värd"]</span> }</li>
+            }
+        </ul>
+        @if (!view.IJoined)
+        {
+            <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.JoinAsync(me, Id))" disabled="@busy">@L["Vara med"]</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.LeaveAsync(me, Id))" disabled="@busy">@L["Nä"]</button></div>
+        }
+        else if (view.IAmHost)
+        {
+            var joined = view.Lobby.Count(l => l.Joined);
+            var needed = joined * (HitsterGame.CardsToWin - 1) + 5;
+            var enoughLinked = view.LinkedSongs >= needed;
+            <p class="small muted">@L["Du spelar musiken i telefonen. Alla placerar låtarna på sin egen tidslinje. Först till {0} låtar vinner.", HitsterGame.CardsToWin]</p>
+            @if (!enoughLinked)
+            {
+                <label class="small"><input type="checkbox" checked="@includeUnlinked" @onchange="e => includeUnlinked = e.Value is true" /> @L["Spela alla låtar, även utan länk (du söker upp varje låt själv på Spotify)"]</label>
+                <p class="small muted">@L["{0} av {1} låtar har en länk. Det behövs {2} för en ny omgång utan sökning.", view.LinkedSongs, view.AllSongs, needed]</p>
+            }
+            <div class="actions"><button type="button" class="btn" @onclick="StartAsync" disabled="@(busy || joined < HitsterGame.MinPlayers)">@L["Starta spelet"]</button>
+                <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.CancelAsync(me, Id))" disabled="@busy">@L["Stäng spelet"]</button></div>
+            @if (joined < HitsterGame.MinPlayers) { <p class="small muted">@L["Vänta tills någon har sagt ja."]</p> }
+        }
+        else { <p class="small muted">@L["Väntar på att {0} startar.", view.Host.DisplayName]</p> }
+    </section>
+}
+else
+{
+    var turnSeat = view.Seats[view.TurnSeat];
+    var line = turnSeat.Timeline;
+
+    @* who is on and what to do *@
+    <section class="card hit-status">
+        @if (view.Phase == HitsterPhase.Finished)
+        {
+            <div class="hit-win">🏆 <b>@view.Seats[view.WinnerSeat ?? 0].User.DisplayName</b> @L["vann!"]</div>
+        }
+        else
+        {
+            <div><b>@(turnSeat.IsMe ? L["Din tur"] : L["{0}s tur", turnSeat.User.DisplayName])</b>
+                <span class="small muted"> · @L["{0} låtar kvar", view.DeckLeft]</span></div>
+            <div class="small">@PhaseText()</div>
+        }
+    </section>
+
+    @* the music, for the one who plays it *@
+    @if (view.Phase != HitsterPhase.Finished)
+    {
+        <section class="card hit-music">
+            @if (view.IAmDj && view.DjTrack is { } track)
+            {
+                @if (track.SpotifyId is not null)
+                {
+                    <div class="small muted">@L["🎵 Du spelar musiken. Titeln är dold för dig också."]</div>
+                    <div class="hit-player" @ref="playerHost"></div>
+                    <div class="actions">
+                        <button type="button" class="btn btn--ghost sm" @onclick='() => PlayerAsync("toggle")'>@L["▶/⏸"]</button>
+                        <button type="button" class="btn btn--ghost sm" @onclick='() => PlayerAsync("restart")'>@L["↺ Från början"]</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="small muted">@L["🎵 Du spelar musiken."]</div>
+                    <p class="small">@L["Den här låten har ingen länk. Sök upp den på Spotify och spela, men visa inte skärmen:"]</p>
+                    <p><b>@track.SearchFor</b></p>
+                    <div class="actions"><a class="btn btn--ghost sm" target="_blank" rel="noopener" href="https://open.spotify.com/search/@Uri.EscapeDataString(track.SearchFor ?? "")">@L["Sök på Spotify"]</a></div>
+                }
+            }
+            else
+            {
+                <div>🎧 <b>@view.Seats[view.DjSeat].User.DisplayName</b> @L["spelar musiken"]</div>
+                @if (view.Phase != HitsterPhase.Finished)
+                {
+                    <div class="actions"><button type="button" class="btn btn--ghost sm" @onclick="() => Do(s => s.TakeMusicAsync(me, Id))" disabled="@busy">@L["Jag spelar musiken istället"]</button></div>
+                }
+            }
+        </section>
+    }
+
+    @* the timeline that the song is placed on *@
+    <section class="card">
+        <div class="card__title"><h3>@(turnSeat.IsMe ? L["Din tidslinje"] : L["{0}s tidslinje", turnSeat.User.DisplayName])</h3><span class="small muted">@L["äldst till vänster"]</span></div>
+        @if (view.CanPlace)
+        {
+            <div class="hit-guess">
+                <input type="text" placeholder="@L["Artist (valfritt)"]" @bind="artistGuess" maxlength="80" autocomplete="off" />
+                <input type="text" placeholder="@L["Låttitel (valfritt)"]" @bind="titleGuess" maxlength="100" autocomplete="off" />
+                <span class="small muted">@L["Rätt på båda ger en marker. Tryck sedan på platsen där låten hör hemma."]</span>
+            </div>
+        }
+        <div class="hit-line">
+            @for (var s = 0; s <= line.Count; s++)
+            {
+                var slot = s;
+                @SlotView(slot)
+                @if (slot < line.Count)
+                {
+                    <div class="hit-card"><b>@line[slot].Year</b><span>@line[slot].Title</span><small>@line[slot].Artist</small></div>
+                }
+            }
+        </div>
+
+        @if (view.CanPlace)
+        {
+            <div class="actions">
+                <button type="button" class="btn btn--ghost sm" @onclick="() => Do(s => s.SkipAsync(me, Id))" disabled="@(busy || !view.CanSkip)">@L["Byt låt (1 🪙)"]</button>
+                <button type="button" class="btn btn--ghost sm" @onclick="() => Do(s => s.BuyAsync(me, Id))" disabled="@(busy || !view.CanBuy)">@L["Köp en låt (3 🪙)"]</button>
+            </div>
+        }
+        @if (view.Phase == HitsterPhase.Challenge)
+        {
+            @if (view.CanChallenge)
+            {
+                <p class="small">@L["Tycker du att den ligger fel? Tryck på en annan plats för att utmana (1 🪙). Rätt plats ger dig låten."]</p>
+                <div class="actions"><button type="button" class="btn btn--ghost sm" @onclick="() => Do(s => s.PassAsync(me, Id))" disabled="@busy">@L["Släpp"]</button></div>
+            }
+            @if (view.CanClose)
+            {
+                <div class="actions"><button type="button" class="btn sm" @onclick="() => Do(s => s.CloseChallengesAsync(me, Id))" disabled="@busy">@L["Avgör nu"]</button></div>
+            }
+        }
+    </section>
+
+    @* the result of the song that was just played *@
+    @if (view.Last is { } last && view.Phase is HitsterPhase.Reveal or HitsterPhase.Finished or HitsterPhase.Place)
+    {
+        <section class="card hit-result">
+            <div class="small muted">@(view.Phase == HitsterPhase.Reveal || view.Phase == HitsterPhase.Finished ? L["Låten var"] : L["Förra låten"])</div>
+            <div class="hit-year">@last.Song.Year</div>
+            <div><b>@last.Song.Title</b> <span class="muted">· @last.Song.Artist</span></div>
+            <div class="small">@ResultText(last)</div>
+            @if (view.Phase == HitsterPhase.Reveal)
+            {
+                <div class="actions"><button type="button" class="btn" @onclick="() => Do(s => s.NextAsync(me, Id))" disabled="@busy">@L["Nästa låt"]</button></div>
+            }
+        </section>
+    }
+
+    @* everybody *@
+    <section class="card">
+        <h3>@L["Spelarna"]</h3>
+        <div class="hit-seats">
+            @foreach (var seat in view.Seats)
+            {
+                <div class="hit-seat @(seat.IsTurn ? "hit-seat--turn" : "") @(seat.IsMe ? "hit-seat--me" : "")">
+                    <b>@seat.User.DisplayName@(seat.IsDj ? " 🎧" : "")</b>
+                    <span>@seat.Timeline.Count / @HitsterGame.CardsToWin · @seat.Tokens 🪙</span>
+                    @if (!seat.IsTurn || view.Phase == HitsterPhase.Finished)
+                    {
+                        <span class="hit-years">@string.Join(" · ", seat.Timeline.Select(c => c.Year))</span>
+                    }
+                </div>
+            }
+        </div>
+        <details class="small muted"><summary>@L["Reglerna"]</summary>
+            <ul>
+                <li>@L["Alla börjar med en låt på tidslinjen och 3 marker."]</li>
+                <li>@L["Spelaren på tur hör en låt och placerar den på sin tidslinje, äldst till vänster."]</li>
+                <li>@L["De andra kan betala en marker för att utmana och välja en annan plats. Sedan visas årtalet."]</li>
+                <li>@L["Rätt placerat behåller spelaren låten. Annars tar den första utmanare som hade rätt den, och om ingen hade det försvinner den."]</li>
+                <li>@L["Ett byte kostar 1 marker, och tre marker ger en låt rätt placerad. Artist och titel rätt ger en marker."]</li>
+                <li>@L["Först till tio låtar vinner."]</li>
+            </ul></details>
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private HitsterTableView? view;
+    private bool loaded, busy;
+    private string? error;
+    private BeerHere.Domain.Users.UserId me;
+    private string artistGuess = "", titleGuess = "";
+    private bool includeUnlinked = true;
+    private IDisposable? subscription;
+    private ElementReference playerHost;
+    private string? playing;     // the Spotify track that the player was last given
+
+    protected override async Task OnParametersSetAsync() => await ReloadAsync();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) subscription = Events.Subscribe(Id, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));   // a move by somebody else shows up at once
+
+        // the player is given the song when the music is mine and the song has changed
+        var want = view?.IAmDj == true ? view.DjTrack?.SpotifyId : null;
+        if (want is not null && want != playing)
+        {
+            playing = want;
+            try { await JS.InvokeVoidAsync("beerQuiz.load", playerHost, want, true, 0); } catch (JSException) { }
+        }
+        else if (want is null && playing is not null)
+        {
+            playing = null;
+            try { await JS.InvokeVoidAsync("beerQuiz.dispose"); } catch (JSException) { }
+        }
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            me = await CurrentUser.RequireIdAsync();
+            view = await Run.UseAsync<HitsterService, HitsterTableView>(s => s.GetAsync(me, Id));
+            await Run.UseAsync<NotificationService>(s => s.MarkReadForLinkAsync(me, "/hitster/" + Id));
+        }
+        catch (DomainException ex) { view = null; error = ex.Message; }
+        loaded = true;
+    }
+
+    private string PhaseText() => view!.Phase switch
+    {
+        HitsterPhase.Place => view.CanPlace ? Loc.Translate("Lyssna och tryck på platsen där låten hör hemma.") : Loc.Translate("Väntar på att spelaren placerar låten."),
+        HitsterPhase.Challenge => view.CanChallenge ? Loc.Translate("Låten är placerad. Vill du utmana?") : view.Seats[view.TurnSeat].IsMe ? Loc.Translate("Väntar på om någon vill utmana.") : Loc.Translate("Väntar på de andra."),
+        HitsterPhase.Reveal => Loc.Translate("Så här blev det."),
+        _ => "",
+    };
+
+    private string ResultText(HitsterResultView r)
+    {
+        var active = view!.Seats[r.ActiveSeat].User.DisplayName;
+        var text = r.ActiveCorrect ? string.Format(Loc.Translate("{0} hade rätt och behåller låten."), active)
+            : r.WinnerSeat is { } w ? string.Format(Loc.Translate("{0} utmanade rätt och tar låten!"), view.Seats[w].User.DisplayName)
+            : Loc.Translate("Ingen hade rätt. Låten försvinner.");
+        return r.BonusToken ? text + " " + string.Format(Loc.Translate("+1 🪙 till {0} för artist och titel."), active) : text;
+    }
+
+    private RenderFragment SlotView(int slot) => builder =>
+    {
+        var placed = view!.PlacedSlot == slot && view.Phase == HitsterPhase.Challenge;
+        // the marks are only right while the challenges are on: once the song has been put in, the places have moved
+        var challenge = view.Phase == HitsterPhase.Challenge ? view.Challenges.FirstOrDefault(c => c.Slot == slot) : null;
+        var canPlace = view.CanPlace;
+        var canChallenge = view.CanChallenge && !placed && challenge is null;
+        var label = placed ? "🎯" : challenge is not null ? "🗡️" : "＋";
+        var css = "hit-slot" + (canPlace || canChallenge ? " hit-slot--open" : "") + (placed ? " hit-slot--placed" : "") + (challenge is not null ? " hit-slot--challenged" : "");
+        var title = challenge is not null ? view.Seats[challenge.Seat].User.DisplayName : placed ? view.Seats[view.TurnSeat].User.DisplayName : "";
+        builder.OpenElement(0, "button");
+        builder.AddAttribute(1, "type", "button");
+        builder.AddAttribute(2, "class", css);
+        builder.AddAttribute(3, "title", title);
+        builder.AddAttribute(4, "disabled", busy || !(canPlace || canChallenge));
+        if (canPlace) builder.AddAttribute(5, "onclick", EventCallback.Factory.Create(this, () => PlaceAsync(slot)));
+        else if (canChallenge) builder.AddAttribute(5, "onclick", EventCallback.Factory.Create(this, () => Do(s => s.ChallengeAsync(me, Id, slot))));
+        builder.AddContent(6, label);
+        builder.CloseElement();
+    };
+
+    private Task PlaceAsync(int slot)
+    {
+        var (a, t) = (artistGuess, titleGuess);
+        artistGuess = titleGuess = "";
+        return Do(s => s.PlaceAsync(me, Id, slot, a, t));
+    }
+
+    private Task StartAsync()
+    {
+        // the box is only shown when there are too few songs with a link; otherwise the game keeps to the ones that can be played from the player
+        var needed = view!.Lobby.Count(l => l.Joined) * (HitsterGame.CardsToWin - 1) + 5;
+        var all = view.LinkedSongs < needed && includeUnlinked;
+        return Do(s => s.StartAsync(me, Id, all));
+    }
+
+    private async Task PlayerAsync(string action)
+    {
+        try { await JS.InvokeVoidAsync("beerQuiz." + action); } catch (JSException) { }
+    }
+
+    private async Task Do(Func<HitsterService, Task> move)
+    {
+        busy = true; error = null;
+        try { await Run.UseAsync<HitsterService>(move); await ReloadAsync(); }
+        catch (DomainException ex) { error = ex.Message; await ReloadAsync(); }
+        busy = false;
+        StateHasChanged();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        subscription?.Dispose();
+        if (playing is not null) { try { await JS.InvokeVoidAsync("beerQuiz.dispose"); } catch (Exception) { } }
+    }
+}

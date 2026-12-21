@@ -1,0 +1,115 @@
+@page "/admin/hitster"
+@attribute [Authorize]
+@using BeerHere.Application.Hitster
+@using BeerHere.Domain.SharedKernel
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+
+<PageTitle>Admin · Hitster</PageTitle>
+
+<div class="card__title"><h2>🎧 Hitster-låtar</h2><span class="chip chip--warn">👑 Admin-vy</span><a class="linkbtn small" href="/settings">← Inställningar</a></div>
+
+@if (error is not null) { <div class="toast toast--err" role="alert">@error</div> }
+
+<section class="card">
+    <p class="muted small">Alla låtar kan spelas, men en låt med Spotify-länk spelas direkt i värdens spelare. Utan länk får värden söka själv. Klistra in en länk till en låt (öppna låten i Spotify, Dela, Kopiera länk). Årtalen är första utgåvan. <b>@linked av @rows.Count</b> låtar har länk.</p>
+    <input type="search" placeholder="Sök artist eller titel…" @bind="filter" @bind:event="oninput" autocomplete="off" />
+    <label class="small"><input type="checkbox" @bind="onlyMissing" /> Visa bara låtar utan länk</label>
+</section>
+
+<section class="card">
+    @foreach (var r in Visible())
+    {
+        var row = r;
+        <div class="hit-admin-row">
+            <div><b>@row.Title</b> <span class="muted">· @row.Artist · @row.Year</span>@if (row.Custom) { <span class="chip">egen</span> }</div>
+            <div class="actions">
+                <input type="text" class="hit-admin-link" placeholder="Klistra in Spotify-länk" value="@(row.SpotifyId is null ? "" : "✔ " + row.SpotifyId)"
+                       @onchange="e => SaveAsync(row, e.Value?.ToString())" />
+                <a class="btn btn--ghost sm" target="_blank" rel="noopener" href="https://open.spotify.com/search/@Uri.EscapeDataString(row.Artist + " " + row.Title)">Sök</a>
+                @if (row.Custom) { <button type="button" class="btn btn--ghost sm" @onclick="() => RemoveAsync(row)">Ta bort</button> }
+            </div>
+        </div>
+    }
+    @if (!Visible().Any()) { <p class="muted">Inga låtar matchar.</p> }
+</section>
+
+<section class="card">
+    <h3>Lägg till en egen låt</h3>
+    <div class="hit-guess">
+        <input type="text" placeholder="Artist" @bind="newArtist" maxlength="100" />
+        <input type="text" placeholder="Titel" @bind="newTitle" maxlength="120" />
+        <input type="number" placeholder="Årtal (första utgåvan)" @bind="newYear" />
+        <input type="text" placeholder="Spotify-länk (valfritt)" @bind="newLink" />
+    </div>
+    <div class="actions"><button type="button" class="btn" @onclick="AddAsync" disabled="@busy">Lägg till</button></div>
+</section>
+
+@code {
+    private IReadOnlyList<HitsterLibraryRow> rows = [];
+    private string? error, newArtist, newTitle, newLink;
+    private int? newYear;
+    private string filter = "";
+    private bool onlyMissing, busy;
+    private int linked => rows.Count(r => r.SpotifyId is not null);
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            rows = await Run.UseAsync<HitsterLibraryService, IReadOnlyList<HitsterLibraryRow>>(s => s.ListAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private IEnumerable<HitsterLibraryRow> Visible()
+    {
+        var f = filter.Trim();
+        return rows.Where(r => (!onlyMissing || r.SpotifyId is null)
+                && (f.Length == 0 || r.Artist.Contains(f, StringComparison.OrdinalIgnoreCase) || r.Title.Contains(f, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(r => r.Artist).ThenBy(r => r.Title).Take(60);
+    }
+
+    private async Task SaveAsync(HitsterLibraryRow row, string? link)
+    {
+        error = null;
+        if (link is not null && link.StartsWith("✔")) return;      // nothing was typed
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<HitsterLibraryService>(s => s.SetLinkAsync(me, row.Key, link));
+            await LoadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; await LoadAsync(); }
+    }
+
+    private async Task AddAsync()
+    {
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var (a, t, y, l) = (newArtist ?? "", newTitle ?? "", newYear ?? 0, newLink);
+            await Run.UseAsync<HitsterLibraryService>(s => s.AddOwnAsync(me, a, t, y, l));
+            newArtist = newTitle = newLink = null; newYear = null;
+            await LoadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private async Task RemoveAsync(HitsterLibraryRow row)
+    {
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<HitsterLibraryService>(s => s.RemoveOwnAsync(me, row.Key));
+            await LoadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+}
