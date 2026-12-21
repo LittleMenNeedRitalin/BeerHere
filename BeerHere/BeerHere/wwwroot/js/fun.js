@@ -130,3 +130,14 @@ window.beerGothic = {
         if (on) document.documentElement.dataset.gothic = 'on'; else delete document.documentElement.dataset.gothic;
     },
 };
+
+// The dachshund look: it is on for people the owner has given it to, until they switch it off (a cookie the server reads when the page is made).
+window.beerDachshund = {
+    get: function () {
+        return !/(?:^|;\s*)beerhere-dachshund=off/.test(document.cookie);
+    },
+    set: function (on) {
+        document.cookie = 'beerhere-dachshund=' + (on ? 'on' : 'off') + '; path=/; max-age=31536000; SameSite=Lax';
+        if (on) document.documentElement.dataset.dachshund = 'on'; else delete document.documentElement.dataset.dachshund;
+    },
+};

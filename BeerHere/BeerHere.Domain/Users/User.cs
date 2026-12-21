@@ -89,6 +89,10 @@ public sealed class User : AggregateRoot<UserId>
     public bool GothicFromStart { get; private set; }
     public void SetGothicFromStart(bool value) => GothicFromStart = value && InnerCircle;
 
+    /// <summary>Has the dachshund look (a drawn-only theme, see app.css). Only the owner can give it, by id, never by display name.</summary>
+    public bool DachshundTheme { get; private set; }
+    public void SetDachshundTheme(bool value) => DachshundTheme = value;
+
     public GeoPosition? LastKnownPosition { get; private set; }
     public DateTimeOffset? PositionUpdatedAt { get; private set; }
 

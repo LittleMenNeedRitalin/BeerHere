@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <g fill="#c98a4b" opacity=".5">
+    <g transform="translate(18 40) scale(.62)">
+      <path d="M26 22 C14 20 9 12 7 5 C14 10 20 13 29 16 Z"/><rect x="22" y="14" width="78" height="24" rx="12"/><ellipse cx="102" cy="19" rx="10.5" ry="10"/>
+      <path d="M106 15 C116 14 124 18 125 23 C125 27 120 29 113 28 L104 27 Z"/><rect x="30" y="34" width="8" height="16" rx="4"/><rect x="90" y="34" width="8" height="16" rx="4"/>
+    </g>
+    <g transform="translate(250 170) scale(-.62 .62) rotate(-8 60 28)">
+      <path d="M26 22 C14 20 9 12 7 5 C14 10 20 13 29 16 Z"/><rect x="22" y="14" width="78" height="24" rx="12"/><ellipse cx="102" cy="19" rx="10.5" ry="10"/>
+      <path d="M106 15 C116 14 124 18 125 23 C125 27 120 29 113 28 L104 27 Z"/><rect x="30" y="34" width="8" height="16" rx="4"/><rect x="90" y="34" width="8" height="16" rx="4"/>
+    </g>
+    <g transform="translate(172 52)"><circle cx="0" cy="8" r="3.4"/><circle cx="-7" cy="0" r="2.6"/><circle cx="0" cy="-3" r="2.6"/><circle cx="7" cy="0" r="2.6"/></g>
+    <g transform="translate(60 188)"><circle cx="0" cy="8" r="3.4"/><circle cx="-7" cy="0" r="2.6"/><circle cx="0" cy="-3" r="2.6"/><circle cx="7" cy="0" r="2.6"/></g>
+  </g>
+</svg>

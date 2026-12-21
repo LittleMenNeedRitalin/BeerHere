@@ -1544,6 +1544,11 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CueItemId")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("DachshundTheme")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<DateOnly>("DateOfBirth")
                         .HasColumnType("TEXT");
 

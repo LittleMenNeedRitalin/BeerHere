@@ -58,6 +58,14 @@ else
         </div>
     </section>
 
+    @if (canDachshund)
+    {
+        <section class="card">
+            <div class="card__title"><h2>Tax</h2></div>
+            <label class="small"><input type="checkbox" checked="@dachshundOn" @onchange="SetDachshundAsync" /> Tax-tema</label>
+        </section>
+    }
+
     @if (canGothic)
     {
         <section class="card">
@@ -238,6 +246,7 @@ else
         (NotificationCategory.Challenge, L["Utmaningar"]),
     ];
     private bool canGothic, gothicOn;
+    private bool canDachshund, dachshundOn;
     private IReadOnlyList<UserSummary> blocked = [];
     private string? pushKey;
     private PushState? push;
@@ -256,6 +265,7 @@ else
         pushModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/push.js");
         push = await pushModule.InvokeAsync<PushState>("getState");
         try { gothicOn = await JS.InvokeAsync<bool>("beerGothic.get", gothicDefault); } catch (JSException) { }
+        try { dachshundOn = await JS.InvokeAsync<bool>("beerDachshund.get"); } catch (JSException) { }
         StateHasChanged();
     }
 
@@ -269,9 +279,16 @@ else
         blocked = await Run.UseAsync<SafetyService, IReadOnlyList<UserSummary>>(s => s.ListBlockedAsync(me));
         canGothic = await Run.UseAsync<BeerHere.Application.Fun.DookieService, bool>(s => s.CanChooseGothicAsync(me));
         gothicDefault = await Run.UseAsync<BeerHere.Application.Fun.DookieService, bool>(s => s.GothicByDefaultAsync(me));
+        canDachshund = await Run.UseAsync<BeerHere.Application.Fun.LookService, bool>(s => s.HasDachshundAsync(me));
     }
 
     private bool gothicDefault;
+
+    private async Task SetDachshundAsync(ChangeEventArgs e)
+    {
+        dachshundOn = e.Value is true;
+        try { await JS.InvokeVoidAsync("beerDachshund.set", dachshundOn); } catch (JSException) { }
+    }
 
     private async Task SetGothicAsync(ChangeEventArgs e)
     {

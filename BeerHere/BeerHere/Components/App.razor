@@ -3,8 +3,9 @@
 @inject TimeProvider Clock
 @inject Loc L
 @inject BeerHere.Application.Fun.DookieService Dookie
+@inject BeerHere.Application.Fun.LookService Looks
 <!DOCTYPE html>
-<html lang="@L.Lang" data-gothic="@(Gothic ? "on" : null)" data-theme="@Theme" data-palette="@Palette" data-mode="@(Xeno ? "xeno" : null)" data-season="@(ChristmasOn ? "christmas" : null)" class="@(Theme == "light" ? "theme-light" : null)">
+<html lang="@L.Lang" data-gothic="@(Gothic ? "on" : null)" data-dachshund="@(Dachshund ? "on" : null)" data-theme="@Theme" data-palette="@Palette" data-mode="@(Xeno ? "xeno" : null)" data-season="@(ChristmasOn ? "christmas" : null)" class="@(Theme == "light" ? "theme-light" : null)">
 
 <head>
     <meta charset="utf-8" />
@@ -78,12 +79,16 @@
     // Until they have chosen, Hampusstonemountain has it on and the others have it off.
     private bool Gothic;
 
+    // The dachshund look (app.css) is only for people the owner has given it, by id. They can switch it off in the settings (a cookie).
+    private bool Dachshund;
+
     protected override async Task OnInitializedAsync()
     {
         var raw = HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         if (Guid.TryParse(raw, out var id))
         {
             var user = new BeerHere.Domain.Users.UserId(id);
+            if (HttpContext?.Request.Cookies["beerhere-dachshund"] != "off") Dachshund = await Looks.HasDachshundAsync(user);
             if (await Dookie.CanChooseGothicAsync(user))
             {
                 var chosen = HttpContext?.Request.Cookies["beerhere-gothic"];

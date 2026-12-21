@@ -1,9 +1,24 @@
 @page "/dookie"
 @attribute [Authorize]
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
 
-<PageTitle>Dookie</PageTitle>
+<PageTitle>BeerHere</PageTitle>
 
 <section class="card">
-    <div class="card__title"><h2>💩</h2></div>
+    @if (involved)
+    {
+        <div class="card__title"><h2>💩</h2></div>
+    }
     <DookieButton ShowWhy="true" />
 </section>
+
+@code {
+    private bool involved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        involved = await Run.UseAsync<BeerHere.Application.Fun.DookieService, bool>(s => s.IsInvolvedAsync(me));
+    }
+}

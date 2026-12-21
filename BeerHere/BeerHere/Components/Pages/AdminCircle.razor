@@ -40,8 +40,34 @@
     @if (term.Trim().Length >= 2 && results.Count == 0) { <p class="muted small">Ingen med det namnet.</p> }
 </section>
 
+<section class="card">
+    <div class="card__title"><h2>Tax-tema</h2></div>
+    <p class="muted small">Den som får det ser själv ett tax-tema och kan stänga av det i Inställningar. Ingen annan ser det.</p>
+    @foreach (var m in taxMembers)
+    {
+        var person = m;
+        <div class="actions" style="justify-content:space-between;align-items:center">
+            <b>@person.DisplayName</b>
+            <button type="button" class="secondary sm" @onclick="() => SetTaxAsync(person, false)">Ta bort</button>
+        </div>
+    }
+    @if (taxMembers.Count == 0) { <p class="muted">Ingen har det än.</p> }
+    <label class="field-label" for="tax-search">Ge någon tax-tema</label>
+    <input id="tax-search" type="search" placeholder="Sök på namn…" @bind="taxTerm" @bind:event="oninput" @bind:after="SearchTaxAsync" autocomplete="off" />
+    <div class="cchips">
+        @foreach (var u in taxResults.Where(r => taxMembers.All(m => m.Id != r.Id)))
+        {
+            var person = u;
+            <button type="button" class="quickchip" @onclick="() => SetTaxAsync(person, true)">+ @person.DisplayName</button>
+        }
+    </div>
+</section>
+
 @code {
     private string term = "";
+    private string taxTerm = "";
+    private IReadOnlyList<LookMember> taxMembers = [];
+    private IReadOnlyList<LookMember> taxResults = [];
     private string? error;
     private IReadOnlyList<CircleMember> members = [];
     private IReadOnlyList<CircleMember> results = [];
@@ -54,6 +80,7 @@
         {
             var me = await CurrentUser.RequireIdAsync();
             members = await Run.UseAsync<InnerCircleService, IReadOnlyList<CircleMember>>(s => s.ListAsync(me));
+            taxMembers = await Run.UseAsync<LookService, IReadOnlyList<LookMember>>(s => s.ListDachshundAsync(me));
         }
         catch (DomainException ex) { error = ex.Message; }
     }
@@ -65,6 +92,29 @@
             var me = await CurrentUser.RequireIdAsync();
             var t = term;
             results = await Run.UseAsync<InnerCircleService, IReadOnlyList<CircleMember>>(s => s.SearchAsync(me, t));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task SearchTaxAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var t = taxTerm;
+            taxResults = await Run.UseAsync<LookService, IReadOnlyList<LookMember>>(s => s.SearchAsync(me, t));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task SetTaxAsync(LookMember person, bool on)
+    {
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<LookService>(s => s.SetDachshundAsync(me, person.Id, on));
+            await LoadAsync();
         }
         catch (DomainException ex) { error = ex.Message; }
     }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Tax">
+  <path d="M10 26 C4 30 4 48 12 56 C20 54 24 42 22 28 Z" fill="#5e3a22"/>
+  <path d="M54 26 C60 30 60 48 52 56 C44 54 40 42 42 28 Z" fill="#5e3a22"/>
+  <ellipse cx="32" cy="30" rx="17" ry="18" fill="#c58a5c"/>
+  <path d="M20 36 C20 52 44 52 44 36 C44 44 20 44 20 36 Z" fill="#d9a276"/>
+  <ellipse cx="32" cy="44" rx="11" ry="9" fill="#d9a276"/>
+  <ellipse cx="32" cy="40" rx="5" ry="3.6" fill="#2a1a10"/>
+  <circle cx="24" cy="27" r="2.6" fill="#1d120b"/><circle cx="40" cy="27" r="2.6" fill="#1d120b"/>
+  <circle cx="24.8" cy="26.2" r=".9" fill="#fff"/><circle cx="40.8" cy="26.2" r=".9" fill="#fff"/>
+  <path d="M32 44 v4 M28 49 q4 3 8 0" stroke="#2a1a10" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg>

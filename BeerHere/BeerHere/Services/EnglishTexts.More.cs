@@ -5,6 +5,7 @@ public static partial class EnglishTexts
     private static partial Dictionary<string, string> MoreTexts() => new()
     {
         // add ["Swedish text"] = "English text", one per line
+        ["Det finns inget här."] = "There is nothing here.",
         ["Ange e-post."] = "Enter your email.",
         ["Ogiltig e-post."] = "That email doesn't look right.",
         ["Ange lösenord."] = "Enter a password.",

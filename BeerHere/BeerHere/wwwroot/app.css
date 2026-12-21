@@ -2773,3 +2773,39 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
     :root:not(.pool-fs) .preturn { order: 3; width: auto; min-width: 5.5rem; height: 1.9rem; flex-direction: row; flex-wrap: nowrap; padding: 0 .35rem; justify-content: flex-start; }
     :root:not(.pool-fs) .preturn .pball { width: 1.15rem; height: 1.15rem; }
 }
+
+/* ==========================================================================
+   Dachshund look (html[data-dachshund], set in App.razor): warm brown and cream, little dachshunds in the background, in the logo and
+   in front of every card heading. Drawn in wwwroot/img/dachshund. Only for people the owner has given it (by id), and they can switch it off.
+   ========================================================================== */
+:root[data-dachshund="on"][data-theme] {
+    color-scheme: dark;
+    --bg: #17100b; --bg-elev: #241911; --bg-sunken: #2d2016; --ink: #f6eadb; --ink-soft: #bfa78d; --line: #4a3524;
+    --brand-50: #2a1c11; --brand-100: #3c2816; --brand-300: #9c6a3c; --brand-500: #c98a4b; --brand-600: #dba15f; --brand-700: #edc088;
+    --brand-rgb: 201 138 75; --on-brand: #1d120a; --accent: #f1c76a; --beer: #c98a4b;
+    --grad: linear-gradient(135deg, #b9763a 0%, #6a3f1f 100%);
+}
+:root[data-dachshund="on"] body {
+    background: radial-gradient(ellipse at top, #2d1d10 0%, #17100b 65%) fixed, #17100b;
+}
+:root[data-dachshund="on"] body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .2;
+    background: url("/img/dachshund/pattern.svg") repeat 0 0 / 240px 240px;
+}
+:root[data-dachshund="on"] .card, :root[data-dachshund="on"] section.card { border: 1px solid #5a4029; border-radius: 1.2rem; }
+:root[data-dachshund="on"] .btn, :root[data-dachshund="on"] .chip { border: 1px solid rgb(241 199 106 / .4); }
+:root[data-dachshund="on"] .card__title h2::before {
+    content: ""; display: inline-block; width: 1.9em; height: .82em; margin-right: .4em; vertical-align: -.05em;
+    background: url("/img/dachshund/tax.svg") no-repeat center / contain;
+}
+:root[data-dachshund="on"] .brand__logo {
+    font-size: 0; color: transparent;
+    background: url("/img/dachshund/head.svg") no-repeat center / 82%, var(--grad);
+}
+:root[data-dachshund="on"] .brand__logo .brand__hat { display: none; }
+/* a long dachshund resting on the edge of the tab bar, for fun */
+:root[data-dachshund="on"] body::after {
+    content: ""; position: fixed; right: .8rem; bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px)); width: 92px; height: 40px; pointer-events: none; z-index: 30; opacity: .9;
+    background: url("/img/dachshund/tax.svg") no-repeat center / contain;
+}
+@media (min-width: 900px) { :root[data-dachshund="on"] body::after { bottom: .8rem; width: 120px; height: 52px; } }
