@@ -89,6 +89,24 @@ Restart the app. Never commit the secret or paste it into the chat.
 New Google users are asked for a display name and date of birth first (the 18+ rule). A Google account is never
 linked automatically to an existing password account with the same e-mail address.
 
+## Spotify links for Hitster (optional)
+The admin page `/admin/hitster` can find the Spotify track of each song by itself ("Hitta länkar"). It needs the keys of a free
+Spotify app (developer.spotify.com > Dashboard > Create app; no redirect address is used, any placeholder works). Without keys the
+button is replaced by a note and nothing is sent to Spotify. Only song titles and artists are sent, never anything about people.
+
+**On your own computer:**
+```powershell
+dotnet user-secrets set "Spotify:ClientId" "<client id>" --project BeerHere\BeerHere\BeerHere.csproj
+dotnet user-secrets set "Spotify:ClientSecret" "<client secret>" --project BeerHere\BeerHere\BeerHere.csproj
+```
+**On the server:** put `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` in `~/beerhere/.env`, add these two lines under `environment:` in
+`deploy/docker-compose.yml` next to the Google ones, and restart:
+```
+      Spotify__ClientId: ${SPOTIFY_CLIENT_ID:-}
+      Spotify__ClientSecret: ${SPOTIFY_CLIENT_SECRET:-}
+```
+Never commit the secret or paste it into the chat.
+
 ## Things to know
 - **Data:** the database and the login keys are in the Docker volume `beerhere-data` (`/data` in the container).
   Docker Compose puts the project name in front, so the real name is usually `beerhere_beerhere-data`; check with

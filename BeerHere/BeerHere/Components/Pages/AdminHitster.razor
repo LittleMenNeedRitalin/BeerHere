@@ -18,6 +18,35 @@
 </section>
 
 <section class="card">
+    <h3>Hitta länkar automatiskt</h3>
+    @if (!configured)
+    {
+        <p class="muted small">Spotify-nycklar saknas på servern. Skapa en gratis app på developer.spotify.com och lägg Client ID och Client Secret som serverinställningarna <code>Spotify__ClientId</code> och <code>Spotify__ClientSecret</code>. Klistra aldrig in nycklarna i chatten.</p>
+    }
+    else
+    {
+        <p class="muted small">Söker upp låtarna utan länk på Spotify och länkar bara när titel och artist stämmer och det är originalinspelningen (inte live, remix eller karaoke). Länkar du redan satt rörs aldrig. Kontrollera listan nedan och ta bort det som blev fel.</p>
+        <div class="actions">
+            <button type="button" class="btn" @onclick="AutoLinkAsync" disabled="@busy">@(busy ? "Söker…" : "Hitta länkar")</button>
+            @if (autoStatus is not null) { <span class="muted small">@autoStatus</span> }
+        </div>
+        @if (justLinked.Count > 0)
+        {
+            <ul class="hit-auto">
+                @foreach (var l in justLinked)
+                {
+                    var link = l;
+                    <li>
+                        <span><b>@link.Title</b> <span class="muted">· @link.Artist</span> → @link.MatchedTitle <span class="muted">· @link.MatchedArtist · @link.Album @(link.Year is { } y ? "(" + y + ")" : "")</span></span>
+                        <button type="button" class="btn btn--ghost sm" @onclick="() => UnlinkAsync(link)">Ta bort</button>
+                    </li>
+                }
+            </ul>
+        }
+    }
+</section>
+
+<section class="card">
     @foreach (var r in Visible())
     {
         var row = r;
@@ -52,6 +81,45 @@
     private string filter = "";
     private bool onlyMissing, busy;
     private int linked => rows.Count(r => r.SpotifyId is not null);
+    private bool configured;
+    private string? autoStatus;
+    private readonly List<SpotifyLinked> justLinked = [];
+    private readonly HashSet<string> triedKeys = [];
+
+    private async Task AutoLinkAsync()
+    {
+        busy = true; error = null; autoStatus = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            while (true)
+            {
+                var snapshot = triedKeys.ToList();
+                var result = await Run.UseAsync<HitsterLibraryService, HitsterAutoLinkResult>(s => s.AutoLinkAsync(me, snapshot));
+                foreach (var k in result.Tried) triedKeys.Add(k);
+                justLinked.InsertRange(0, result.Linked);
+                autoStatus = result.Stopped ?? (result.Remaining > 0 ? $"{justLinked.Count} länkade, {result.Remaining} kvar att söka…" : $"Klart. {justLinked.Count} länkade, {triedKeys.Count - justLinked.Count} hittades inte säkert.");
+                await LoadAsync();
+                StateHasChanged();
+                if (result.Stopped is not null || result.Remaining <= 0 || result.Tried.Count == snapshot.Count) break;
+            }
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private async Task UnlinkAsync(SpotifyLinked item)
+    {
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<HitsterLibraryService>(s => s.SetLinkAsync(me, item.Key, null));
+            justLinked.Remove(item);
+            await LoadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -61,6 +129,7 @@
         {
             var me = await CurrentUser.RequireIdAsync();
             rows = await Run.UseAsync<HitsterLibraryService, IReadOnlyList<HitsterLibraryRow>>(s => s.ListAsync(me));
+            configured = await Run.UseAsync<HitsterLibraryService, bool>(s => Task.FromResult(s.SpotifyConfigured));
         }
         catch (DomainException ex) { error = ex.Message; }
     }

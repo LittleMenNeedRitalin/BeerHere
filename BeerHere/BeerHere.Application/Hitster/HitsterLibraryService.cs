@@ -8,8 +8,14 @@ namespace BeerHere.Application.Hitster;
 public sealed record HitsterLibraryRow(string Key, string Artist, string Title, int Year, string? SpotifyId, bool Custom);
 
 /// <summary>The owner's way of adding Spotify links to the song list of Hitster, and songs of their own. Only super admins.</summary>
-public sealed class HitsterLibraryService(IHitsterTrackRepository tracks, IUserRepository users, IUnitOfWork unitOfWork)
+/// <summary>What the finder linked in one go, and how it is going.</summary>
+public sealed record SpotifyLinked(string Key, string Artist, string Title, string MatchedTitle, string MatchedArtist, string Album, int? Year, string SpotifyId);
+public sealed record HitsterAutoLinkResult(bool Configured, IReadOnlyList<SpotifyLinked> Linked, IReadOnlyList<string> Tried, int Remaining, string? Stopped);
+
+public sealed class HitsterLibraryService(IHitsterTrackRepository tracks, IUserRepository users, IUnitOfWork unitOfWork, ISpotifyTrackFinder finder)
 {
+    public bool SpotifyConfigured => finder.Configured;
+
     private async Task RequireAdminAsync(UserId admin, CancellationToken ct)
     {
         if (await users.GetAsync(admin, ct) is not { IsSuperAdmin: true }) throw new DomainException("Det här är bara för appens ägare.");
@@ -35,6 +41,40 @@ public sealed class HitsterLibraryService(IHitsterTrackRepository tracks, IUserR
             await tracks.AddAsync(HitsterTrack.ForCatalogSong(key, id), ct);
         }
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Looks up the songs without a link on Spotify, <paramref name="batch"/> at a time, and links the ones that are clearly the original recording.
+    /// A song that already has a link is never touched. <paramref name="alreadyTried"/> are the songs earlier rounds found nothing for.
+    /// </summary>
+    public async Task<HitsterAutoLinkResult> AutoLinkAsync(UserId admin, IReadOnlyCollection<string> alreadyTried, int batch = 25, CancellationToken ct = default)
+    {
+        await RequireAdminAsync(admin, ct);
+        if (!finder.Configured) return new HitsterAutoLinkResult(false, [], [], 0, "Spotify-nycklar saknas på servern.");
+        var tried = alreadyTried.ToHashSet();
+        var todo = HitsterLibrary.Cards(await tracks.ListAsync(ct)).Where(c => c.SpotifyId is null && !tried.Contains(c.Key)).ToList();
+        var linked = new List<SpotifyLinked>();
+        string? stopped = null;
+        var done = 0;
+        foreach (var card in todo.Take(Math.Clamp(batch, 1, 100)))
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                var found = SpotifyMatching.Pick(card.Artist, card.Title, await finder.SearchAsync(card.Artist, card.Title, ct));
+                tried.Add(card.Key);
+                done++;
+                if (found is null) continue;
+                var track = await tracks.GetAsync(card.Key, ct);
+                if (track is not null) track.SetSpotify(found.Id);
+                else await tracks.AddAsync(HitsterTrack.ForCatalogSong(card.Key, found.Id), ct);
+                linked.Add(new SpotifyLinked(card.Key, card.Artist, card.Title, found.Name, string.Join(", ", found.Artists), found.Album, found.Year, found.Id));
+            }
+            catch (SpotifyBusyException ex) { stopped = $"Spotify ber oss vänta{(ex.RetryAfter > TimeSpan.Zero ? $" i {Math.Ceiling(ex.RetryAfter.TotalSeconds)} sekunder" : "")}. Försök igen strax."; break; }
+            catch (SpotifyUnavailableException ex) { stopped = ex.Message; break; }
+        }
+        await unitOfWork.SaveChangesAsync(ct);
+        return new HitsterAutoLinkResult(true, linked, tried.ToList(), todo.Count - done, stopped);
     }
 
     public async Task AddOwnAsync(UserId admin, string artist, string title, int year, string? link, CancellationToken ct = default)

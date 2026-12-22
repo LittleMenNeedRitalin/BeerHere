@@ -128,6 +128,9 @@ public static class DependencyInjection
         services.AddScoped<BeerHere.Domain.Shorts.IShortRepository, ShortRepository>();
         services.AddScoped<BeerHere.Domain.Bars.IBarProfileRepository, BarProfileRepository>();
         services.AddScoped<BeerHere.Domain.Clips.IClipRepository, ClipRepository>();
+        services.Configure<BeerHere.Infrastructure.Hitster.SpotifyOptions>(configuration.GetSection(BeerHere.Infrastructure.Hitster.SpotifyOptions.SectionName));
+        services.AddHttpClient(BeerHere.Infrastructure.Hitster.SpotifyTrackFinder.ClientName, c => { c.Timeout = TimeSpan.FromSeconds(15); c.DefaultRequestHeaders.UserAgent.ParseAdd("BeerHere/1.0"); });
+        services.AddSingleton<BeerHere.Application.Hitster.ISpotifyTrackFinder, BeerHere.Infrastructure.Hitster.SpotifyTrackFinder>();
         services.AddHttpClient(BeerHere.Infrastructure.Clips.YoutubeClipChecker.ClientName, c => { c.Timeout = TimeSpan.FromSeconds(10); c.DefaultRequestHeaders.UserAgent.ParseAdd("BeerHere/1.0"); });
         services.AddScoped<BeerHere.Application.Clips.IClipChecker, BeerHere.Infrastructure.Clips.YoutubeClipChecker>();
         services.AddHostedService<BeerHere.Infrastructure.Bars.KnownBarsRefresher>();

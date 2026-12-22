@@ -2839,3 +2839,6 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .hit-years { font-size: .72rem; opacity: .65; }
 .hit-admin-row { display: grid; gap: .3rem; padding: .5rem 0; border-bottom: 1px solid var(--line); }
 .hit-admin-link { flex: 1 1 12rem; min-width: 0; }
+
+.hit-auto { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .4rem; font-size: .85rem; }
+.hit-auto li { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .3rem 0; border-bottom: 1px solid var(--line); }
