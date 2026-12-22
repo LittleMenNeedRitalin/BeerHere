@@ -14,7 +14,7 @@ public class LingoTests
         var b = LingoGenerator.For(Monday);
         Assert.Equal(a.LanguageName, b.LanguageName);
         Assert.Equal(a.Examples, b.Examples);
-        Assert.Equal(a.Tasks, b.Tasks);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(a.Tasks), System.Text.Json.JsonSerializer.Serialize(b.Tasks));
     }
 
     [Fact]
@@ -50,23 +50,56 @@ public class LingoTests
                 var where = $"{d:yyyy-MM-dd} level {level}";
 
                 Assert.InRange(p.Examples.Count, 8, 11);
-                Assert.Equal(5, p.Tasks.Count);
+                Assert.Equal(7, p.Tasks.Count);
                 Assert.Equal(3, p.Tasks.Count(t => t.ToForeign));
+                Assert.Equal(new[] { LingoTaskKind.Translate, LingoTaskKind.Translate, LingoTaskKind.Translate, LingoTaskKind.Translate, (level is >= 2 and <= 6 || p.Tasks[4].Kind == LingoTaskKind.Gap) ? LingoTaskKind.Gap : LingoTaskKind.Translate, LingoTaskKind.Match, LingoTaskKind.Dictionary }, p.Tasks.Select(t => t.Kind));
 
                 // no task is an example, and no task repeats
                 var exampleSentences = p.Examples.Select(e => e.Foreign).ToHashSet();
                 var exampleSwedish = p.Examples.Select(e => e.Swedish).ToHashSet();
-                foreach (var t in p.Tasks)
+                foreach (var t in p.Tasks.Where(x => x.Kind == LingoTaskKind.Translate))
                 {
                     Assert.DoesNotContain(t.ToForeign ? t.Answer : t.Prompt, exampleSentences);
                     Assert.DoesNotContain(t.ToForeign ? t.Prompt : t.Answer, exampleSwedish);
                 }
-                Assert.Equal(5, p.Tasks.Select(t => t.ToForeign ? t.Answer : t.Prompt).Distinct().Count());
+                var typed = p.Tasks.Where(t => t.Kind == LingoTaskKind.Translate).ToList();
+                Assert.Equal(typed.Count, typed.Select(t => t.ToForeign ? t.Answer : t.Prompt).Distinct().Count());
+
+                // the gap: one word is missing and it is among the choices; the pairing: four new sentences with four different translations
+                var gapTask = p.Tasks.FirstOrDefault(t => t.Kind == LingoTaskKind.Gap);
+                if (gapTask is not null)
+                {
+                    Assert.Equal(1, gapTask.Prompt.Split('\n')[1].Split(' ').Count(w => w == "_"));
+                    Assert.Contains(gapTask.Answer, gapTask.Choices!);
+                    Assert.InRange(gapTask.Choices!.Count, 3, 4);
+                    Assert.Equal(gapTask.Choices.Count, gapTask.Choices.Distinct().Count());
+                    var filled = gapTask.Prompt.Split('\n')[1].Replace("_", gapTask.Answer);
+                    Assert.DoesNotContain(filled, exampleSentences);
+                }
+                var match = p.Tasks[5];
+                Assert.Equal(4, match.Items!.Count);
+                Assert.Equal(4, match.Choices!.Distinct().Count());
+                Assert.Equal(new[] { 0, 1, 2, 3 }, match.Answer.Split(',').Select(int.Parse).OrderBy(i => i));
+                Assert.All(match.Items, i => Assert.DoesNotContain(i, exampleSentences));
+                Assert.All(match.Choices, c => Assert.DoesNotContain(c, exampleSwedish));
+
+                // the dictionary: three or four holes, each with an answer that is accepted and nothing else is
+                var dict = p.Tasks[6];
+                Assert.InRange(dict.BlankIsSwedish.Count, 3, 4);
+                Assert.Equal(dict.BlankIsSwedish.Count, dict.Answer.Split('|').Length);
+                Assert.InRange(dict.Items!.Count, 8, 14);
+                Assert.True(p.Check(6, dict.Answer), where);
+                Assert.False(p.Check(6, string.Join('|', dict.Answer.Split('|').Select(_ => "xyz"))), where);
+                Assert.False(p.Check(6, dict.Answer.Split('|')[0]), where);
+                Assert.All(dict.Items.Where(l => !l.Contains('{')), l => Assert.Equal(2, l.Split('|').Length));
 
                 // every word the tasks need has been seen in the examples
                 var exampleText = string.Join(' ', p.Examples.Select(e => e.Foreign));
-                foreach (var t in p.Tasks)
-                    foreach (var word in (t.ToForeign ? t.Answer : t.Prompt).Split(' ').Where(x => x.Length > 2))
+                var foreignSentences = p.Tasks.Where(t => t.Kind == LingoTaskKind.Translate).Select(t => t.ToForeign ? t.Answer : t.Prompt)
+                    .Concat(p.Tasks.Where(t => t.Kind == LingoTaskKind.Gap).Select(t => t.Prompt.Split('\n')[1].Replace("_", t.Answer)))
+                    .Concat(p.Tasks.Where(t => t.Kind == LingoTaskKind.Match).SelectMany(t => t.Items!));
+                foreach (var sentence in foreignSentences)
+                    foreach (var word in sentence.Split(' ').Where(x => x.Length > 2))
                     {
                         var root = p.Words.FirstOrDefault(w => word.Contains(w.Foreign));
                         Assert.True(root is not null, $"{where}: no known word in «{word}»");

@@ -206,7 +206,7 @@ public sealed class LingoLeagueService(
         var today = SwedenTime.Today(clock.GetUtcNow());
         var pool = new List<LingoReviewItem>();
         foreach (var r in (await progress.ListForAsync(me, ct)).Where(r => r.Date < today))
-            for (var i = 0; i < LingoProgress.Tasks; i++)
+            for (var i = 0; i < LingoProgress.MaxTasks; i++)
                 if ((r.SolvedMask & (1 << i)) != 0) pool.Add(new LingoReviewItem(r.Date, r.Kind, r.Level, i));
 
         // One task per language and chapter, so the questions are not all from the same puzzle.
@@ -214,7 +214,14 @@ public sealed class LingoLeagueService(
         if (distinct.Count < 3) return [];
 
         var rng = new Random(me.Value.GetHashCode() ^ today.DayNumber * 7919);
-        var picks = distinct.OrderBy(_ => rng.Next()).Take(ReviewSize).Select(g => g[rng.Next(g.Count)]).ToList();
+        // Only tasks that are answered by typing a line fit here: matching, gaps and dictionaries need their own view.
+        var picks = new List<LingoReviewItem>();
+        foreach (var g in distinct.OrderBy(_ => rng.Next()))
+        {
+            if (picks.Count == ReviewSize) break;
+            var typed = g.Where(p => { var tasks = LingoGenerator.For(p.Date, p.Level, p.Kind).Tasks; return p.Index < tasks.Count && tasks[p.Index].Kind == LingoTaskKind.Translate; }).ToList();
+            if (typed.Count > 0) picks.Add(typed[rng.Next(typed.Count)]);
+        }
         return picks;
     }
 

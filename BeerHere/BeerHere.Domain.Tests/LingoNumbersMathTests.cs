@@ -76,7 +76,9 @@ public class LingoNumbersMathTests
                     if (got != expected) bad.Add($"{d} level {level} {what}: «{words}» is {got}, not {expected}");
                 }
                 foreach (var e in p.Examples) Check(e.Foreign, int.Parse(e.Swedish), "example");
-                foreach (var t in p.Tasks) Check(t.ToForeign ? t.Answer : t.Prompt, int.Parse(t.ToForeign ? t.Prompt : t.Answer), "task");
+                foreach (var t in p.Tasks.Where(x => x.Kind == LingoTaskKind.Translate)) Check(t.ToForeign ? t.Answer : t.Prompt, int.Parse(t.ToForeign ? t.Prompt : t.Answer), "task");
+                foreach (var t in p.Tasks.Where(x => x.Kind == LingoTaskKind.Match))
+                    foreach (var pair in t.Answer.Split(',').Select((n, i) => (Words: t.Items![i], Figure: t.Choices![int.Parse(n)]))) Check(pair.Words, int.Parse(pair.Figure), "pairing");
             }
         Assert.True(bad.Count == 0, $"{bad.Count} wrong. First: " + string.Join(" | ", bad.Take(5)));
     }

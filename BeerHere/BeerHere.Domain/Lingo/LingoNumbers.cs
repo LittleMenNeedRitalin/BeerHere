@@ -136,6 +136,10 @@ internal static class LingoNumbers
                 : new LingoTask(Text(n), false, n.ToString(CultureInfo.InvariantCulture)));
         }
 
+        // a match: three or four more numbers, the words of each to be paired with the figures
+        var matchNumbers = candidates.Where(n => !picks.Contains(n)).Take(4).ToList();
+        if (matchNumbers.Count >= 3) tasks.Add(LingoGenerator.MatchTask(rng, matchNumbers.Select(n => (Text(n), n.ToString(CultureInfo.InvariantCulture))).ToList()));
+
         var (name, place) = LingoGenerator.Identity(date);
         var intro = LingoGenerator.Intro(date, 2, name, place);
         var rules = new List<string>
@@ -265,6 +269,10 @@ internal static class LingoNumbers
                 ? new LingoTask(n.ToString(CultureInfo.InvariantCulture), true, Text(n))
                 : new LingoTask(Text(n), false, n.ToString(CultureInfo.InvariantCulture)));
         }
+
+        // a match: three or four more numbers, the words of each to be paired with the figures
+        var matchNumbers = candidates.Where(n => !picks.Contains(n)).Take(4).ToList();
+        if (matchNumbers.Count >= 3) tasks.Add(LingoGenerator.MatchTask(rng, matchNumbers.Select(n => (Text(n), n.ToString(CultureInfo.InvariantCulture))).ToList()));
 
         var (name, place) = LingoGenerator.Identity(date);
         var intro = LingoGenerator.Intro(date, 2, name, place);

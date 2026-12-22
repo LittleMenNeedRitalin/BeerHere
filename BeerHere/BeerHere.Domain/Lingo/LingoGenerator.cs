@@ -480,7 +480,7 @@ public static class LingoGenerator
         // each extra feature gets a task of its own, folded into one of the five (first the ones that go into the foreign language)
         var extraTask = new[] { 0, 3, 1 };
         var tasks = new List<LingoTask>();
-        for (var wi = 0; wi < wanted.Length; wi++)
+        for (var wi = 0; wi < 4; wi++)
         {
             var w = wanted[wi];
             var extraIdx = Array.IndexOf(extraTask, wi);
@@ -488,6 +488,91 @@ public static class LingoGenerator
             if (spec is null) return null;
             var (foreign, swedish) = Render(spec);
             tasks.Add(w.ToForeign ? new LingoTask(swedish, true, foreign) : new LingoTask(foreign, false, swedish));
+        }
+
+        // A gap: a sentence with its verb missing, to be picked among the other verbs and tenses. The translation is shown, so only one word fits.
+        LingoTask? gap = null;
+        for (var tries = 0; tries < 80 && gap is null && lv >= 2; tries++)
+        {
+            var gs = Make(rng.Chance(50), rng.Chance(50), g.Past, g.Adjectives && rng.Chance(50), g.Negation && rng.Chance(30));
+            if (gs is null) continue;
+            var (gForeign, gSwedish) = Render(gs);
+            var gWords = gForeign.Split(' ');
+            var others = new List<Spec>();
+            for (var v = 0; v < 3; v++) if (v != gs.Verb) others.Add(gs with { Verb = v });
+            var verbSentences = others.Select(o => Render(o).Foreign.Split(' ')).ToList();
+            var at = Enumerable.Range(0, gWords.Length).Where(i => verbSentences.All(o => o.Length == gWords.Length && o[i] != gWords[i])).ToList();
+            if (at.Count != 1 || verbSentences.Any(o => Enumerable.Range(0, gWords.Length).Count(i => o[i] != gWords[i]) != 1)) continue;
+            var pos = at[0];
+            var options = new List<string> { gWords[pos] };
+            options.AddRange(verbSentences.Select(o => o[pos]));
+            if (g.Past)
+            {
+                var other = Render(gs with { Past = !gs.Past }).Foreign.Split(' ');
+                if (other.Length == gWords.Length && Enumerable.Range(0, gWords.Length).Count(i => other[i] != gWords[i]) == 1 && other[pos] != gWords[pos]) options.Add(other[pos]);
+            }
+            if (options.Distinct().Count() != options.Count || options.Count < 3) continue;
+            var shown = gWords.Select((x, i) => i == pos ? "_" : x);
+            gap = new LingoTask(gSwedish + "\n" + string.Join(' ', shown), false, gWords[pos], rng.Shuffled(options), LingoTaskKind.Gap);
+        }
+        if (gap is null)
+        {
+            var w = wanted[4];
+            var spec = Make(w.SubjectPlural, w.ObjectPlural, w.Past, w.Adjective, w.Neg);
+            if (spec is null) return null;
+            var (foreign, swedish) = Render(spec);
+            gap = new LingoTask(foreign, false, swedish);
+        }
+        tasks.Add(gap);
+
+        // A match: four new sentences to pair with their translations
+        var matchWanted = new (bool SubjectPlural, bool ObjectPlural, bool Past, bool Adjective, bool Neg)[]
+        {
+            (false, false, g.Past, false, false), (true, false, false, g.Adjectives, false), (false, true, g.Past, false, g.Negation), (true, true, false, false, false),
+        };
+        var pairs = new List<(string, string)>();
+        foreach (var mw in matchWanted)
+        {
+            var ms = Make(mw.SubjectPlural, mw.ObjectPlural, mw.Past, mw.Adjective, mw.Neg);
+            if (ms is null) return null;
+            var (mf, msw) = Render(ms);
+            pairs.Add((mf, msw));
+        }
+        if (pairs.Select(p => p.Item2).Distinct().Count() != pairs.Count) return null;
+        tasks.Add(MatchTask(rng, pairs));
+
+        // A word list with holes, like a page from a dictionary: the missing forms follow from the rules and the words that are there.
+        var dictNouns = rng.Shuffled(Enumerable.Range(0, nouns.Count)).Take(5).ToList();
+        var dictVerbs = rng.Shuffled(Enumerable.Range(0, verbs.Count)).Take(2).ToList();
+        var rows = new List<(string Foreign, string Swedish, bool Derived)>();
+        foreach (var ni in dictNouns)
+        {
+            rows.Add((NounForm(ni, false), nouns[ni].Sg, false));
+            var plainPlural = ni != irrNoun && (!g.Classes || pluralSeen.Contains(ni));
+            rows.Add((NounForm(ni, true), nouns[ni].Pl, plainPlural));
+        }
+        foreach (var vi in dictVerbs)
+        {
+            rows.Add((g.Verb(verbRoots[vi], false, false, false, null, false), verbs[vi].Pres, false));
+            if (g.Past) rows.Add((g.Verb(verbRoots[vi], false, true, false, vi == irrVerb ? irrPastRoot : null, false), verbs[vi].Past, vi != irrVerb));
+        }
+        var derived = rng.Shuffled(Enumerable.Range(0, rows.Count).Where(r => rows[r].Derived).ToList());
+        if (derived.Count >= 3)
+        {
+            var blanks = derived.Take(Math.Min(4, derived.Count)).ToList();
+            var order = Enumerable.Range(0, rows.Count).OrderBy(r => rows[r].Foreign, StringComparer.Ordinal).ToList();
+            var lines = new List<string>();
+            var answers = new List<string>();
+            // the first holes are the foreign word (given the Swedish), the next the Swedish (given the foreign word), taking turns
+            var blankNo = blanks.ToDictionary(r => r, r => blanks.IndexOf(r));
+            foreach (var r in order)
+            {
+                if (!blankNo.TryGetValue(r, out var no)) lines.Add(rows[r].Foreign + "|" + rows[r].Swedish);
+                else if (no % 2 == 0) lines.Add("{" + no + "}|" + rows[r].Swedish);
+                else lines.Add(rows[r].Foreign + "|{" + no + "}");
+            }
+            foreach (var r in blanks) answers.Add(blankNo[r] % 2 == 0 ? rows[r].Foreign : rows[r].Swedish);
+            tasks.Add(new LingoTask("", false, string.Join('|', answers), null, LingoTaskKind.Dictionary, lines));
         }
 
         // Name, introduction, hints and the explanation shown afterwards.
@@ -655,6 +740,14 @@ public static class LingoGenerator
         }
         var raw = sb.ToString();
         return (char.ToUpper(raw[0], CultureInfo.InvariantCulture) + raw[1..], Places[(date.DayNumber + (int)Edition) % Places.Length]);
+    }
+
+    /// <summary>A task of pairing: the items are shown in order, the options shuffled, and the answer tells which option belongs to each item (such as "2,0,3,1").</summary>
+    internal static LingoTask MatchTask(Rng rng, IReadOnlyList<(string Item, string Option)> pairs)
+    {
+        var options = rng.Shuffled(pairs.Select(p => p.Option));
+        var answer = string.Join(',', pairs.Select(p => options.IndexOf(p.Option)));
+        return new LingoTask("", false, answer, options, LingoTaskKind.Match, pairs.Select(p => p.Item).ToList());
     }
 
     internal static string NewName(Rng rng, IReadOnlyList<char> consonants, IReadOnlyList<char> vowels)

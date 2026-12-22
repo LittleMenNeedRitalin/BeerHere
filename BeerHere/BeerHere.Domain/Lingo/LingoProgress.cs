@@ -8,8 +8,8 @@ namespace BeerHere.Domain.Lingo;
 /// </summary>
 public sealed class LingoProgress
 {
-    public const int Tasks = 5;
-    public const int AllSolved = (1 << Tasks) - 1;
+    /// <summary>The most tasks a chapter may have. A chapter has five to seven, so a mask never says by itself whether it is complete: <see cref="CompletedAt"/> does.</summary>
+    public const int MaxTasks = 12;
     public const int MaxNotes = 40;
     public const int NoteMaxLength = 40;
 
@@ -29,16 +29,17 @@ public sealed class LingoProgress
     public DateTimeOffset UpdatedAt { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
 
-    public bool Completed => SolvedMask == AllSolved;
+    public bool Completed => CompletedAt is not null;
     public int SolvedCount => System.Numerics.BitOperations.PopCount((uint)SolvedMask);
 
     public static LingoProgress Create(UserId user, DateOnly date, LingoKind kind, int level, DateTimeOffset now) =>
         new() { Id = Guid.NewGuid(), UserId = user, Date = date, Kind = kind, Level = level, UpdatedAt = now };
 
     /// <summary>Records more progress. Nothing already solved is ever taken back, and the hint count only goes up.</summary>
-    public void Record(int newlySolvedMask, int hints, bool gaveUp, IReadOnlyDictionary<string, string> notes, DateTimeOffset now)
+    public void Record(int newlySolvedMask, int taskCount, int hints, bool gaveUp, IReadOnlyDictionary<string, string> notes, DateTimeOffset now)
     {
-        SolvedMask |= newlySolvedMask & AllSolved;
+        var all = (1 << Math.Clamp(taskCount, 1, MaxTasks)) - 1;
+        SolvedMask |= newlySolvedMask & all;
         Hints = Math.Clamp(Math.Max(Hints, hints), 0, 3);
         GaveUp |= gaveUp;
         var clean = notes.Where(n => !string.IsNullOrWhiteSpace(n.Key) && !string.IsNullOrWhiteSpace(n.Value))
@@ -46,7 +47,7 @@ public sealed class LingoProgress
             .ToDictionary(n => n.Key.Trim()[..Math.Min(n.Key.Trim().Length, NoteMaxLength)], n => n.Value.Trim()[..Math.Min(n.Value.Trim().Length, NoteMaxLength)]);
         NotesJson = System.Text.Json.JsonSerializer.Serialize(clean);
         UpdatedAt = now;
-        if (Completed) CompletedAt ??= now;
+        if ((SolvedMask & all) == all) CompletedAt ??= now;
     }
 
     public IReadOnlyDictionary<string, string> Notes()

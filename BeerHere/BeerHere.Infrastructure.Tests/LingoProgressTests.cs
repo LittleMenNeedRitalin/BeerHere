@@ -26,6 +26,8 @@ public sealed class LingoProgressTests : IAsyncLifetime
     private DateOnly Today => SwedenTime.Today(_app.Clock.GetUtcNow());
     private Task<T> Svc<T>(Func<LingoService, Task<T>> f) => _app.RunAsync(sp => f(sp.GetRequiredService<LingoService>()));
 
+    private static string?[] RightAll(LingoPuzzle p) => p.Tasks.Select(t => (string?)t.Answer).ToArray();
+
     private static string?[] Right(LingoPuzzle p, params int[] tasks) => p.Tasks.Select((t, i) => tasks.Contains(i) ? t.Answer : null).ToArray();
 
     [Fact]
@@ -40,6 +42,19 @@ public sealed class LingoProgressTests : IAsyncLifetime
         Assert.Equal(1, row.Hints);
         Assert.False(row.Completed);
         Assert.Equal("fem", row.Notes["abc"]);
+    }
+
+    [Fact]
+    public async Task A_chapter_is_complete_only_when_every_one_of_its_tasks_is_solved()
+    {
+        var p = LingoGenerator.For(Today, 3, LingoKind.Sentences);
+        Assert.True(p.Tasks.Count > 5);
+        var allButLast = await Svc(s => s.SaveAsync(_me, Today, LingoKind.Sentences, 3, Right(p, Enumerable.Range(0, p.Tasks.Count - 1).ToArray()), 0, false, NoNotes));
+        Assert.False(allButLast.Completed);
+
+        var all = await Svc(s => s.SaveAsync(_me, Today, LingoKind.Sentences, 3, Right(p, Enumerable.Range(0, p.Tasks.Count).ToArray()), 0, false, NoNotes));
+        Assert.True(all.Completed);
+        Assert.Equal((1 << p.Tasks.Count) - 1, all.SolvedMask);
     }
 
     [Fact]
@@ -79,7 +94,7 @@ public sealed class LingoProgressTests : IAsyncLifetime
     public async Task Other_people_do_not_see_your_progress()
     {
         var p = LingoGenerator.For(Today, 1, LingoKind.Sentences);
-        await Svc(s => s.SaveAsync(_me, Today, LingoKind.Sentences, 1, Right(p, 0, 1, 2, 3, 4), 0, false, NoNotes));
+        await Svc(s => s.SaveAsync(_me, Today, LingoKind.Sentences, 1, RightAll(p), 0, false, NoNotes));
         Assert.Empty((await Svc(s => s.GetAsync(_other))).Chapters);
         Assert.Equal(1, (await Svc(s => s.GetAsync(_me))).ChaptersDone);
     }
@@ -92,14 +107,14 @@ public sealed class LingoProgressTests : IAsyncLifetime
             foreach (var kind in new[] { LingoKind.Sentences, LingoKind.Numbers, LingoKind.Script })
             {
                 var p = LingoGenerator.For(d, 1, kind);
-                await Svc(s => s.SaveAsync(_me, d, kind, 1, Right(p, 0, 1, 2, 3, 4), 0, false, NoNotes));
+                await Svc(s => s.SaveAsync(_me, d, kind, 1, RightAll(p), 0, false, NoNotes));
             }
         }
         await FullDay(Today);
         await FullDay(Today.AddDays(-1));
         // two days ago only two chapters: the streak stops there
         var q = LingoGenerator.For(Today.AddDays(-2), 1, LingoKind.Numbers);
-        await Svc(s => s.SaveAsync(_me, Today.AddDays(-2), LingoKind.Numbers, 1, Right(q, 0, 1, 2, 3, 4), 0, false, NoNotes));
+        await Svc(s => s.SaveAsync(_me, Today.AddDays(-2), LingoKind.Numbers, 1, RightAll(q), 0, false, NoNotes));
 
         var o = await Svc(s => s.GetAsync(_me));
         Assert.Equal(2, o.Streak);
@@ -113,7 +128,7 @@ public sealed class LingoProgressTests : IAsyncLifetime
         {
             var d = Today.AddDays(-1);
             var p = LingoGenerator.For(d, 1, kind);
-            await Svc(s => s.SaveAsync(_me, d, kind, 1, Right(p, 0, 1, 2, 3, 4), 0, false, NoNotes));
+            await Svc(s => s.SaveAsync(_me, d, kind, 1, RightAll(p), 0, false, NoNotes));
         }
         Assert.Equal(1, (await Svc(s => s.GetAsync(_me))).Streak);      // nothing done today yet, yesterday still counts
         _app.Clock.Advance(TimeSpan.FromDays(1));

@@ -52,7 +52,7 @@ public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork 
             row = LingoProgress.Create(me, date, kind, level, clock.GetUtcNow());
             await progress.AddAsync(row, ct);
         }
-        row.Record(solved, hints, gaveUp, notes, clock.GetUtcNow());
+        row.Record(solved, puzzle.Tasks.Count, hints, gaveUp, notes, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(ct);
         return View(row);
     }

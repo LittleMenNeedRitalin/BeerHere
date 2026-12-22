@@ -159,6 +159,14 @@ public static partial class EnglishTexts
         ["Inte riktigt. Titta på exemplen igen."] = "Not quite. Look at the examples again.",
         ["Nästan! {0} av {1} tecken på rätt plats."] = "Almost! {0} of {1} characters in the right place.",
         ["Nästan! {0} av {1} ord på rätt plats."] = "Almost! {0} of {1} words in the right place.",
+        ["Nästan! {0} av {1} par rätt."] = "Almost! {0} of {1} pairs right.",
+        ["Para ihop meningarna"] = "Match the sentences",
+        ["Para ihop orden med talen"] = "Match the words with the numbers",
+        ["Para ihop tecknen med orden"] = "Match the characters with the words",
+        ["Vilket ord saknas?"] = "Which word is missing?",
+        ["Välj"] = "Choose",
+        ["Fyll i ordlistan"] = "Fill in the word list",
+        ["Nästan! {0} av {1} luckor rätt."] = "Almost! {0} of {1} gaps right.",
 
         // ----- Lingo league -----
         ["Lingo: liga"] = "Lingo: league",

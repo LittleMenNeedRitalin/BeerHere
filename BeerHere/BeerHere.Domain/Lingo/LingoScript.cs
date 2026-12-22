@@ -105,7 +105,7 @@ internal static class LingoScript
         var exampleGlyphs = examples.Select(e => e.Foreign).ToHashSet();
         var taskWords = new List<List<Syl>>();
         var taskGlyphs = new HashSet<string>();
-        for (var tries = 0; tries < 400 && taskWords.Count < 5; tries++)
+        for (var tries = 0; tries < 800 && taskWords.Count < 9; tries++)
         {
             var len = rng.Chance(35) ? 3 : 2;
             var w = Enumerable.Range(0, len).Select(_ => rng.Pick(syllables)).ToList();
@@ -120,7 +120,7 @@ internal static class LingoScript
             if (exampleGlyphs.Contains(g) || !taskGlyphs.Add(g)) continue;
             taskWords.Add(w);
         }
-        if (taskWords.Count < 5) return null;
+        if (taskWords.Count < 9) return null;
 
         var tasks = new List<LingoTask>();
         for (var i = 0; i < 5; i++)
@@ -153,6 +153,9 @@ internal static class LingoScript
             if (choices.Count < 4) return null;
             tasks.Add(new LingoTask(Latin(w), true, Glyphs(w), rng.Shuffled(choices)));
         }
+
+        // a match: four more words, the signs of each to be paired with how it is read
+        tasks.Add(LingoGenerator.MatchTask(rng, taskWords.Skip(5).Take(4).Select(w => (Glyphs(w), Latin(w))).ToList()));
 
         var (name, place) = LingoGenerator.Identity(date);
         var intro = LingoGenerator.Intro(date, 3, name, place);

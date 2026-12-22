@@ -94,3 +94,13 @@
 .lingo__cell .is-long { border-color: #f59e0b; color: #f59e0b; }
 .lingo__cell .is-coda { border-color: #22c55e; color: #22c55e; }
 .lingo__how-list { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; font-size: .92rem; }
+
+.lingo__gap { white-space: pre-line; }
+.lingo__match, .lingo__options, .lingo__pairs { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: .4rem; }
+.lingo__match li { display: flex; align-items: center; gap: .6rem; justify-content: space-between; }
+.lingo__match select { width: auto; margin: 0; min-width: 4rem; }
+.lingo__options li { display: flex; gap: .5rem; align-items: baseline; }
+.lingo__pairs li { display: flex; gap: .5rem; flex-wrap: wrap; }
+.lingo__dict { list-style: none; margin: .4rem 0; padding: 0; display: grid; gap: .35rem; }
+.lingo__dict li { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; align-items: center; }
+.lingo__dict input { margin: 0; padding: .35rem .5rem; min-width: 0; }

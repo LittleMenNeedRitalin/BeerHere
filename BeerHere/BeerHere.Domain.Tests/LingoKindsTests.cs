@@ -12,6 +12,12 @@ public class LingoKindsTests
 
     private static readonly DateOnly Start = new(2026, 12, 14);
 
+    private static IEnumerable<LingoTask> Typed(LingoPuzzle p) => p.Tasks.Where(t => t.Kind != LingoTaskKind.Match);
+
+    /// <summary>The answer of a match task as the pairs it says: each item with the option that belongs to it.</summary>
+    private static List<(string Item, string Option)> Pairs(LingoTask t) =>
+        t.Answer.Split(',').Select((n, i) => (t.Items![i], t.Choices![int.Parse(n)])).ToList();
+
     [Fact]
     public void The_three_chapters_of_a_day_are_about_the_same_people()
     {
@@ -32,16 +38,29 @@ public class LingoKindsTests
                 var where = $"{d:yyyy-MM-dd} level {level}";
                 Assert.Equal(LingoKind.Numbers, p.Kind);
                 Assert.InRange(p.Examples.Count, 9, 17);
-                Assert.Equal(5, p.Tasks.Count);
+                var hasMatch = p.Tasks[^1].Kind == LingoTaskKind.Match;
+                Assert.Equal(hasMatch ? 6 : 5, p.Tasks.Count);
+                if (hasMatch) Assert.False(p.IsMath);
 
                 var shownWords = p.Examples.SelectMany(e => e.Foreign.Split(' ')).ToHashSet();
                 var shownNumbers = p.Examples.Select(e => e.Swedish).ToHashSet();
-                foreach (var t in p.Tasks)
+                foreach (var t in Typed(p))
                 {
                     var words = t.ToForeign ? t.Answer : t.Prompt;
                     var number = t.ToForeign ? t.Prompt : t.Answer;
                     Assert.False(shownNumbers.Contains(number), $"{where}: {number} is already an example");
                     Assert.All(words.Split(' '), w => Assert.True(shownWords.Contains(w), $"{where}: «{w}» was never shown"));
+                }
+                // the pairing: words and figures that were never an example, made of words that were shown, with each figure once
+                foreach (var (item, figure) in hasMatch ? Pairs(p.Tasks[^1]) : [])
+                {
+                    Assert.False(shownNumbers.Contains(figure), $"{where}: {figure} is already an example");
+                    Assert.All(item.Split(' '), w => Assert.True(shownWords.Contains(w), $"{where}: «{w}» was never shown"));
+                }
+                if (hasMatch)
+                {
+                    Assert.InRange(p.Tasks[^1].Choices!.Count, 3, 4);
+                    Assert.Equal(p.Tasks[^1].Choices!.Count, p.Tasks[^1].Choices!.Distinct().Count());
                 }
                 // the example numbers are real and the words are unique to a number
                 Assert.Equal(p.Examples.Count, p.Examples.Select(e => e.Foreign).Distinct().Count());
@@ -83,10 +102,11 @@ public class LingoKindsTests
                 var p = LingoGenerator.For(d, level, LingoKind.Script);
                 var where = $"{d:yyyy-MM-dd} level {level}";
                 Assert.Equal(LingoKind.Script, p.Kind);
-                Assert.Equal(5, p.Tasks.Count);
+                Assert.Equal(6, p.Tasks.Count);
                 Assert.Equal(3, p.Tasks.Count(t => t.Choices is null));
+                Assert.Equal(LingoTaskKind.Match, p.Tasks[^1].Kind);
                 var exampleGlyphs = p.Examples.Select(e => e.Foreign).ToHashSet();
-                foreach (var t in p.Tasks)
+                foreach (var t in Typed(p))
                 {
                     if (t.Choices is { } c)
                     {
@@ -101,7 +121,8 @@ public class LingoKindsTests
                 if (level < 5)
                 {
                     var shown = p.Examples.SelectMany(e => e.Foreign).ToHashSet();
-                    foreach (var t in p.Tasks) foreach (var ch in t.Choices is null ? SignsOf(t) : t.Answer) Assert.True(shown.Contains(ch), $"{where}: sign never shown");
+                    foreach (var t in Typed(p)) foreach (var ch in t.Choices is null ? SignsOf(t) : t.Answer) Assert.True(shown.Contains(ch), $"{where}: sign never shown");
+                    foreach (var (item, _) in Pairs(p.Tasks[^1])) foreach (var ch in item) Assert.True(shown.Contains(ch), $"{where}: sign in the pairing never shown");
                 }
                 for (var i = 0; i < p.Tasks.Count; i++) Assert.True(p.Check(i, p.Tasks[i].Answer), where);
                 Assert.False(p.Check(3, "x"));
@@ -128,7 +149,7 @@ public class LingoKindsTests
         {
             var p = LingoGenerator.For(d, 5, LingoKind.Script);
             var shown = p.Examples.SelectMany(e => e.Foreign).ToHashSet();
-            Assert.Contains(p.Tasks, t => (t.Choices is null ? SignsOf(t) : t.Answer).Any(ch => !shown.Contains(ch)));
+            Assert.Contains(Typed(p), t => (t.Choices is null ? SignsOf(t) : t.Answer).Any(ch => !shown.Contains(ch)));
         }
     }
 
@@ -157,7 +178,8 @@ public class LingoKindsTests
                 return sb.ToString();
             }
             foreach (var e in p.Examples) Assert.Equal(e.Swedish, Decode(e.Foreign));
-            foreach (var t in p.Tasks) Assert.Equal(t.Choices is null ? FilledWord(t) : t.Prompt, Decode(t.Choices is null ? SignsOf(t) : t.Answer));
+            foreach (var t in Typed(p)) Assert.Equal(t.Choices is null ? FilledWord(t) : t.Prompt, Decode(t.Choices is null ? SignsOf(t) : t.Answer));
+            foreach (var (item, option) in Pairs(p.Tasks[^1])) Assert.Equal(option, Decode(item));
             // the extra dots are shown in the examples, at least twice each
             var all = string.Concat(p.Examples.Select(e => e.Foreign));
             Assert.True(all.Count(c => (c & 0x40) != 0) >= 2, $"{d:yyyy-MM-dd}: long vowel never shown");

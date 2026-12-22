@@ -134,15 +134,104 @@
             var task = puzzle.Tasks[i];
             <div class="lingo__task @(state.Results[i] == true ? "is-ok" : state.Results[i] == false ? "is-bad" : "")">
                 <label for="lingo-@i" class="lingo__prompt">
-                    <span class="lingo__dir">@puzzle.DirectionLabel(task)</span>
-                    <span class="@(task.ToForeign && task.Choices is null && !puzzle.IsMath ? "lingo__swedish" : "lingo__foreign") @(kind == LingoKind.Numbers && task.ToForeign && !puzzle.IsMath ? "lingo__digits" : "") @(kind == LingoKind.Script && !task.ToForeign ? "lingo__glyphs" : "")">@task.Prompt</span>
+                    <span class="lingo__dir">@L[puzzle.DirectionLabel(task)]</span>
+                    <span class="@(task.ToForeign && task.Choices is null && !puzzle.IsMath ? "lingo__swedish" : "lingo__foreign") @(kind == LingoKind.Numbers && task.ToForeign && !puzzle.IsMath ? "lingo__digits" : "") @(kind == LingoKind.Script && !task.ToForeign && task.Kind == LingoTaskKind.Translate ? "lingo__glyphs" : "") @(task.Kind == LingoTaskKind.Gap ? "lingo__gap" : "")">@task.Prompt</span>
                 </label>
                 @if (state.Results[i] == true || state.GaveUp)
                 {
                     <div class="lingo__answer">
                         @if (state.Results[i] == true) { <span class="lingo__tick" aria-hidden="true">✓</span> }
-                        <span class="@(task.Choices is not null ? "lingo__foreign lingo__glyphs" : task.ToForeign ? "lingo__foreign" : "lingo__swedish")">@task.Answer</span>
+                        @if (task.Kind == LingoTaskKind.Dictionary)
+                        {
+                            <ul class="lingo__pairs">
+                                @foreach (var line in task.Items!)
+                                {
+                                    var cells = DictCells(line, task.Answer);
+                                    <li><span class="lingo__foreign">@cells[0]</span> <span class="lingo__arrow" aria-hidden="true">=</span> <span class="lingo__swedish">@cells[1]</span></li>
+                                }
+                            </ul>
+                        }
+                        else if (task.Kind == LingoTaskKind.Match)
+                        {
+                            <ul class="lingo__pairs">
+                                @foreach (var (item, pick) in task.Items!.Zip(MatchPicks(index, task.Answer)))
+                                {
+                                    <li><span class="@ItemClass()">@item</span> <span class="lingo__arrow" aria-hidden="true">=</span> <span class="@OptionClass()">@task.Choices![pick]</span></li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <span class="@(task.Choices is not null ? "lingo__foreign " + (kind == LingoKind.Script ? "lingo__glyphs" : "") : task.ToForeign ? "lingo__foreign" : "lingo__swedish")">@task.Answer</span>
+                        }
                     </div>
+                }
+                else if (task.Kind == LingoTaskKind.Dictionary)
+                {
+                    var parts = DictParts(index, task);
+                    <ul class="lingo__dict">
+                        @foreach (var line in task.Items!)
+                        {
+                            var cells = line.Split('|');
+                            <li>
+                                @for (var side = 0; side < 2; side++)
+                                {
+                                    var cell = cells[side];
+                                    var sd = side;
+                                    @if (cell.StartsWith('{'))
+                                    {
+                                        var no = int.Parse(cell.Trim('{', '}'));
+                                        <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" class="@(sd == 0 ? "lingo__foreign" : "")"
+                                               placeholder="@(no + 1)" aria-label="@(no + 1)" value="@parts[no]" @oninput="e => TypeDict(index, task, no, e.Value?.ToString())" />
+                                    }
+                                    else
+                                    {
+                                        <span class="@(sd == 0 ? "lingo__foreign" : "lingo__swedish")">@cell</span>
+                                    }
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <div class="lingo__row">
+                        <button type="button" @onclick="() => CheckAsync(index)" disabled="@(parts.Any(string.IsNullOrWhiteSpace))">@L["Rätta"]</button>
+                    </div>
+                    @if (state.Results[i] == false)
+                    {
+                        <p class="lingo__miss small">@Miss(index)</p>
+                    }
+                }
+                else if (task.Kind == LingoTaskKind.Match)
+                {
+                    var picks = MatchPicks(index, state.Answers[index]);
+                    <ol class="lingo__match">
+                        @for (var it = 0; it < task.Items!.Count; it++)
+                        {
+                            var item = it;
+                            <li>
+                                <span class="@ItemClass()">@task.Items[it]</span>
+                                <select aria-label="@L["Välj"]" @onchange="e => PickMatch(index, item, e.Value?.ToString())">
+                                    <option value="" selected="@(picks[item] < 0)">–</option>
+                                    @for (var op = 0; op < task.Choices!.Count; op++)
+                                    {
+                                        <option value="@op" selected="@(picks[item] == op)">@((char)('A' + op))</option>
+                                    }
+                                </select>
+                            </li>
+                        }
+                    </ol>
+                    <ul class="lingo__options">
+                        @for (var op = 0; op < task.Choices!.Count; op++)
+                        {
+                            <li><b>@((char)('A' + op))</b> <span class="@OptionClass()">@task.Choices[op]</span></li>
+                        }
+                    </ul>
+                    <div class="lingo__row">
+                        <button type="button" @onclick="() => CheckAsync(index)" disabled="@(picks.Any(p => p < 0))">@L["Rätta"]</button>
+                    </div>
+                    @if (state.Results[i] == false)
+                    {
+                        <p class="lingo__miss small">@Miss(index)</p>
+                    }
                 }
                 else if (task.Choices is { } choices)
                 {
@@ -151,7 +240,7 @@
                         {
                             var choice = c;
                             var wrong = state.Wrong[index].Contains(choice);
-                            <button type="button" class="secondary lingo__choice lingo__glyphs @(wrong ? "is-wrong" : "")" disabled="@wrong" @onclick="() => ChooseAsync(index, choice)">@choice</button>
+                            <button type="button" class="secondary lingo__choice @(kind == LingoKind.Script ? "lingo__glyphs" : "") @(wrong ? "is-wrong" : "")" disabled="@wrong" @onclick="() => ChooseAsync(index, choice)">@choice</button>
                         }
                     </div>
                     @if (state.Results[i] == false)
@@ -369,9 +458,51 @@
 
     private void SetKind(LingoKind k) { kind = k; Load(); }
 
+    private static string[] DictCells(string line, string answer)
+    {
+        var cells = line.Split('|');
+        var parts = answer.Split('|');
+        return cells.Select(c => c.StartsWith('{') ? parts[int.Parse(c.Trim('{', '}'))] : c).ToArray();
+    }
+
+    private string[] DictParts(int index, LingoTask task)
+    {
+        var n = task.Answer.Split('|').Length;
+        var stored = (state.Answers[index] ?? "").Split('|');
+        return Enumerable.Range(0, n).Select(i => i < stored.Length ? stored[i] : "").ToArray();
+    }
+
+    private void TypeDict(int index, LingoTask task, int blank, string? value)
+    {
+        var parts = DictParts(index, task);
+        parts[blank] = (value ?? "").Replace("|", "");
+        state.Answers[index] = string.Join('|', parts);
+        state.Results[index] = null;
+    }
+
+    private string ItemClass() => kind == LingoKind.Script ? "lingo__glyphs" : "lingo__foreign";
+
+    private string OptionClass() => kind == LingoKind.Numbers ? "lingo__digits" : kind == LingoKind.Script ? "lingo__foreign" : "lingo__swedish";
+
+    /// <summary>The option picked for each item of a match task (-1 = none yet), read from the stored "2,0,,1" text.</summary>
+    private int[] MatchPicks(int index, string? stored)
+    {
+        var n = puzzle.Tasks[index].Items!.Count;
+        var parts = (stored ?? "").Split(',');
+        return Enumerable.Range(0, n).Select(i => i < parts.Length && int.TryParse(parts[i], out var v) ? v : -1).ToArray();
+    }
+
+    private void PickMatch(int index, int item, string? value)
+    {
+        var picks = MatchPicks(index, state.Answers[index]);
+        picks[item] = int.TryParse(value, out var v) ? v : -1;
+        state.Answers[index] = string.Join(',', picks.Select(p => p < 0 ? "" : p.ToString()));
+        state.Results[index] = null;
+    }
+
     private async Task CheckAsync(int index)
     {
-        if (string.IsNullOrWhiteSpace(state.Answers[index])) return;
+        if (string.IsNullOrWhiteSpace(state.Answers[index]) || state.Answers[index].All(c => c is ',' or '|')) return;
         state.Results[index] = puzzle.Check(index, state.Answers[index]);
         if (state.Results[index] == true) await SaveAsync();
     }
@@ -413,6 +544,10 @@
     private string Miss(int index)
     {
         var (right, total, letters) = puzzle.Match(index, state.Answers[index]);
+        if (puzzle.Tasks[index].Kind == LingoTaskKind.Match)
+            return right == 0 ? L["Inte riktigt. Titta på exemplen igen."] : L["Nästan! {0} av {1} par rätt.", right, total];
+        if (puzzle.Tasks[index].Kind == LingoTaskKind.Dictionary)
+            return right == 0 ? L["Inte riktigt. Titta på exemplen igen."] : L["Nästan! {0} av {1} luckor rätt.", right, total];
         if (right == 0) return L["Inte riktigt. Titta på exemplen igen."];
         return letters ? L["Nästan! {0} av {1} tecken på rätt plats.", right, total] : L["Nästan! {0} av {1} ord på rätt plats.", right, total];
     }
