@@ -67,13 +67,13 @@ public sealed class TriviaTable
     /// <summary>The questions this table has had, so the next game with the same people can skip them.</summary>
     public IReadOnlyList<string> SeenQuestions() => GameJson is null ? [] : Game().Asked;
 
-    public void Start(UserId by, Random random, DateTimeOffset now, int level = -1, IEnumerable<string>? seen = null)
+    public void Start(UserId by, Random random, DateTimeOffset now, int level = -1, IEnumerable<string>? seen = null, IEnumerable<string>? recent = null)
     {
         if (by != HostId) throw new DomainException("Det är värden som startar spelet.");
         if (Status != TriviaTableStatus.Lobby) throw new DomainException("Spelet har redan startat.");
         var players = Joined.Select(u => u.Value).ToList();
         if (players.Count < TriviaGame.MinPlayers) throw new DomainException("Det måste vara minst två som är med.");
-        Save(TriviaGame.Start(players, random, level, seen), now);
+        Save(TriviaGame.Start(players, random, level, seen, recent), now);
         Status = TriviaTableStatus.Playing;
     }
 

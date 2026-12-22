@@ -125,6 +125,7 @@ public static class DependencyInjection
         services.AddScoped<BeerHere.Domain.Hitster.IHitsterTableRepository, HitsterTableRepository>();
         services.AddScoped<BeerHere.Domain.Hitster.IHitsterTrackRepository, HitsterTrackRepository>();
         services.AddScoped<BeerHere.Domain.Trivia.ITriviaTableRepository, TriviaTableRepository>();
+        services.AddScoped<BeerHere.Domain.Wordfeud.IWordfeudMatchRepository, WordfeudMatchRepository>();
         services.AddScoped<BeerHere.Domain.Shorts.IShortRepository, ShortRepository>();
         services.AddScoped<BeerHere.Domain.Bars.IBarProfileRepository, BarProfileRepository>();
         services.AddScoped<BeerHere.Domain.Clips.IClipRepository, ClipRepository>();

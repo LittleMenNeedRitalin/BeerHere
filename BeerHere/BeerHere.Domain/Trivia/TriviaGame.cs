@@ -50,6 +50,9 @@ public sealed class TriviaGame
 
     /// <summary>Questions these players have had in earlier games together. They are only asked again when nothing else is left in the category.</summary>
     public List<string> Seen { get; set; } = [];
+
+    /// <summary>The questions from the last few games these players had together. When a category has nothing unseen left, these are still kept out for as long as anything else can be asked.</summary>
+    public List<string> Recent { get; set; } = [];
     public TriviaLast? Last { get; set; }
     public int? WinnerSeat { get; set; }
     public int Moves { get; set; }
@@ -81,7 +84,7 @@ public sealed class TriviaGame
 
     /// <param name="level">0 easy, 1 medium, 2 hard, -1 mixed.</param>
     /// <param name="seen">Questions the players have had in earlier games ("category:index"), so a rematch does not repeat them.</param>
-    public static TriviaGame Start(IReadOnlyList<Guid> players, Random random, int level = -1, IEnumerable<string>? seen = null)
+    public static TriviaGame Start(IReadOnlyList<Guid> players, Random random, int level = -1, IEnumerable<string>? seen = null, IEnumerable<string>? recent = null)
     {
         if (players.Count is < MinPlayers or > MaxPlayers) throw new DomainException($"Det ska vara mellan {MinPlayers} och {MaxPlayers} spelare.");
         var order = players.OrderBy(_ => random.Next()).ToList();
@@ -93,6 +96,7 @@ public sealed class TriviaGame
             Phase = TriviaPhase.Roll,
             Level = level is >= 0 and <= 2 ? level : -1,
             Seen = seen?.Distinct().ToList() ?? [],
+            Recent = recent?.Distinct().ToList() ?? [],
         };
     }
 
@@ -178,7 +182,9 @@ public sealed class TriviaGame
         var key = (int)category + ":";
         var pool = Enumerable.Range(0, all.Count).Where(i => Level < 0 || (int)all[i].Level == Level).ToList();
         if (pool.Count == 0) pool = Enumerable.Range(0, all.Count).ToList();
+        // first what nobody here has had, then what was not in the last games, then anything not asked in this game
         var free = pool.Where(i => !Asked.Contains(key + i) && !Seen.Contains(key + i)).ToList();
+        if (free.Count == 0) free = pool.Where(i => !Asked.Contains(key + i) && !Recent.Contains(key + i)).ToList();
         if (free.Count == 0) free = pool.Where(i => !Asked.Contains(key + i)).ToList();
         if (free.Count == 0) { Asked.RemoveAll(a => a.StartsWith(key, StringComparison.Ordinal)); free = pool; }
         var index = free[random.Next(free.Count)];

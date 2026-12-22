@@ -30,6 +30,8 @@ public static class DependencyInjection
         services.AddScoped<Lingo.LingoLeagueService>();
         services.AddScoped<Fun.SprayDuelService>();
         services.AddScoped<Cards.ChicagoService>();
+        services.AddSingleton<BeerHere.Domain.Wordfeud.IWordList>(_ => BeerHere.Domain.Wordfeud.SwedishWordList.Instance);
+        services.AddScoped<Wordfeud.WordfeudService>();
         services.AddScoped<Hitster.HitsterService>();
         services.AddScoped<Hitster.HitsterLibraryService>();
         services.AddScoped<Trivia.TriviaService>();

@@ -97,6 +97,16 @@ public sealed class TriviaTests
         Assert.Empty(second.Asked.Intersect(seen));
     }
 
+    [Fact]
+    public void When_every_question_has_been_seen_the_ones_from_the_latest_games_come_last()
+    {
+        var everything = Enum.GetValues<TriviaCategory>().SelectMany(c => Enumerable.Range(0, TriviaBank.Of(c).Count).Select(i => (int)c + ":" + i)).ToList();
+        var recent = everything.Where(k => int.Parse(k.Split(':')[1]) % 2 == 0).ToList();       // half of them were in the latest games
+        var game = PlayQuestions(TriviaGame.Start([A, B], new Random(7), -1, everything, recent), new Random(8), 25);
+        Assert.True(game.Asked.Count >= 25);
+        Assert.Empty(game.Asked.Intersect(recent));
+    }
+
     // ----- the game -----
 
     private static TriviaGame Started(int seed = 1, int players = 3) =>

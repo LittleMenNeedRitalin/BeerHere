@@ -2842,3 +2842,39 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 
 .hit-auto { list-style: none; margin: .6rem 0 0; padding: 0; display: grid; gap: .4rem; font-size: .85rem; }
 .hit-auto li { display: flex; justify-content: space-between; gap: .6rem; align-items: center; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+
+/* Ordspel (word game) */
+.ow-friends { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ow-score { display: grid; grid-template-columns: 1fr auto 1fr; gap: .5rem; align-items: center; margin: .4rem 0; }
+.ow-score__side { display: flex; justify-content: space-between; gap: .5rem; padding: .45rem .7rem; border-radius: .7rem; background: var(--card, #1d1812); border: 1px solid var(--line); }
+.ow-score__side span { font-weight: 800; font-size: 1.15rem; }
+.ow-score__side.is-turn { border-color: var(--accent, #d8923a); box-shadow: 0 0 0 1px var(--accent, #d8923a) inset; }
+.ow-end, .ow-wait { text-align: center; margin: .3rem 0; }
+.ow-board { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 2px; width: 100%; max-width: 620px; margin: .4rem auto; padding: 3px; background: #0d1520; border-radius: .6rem; touch-action: manipulation; }
+.ow-cell { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; position: relative; padding: 0; margin: 0; min-width: 0; border-radius: 3px; border: 0; font-size: clamp(.45rem, 2.4vw, .85rem); line-height: 1; font-weight: 700; color: #fff; }
+.ow-bonus { background: #1a2433; color: #cfd8e6; opacity: .95; }
+.ow-bonus:disabled { opacity: 1; cursor: default; }
+.ow-bonus.is-dl { background: #3f7a4a; }
+.ow-bonus.is-tl { background: #2f6aa8; }
+.ow-bonus.is-dw { background: #d8832a; }
+.ow-bonus.is-tw { background: #b03040; }
+.ow-bonus.is-star { background: #2a3850; font-size: 1.1em; }
+.ow-tile { background: linear-gradient(#f4ead2, #e3d4b0); color: #2a2216; box-shadow: 0 1px 0 #8f7d55; font-weight: 800; }
+.ow-tile b { font-size: 1.25em; }
+.ow-tile sup { position: absolute; right: 8%; top: 4%; font-size: .55em; font-weight: 700; }
+.ow-tile.is-blank b { color: #8a5a2a; }
+.ow-tile.is-last { outline: 2px solid #ffd45a; outline-offset: -2px; }
+.ow-tile.is-pending { background: linear-gradient(#ffe9a8, #f3cf6b); outline: 2px solid #d8923a; outline-offset: -2px; cursor: pointer; }
+.ow-rack { display: flex; justify-content: center; gap: .35rem; margin: .6rem 0; }
+.ow-rack__tile { position: relative; width: clamp(2.2rem, 11vw, 3.1rem); aspect-ratio: 1; border: 0; border-radius: .4rem; font-size: clamp(1rem, 5vw, 1.4rem); padding: 0; }
+.ow-rack__tile.is-sel { outline: 3px solid #d8923a; transform: translateY(-4px); }
+.ow-rack__tile.is-swap { outline: 3px solid #b03040; transform: translateY(-4px); }
+.ow-rack__tile.is-used { opacity: .25; }
+.ow-rack__tile:disabled { cursor: default; }
+.ow-preview { text-align: center; min-height: 1.6rem; }
+.ow-actions { justify-content: center; flex-wrap: wrap; }
+.ow-blank { background: var(--card, #1d1812); border: 1px solid var(--line); border-radius: .7rem; padding: .6rem; margin: .4rem 0; text-align: center; }
+.ow-blank__keys { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; margin: .4rem 0; }
+.ow-key { width: 2.2rem; height: 2.2rem; padding: 0; border-radius: .4rem; }
+.ow-history .ow-move { display: flex; gap: .6rem; padding: .25rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.ow-history .ow-move.is-mine b { color: var(--accent, #d8923a); }

@@ -1720,6 +1720,39 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.ToTable("UserAvatars", (string)null);
                 });
 
+            modelBuilder.Entity("BeerHere.Domain.Wordfeud.WordfeudMatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("GameJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PlayerA")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PlayerB")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UpdatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerA");
+
+                    b.HasIndex("PlayerB");
+
+                    b.ToTable("WordfeudMatches", (string)null);
+                });
+
             modelBuilder.Entity("BeerHere.Infrastructure.Bars.Cache.CachedBar", b =>
                 {
                     b.Property<string>("ExternalId")

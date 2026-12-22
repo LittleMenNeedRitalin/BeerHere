@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <None Include="Wordfeud\words.sv.gz" CopyToOutputDirectory="PreserveNewest" Link="Wordfeud\words.sv.gz" />
+  </ItemGroup>
+
 </Project>

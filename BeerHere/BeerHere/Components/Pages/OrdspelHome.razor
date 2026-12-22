@@ -1,0 +1,88 @@
+@page "/ordspel"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Notifications
+@using BeerHere.Application.Friends
+@using BeerHere.Application.Wordfeud
+@using BeerHere.Domain.SharedKernel
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IRealtimeHub Hub
+@inject NavigationManager Nav
+
+<PageTitle>@L["Ordspel"]</PageTitle>
+
+<div class="card__title"><h2>@L["🔤 Ordspel"]</h2></div>
+<p class="small muted">@L["Bygg ord på brädet och samla poäng, som Wordfeud. Ni spelar när ni har tid, var och en på sin telefon. Du får ett meddelande när det är din tur."]</p>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@foreach (var g in games)
+{
+    var game = g;
+    <a class="cgame @(game.MyTurn ? "cgame--hot" : "")" href="/ordspel/@game.Id">
+        <span class="cgame__who">
+            <span><b>@game.Opponent.DisplayName</b>
+                <span class="small muted"> · @game.MyScore – @game.OpponentScore · @Status(game)</span></span></span>
+        <span class="sm">@(game.MyTurn ? L["Din tur"] : L["Öppna"])</span>
+    </a>
+}
+
+<section class="card">
+    <h3>@L["Nytt parti"]</h3>
+    @if (friends.Count == 0) { <p class="small muted">@L["Du behöver en vän att spela mot."]</p> }
+    <div class="ow-friends">
+        @foreach (var f in friends)
+        {
+            var friend = f;
+            <button type="button" class="btn btn--ghost" @onclick="() => StartAsync(friend)" disabled="@busy">@friend.DisplayName</button>
+        }
+    </div>
+</section>
+
+@code {
+    private IReadOnlyList<WordfeudListItem> games = [];
+    private IReadOnlyList<UserSummary> friends = [];
+    private string? error;
+    private bool busy;
+    private IDisposable? subscription;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var me = await CurrentUser.RequireIdAsync();
+        subscription = Hub.Subscribe(me, n => n.Link.StartsWith("/ordspel") ? InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }) : Task.CompletedTask);
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            friends = (await Run.UseAsync<FriendshipService, FriendsOverview>(s => s.GetOverviewAsync(me))).Friends;
+            games = await Run.UseAsync<WordfeudService, IReadOnlyList<WordfeudListItem>>(s => s.ListAsync(me));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private string Status(WordfeudListItem g) => g.Finished ? (g.Draw ? L["oavgjort"] : g.IWon ? L["du vann"] : L["du förlorade"]) : g.MyTurn ? L["din tur"] : L["väntar på dem"];
+
+    private async Task StartAsync(UserSummary friend)
+    {
+        busy = true; error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var id = await Run.UseAsync<WordfeudService, Guid>(s => s.ChallengeAsync(me, friend.Id));
+            Nav.NavigateTo("/ordspel/" + id);
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    public void Dispose() => subscription?.Dispose();
+}

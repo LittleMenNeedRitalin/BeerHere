@@ -37,6 +37,9 @@ public sealed class TriviaService(
     IUnitOfWork unitOfWork,
     TimeProvider clock)
 {
+    /// <summary>How many of the latest games two people had together whose questions are the last to come back.</summary>
+    public const int RecentGames = 10;
+
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> Gates = new();
 
     private static string Link(Guid id) => "/trivia/" + id;
@@ -91,14 +94,15 @@ public sealed class TriviaService(
         var table = await GetTableAsync(id, ct);
         // Two people who have played together never get the same questions again: everything asked at any earlier table
         // that had at least two of them is left out, however long ago it was.
+        // When a category runs out of unseen questions, the ones from the last ten games together are the last to come back.
         var players = table.Joined.ToHashSet();
-        var seen = new HashSet<string>();
-        var visited = new HashSet<Guid>();
+        var shared = new Dictionary<Guid, TriviaTable>();
         foreach (var player in players)
             foreach (var old in await tables.ListForUserAsync(player, 2000, ct))
-                if (old.Id != table.Id && visited.Add(old.Id) && old.Joined.Count(players.Contains) >= 2)
-                    foreach (var q in old.SeenQuestions()) seen.Add(q);
-        table.Start(me, Random.Shared, clock.GetUtcNow(), level, seen);
+                if (old.Id != table.Id && old.GameJson is not null && old.Joined.Count(players.Contains) >= 2) shared[old.Id] = old;
+        var seen = shared.Values.SelectMany(t => t.SeenQuestions()).ToHashSet();
+        var recent = shared.Values.OrderByDescending(t => t.UpdatedAt).Take(RecentGames).SelectMany(t => t.SeenQuestions()).ToHashSet();
+        table.Start(me, Random.Shared, clock.GetUtcNow(), level, seen, recent);
         await unitOfWork.SaveChangesAsync(ct);
         events.Publish(id);
                 await NotifyAsync(table, table.Joined.Where(u => u != me), "Trivia börjar 🥧", "Kasta tärningen när det är din tur.", ct);

@@ -1,0 +1,328 @@
+@page "/ordspel/{Id:guid}"
+@attribute [Authorize]
+@implements IDisposable
+@using BeerHere.Application.Chess
+@using BeerHere.Application.Notifications
+@using BeerHere.Application.Wordfeud
+@using BeerHere.Domain.SharedKernel
+@using BeerHere.Domain.Wordfeud
+@inject ServiceRunner Run
+@inject CurrentUser CurrentUser
+@inject IGameEvents Events
+
+<PageTitle>@L["Ordspel"]</PageTitle>
+
+<div class="card__title"><h2>@L["🔤 Ordspel"]</h2><a class="linkbtn small" href="/ordspel">@L["← Partier"]</a></div>
+
+@if (error is not null)
+{
+    <div class="toast toast--err" role="alert">@error</div>
+}
+
+@if (view is null)
+{
+    @if (loaded) { <p class="muted">@L["Vi hittar inte partiet."]</p> }
+}
+else
+{
+    <section class="ow-score">
+        <div class="ow-score__side @(view.MyTurn ? "is-turn" : "")"><b>@L["Du"]</b><span>@view.MyScore</span></div>
+        <div class="ow-score__mid small muted">@(view.TilesInBag) @L["brickor kvar"]</div>
+        <div class="ow-score__side @(!view.MyTurn && !view.Finished ? "is-turn" : "")"><b>@view.Opponent.DisplayName</b><span>@view.OpponentScore</span></div>
+    </section>
+
+    @if (view.Finished)
+    {
+        <div class="ow-end" role="status">@(view.Draw ? L["Oavgjort!"] : view.IWon ? L["🎉 Du vann!"] : L["{0} vann.", view.Opponent.DisplayName]) <span class="small muted">@(view.EndReason is null ? "" : L[view.EndReason])</span></div>
+    }
+    else if (!view.MyTurn)
+    {
+        <p class="small muted ow-wait">@L["Väntar på {0}. Du får ett meddelande när det är din tur.", view.Opponent.DisplayName]</p>
+    }
+
+    <div class="ow-board" role="grid" aria-label="@L["Spelbräde"]">
+        @for (var r = 0; r < WordfeudBoard.Size; r++)
+        {
+            for (var c = 0; c < WordfeudBoard.Size; c++)
+            {
+                var row = r; var col = c;
+                var ch = view.Cells[row * WordfeudBoard.Size + col];
+                var pend = pending.TryGetValue((row, col), out var p) ? p : (Tile?)null;
+                var bonus = WordfeudBoard.BonusAt(row, col);
+                var last = view.LastPlaced.Contains(row * WordfeudBoard.Size + col);
+                @if (ch != '.')
+                {
+                    <div class="ow-cell ow-tile @(char.IsUpper(ch) ? "is-blank" : "") @(last ? "is-last" : "")" role="gridcell"><b>@char.ToUpperInvariant(ch)</b>@if (!char.IsUpper(ch)) { <sup>@WordfeudBoard.Points(ch)</sup> }</div>
+                }
+                else if (pend is { } t)
+                {
+                    <button type="button" class="ow-cell ow-tile is-pending @(t.Blank ? "is-blank" : "")" role="gridcell" @onclick="() => Recall(row, col)"><b>@char.ToUpperInvariant(t.Letter)</b>@if (!t.Blank) { <sup>@WordfeudBoard.Points(t.Letter)</sup> }</button>
+                }
+                else
+                {
+                    <button type="button" class="ow-cell ow-bonus @BonusClass(bonus, row, col)" role="gridcell" aria-label="@(row + 1),@(col + 1)" @onclick="() => PlaceAsync(row, col)" disabled="@(!view.MyTurn || selected is null)">@BonusLabel(bonus, row, col)</button>
+                }
+            }
+        }
+    </div>
+
+    @if (view.MyTurn)
+    {
+        @if (blankAt is not null)
+        {
+            <div class="ow-blank" role="dialog" aria-label="@L["Välj bokstav"]">
+                <p class="small">@L["Vilken bokstav ska den blanka brickan vara?"]</p>
+                <div class="ow-blank__keys">
+                    @foreach (var l in Alphabet)
+                    {
+                        var letter = l;
+                        <button type="button" class="ow-key" @onclick="() => ChooseBlank(letter)">@char.ToUpperInvariant(letter)</button>
+                    }
+                </div>
+                <button type="button" class="btn btn--ghost sm" @onclick="CancelBlank">@L["Avbryt"]</button>
+            </div>
+        }
+
+        <div class="ow-preview" aria-live="polite">
+            @if (pending.Count == 0) { <span class="muted small">@(swapMode ? L["Tryck på brickorna du vill byta."] : L["Tryck på en bricka och sedan på en ruta."])</span> }
+            else if (preview is { Ok: true }) { <span><b>@string.Join(", ", preview.Words.Select(w => w.Word.ToUpperInvariant()))</b> · @preview.Score @L["poäng"]@(preview.Bingo ? L[" (bingo, +40!)"] : "")</span> }
+            else if (preview is not null) { <span class="small muted">@preview.Problem</span> }
+        </div>
+    }
+
+    @if (!view.Finished)
+    {
+        <div class="ow-rack" role="group" aria-label="@L["Dina brickor"]">
+            @for (var i = 0; i < rack.Count; i++)
+            {
+                var index = i;
+                var tile = rack[i];
+                <button type="button" class="ow-tile ow-rack__tile @(selected == index ? "is-sel" : "") @(swapPick.Contains(index) ? "is-swap" : "") @(tile.Used ? "is-used" : "")"
+                        disabled="@(!view.MyTurn || tile.Used)" @onclick="() => TapRack(index)">
+                    <b>@(tile.Letter == '?' ? " " : char.ToUpperInvariant(tile.Letter).ToString())</b>@if (tile.Letter != '?') { <sup>@WordfeudBoard.Points(tile.Letter)</sup> }
+                </button>
+            }
+        </div>
+
+        @if (view.MyTurn)
+        {
+            <div class="actions ow-actions">
+                @if (!swapMode)
+                {
+                    <button type="button" class="btn" @onclick="PlayAsync" disabled="@(busy || preview is not { Ok: true })">@(preview is { Ok: true } ? L["Lägg ({0} p)", preview.Score] : L["Lägg"])</button>
+                    <button type="button" class="btn btn--ghost" @onclick="RecallAll" disabled="@(pending.Count == 0)">@L["Ta tillbaka"]</button>
+                    <button type="button" class="btn btn--ghost" @onclick="ShuffleAsync" disabled="@(pending.Count > 0)">@L["Blanda"]</button>
+                    <button type="button" class="btn btn--ghost" @onclick="() => swapMode = true" disabled="@(!view.CanSwap || pending.Count > 0)">@L["Byt"]</button>
+                    <button type="button" class="btn btn--ghost" @onclick="PassAsync" disabled="@(busy || pending.Count > 0)">@(confirm == "pass" ? L["Säker? Passa"] : L["Passa"])</button>
+                }
+                else
+                {
+                    <button type="button" class="btn" @onclick="SwapAsync" disabled="@(busy || swapPick.Count == 0)">@L["Byt {0} brickor", swapPick.Count]</button>
+                    <button type="button" class="btn btn--ghost" @onclick="CancelSwap">@L["Avbryt"]</button>
+                }
+            </div>
+        }
+        <div class="actions ow-actions">
+            @if (view.CanDecline) { <button type="button" class="btn btn--ghost sm" @onclick="DeclineAsync" disabled="@busy">@L["Nej tack"]</button> }
+            <button type="button" class="btn btn--ghost sm" @onclick="ResignAsync" disabled="@busy">@(confirm == "resign" ? L["Säker? Ge upp"] : L["Ge upp"])</button>
+        </div>
+    }
+    else
+    {
+        <div class="actions"><a class="btn" href="/ordspel">@L["Nytt parti"]</a></div>
+    }
+
+    <section class="card ow-history">
+        <h3>@L["Dragen"]</h3>
+        @foreach (var m in view.History.AsEnumerable().Reverse().Take(12))
+        {
+            <div class="ow-move @(m.Mine ? "is-mine" : "")">
+                <b>@(m.Mine ? L["Du"] : view.Opponent.DisplayName)</b>
+                @switch (m.Kind)
+                {
+                    case WordfeudMoveKind.Play: <span>@string.Join(", ", m.Words.Select(w => w.ToUpperInvariant())) <span class="muted">· @m.Score p</span></span> break;
+                    case WordfeudMoveKind.Pass: <span class="muted">@L["passade"]</span> break;
+                    case WordfeudMoveKind.Swap: <span class="muted">@L["bytte {0} brickor", m.Tiles]</span> break;
+                    default: <span class="muted">@L["gav upp"]</span> break;
+                }
+            </div>
+        }
+        @if (view.History.Count == 0) { <p class="small muted">@L["Inget har lagts än. Första ordet ska ligga över stjärnan i mitten."]</p> }
+    </section>
+}
+
+@code {
+    private const string Alphabet = "abcdefghijklmnopqrstuvwxyzåäö";
+
+    [Parameter] public Guid Id { get; set; }
+
+    private readonly record struct Tile(char Letter, bool Blank);
+    private sealed class RackTile { public char Letter; public bool Used; }
+
+    private WordfeudView? view;
+    private bool loaded, busy, swapMode;
+    private string? error, confirm;
+    private BeerHere.Domain.Users.UserId me;
+    private readonly List<RackTile> rack = [];
+    private readonly Dictionary<(int Row, int Col), Tile> pending = [];
+    private readonly Dictionary<(int Row, int Col), int> pendingFrom = [];
+    private readonly HashSet<int> swapPick = [];
+    private int? selected;
+    private (int Row, int Col)? blankAt;
+    private WordfeudPreview? preview;
+    private IDisposable? subscription;
+
+    protected override async Task OnParametersSetAsync() => await ReloadAsync();
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) subscription = Events.Subscribe(Id, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));   // the other's move shows up at once
+    }
+
+    private async Task ReloadAsync()
+    {
+        try
+        {
+            me = await CurrentUser.RequireIdAsync();
+            var fresh = await Run.UseAsync<WordfeudService, WordfeudView>(s => s.GetAsync(me, Id));
+            var newMove = view is null || fresh.MyRack != view.MyRack || fresh.Cells != view.Cells;
+            view = fresh;
+            if (newMove) ResetRack();
+            await Run.UseAsync<NotificationService>(s => s.MarkReadForLinkAsync(me, "/ordspel/" + Id));
+        }
+        catch (DomainException ex) { view = null; error = ex.Message; }
+        loaded = true;
+    }
+
+    private void ResetRack()
+    {
+        rack.Clear();
+        foreach (var ch in view!.MyRack) rack.Add(new RackTile { Letter = ch });
+        pending.Clear(); pendingFrom.Clear(); swapPick.Clear();
+        selected = null; blankAt = null; preview = null; swapMode = false; confirm = null;
+    }
+
+    private void TapRack(int index)
+    {
+        confirm = null;
+        if (swapMode) { if (!swapPick.Remove(index)) swapPick.Add(index); return; }
+        selected = selected == index ? null : index;
+    }
+
+    private async Task PlaceAsync(int row, int col)
+    {
+        if (selected is not { } index) return;
+        var tile = rack[index];
+        if (tile.Letter == '?') { blankAt = (row, col); return; }
+        Put(row, col, index, tile.Letter, false);
+        await UpdatePreviewAsync();
+    }
+
+    private void Put(int row, int col, int rackIndex, char letter, bool blank)
+    {
+        rack[rackIndex].Used = true;
+        pending[(row, col)] = new Tile(letter, blank);
+        pendingFrom[(row, col)] = rackIndex;
+        selected = null;
+    }
+
+    private async Task ChooseBlank(char letter)
+    {
+        if (blankAt is not { } at || selected is not { } index) return;
+        Put(at.Row, at.Col, index, letter, true);
+        blankAt = null;
+        await UpdatePreviewAsync();
+    }
+
+    private void CancelBlank() => blankAt = null;
+
+    private async Task Recall(int row, int col)
+    {
+        if (view?.MyTurn != true) return;
+        if (pendingFrom.Remove((row, col), out var from)) rack[from].Used = false;
+        pending.Remove((row, col));
+        await UpdatePreviewAsync();
+    }
+
+    private async Task RecallAll()
+    {
+        foreach (var t in rack) t.Used = false;
+        pending.Clear(); pendingFrom.Clear(); selected = null;
+        await UpdatePreviewAsync();
+    }
+
+    private IReadOnlyList<WordfeudPlacement> Placements() => pending.Select(kv => new WordfeudPlacement(kv.Key.Row, kv.Key.Col, kv.Value.Letter, kv.Value.Blank)).ToList();
+
+    private async Task UpdatePreviewAsync()
+    {
+        if (pending.Count == 0) { preview = null; return; }
+        var placements = Placements();
+        try { preview = await Run.UseAsync<WordfeudService, WordfeudPreview>(s => s.PreviewAsync(me, Id, placements)); }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task PlayAsync()
+    {
+        busy = true; error = null;
+        var placements = Placements();
+        try
+        {
+            await Run.UseAsync<WordfeudService, WordfeudPlay>(s => s.PlayAsync(me, Id, placements));
+            await ReloadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private Task PassAsync() => Confirmed("pass", s => s.PassAsync(me, Id));
+    private Task ResignAsync() => Confirmed("resign", s => s.ResignAsync(me, Id));
+
+    private async Task Confirmed(string what, Func<WordfeudService, Task> action)
+    {
+        if (confirm != what) { confirm = what; return; }
+        await Do(action);
+    }
+
+    private async Task SwapAsync()
+    {
+        var letters = new string(swapPick.OrderBy(i => i).Select(i => rack[i].Letter).ToArray());
+        await Do(s => s.SwapAsync(me, Id, letters));
+    }
+
+    private Task DeclineAsync() => Do(s => s.DeclineAsync(me, Id));
+
+    private async Task ShuffleAsync()
+    {
+        await Do(s => s.ShuffleAsync(me, Id));
+    }
+
+    private void CancelSwap() { swapMode = false; swapPick.Clear(); }
+
+    private async Task Do(Func<WordfeudService, Task> action)
+    {
+        busy = true; error = null;
+        try { await Run.UseAsync<WordfeudService>(action); await ReloadAsync(); }
+        catch (DomainException ex) { error = ex.Message; }
+        busy = false;
+    }
+
+    private static string BonusLabel(WordfeudBonus b, int row, int col) => b switch
+    {
+        WordfeudBonus.DoubleLetter => "DB",
+        WordfeudBonus.TripleLetter => "TB",
+        WordfeudBonus.DoubleWord => "DO",
+        WordfeudBonus.TripleWord => "TO",
+        _ => row == WordfeudBoard.Center && col == WordfeudBoard.Center ? "★" : "",
+    };
+
+    private static string BonusClass(WordfeudBonus b, int row, int col) => b switch
+    {
+        WordfeudBonus.DoubleLetter => "is-dl",
+        WordfeudBonus.TripleLetter => "is-tl",
+        WordfeudBonus.DoubleWord => "is-dw",
+        WordfeudBonus.TripleWord => "is-tw",
+        _ => row == WordfeudBoard.Center && col == WordfeudBoard.Center ? "is-star" : "",
+    };
+
+    public void Dispose() => subscription?.Dispose();
+}

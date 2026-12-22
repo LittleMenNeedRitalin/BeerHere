@@ -83,6 +83,26 @@ public sealed class TriviaServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_the_last_ten_games_together_are_kept_out_when_a_category_runs_dry()
+    {
+        var tables = new List<Guid>();
+        for (var k = 0; k < 12; k++)
+        {
+            var t = await StartedTable();
+            await MarkAsked(t, "0:" + k);
+            tables.Add(t);
+            await Task.Delay(15);
+        }
+        var next = await StartedTable();
+        var game = await GameOf(next);
+        Assert.Equal(12, game.Seen.Count(q => q.StartsWith("0:")));           // all of it is avoided first
+        Assert.Equal(10, game.Recent.Count(q => q.StartsWith("0:")));         // but only the latest ten games count when it has to repeat
+        Assert.DoesNotContain("0:0", game.Recent);
+        Assert.DoesNotContain("0:1", game.Recent);
+        Assert.Contains("0:11", game.Recent);
+    }
+
+    [Fact]
     public async Task Only_friends_can_be_invited()
     {
         await Assert.ThrowsAsync<DomainException>(() => Svc(s => s.CreateAsync(_host, [_stranger])));
