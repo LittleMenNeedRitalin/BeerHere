@@ -130,7 +130,7 @@ public sealed class LingoLeagueService(
     public async Task<LingoLeagueView> LeagueAsync(UserId me, CancellationToken ct = default)
     {
         var now = clock.GetUtcNow();
-        var today = SwedenTime.Today(now);
+        var today = LingoGenerator.Today(now);
         var week = LingoStats.WeekStart(today);
         var ids = (await friendships.ListFriendIdsAsync(me, ct)).Append(me).Distinct().ToList();
         var rows = await progress.ListForManyAsync(ids, ct);
@@ -203,7 +203,7 @@ public sealed class LingoLeagueService(
     /// </summary>
     public async Task<IReadOnlyList<LingoReviewItem>> ReviewAsync(UserId me, CancellationToken ct = default)
     {
-        var today = SwedenTime.Today(clock.GetUtcNow());
+        var today = LingoGenerator.Today(clock.GetUtcNow());
         var pool = new List<LingoReviewItem>();
         foreach (var r in (await progress.ListForAsync(me, ct)).Where(r => r.Date < today))
             for (var i = 0; i < LingoProgress.MaxTasks; i++)
@@ -231,7 +231,7 @@ public sealed class LingoLeagueService(
         if (me == friend) throw new DomainException("Välj en vän.");
         if (await friendships.FindActiveBetweenAsync(me, friend, ct) is null) throw new DomainException("Du kan bara utmana dina vänner.");
         var self = await users.GetAsync(me, ct) ?? throw new DomainException("Hittade inte ditt konto.");
-        var today = SwedenTime.Today(clock.GetUtcNow());
+        var today = LingoGenerator.Today(clock.GetUtcNow());
         var language = LingoGenerator.For(today, LingoGenerator.LevelFor(today.DayOfWeek)).LanguageName;
         await notifications.NotifyAsync(friend, NotificationKind.System, $"{self.DisplayName} utmanar dig", $"Dagens språk är {language}. Vem löser det först?", "/lingo", ct, TimeSpan.FromHours(6));
     }

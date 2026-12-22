@@ -53,7 +53,7 @@ public class LingoNumbersMathTests
     public void Every_number_in_every_number_puzzle_adds_up_by_the_words_meaning()
     {
         var bad = new List<string>();
-        var start = new DateOnly(2026, 12, 14);
+        var start = new DateOnly(2026, 12, 28);
         for (var level = 1; level <= LingoGenerator.Levels; level++)
             for (var d = start; d < start.AddDays(365); d = d.AddDays(1))
             {
@@ -88,7 +88,7 @@ public class LingoNumbersMathTests
     {
         var bad = new List<string>();
         var sums = 0;
-        var start = new DateOnly(2026, 12, 14);
+        var start = new DateOnly(2026, 12, 28);
         for (var d = start; d < start.AddDays(2 * 365); d = d.AddDays(1))
         {
             var p = LingoGenerator.For(d, 8, LingoKind.Numbers);
@@ -124,7 +124,7 @@ public class LingoNumbersMathTests
     [Fact]
     public void The_rules_name_the_made_up_words_and_never_the_swedish_ones()
     {
-        var start = new DateOnly(2026, 12, 14);
+        var start = new DateOnly(2026, 12, 28);
         for (var level = 1; level <= LingoGenerator.Levels; level++)
             for (var d = start; d < start.AddDays(60); d = d.AddDays(1))
             {

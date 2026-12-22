@@ -10,7 +10,7 @@ public class LingoKindsTests
     private static string SignsOf(LingoTask t) => t.Prompt.Split(Gap)[0];
     private static string FilledWord(LingoTask t) => t.Prompt.Contains(Gap) ? t.Prompt.Split(Gap)[1].Replace("_", t.Answer) : t.Answer;
 
-    private static readonly DateOnly Start = new(2026, 12, 14);
+    private static readonly DateOnly Start = new(2026, 12, 28);
 
     private static IEnumerable<LingoTask> Typed(LingoPuzzle p) => p.Tasks.Where(t => t.Kind != LingoTaskKind.Match);
 

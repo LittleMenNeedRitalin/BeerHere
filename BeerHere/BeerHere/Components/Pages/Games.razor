@@ -98,7 +98,7 @@
     protected override async Task OnInitializedAsync()
     {
         var me = await CurrentUser.RequireIdAsync();
-        var today = SwedenTime.Today(Time.GetUtcNow());
+        var today = BeerHere.Domain.Lingo.LingoGenerator.Today(Time.GetUtcNow());
 
         // A game that cannot say how it is doing just shows no status; the page still works.
         try

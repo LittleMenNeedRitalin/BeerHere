@@ -47,6 +47,7 @@ public sealed class LingoProgressTests : IAsyncLifetime
     [Fact]
     public async Task A_chapter_is_complete_only_when_every_one_of_its_tasks_is_solved()
     {
+        _app.Clock.Advance(new DateTimeOffset(LingoGenerator.NewTasksFrom.ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(1)) - _app.Clock.GetUtcNow());   // a day with the longer chapters
         var p = LingoGenerator.For(Today, 3, LingoKind.Sentences);
         Assert.True(p.Tasks.Count > 5);
         var allButLast = await Svc(s => s.SaveAsync(_me, Today, LingoKind.Sentences, 3, Right(p, Enumerable.Range(0, p.Tasks.Count - 1).ToArray()), 0, false, NoNotes));

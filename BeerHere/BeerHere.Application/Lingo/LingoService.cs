@@ -19,7 +19,7 @@ public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork 
     public async Task<LingoOverview> GetAsync(UserId me, CancellationToken ct = default)
     {
         var rows = await progress.ListForAsync(me, ct);
-        var today = SwedenTime.Today(clock.GetUtcNow());
+        var today = LingoGenerator.Today(clock.GetUtcNow());
 
         var (streak, best) = LingoStats.Streaks(LingoStats.FullDays(rows), today);
 
@@ -36,7 +36,7 @@ public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork 
     public async Task<LingoChapterView> SaveAsync(UserId me, DateOnly date, LingoKind kind, int level, IReadOnlyList<string?> answers, int hints, bool gaveUp,
         IReadOnlyDictionary<string, string> notes, CancellationToken ct = default)
     {
-        var today = SwedenTime.Today(clock.GetUtcNow());
+        var today = LingoGenerator.Today(clock.GetUtcNow());
         if (date > today || date < today.AddDays(-DaysBack)) throw new DomainException("Det pusslet går inte att spara längre.");
         if (level < 1 || level > LingoGenerator.Levels) throw new DomainException("Nivån finns inte.");
         if (!Enum.IsDefined(kind)) throw new DomainException("Kapitlet finns inte.");

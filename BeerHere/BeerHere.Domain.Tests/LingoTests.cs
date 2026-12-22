@@ -5,7 +5,7 @@ namespace BeerHere.Domain.Tests;
 
 public class LingoTests
 {
-    private static readonly DateOnly Monday = new(2026, 12, 14);
+    private static readonly DateOnly Monday = new(2026, 12, 28);
 
     [Fact]
     public void The_same_date_always_gives_the_same_puzzle()

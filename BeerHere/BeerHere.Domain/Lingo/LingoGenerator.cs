@@ -1,3 +1,4 @@
+using BeerHere.Domain.Notifications;
 using System.Globalization;
 
 namespace BeerHere.Domain.Lingo;
@@ -21,6 +22,19 @@ public static class LingoGenerator
 {
     public const int Levels = 8;
 
+    /// <summary>The first day whose puzzles have the new kinds of tasks (gaps, matching, the word list). Earlier days keep their five plain tasks.</summary>
+    public static readonly DateOnly NewTasksFrom = new(2026, 12, 23);
+
+    /// <summary>The first day with the new tasks begins at this hour (Swedish time) instead of at midnight, so yesterday's puzzles can be finished.</summary>
+    public const int NewTasksFromHour = 1;
+
+    /// <summary>The day of the puzzle people are on right now. It is the Swedish date, except that the first new day only begins at <see cref="NewTasksFromHour"/>.</summary>
+    public static DateOnly Today(DateTimeOffset now)
+    {
+        var date = SwedenTime.Today(now);
+        return date == NewTasksFrom && SwedenTime.Hour(now) < NewTasksFromHour ? date.AddDays(-1) : date;
+    }
+
     /// <summary>Bump to give every date a new language (names, words and grammar). Last bumped 2026-12-18.</summary>
     internal const ulong Edition = 2;
 
@@ -38,6 +52,8 @@ public static class LingoGenerator
     /// <summary>The puzzle for a date. Pass <paramref name="level"/> to practise at another difficulty than the weekday's.</summary>
     public static LingoPuzzle For(DateOnly date, int? level = null, LingoKind kind = LingoKind.Sentences)
     {
+        // Days before the new task types are exactly as people played them (kept in V1), so old answers, streaks and the repetition still fit.
+        if (date < NewTasksFrom) return V1.LingoGeneratorV1.For(date, level, kind);
         var lv = Math.Clamp(level ?? LevelFor(date.DayOfWeek), 1, Levels);
         for (var salt = 0; salt < 80; salt++)
         {

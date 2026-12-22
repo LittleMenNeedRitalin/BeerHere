@@ -391,7 +391,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        today = SwedenTime.Today(Time.GetUtcNow());
+        today = LingoGenerator.Today(Time.GetUtcNow());
         date = today;
         me = await CurrentUser.RequireIdAsync();
         await RefreshAsync();
