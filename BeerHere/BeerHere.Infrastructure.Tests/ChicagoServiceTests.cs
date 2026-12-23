@@ -35,6 +35,16 @@ public sealed class ChicagoServiceTests : IAsyncLifetime
             foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
     }
 
+    private Task GiveScore(Guid id, UserId who, int points) => _app.RunAsync(async sp =>
+    {
+        var table = (await sp.GetRequiredService<IChicagoTableRepository>().GetAsync(id))!;
+        var game = table.Game();
+        game.Scores[game.SeatOf(who.Value)] += points;
+        table.Save(game, DateTimeOffset.UtcNow);
+        await sp.GetRequiredService<IUnitOfWork>().SaveChangesAsync();
+        return 0;
+    });
+
     private async Task<Guid> StartedTable()
     {
         var id = await Chicago(s => s.CreateAsync(_anna, [_bosse, _cilla]));
@@ -96,6 +106,8 @@ public sealed class ChicagoServiceTests : IAsyncLifetime
         foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
         foreach (var who in new[] { _anna, _bosse, _cilla }) await Chicago(s => s.ExchangeAsync(who, id, []));
 
+        await GiveScore(id, _anna, ChicagoGame.ChicagoMinScore);
+        await Assert.ThrowsAsync<DomainException>(() => Chicago(s => s.AnnounceAsync(_bosse, id, true)));      // not enough points for Chicago
         await Chicago(s => s.AnnounceAsync(_anna, id, true));
         var during = await Chicago(s => s.GetAsync(_bosse, id));
         Assert.Equal(ChicagoPhase.Announce, during.Phase);

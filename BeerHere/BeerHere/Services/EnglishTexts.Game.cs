@@ -160,6 +160,8 @@ public static partial class EnglishTexts
         ["Byte {0} av {1}. Tryck på de kort du vill byta bort, eller behåll alla."] = "Swap {0} of {1}. Tap the cards you want to swap away, or keep them all.",
         ["Säg Chicago om du tror att du tar alla fem stick: +{0} om det går, −{0} om inte."] = "Say Chicago if you think you will win all five tricks: +{0} if you do, −{0} if you don't.",
         ["Du har bytt. Väntar på de andra."] = "You have swapped. Waiting for the others.",
+        ["Du behöver minst {0} poäng för att kunna säga Chicago."] = "You need at least {0} points to say Chicago.",
+        ["Köpstopp: från {0} poäng får man inte byta kort. Du spelar med dina fem. Väntar på de andra."] = "Buying stop: from {0} points you may not swap cards. You play your five. Waiting for the others.",
         ["Du har bestämt dig. Väntar på de andra."] = "You have decided. Waiting for the others.",
         ["Din tur."] = "Your turn.",
         ["Du måste följa färg."] = "You must follow suit.",

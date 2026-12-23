@@ -79,6 +79,15 @@ public sealed class ChicagoGame
     public const int MaxPlayers = 5;
     public const int ChicagoPoints = 15;
 
+    /// <summary>From this many points a player may no longer swap cards ("köpstopp"): they play the five they were dealt.</summary>
+    public const int BuyStopAt = 46;
+
+    /// <summary>A player needs at least this many points to say "Chicago".</summary>
+    public const int ChicagoMinScore = 15;
+
+    public bool IsBuyStop(int seat) => Scores[seat] >= BuyStopAt;
+    public bool MayAnnounceChicago(int seat) => Scores[seat] >= ChicagoMinScore;
+
     /// <summary>How many times everyone may swap cards before the tricks.</summary>
     public const int Exchanges = 3;
 
@@ -133,6 +142,7 @@ public sealed class ChicagoGame
         RoundLog = [];
         TrickNo = 0;
         Phase = ChicagoPhase.Exchange;
+        Advance();
     }
 
     /// <summary>
@@ -146,6 +156,7 @@ public sealed class ChicagoGame
         var hand = Hands[seat];
         var drop = discards.Distinct().ToList();
         if (drop.Count != discards.Count || drop.Any(c => !hand.Contains(c))) throw new DomainException("Du kan bara byta kort som du har.");
+        if (drop.Count > 0 && IsBuyStop(seat)) throw new DomainException($"Köpstopp: från {BuyStopAt} poäng får man inte byta kort.");
 
         // the new cards come first, so that nobody gets back what they swap away this time
         var drawn = new List<string>();
@@ -164,9 +175,19 @@ public sealed class ChicagoGame
         hand.AddRange(drawn);
 
         Exchanged[seat] = true;
-        if (!Exchanged.All(x => x)) return;
-        if (ExchangeNo < Exchanges) { ExchangeNo++; Exchanged = [.. Players.Select(_ => false)]; }
-        else Phase = ChicagoPhase.Announce;
+        Advance();
+    }
+
+    /// <summary>Moves on when everybody has swapped: to the next exchange, or to announcing. Players on köpstopp keep their cards without being asked.</summary>
+    private void Advance()
+    {
+        while (Phase == ChicagoPhase.Exchange)
+        {
+            for (var s = 0; s < Count; s++) if (IsBuyStop(s)) Exchanged[s] = true;
+            if (!Exchanged.All(x => x)) return;
+            if (ExchangeNo < Exchanges) { ExchangeNo++; Exchanged = [.. Players.Select(_ => false)]; }
+            else Phase = ChicagoPhase.Announce;
+        }
     }
 
     /// <summary>Says "Chicago" (a promise to take all five tricks) or not. When everyone has said, the tricks begin.</summary>
@@ -174,6 +195,7 @@ public sealed class ChicagoGame
     {
         if (Phase != ChicagoPhase.Announce) throw new DomainException("Det är inte dags att säga Chicago.");
         if (Announced[seat] != -1) throw new DomainException("Du har redan bestämt dig.");
+        if (chicago && !MayAnnounceChicago(seat)) throw new DomainException($"Du måste ha minst {ChicagoMinScore} poäng för att kunna säga Chicago.");
         Announced[seat] = chicago ? 1 : 0;
         if (Announced.Any(a => a == -1)) return;
 

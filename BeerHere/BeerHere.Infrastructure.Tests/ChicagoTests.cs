@@ -43,13 +43,18 @@ public sealed class ChicagoTests
     /// <summary>Everyone keeps their cards in all three exchanges.</summary>
     private static void ExchangeAll(ChicagoGame g)
     {
-        for (var round = 0; round < ChicagoGame.Exchanges; round++) for (var s = 0; s < g.Count; s++) g.Exchange(s, []);
+        while (g.Phase == ChicagoPhase.Exchange) for (var s = 0; s < g.Count; s++) if (!g.Exchanged[s]) g.Exchange(s, []);   // (a player on köpstopp has already kept their cards)
     }
 
     private static void PlayThrough(ChicagoGame g, Func<int, bool>? chicago = null)
     {
         ExchangeAll(g);
-        for (var s = 0; s < g.Count; s++) g.Announce(s, chicago?.Invoke(s) ?? false);
+        for (var s = 0; s < g.Count; s++)
+        {
+            var says = chicago?.Invoke(s) ?? false;
+            if (says) g.Scores[s] = Math.Max(g.Scores[s], ChicagoGame.ChicagoMinScore);   // Chicago needs fifteen points
+            g.Announce(s, says);
+        }
         while (g.Phase == ChicagoPhase.Play) g.Play(g.Turn, g.LegalCards(g.Turn)[0]);
     }
 
@@ -112,6 +117,7 @@ public sealed class ChicagoTests
         var g = NewGame(4, seed: 3);
         ExchangeAll(g);
         var caller = (g.Dealer + 3) % 4;                                                  // the last seat from the dealer's left
+        g.Scores[caller] = ChicagoGame.ChicagoMinScore;
         for (var s = 0; s < 4; s++) g.Announce(s, s == caller);
         Assert.Equal(caller, g.Turn);
         Assert.Equal(caller, g.Leader);
@@ -123,6 +129,7 @@ public sealed class ChicagoTests
         var g = NewGame(4, seed: 3);
         ExchangeAll(g);
         var early = (g.Dealer + 2) % 4; var late = (g.Dealer + 4) % 4;
+        g.Scores[early] = g.Scores[late] = ChicagoGame.ChicagoMinScore;
         for (var s = 0; s < 4; s++) g.Announce(s, s == early || s == late);
         Assert.Equal(early, g.Turn);
     }
@@ -198,6 +205,60 @@ public sealed class ChicagoTests
         Assert.Equal(g.Hands.SelectMany(h => h), copy.Hands.SelectMany(h => h));
         Assert.Equal(g.Phase, copy.Phase);
         Assert.Equal(g.Deck, copy.Deck);
+    }
+
+    [Fact]
+    public void Chicago_can_only_be_said_with_fifteen_points_but_saying_no_is_always_allowed()
+    {
+        var g = NewGame(3, seed: 3);
+        ExchangeAll(g);
+        g.Scores = [14, 15, 40];
+        Assert.False(g.MayAnnounceChicago(0));
+        Assert.True(g.MayAnnounceChicago(1));
+        var ex = Assert.Throws<DomainException>(() => g.Announce(0, true));
+        Assert.Contains("15", ex.Message);
+        Assert.Equal(-1, g.Announced[0]);                       // nothing was decided by the failed try
+        g.Announce(0, false);
+        g.Announce(1, true);
+        g.Announce(2, true);
+        Assert.Equal(ChicagoPhase.Play, g.Phase);
+    }
+
+    [Fact]
+    public void From_forty_six_points_no_cards_can_be_swapped_and_the_others_carry_on_without_waiting()
+    {
+        var g = NewGame(3, seed: 4);
+        g.Scores = [ChicagoGame.BuyStopAt, ChicagoGame.BuyStopAt - 1, 0];
+        g.Phase = ChicagoPhase.RoundOver;
+        g.NextRound(new Random(9));
+
+        Assert.True(g.IsBuyStop(0));
+        Assert.False(g.IsBuyStop(1));
+        Assert.True(g.Exchanged[0]);                                     // kept at once, nobody waits for them
+        var hand = g.Hands[0].ToList();
+        Assert.Throws<DomainException>(() => g.Exchange(0, [hand[0]]));  // cannot swap
+        Assert.Throws<DomainException>(() => g.Exchange(0, []));          // and has nothing to answer
+
+        var swapped = g.Hands[1].Take(2).ToList();
+        g.Exchange(1, swapped);                                           // 45 points may still swap
+        Assert.Empty(swapped.Intersect(g.Hands[1]));
+        Assert.Equal(ChicagoPhase.Exchange, g.Phase);
+        g.Exchange(2, []);
+        Assert.Equal(2, g.ExchangeNo);                                    // the second exchange starts, and seat 0 is already done in it too
+        Assert.True(g.Exchanged[0]);
+        while (g.Phase == ChicagoPhase.Exchange) for (var s = 1; s < 3; s++) if (!g.Exchanged[s]) g.Exchange(s, []);
+        Assert.Equal(ChicagoPhase.Announce, g.Phase);
+        Assert.Equal(hand, g.Hands[0].ToList());                                   // they play the five they were dealt
+    }
+
+    [Fact]
+    public void If_everyone_is_on_kopstopp_the_round_goes_straight_to_announcing()
+    {
+        var g = NewGame(2, seed: 5);
+        g.Scores = [47, 50];
+        g.Phase = ChicagoPhase.RoundOver;
+        g.NextRound(new Random(2));
+        Assert.Equal(ChicagoPhase.Announce, g.Phase);
     }
 
     [Fact]

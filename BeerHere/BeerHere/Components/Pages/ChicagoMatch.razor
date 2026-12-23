@@ -128,7 +128,9 @@ else
             else if (view.CanAnnounce)
             {
                 <p>@L["Säg Chicago om du tror att du tar alla fem stick: +{0} om det går, −{0} om inte.", ChicagoGame.ChicagoPoints]</p>
+                @if (!view.CanSayChicago) { <p class="small muted">@L["Du behöver minst {0} poäng för att kunna säga Chicago.", ChicagoGame.ChicagoMinScore]</p> }
             }
+            else if (view.Phase == ChicagoPhase.Exchange && view.BuyStop) { <p class="small muted">@L["Köpstopp: från {0} poäng får man inte byta kort. Du spelar med dina fem. Väntar på de andra.", ChicagoGame.BuyStopAt]</p> }
             else if (view.Phase == ChicagoPhase.Exchange) { <p class="small muted">@L["Du har bytt. Väntar på de andra."]</p> }
             else if (view.Phase == ChicagoPhase.Announce) { <p class="small muted">@L["Du har bestämt dig. Väntar på de andra."]</p> }
             else if (view.MyTurn) { <p><b>@L["Din tur."]</b> @(view.Legal.Count < view.MyHand.Count ? L["Du måste följa färg."] : "")</p> }
@@ -153,7 +155,7 @@ else
             @if (view.CanAnnounce)
             {
                 <div class="actions">
-                    <button type="button" class="btn" @onclick="() => Do(s => s.AnnounceAsync(me, Id, true))" disabled="@busy">@L["Chicago!"]</button>
+                    <button type="button" class="btn" @onclick="() => Do(s => s.AnnounceAsync(me, Id, true))" disabled="@(busy || !view.CanSayChicago)">@L["Chicago!"]</button>
                     <button type="button" class="btn btn--ghost" @onclick="() => Do(s => s.AnnounceAsync(me, Id, false))" disabled="@busy">@L["Nä"]</button>
                 </div>
             }

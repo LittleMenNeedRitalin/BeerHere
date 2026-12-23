@@ -24,7 +24,7 @@ public sealed record ChicagoTableView(
     Guid Id, ChicagoTableStatus Status, UserSummary Host, bool IAmHost, bool IAmInvited, bool IJoined, IReadOnlyList<ChicagoLobbyPlayer> Lobby,
     ChicagoPhase? Phase, int Round, int ExchangeNo, int TrickNo, int DeckLeft, IReadOnlyList<ChicagoSeatView> Seats, int MySeat,
     IReadOnlyList<string> MyHand, IReadOnlyList<string> Legal, bool MyTurn, bool CanExchange, bool CanAnnounce,
-    ChicagoLastTrick? LastTrick, IReadOnlyList<ChicagoLogLine> RoundLog, int? WinnerSeat);
+    ChicagoLastTrick? LastTrick, IReadOnlyList<ChicagoLogLine> RoundLog, int? WinnerSeat, bool BuyStop = false, bool CanSayChicago = true);
 
 /// <summary>Chicago online: a host asks friends to a table, and each plays from their own phone. The game is saved after every move.</summary>
 public sealed class ChicagoService(
@@ -181,7 +181,7 @@ public sealed class ChicagoService(
         return new ChicagoTableView(table.Id, table.Status, Who(table.HostId), table.HostId == me, true, true, lobby, game.Phase, game.Round, game.ExchangeNo, game.TrickNo, game.Deck.Count, seats, mySeat,
             mySeat >= 0 ? game.Hands[mySeat] : [], mySeat >= 0 ? game.LegalCards(mySeat) : [], game.Phase == ChicagoPhase.Play && mySeat == game.Turn,
             game.Phase == ChicagoPhase.Exchange && mySeat >= 0 && !game.Exchanged[mySeat], game.Phase == ChicagoPhase.Announce && mySeat >= 0 && game.Announced[mySeat] == -1,
-            last, log, game.WinnerSeat);
+            last, log, game.WinnerSeat, mySeat >= 0 && game.IsBuyStop(mySeat), mySeat >= 0 && game.MayAnnounceChicago(mySeat));
     }
 
     /// <summary>The user's tables that are still going, and the invitations they have not answered.</summary>
