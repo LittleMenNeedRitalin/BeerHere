@@ -14,7 +14,7 @@ public sealed record ChicagoLobbyPlayer(UserSummary User, bool Joined, bool IsHo
 
 /// <summary>One seat at the table, as seen by whoever looks. The cards of others are only counted, and what they chose to announce is hidden until the tricks begin.</summary>
 public sealed record ChicagoSeatView(
-    UserSummary User, int Seat, int Score, int Cards, bool Exchanged, bool Decided, bool? Chicago, int TricksWon, bool IsDealer, bool IsTurn, string? Played, bool IsMe);
+    UserSummary User, int Seat, int Score, int Cards, bool Exchanged, bool Decided, bool? Chicago, int TricksWon, bool IsDealer, bool IsTurn, string? Played, bool IsMe, string? OpenCard = null);
 
 public sealed record ChicagoLogLine(string Name, int Points, string Text);
 
@@ -172,7 +172,8 @@ public sealed class ChicagoService(
         var seats = Enumerable.Range(0, game.Count).Select(s => new ChicagoSeatView(
             Who(new UserId(game.Players[s])), s, game.Scores[s], game.Hands[s].Count, game.Exchanged[s], game.Announced[s] != -1,
             game.Phase is ChicagoPhase.Play or ChicagoPhase.RoundOver or ChicagoPhase.Finished ? game.Announced[s] == 1 : null,   // what was announced is a secret until the tricks begin
-            game.TricksWon[s], s == game.Dealer, game.Phase == ChicagoPhase.Play && s == game.Turn, game.Trick[s], s == mySeat)).ToList();
+            game.TricksWon[s], s == game.Dealer, game.Phase == ChicagoPhase.Play && s == game.Turn, game.Trick[s], s == mySeat,
+            game.Phase is ChicagoPhase.Exchange or ChicagoPhase.Announce && s < game.OpenCards.Count ? game.OpenCards[s] : null)).ToList();
 
         var log = game.RoundLog.Select(l => l.Split('|')).Select(p => new ChicagoLogLine(seats[int.Parse(p[0][1..])].User.DisplayName, int.Parse(p[1]), p[2])).ToList();
         ChicagoLastTrick? last = null;

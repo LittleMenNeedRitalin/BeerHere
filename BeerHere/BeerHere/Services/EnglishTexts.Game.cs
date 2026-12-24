@@ -155,6 +155,8 @@ public static partial class EnglishTexts
         ["Sista sticket"] = "The last trick",
         ["Förra sticket · {0} tog det"] = "Previous trick · {0} took it",
         ["Rundan gav"] = "The round gave",
+        ["Poäng från händerna"] = "Points from the hands",
+        ["Öppet kort"] = "Open card",
         ["Nästa runda"] = "Next round",
         ["Dina kort"] = "Your cards",
         ["Byte {0} av {1}. Tryck på de kort du vill byta bort, eller behåll alla."] = "Swap {0} of {1}. Tap the cards you want to swap away, or keep them all.",

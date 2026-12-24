@@ -2618,6 +2618,13 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 .pcard--red { color: #c4122f; }
 .pcard__rank { font-size: 1.3rem; font-weight: 800; }
 .pcard__suit { font-size: 1.5rem; }
+.chi-open { display: inline-block; transform: scale(.62); transform-origin: left top; height: 2.8rem; margin-top: .15rem; }
+/* on a phone the hand stays at the bottom of the screen, above the menu, so nobody has to scroll down to it while the tricks are played */
+@media (max-width: 719px) {
+  .chi-mine { position: sticky; bottom: calc(var(--nav-h) + 1.2rem + var(--safe-bottom, 0px)); z-index: 6; box-shadow: 0 -6px 18px rgb(0 0 0 / .45); }
+  .chi-mine > h3 { display: none; }
+  .chi-mine .chi-hand { margin: .3rem 0; }
+}
 
 /* The feed of short films: one film fills the screen, swipe up for the next */
 .feed { position: fixed; inset: var(--topbar-h) 0 calc(var(--nav-h) + 1.2rem + var(--safe-bottom, 0px)) 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; background: #000; z-index: 1; }

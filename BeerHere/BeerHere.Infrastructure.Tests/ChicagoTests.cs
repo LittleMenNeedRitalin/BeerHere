@@ -58,6 +58,74 @@ public sealed class ChicagoTests
         while (g.Phase == ChicagoPhase.Play) g.Play(g.Turn, g.LegalCards(g.Turn)[0]);
     }
 
+    private static ChicagoGame LastExchange(int players, params string[] hands)
+    {
+        var g = NewGame(players);
+        g.Hands = [.. hands.Select(h => h.Split(',').ToList())];
+        g.Deck = [.. Card.Deck().Select(c => c.ToString()).Where(c => !g.Hands.SelectMany(x => x).Contains(c))];
+        g.ExchangeNo = ChicagoGame.Exchanges;
+        g.Exchanged = [.. g.Players.Select(_ => false)];
+        return g;
+    }
+
+    [Fact]
+    public void Only_the_best_hand_scores_poker_points_and_they_are_given_when_the_exchanges_are_done()
+    {
+        var g = LastExchange(3, "HA,DA,SA,C3,H3", "H5,D5,S5,C9,HK", "H2,D7,S9,CJ,HK");   // full house, three of a kind, nothing
+        g.Exchange(0, []); g.Exchange(1, []);
+        Assert.All(g.Scores, x => Assert.Equal(0, x));                                    // not before the last player has swapped
+        g.Exchange(2, []);
+        Assert.Equal(ChicagoPhase.Announce, g.Phase);
+        Assert.Equal([6, 0, 0], g.Scores);                                                // the three of a kind gets nothing
+        Assert.Equal(["#0|6|kåk"], g.RoundLog);
+    }
+
+    [Fact]
+    public void Equally_good_hands_both_score()
+    {
+        var g = LastExchange(3, "HA,DA,S4,C3,H7", "H5,D5,S9,C9,HK", "H2,D2,S4,C4,HQ");     // one pair, two pairs, two pairs
+        for (var s = 0; s < 3; s++) g.Exchange(s, []);
+        Assert.Equal([0, 2, 2], g.Scores);
+    }
+
+    [Fact]
+    public void The_poker_points_are_not_given_twice()
+    {
+        var g = NewGame(3, seed: 5);
+        PlayThrough(g);
+        var points = g.RoundLog.Where(l => !l.EndsWith("|sista sticket") && !l.EndsWith("Chicago")).Select(l => l.Split('|')[0]).ToList();
+        Assert.Equal(points.Count, points.Distinct().Count());                           // at most one poker line per player
+    }
+
+    [Fact]
+    public void A_player_who_swaps_exactly_one_card_shows_the_new_one_to_everybody()
+    {
+        var g = NewGame(3, seed: 2);
+        var drop = g.Hands[0][0];
+        g.Exchange(0, [drop]);
+        Assert.NotNull(g.OpenCards[0]);
+        Assert.Contains(g.OpenCards[0]!, g.Hands[0]);
+        Assert.DoesNotContain(drop, g.Hands[0]);
+
+        g.Exchange(1, g.Hands[1].Take(2).ToList());                                        // two cards: nothing is shown
+        Assert.Null(g.OpenCards[1]);
+        g.Exchange(2, []);
+        Assert.Null(g.OpenCards[2]);
+
+        g.Exchange(0, g.Hands[0].Take(3).ToList());                                        // a new exchange replaces what was shown
+        Assert.Null(g.OpenCards[0]);
+    }
+
+    [Fact]
+    public void The_open_cards_are_turned_down_when_the_tricks_begin()
+    {
+        var g = NewGame(2, seed: 2);
+        while (g.Phase == ChicagoPhase.Exchange) for (var s = 0; s < 2; s++) if (!g.Exchanged[s]) g.Exchange(s, [g.Hands[s][0]]);
+        Assert.All(g.OpenCards, Assert.NotNull);
+        for (var s = 0; s < 2; s++) g.Announce(s, false);
+        Assert.All(g.OpenCards, Assert.Null);
+    }
+
     [Fact]
     public void A_round_is_dealt_with_five_cards_each_and_a_full_deck_in_all()
     {

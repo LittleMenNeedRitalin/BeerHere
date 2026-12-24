@@ -104,6 +104,8 @@ public sealed class ChicagoGame
     public List<string> Discards { get; set; } = [];          // cards swapped away, used again if the deck runs out
     public List<int> Announced { get; set; } = [];          // -1 not decided, 0 no, 1 Chicago
     public List<List<string>> Kept { get; set; } = [];       // the hands after the exchange, which the poker points are counted on
+    public List<string?> OpenCards { get; set; } = [];       // a player who swapped just one card shows the new one to everybody
+    public bool PokerScored { get; set; }                     // the poker points of this round have been given (after the last exchange)
     public int Leader { get; set; }
     public int Turn { get; set; }
     public int TrickNo { get; set; }
@@ -136,6 +138,8 @@ public sealed class ChicagoGame
         Discards = [];
         Announced = [.. Players.Select(_ => -1)];
         Kept = [];
+        OpenCards = [.. Players.Select(_ => (string?)null)];
+        PokerScored = false;
         TricksWon = [.. Players.Select(_ => 0)];
         Trick = [.. Players.Select(_ => (string?)null)];
         LastTrick = null;
@@ -173,6 +177,8 @@ public sealed class ChicagoGame
         }
         foreach (var c in drop) { hand.Remove(c); Discards.Add(c); }
         hand.AddRange(drawn);
+        while (OpenCards.Count < Count) OpenCards.Add(null);
+        OpenCards[seat] = drop.Count == 1 ? drawn[0] : null;   // keeping four and swapping one: the new card is turned face up
 
         Exchanged[seat] = true;
         Advance();
@@ -186,7 +192,28 @@ public sealed class ChicagoGame
             for (var s = 0; s < Count; s++) if (IsBuyStop(s)) Exchanged[s] = true;
             if (!Exchanged.All(x => x)) return;
             if (ExchangeNo < Exchanges) { ExchangeNo++; Exchanged = [.. Players.Select(_ => false)]; }
-            else Phase = ChicagoPhase.Announce;
+            else { Phase = ChicagoPhase.Announce; ScorePokerHands(); }
+        }
+    }
+
+    /// <summary>
+    /// The poker points are given when the last exchange is done, and only for the best hand at the table: with a full house and a three of a kind, only the
+    /// full house scores. Hands that are equally good (the same kind of hand) all score.
+    /// </summary>
+    private void ScorePokerHands()
+    {
+        if (PokerScored) return;
+        PokerScored = true;
+        if (Kept.Count != Count) Kept = [.. Hands.Select(h => new List<string>(h))];
+        var ranks = Kept.Select(h => PokerHand.Rank([.. h.Select(Card.Parse)])).ToList();
+        var best = ranks.Max();
+        var points = PokerHand.Points(best);
+        if (points <= 0) return;
+        for (var s = 0; s < Count; s++)
+        {
+            if (ranks[s] != best) continue;
+            Scores[s] += points;
+            RoundLog.Add($"#{s}|{points}|{PokerHand.Name(best)}");
         }
     }
 
@@ -199,7 +226,7 @@ public sealed class ChicagoGame
         Announced[seat] = chicago ? 1 : 0;
         if (Announced.Any(a => a == -1)) return;
 
-        Kept = [.. Hands.Select(h => new List<string>(h))];
+        OpenCards = [.. Players.Select(_ => (string?)null)];
         // Whoever said Chicago leads the first trick (the first of them from the dealer's left if several did); otherwise the player after the dealer.
         var first = Enumerable.Range(1, Count).Select(o => (Dealer + o) % Count).ToList();
         Leader = Turn = first.FirstOrDefault(x => Announced[x] == 1, first[0]);
@@ -253,15 +280,8 @@ public sealed class ChicagoGame
 
     private void EndRound(int lastWinner, Card lastCard)
     {
-        RoundLog = [];
         string Who(int s) => "#" + s;
-
-        for (var s = 0; s < Count; s++)
-        {
-            var rank = PokerHand.Rank([.. Kept[s].Select(Card.Parse)]);
-            var points = PokerHand.Points(rank);
-            if (points > 0) { Scores[s] += points; RoundLog.Add($"{Who(s)}|{points}|{PokerHand.Name(rank)}"); }
-        }
+        if (!PokerScored && Kept.Count == Count) ScorePokerHands();   // a game that was saved before the points were given early
         var last = lastCard is { Suit: Suit.Spades, Rank: 2 } ? 10 : 5;
         Scores[lastWinner] += last;
         RoundLog.Add($"{Who(lastWinner)}|{last}|sista sticket");
