@@ -277,7 +277,7 @@ else
         if (firstRender)
         {
             subscription = Events.Subscribe(GameId, () => InvokeAsync(async () => { await ReloadAsync(); StateHasChanged(); }));
-            ticker = new Timer(_ => InvokeAsync(StateHasChanged), null, 1000, 1000);
+            ticker = new Timer(_ => InvokeAsync(TickAsync), null, 1000, 1000);
             try { soundOn = await JS.InvokeAsync<bool>("beerChessSoundOn"); } catch (JSException) { } catch (InvalidOperationException) { }
         }
         // the canvas only exists once the page has drawn the running game
@@ -298,6 +298,15 @@ else
     }
 
     private bool reloading, reloadAgain;
+    private int ticks;
+
+    /// <summary>Every second the clock is redrawn. While waiting for the other player the game is also read again now and then, in case a message was lost (a phone that slept, a connection that dropped).</summary>
+    private async Task TickAsync()
+    {
+        ticks++;
+        if (ticks % 6 == 0 && view is { Status: PoolStatus.Active, MyTurn: false, VersusBot: false } && !animating && !busy && !reloading && tableReady) await ReloadAsync();
+        StateHasChanged();
+    }
 
     /// <summary>Reloads the game. Updates that arrive while a reload (or a shot being played) is running are folded into one more reload.</summary>
     private async Task ReloadAsync()

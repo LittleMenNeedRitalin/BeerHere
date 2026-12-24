@@ -2484,7 +2484,8 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
 /* the table shows whose turn it is */
 .pool-wrap { position: relative; }
 .pturn { position: absolute; top: .55rem; left: 50%; transform: translateX(-50%); z-index: 4; max-width: 92%; padding: .3rem .85rem; border-radius: 99px; font-size: .85rem; font-weight: 800; white-space: nowrap; pointer-events: none; color: #fff; background: rgb(0 0 0 / .62); border: 1px solid rgb(255 255 255 / .2); backdrop-filter: blur(4px); }
-.pturn--mine { background: rgb(22 120 60 / .88); border-color: #4ade80; }
+.pturn--mine { background: rgb(22 120 60 / .88); border-color: #4ade80; animation: pturn-hide .5s ease 3.5s forwards; }
+@keyframes pturn-hide { to { opacity: 0; visibility: hidden; } }
 .pturn--wait, .pturn--rolling { color: rgb(255 255 255 / .85); }
 .pgame--mine .pool-wrap { border-radius: .9rem; box-shadow: 0 0 0 3px #4ade80, 0 0 26px rgb(74 222 128 / .5); animation: pturn-glow 2.2s ease-in-out infinite; }
 .pgame--wait .pool-canvas, .pgame--rolling .pool-canvas { filter: saturate(.8) brightness(.9); }

@@ -542,8 +542,22 @@
     }
 
     // ---- playing back a shot ----
+    /** Ends the shot that is playing: the final state is shown and the page is told. Safe to call more than once. */
+    function finishAnim() {
+        if (!anim) return;
+        const done = anim.done;
+        anim = null;
+        applyState(anim_final);
+        done();
+    }
+
     function frame(now) {
         raf = 0;
+        try { frameCore(now); }
+        catch (e) { console.error(e); finishAnim(); draw(); }   // a shot that cannot be drawn must not leave the table stuck
+    }
+
+    function frameCore(now) {
         if (anim) {
             if (now >= anim.start && !anim.hit) { anim.hit = true; sound(3, 60); }
             const f = Math.max(0, (now - anim.start) / 1000 * anim.fps), i = Math.min(Math.floor(f), anim.frames.length - 1), j = Math.min(i + 1, anim.frames.length - 1), k = f - i;
@@ -564,12 +578,7 @@
                 }
                 sound(type, strength);
             }
-            if (f >= anim.frames.length - 1) {
-                const done = anim.done;
-                anim = null;
-                applyState(anim_final);
-                done();
-            }
+            if (f >= anim.frames.length - 1) finishAnim();
         }
         draw();
         if (anim || Object.keys(falling).length) raf = requestAnimationFrame(frame);
@@ -586,7 +595,7 @@
         if (s.felt) feltLook = s.felt;
         if (s.cue) cueLook = s.cue;
         if (!interactive || inHand === "None") placing = false;
-        if (interactive && inHand !== "None" && s.startPlacing) { placing = true; placement = null; }
+        if (startOfTurn && inHand !== "None" && s.startPlacing) { placing = true; placement = null; }   // only when the turn starts: a reload must not undo a placed ball
         if (!interactive) placement = null;
         if (balls.potted[0] && !placement && interactive) placing = true;
         if (startOfTurn) aimAtNearestBall();
@@ -716,6 +725,9 @@
                     };
                     cancelAnimationFrame(raf);
                     raf = requestAnimationFrame(frame);
+                    // a page in the background does not draw frames: the shot is ended anyway, so the turn is never left hanging
+                    const mine = anim;
+                    setTimeout(() => { if (anim === mine) { finishAnim(); draw(); } }, STRIKE_MS + data.f.length / (data.fps || DEFAULT_FPS) * 1000 + 2500);
                 } catch { applyState(finalState); draw(); resolve(); }
             });
         },
@@ -755,7 +767,12 @@
         setSpin(side, follow) { spin = [+side || 0, +follow || 0]; if (!anim) draw(); },
         setPower(p) { power = Math.max(0, Math.min(1, p)); if (!anim) draw(); },
         nudge(delta) { if (!anim) setAim(aimTarget + delta, false); },
-        startPlacing() { if (inHand !== "None") { placing = true; hover = null; draw(); } },
+        /** Starts moving the cue ball; pressed again (with the ball still on the table) it goes back to aiming. */
+        startPlacing() {
+            if (inHand === "None") return;
+            if (placing && cuePos()) { placing = false; hover = null; draw(); return; }
+            placing = true; hover = null; draw();
+        },
         isPlacing() { return placing; },
         isBusy() { return !!anim; },
         dispose() {
