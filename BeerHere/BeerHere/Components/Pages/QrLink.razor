@@ -1,0 +1,57 @@
+@page "/qr"
+@implements IAsyncDisposable
+@using BeerHere.Services
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>@L["QR till BeerHere"]</PageTitle>
+
+<div class="qrlink">
+    <section class="card qrlink__card">
+        <h1>BeerHere 🍻</h1>
+        <div id="beerhere-qr" class="gqr__code"></div>
+        <p class="qrlink__url">@Nav.BaseUri.TrimEnd('/')</p>
+        <p class="muted small qrlink__hint">@L["Skanna med kameran så öppnas BeerHere."]</p>
+        <div class="actions qrlink__acts">
+            <button type="button" @onclick="PrintAsync">@L["🖨 Skriv ut"]</button>
+            <button type="button" class="secondary" @onclick="SaveAsync">@L["💾 Spara som klistermärke"]</button>
+        </div>
+    </section>
+</div>
+
+@code {
+    private IJSObjectReference? qr, page;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            qr = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
+            await qr.InvokeVoidAsync("drawQr", "beerhere-qr", Nav.BaseUri.TrimEnd('/') + "/");
+        }
+        catch (JSException) { }
+    }
+
+    private async Task PrintAsync()
+    {
+        page ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/qrpage.js");
+        await page.InvokeVoidAsync("print");
+    }
+
+    private async Task SaveAsync()
+    {
+        page ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/qrpage.js");
+        await page.InvokeVoidAsync("saveSvg", "beerhere-qr", "beerhere-qr.svg");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (qr is not null) await qr.DisposeAsync();
+            if (page is not null) await page.DisposeAsync();
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

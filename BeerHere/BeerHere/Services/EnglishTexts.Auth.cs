@@ -34,6 +34,10 @@ public static partial class EnglishTexts
 
         // Invite page
         ["Inbjudan till BeerHere"] = "Invitation to BeerHere",
+        ["QR till BeerHere"] = "QR to BeerHere",
+        ["Skanna med kameran så öppnas BeerHere."] = "Scan with the camera to open BeerHere.",
+        ["🖨 Skriv ut"] = "🖨 Print",
+        ["💾 Spara som klistermärke"] = "💾 Save as a sticker",
         ["Laddar…"] = "Loading…",
         ["Inbjudan funkar inte längre. Be om en ny."] = "This invitation doesn't work anymore. Ask for a new one.",
         ["Till startsidan"] = "To the start page",
