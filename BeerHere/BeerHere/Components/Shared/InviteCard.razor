@@ -31,7 +31,15 @@
         <div class="actions" style="margin-top:.7rem">
             <button @onclick="ShareAsync">@L["📤 Dela"]</button>
             <button class="secondary" @onclick="CopyAsync">@L["📋 Kopiera länk"]</button>
+            <button class="secondary" @onclick="ToggleQrAsync">@(showQr ? L["Dölj QR"] : L["📱 Visa QR"])</button>
         </div>
+        @if (showQr)
+        {
+            <div class="gqr">
+                <div id="invite-qr" class="gqr__code"></div>
+                <p class="muted small">@L["Be din vän skanna med kameran så öppnas inbjudan direkt."]</p>
+            </div>
+        }
         @if (note is not null)
         {
             <p class="success" role="status" style="margin-top:.6rem">@note</p>
@@ -48,6 +56,21 @@
     private string? link;
     private string? note;
     private InstallNudge? install;
+    private bool showQr;
+
+    private async Task ToggleQrAsync()
+    {
+        showQr = !showQr;
+        if (!showQr) return;
+        StateHasChanged();
+        await Task.Yield();   // let the page draw the box the code goes in
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
+            await module.InvokeVoidAsync("drawQr", "invite-qr", link);
+        }
+        catch (JSException) { showQr = false; note = L["QR-koden gick inte att visa. Testa igen."]; }
+    }
 
     private string InvitedSummary(ProfileView p)
     {

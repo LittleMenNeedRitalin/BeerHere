@@ -2,6 +2,7 @@
 @attribute [Authorize]
 @implements IAsyncDisposable
 @using BeerHere.Application.Stamps
+@using BeerHere.Domain.SharedKernel
 @using BeerHere.Domain.Pings
 @using BeerHere.Domain.SharedKernel
 @using BeerHere.Services
@@ -18,6 +19,50 @@
 @if (message is not null)
 {
     <div class="toast @(isError ? "toast--err" : "toast--ok")" role="status">@message</div>
+}
+
+@if (nearBars.Count > 0)
+{
+    <section class="card checkin">
+        <h2>@L["📍 Du är vid {0}", HereBar!.Name]</h2>
+        @if (nearBars.Count > 1)
+        {
+            <div class="cchips">
+                @foreach (var b in nearBars)
+                {
+                    var bar = b;
+                    <button type="button" class="quickchip @(hereBarId == bar.BarId ? "on" : "")" disabled="@(shootingHere || busy)" @onclick="() => hereBarId = bar.BarId">@bar.Name · @L["{0} m", bar.Meters]</button>
+                }
+            </div>
+        }
+        @if (shootingHere)
+        {
+            <div class="camera">
+                <div class="camera__stage">
+                    <video id="herecam" class="camera__video" autoplay playsinline muted></video>
+                    <span class="camera__frame" aria-hidden="true"></span>
+                    <span class="camera__caption">@(filming ? L["● Spelar in… (ingen ljudupptagning)"] : L["Få med skylten eller namnet"])</span>
+                </div>
+                <div class="camera__acts">
+                    @if (filming)
+                    {
+                        <button type="button" class="sheet__send" @onclick="StopFilmingAsync">@L["⏹ Stoppa och checka in"]</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="sheet__send" disabled="@busy" @onclick="TakePhotoHereAsync">@L["📸 Ta bild och checka in"]</button>
+                        @if (canFilm) { <button type="button" class="secondary" disabled="@busy" @onclick="FilmHereAsync">@L["🎥 Filma ({0} s)", FilmSeconds]</button> }
+                    }
+                </div>
+                @if (!filming) { <button type="button" class="linkbtn small" disabled="@busy" @onclick="StopCameraAsync">@L["Avbryt"]</button> }
+            </div>
+        }
+        else
+        {
+            <p class="muted small">@L["Ta en bild så är du incheckad och minnet sparas."]</p>
+            <button class="sheet__send" disabled="@busy" @onclick="OpenCameraHereAsync">@L["📸 Fota eller filma och checka in"]</button>
+        }
+    </section>
 }
 
 @if (options is null)
@@ -133,11 +178,71 @@ else
     private IReadOnlyList<ViewerItem>? viewItems;
     private int viewIndex;
 
+    private IReadOnlyList<NearbyBar> nearBars = [];
+    private string? hereBarId;
+    private bool shootingHere;
+    private GeoPosition? here;
+    private sealed record GeoPoint(double Lat, double Lon);
+
+    private NearbyBar? HereBar => nearBars.FirstOrDefault(b => b.BarId == hereBarId) ?? nearBars.FirstOrDefault();
+
     protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    /// <summary>Reads the phone's position; the check-in at a bar only shows up when the phone is at one.</summary>
+    private async Task FindNearbyAsync()
+    {
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
+            var pos = await module.InvokeAsync<GeoPoint?>("position");
+            if (pos is null) return;
+            here = new GeoPosition(pos.Lat, pos.Lon);
+            var at = here;
+            nearBars = await Run.UseAsync<StampService, IReadOnlyList<NearbyBar>>(s => s.NearbyBarsAsync(at));
+            hereBarId ??= nearBars.FirstOrDefault()?.BarId;
+            StateHasChanged();
+        }
+        catch (Exception ex) when (ex is JSException or DomainException or InvalidOperationException) { }
+    }
+
+    private async Task OpenCameraHereAsync()
+    {
+        message = null;
+        shootingHere = true;
+        StateHasChanged();
+        await Task.Yield();
+        camera ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/camera.js");
+        var started = await camera.InvokeAsync<CameraResult>("start", "herecam");
+        if (!started.Ok)
+        {
+            shootingHere = false;
+            isError = true;
+            message = started.Reason == "denied"
+                ? L["Kameran är blockerad. Öppna webbplatsens inställningar och tillåt kameran för att checka in."]
+                : L["Kameran startade inte. Du behöver en kamera för att checka in."];
+            return;
+        }
+        canFilm = await camera.InvokeAsync<bool>("canFilm");
+    }
+
+    private string HereTarget() => $"here?barId={Uri.EscapeDataString(HereBar!.BarId)}&lat={Inv(here!.Latitude)}&lon={Inv(here.Longitude)}";
+    private static string Inv(double d) => d.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+    private Task TakePhotoHereAsync() =>
+        SendAsync(async () => await camera!.InvokeAsync<SendResult>("takePhotoAndSend", "herecam", HereTarget()));
+
+    private Task FilmHereAsync() =>
+        SendAsync(async () =>
+        {
+            filming = true;
+            StateHasChanged();
+            return await camera!.InvokeAsync<SendResult>("filmAndSend", HereTarget(), FilmSeconds);
+        });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // Only once the live connection exists (not while the page is pre-rendered on the server).
+        if (firstRender) await FindNearbyAsync();
         if (!firstRender || autoDone || PingToCheckIn is not { } id) return;
         autoDone = true;
         await OpenCameraAsync(new PingId(id));
@@ -182,6 +287,7 @@ else
     private async Task StopCameraAsync()
     {
         shooting = null;
+        shootingHere = false;
         filming = false;
         if (camera is not null) await camera.InvokeVoidAsync("stop");
     }

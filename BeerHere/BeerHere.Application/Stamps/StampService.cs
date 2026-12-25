@@ -29,6 +29,9 @@ public sealed record ReactionView(string Emoji, int Count, bool Mine, IReadOnlyL
 public sealed record StampReactions(IReadOnlyList<ReactionView> Items, string? Mine);
 
 
+/// <summary>A bar the phone is at, and how far from it (in metres).</summary>
+public sealed record NearbyBar(string BarId, string Name, int Meters);
+
 public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn,
     IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null,
     IReadOnlyList<ArrivalView>? Arrivals = null, ArrivalKind? MyArrival = null);
@@ -167,6 +170,32 @@ public sealed class StampService(
         if (stamp is null) throw new DomainException("Du har redan checkat in här idag, snyggt!");
 
         await AnnounceToFriendsAsync(user, ping, ct);
+    }
+
+    /// <summary>How close to a bar the phone must be to check in there (GPS in a city is not exact).</summary>
+    public const double HereMeters = 200;
+
+    /// <summary>The bars the phone is at right now, the closest first.</summary>
+    public async Task<IReadOnlyList<NearbyBar>> NearbyBarsAsync(GeoPosition here, CancellationToken ct = default) =>
+        (await barFinder.SearchNearbyAsync(here, (int)HereMeters, new BarSearchOptions(false, 50), ct))
+            .Select(b => new NearbyBar(b.ExternalId, b.Name, (int)Math.Round(b.Position.DistanceKmTo(here) * 1000)))
+            .Where(b => b.Meters <= HereMeters).OrderBy(b => b.Meters).DistinctBy(b => b.BarId).ToList();
+
+    /// <summary>
+    /// Checks the user in at the bar they are at, with a photo or a short film taken there: no ping is needed, the phone's position is the proof. One stamp
+    /// per bar and night (a night that runs past midnight, until five in the morning, counts as the day before). Gives back an id for the visit, which the
+    /// preview picture is sent to afterwards.
+    /// </summary>
+    public async Task<Guid> CheckInHereAsync(UserId user, string barId, GeoPosition here, byte[] photo, CancellationToken ct = default)
+    {
+        var bar = (await NearbyBarsAsync(here, ct)).FirstOrDefault(b => b.BarId == barId)
+            ?? throw new DomainException("Du verkar inte vara på baren. Gå dit och försök igen.");
+        var now = clock.GetUtcNow();
+        var visit = Guid.NewGuid();
+        var night = BeerHere.Domain.Notifications.SwedenTime.Today(now.AddHours(-5));
+        if (await StampAsync(user, bar.BarId, bar.Name, night, now, visit, photo, 1, ct) is null)
+            throw new DomainException("Du har redan checkat in här i kväll, snyggt!");
+        return visit;
     }
 
     /// <summary>

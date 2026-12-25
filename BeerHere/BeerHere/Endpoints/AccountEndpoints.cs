@@ -167,6 +167,34 @@ public static class AccountEndpoints
             }
         }).RequireAuthorization();
 
+        // Check-in at the bar the phone is at (no ping): the photo or film is the body, the position and the bar are in the query.
+        app.MapPost("/checkin/here", async (string barId, double lat, double lon, ClaimsPrincipal user, HttpRequest request,
+            BeerHere.Application.Stamps.StampService stamps, CancellationToken ct) =>
+        {
+            if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
+            if (request.Headers["X-Requested-With"] != "beerhere") return Results.BadRequest(new { error = "Ogiltig förfrågan." });
+
+            const int limit = BeerHere.Domain.Badges.StampPhoto.MaxVideoBytes + 1;
+            using var buffer = new MemoryStream();
+            var chunk = new byte[16 * 1024];
+            int read;
+            while ((read = await request.Body.ReadAsync(chunk, ct)) > 0)
+            {
+                buffer.Write(chunk, 0, read);
+                if (buffer.Length > limit) return Results.BadRequest(new { error = "Filen är för stor. Testa igen med en kortare film." });
+            }
+
+            try
+            {
+                var visit = await stamps.CheckInHereAsync(new UserId(me), barId, new BeerHere.Domain.SharedKernel.GeoPosition(lat, lon), buffer.ToArray(), ct);
+                return Results.Ok(new { ok = true, id = visit });
+            }
+            catch (BeerHere.Domain.SharedKernel.DomainException ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        }).RequireAuthorization();
+
         // "Split the G": a photo of the pint plus where the G and the beer line are (as shares of the photo's height).
         app.MapPost("/splitg", async (ClaimsPrincipal user, HttpRequest request, BeerHere.Application.Stout.StoutService stout, CancellationToken ct) =>
         {

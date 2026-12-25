@@ -41,11 +41,12 @@ async function sendThumb(pingId, blob) {
     try { await fetch('/checkin/' + pingId + '/thumb', { method: 'POST', body: blob, headers: { 'X-Requested-With': 'beerhere' }, credentials: 'same-origin' }); } catch { /* ignore */ }
 }
 
-async function send(pingId, blob) {
+// target is a ping id, or "here?barId=..&lat=..&lon=.." for a check-in at the bar the phone is at (the server then answers with an id for the visit).
+async function send(target, blob) {
 
     try {
-        const response = await fetch('/checkin/' + pingId, { method: 'POST', body: blob, headers: { 'X-Requested-With': 'beerhere' }, credentials: 'same-origin' });
-        if (response.ok) return { ok: true };
+        const response = await fetch('/checkin/' + target, { method: 'POST', body: blob, headers: { 'X-Requested-With': 'beerhere' }, credentials: 'same-origin' });
+        if (response.ok) { let id = null; try { id = (await response.json()).id ?? null; } catch { /* a ping check-in has no id */ } return { ok: true, id }; }
         let error = 'Det gick inte att checka in. Testa igen.';
         try { const body = await response.json(); if (body && body.error) error = body.error; } catch { /* keep the generic text */ }
         return { ok: false, error };
@@ -66,8 +67,8 @@ export function takePhotoAndSend(videoId, pingId) {
     return makeThumb(canvas, canvas.width, canvas.height).then(thumb => new Promise(resolve => canvas.toBlob(async blob => {
         if (!blob) return resolve({ ok: false, error: 'Kunde inte ta bilden.' });
         const result = await send(pingId, blob);
-        if (result.ok) await sendThumb(pingId, thumb);
-        resolve(result);
+        if (result.ok) await sendThumb(result.id ?? pingId, thumb);
+        resolve({ ok: result.ok, error: result.error });
     }, 'image/jpeg', 0.72)));
 }
 
@@ -95,8 +96,8 @@ export function filmAndSend(pingId, seconds) {
             const blob = new Blob(chunks, { type: type.split(';')[0] });
             if (!blob.size) return resolve({ ok: false, error: 'Filmen blev tom. Testa igen.' });
             const result = await send(pingId, blob);
-            if (result.ok) await sendThumb(pingId, await thumbPromise);
-            resolve(result);
+            if (result.ok) await sendThumb(result.id ?? pingId, await thumbPromise);
+            resolve({ ok: result.ok, error: result.error });
         };
         const timer = setTimeout(() => { if (recorder && recorder.state === 'recording') recorder.stop(); }, seconds * 1000);
         recorder.start(500);
