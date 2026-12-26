@@ -63,7 +63,7 @@ them nothing is wrong, the button is just hidden (while developing, the login pa
    (these basic scopes need no Google review).
 3. **Clients > Create client > Web application.** Under **Authorized redirect URIs** add every address the app is
    reached on, each ending in `/signin-google`:
-   - `https://beerhere.duckdns.org/signin-google` (production, use your own domain)
+   - `https://beerhere.se/signin-google` (production, use your own domain)
    - `https://localhost:7252/signin-google` and `http://localhost:5108/signin-google` (Visual Studio, the ports in
      `launchSettings.json`)
 4. Copy the **Client ID** and **Client secret**.

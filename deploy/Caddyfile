@@ -3,3 +3,8 @@
 	encode zstd gzip
 	reverse_proxy app:8080
 }
+
+# www and the old address (stickers with a QR code to it were printed) lead on to the real one.
+www.{$DOMAIN}, beerhere.duckdns.org {
+	redir https://{$DOMAIN}{uri} permanent
+}
