@@ -63,7 +63,7 @@ public sealed class BarTileCache(
     public async Task<IReadOnlyList<BarInfo>> GetAsync(GeoBounds bounds, CancellationToken ct)
     {
         var tiles = TilesFor(bounds);
-        var tasks = tiles.Select(t => EnsureAsync(t, ct)).ToList();
+        var tasks = tiles.Select(t => EnsureAsync(t, ct, serveStale: true)).ToList();
 
         try { await Task.WhenAll(tasks); }
         catch when (!ct.IsCancellationRequested)
@@ -79,12 +79,39 @@ public sealed class BarTileCache(
         return await ReadAsync(bounds, ct);
     }
 
-    /// <summary>Makes sure the tile is downloaded and fresh. Stale tiles are served as-is while refreshing fails.</summary>
-    public Task EnsureAsync(Tile tile, CancellationToken ct)
+    /// <summary>
+    /// Makes sure the tile is downloaded and fresh. With <paramref name="serveStale"/> (what people's searches use) nobody waits for a refresh:
+    /// a tile that exists but is old is shown as it is and renewed in the background. Only a tile that has never been downloaded is waited for.
+    /// </summary>
+    public async Task EnsureAsync(Tile tile, CancellationToken ct, bool serveStale = false)
     {
-        var task = _inFlight.GetOrAdd(tile.Key, _ => RunDownloadAsync(tile));
-        return task.WaitAsync(ct);
+        if (serveStale)
+        {
+            if (memory.TryGetValue(CheckedKey(tile), out _)) return;   // looked at a moment ago
+            if (await TileStateAsync(tile, ct) is { } stale)
+            {
+                if (stale)
+                {
+                    var refresh = _inFlight.GetOrAdd(tile.Key, _ => RunDownloadAsync(tile));
+                    _ = refresh.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);   // a failed refresh is only logged
+                }
+                memory.Set(CheckedKey(tile), true, TimeSpan.FromMinutes(5));
+                return;
+            }
+        }
+        await _inFlight.GetOrAdd(tile.Key, _ => RunDownloadAsync(tile)).WaitAsync(ct);
     }
+
+    /// <summary>Null if the tile has never been downloaded, otherwise whether it is old enough to be renewed.</summary>
+    private async Task<bool?> TileStateAsync(Tile tile, CancellationToken ct)
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var row = await db.CachedBarTiles.AsNoTracking().FirstOrDefaultAsync(t => t.TileKey == tile.Key, ct);
+        return row is null ? null : clock.GetUtcNow() - row.FetchedAt >= _o.TileMaxAge;
+    }
+
+    private static string CheckedKey(Tile tile) => "bartile-checked:" + tile.Key;
 
     private async Task RunDownloadAsync(Tile tile)
     {
@@ -115,6 +142,7 @@ public sealed class BarTileCache(
             catch (BarSearchUnavailableException) when (existing is not null)
             {
                 logger.LogWarning("Could not refresh tile {Tile}; serving stale data", tile.Key);
+                memory.Remove(CheckedKey(tile));   // try again at the next search
             }
         }
         finally

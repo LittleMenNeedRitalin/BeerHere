@@ -199,7 +199,33 @@ public sealed class BarTileCacheTests : IAsyncLifetime
         var bars = await finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions());
 
         Assert.Equal("Pub Anchor", Assert.Single(bars).Name);
-        Assert.Equal(2, _handler.Calls); // it did try to refresh
+        await WaitForAsync(() => _handler.Calls == 2); // it did try to refresh, in the background
+        await Task.Delay(300);   // let the failed attempt finish before the database file is deleted
+    }
+
+    [Fact]
+    public async Task An_old_tile_is_shown_at_once_and_renewed_in_the_background()
+    {
+        var finder = await BuildAsync(tileMaxAge: TimeSpan.Zero);
+        await finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions());   // the first view has to wait for the download
+
+        _handler.Delay = TimeSpan.FromSeconds(3);
+        _handler.Body = Overpass.Replace("Pub Anchor", "Pub Renewed");
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var old = await finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions());
+        watch.Stop();
+
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"waited {watch.Elapsed} for a refresh");
+        Assert.Equal("Pub Anchor", Assert.Single(old).Name);                         // the old data now
+        await WaitForAsync(() => _handler.Calls == 2, TimeSpan.FromSeconds(10));
+        await WaitForAsync(() => finder.SearchInBoundsAsync(InsideOneTile, new BarSearchOptions()).Result.Any(b => b.Name == "Pub Renewed"), TimeSpan.FromSeconds(10));
+    }
+
+    private static async Task WaitForAsync(Func<bool> done, TimeSpan? within = null)
+    {
+        var until = DateTime.UtcNow + (within ?? TimeSpan.FromSeconds(5));
+        while (!done() && DateTime.UtcNow < until) await Task.Delay(50);
+        Assert.True(done(), "the background refresh did not happen");
     }
 
     [Fact]
