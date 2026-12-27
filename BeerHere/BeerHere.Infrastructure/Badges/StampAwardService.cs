@@ -23,6 +23,7 @@ internal sealed class StampAwardService(IServiceScopeFactory scopes, TimeProvide
                 using var scope = scopes.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<StampService>()
                     .SendCheckInPromptsAsync(clock.GetUtcNow(), stoppingToken);
+                await scope.ServiceProvider.GetRequiredService<StampService>().SendStreakRemindersAsync(clock.GetUtcNow(), stoppingToken);
                 if (ticks++ % RankEveryNthTick == 0)
                     await scope.ServiceProvider.GetRequiredService<StampService>().AnnounceRankChangesAsync(stoppingToken);
             }

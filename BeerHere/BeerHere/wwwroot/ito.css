@@ -1,0 +1,177 @@
+/* ==========================================================================
+   Ito mode (html[data-mode="ito"], chosen in the settings, a cookie): inspired by Junji Ito's horror manga.
+   Black ink on yellowed paper, crosshatching, thick panel borders, spirals (Uzumaki) and staring eyes, with one blood red.
+   Always light, whatever the theme is set to. The spiral and the eye in /ito are drawn by hand as SVG (not his drawings).
+   Loaded last so it wins over app.css, krog.css, the palettes and the Christmas look.
+   ========================================================================== */
+
+/* The active button in the settings */
+:root[data-mode="ito"] .choice[data-mode-opt="ito"] { border-color: var(--brand-500); box-shadow: var(--ring); }
+:root[data-mode="ito"] .choice[data-mode-opt="normal"] { border-color: var(--line); box-shadow: none; }
+
+:root[data-mode="ito"][data-theme] {
+    color-scheme: light;
+    --bg: #ece8dc; --bg-elev: #f7f4ec; --bg-sunken: #e2ddcf; --ink: #111111; --ink-soft: #4b4a44; --line: #111111;
+    --brand-50: #ece8dc; --brand-100: #ddd7c8; --brand-300: #6b6a63; --brand-500: #111111; --brand-600: #000000; --brand-700: #000000;
+    --brand-rgb: 17 17 17; --on-brand: #f1eee6;
+    --accent: #a30d12; --beer: #a30d12; --mint: #2d2d2d; --sky: #2d2d2d; --danger: #a30d12; --success: #2d2d2d;
+    --grad: #111111;
+    --radius-sm: .1rem; --radius: .15rem; --radius-lg: .25rem;
+    --shadow-sm: 2px 2px 0 #111; --shadow: 4px 4px 0 #111; --shadow-lg: 6px 6px 0 #111;
+    --ring: 0 0 0 3px rgb(163 13 18 / .55);
+}
+
+/* Paper: fine diagonal hatching and dark corners, like a page that has been handled */
+html[data-mode="ito"] { background: #ece8dc; }
+:root[data-mode="ito"] body {
+    background:
+        repeating-linear-gradient(135deg, rgb(0 0 0 / .035) 0 1px, transparent 1px 5px),
+        radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgb(60 40 10 / .22)),
+        #ece8dc;
+    background-attachment: fixed;
+    color: var(--ink);
+}
+
+/* A huge spiral turning slowly in the corner, and a staring eye watching from the other one */
+html[data-mode="ito"]::before {
+    content: ""; position: fixed; right: -38vmin; bottom: -38vmin; width: 120vmin; aspect-ratio: 1; z-index: -1; pointer-events: none;
+    background: url("/ito/spiral.svg") center / contain no-repeat; opacity: .12;
+    animation: ito-spin 240s linear infinite;
+}
+html[data-mode="ito"]::after {
+    content: ""; position: fixed; left: -3vmin; bottom: 4.6rem; width: min(26vmin, 12rem); aspect-ratio: 248 / 190; z-index: -1; pointer-events: none;
+    background: url("/ito/eye.svg") center / contain no-repeat; opacity: .16;
+}
+@keyframes ito-spin { to { transform: rotate(360deg); } }
+
+/* Type: heavy serif, a little ink bleeding at the edges. A small spiral in front of every heading. */
+:root[data-mode="ito"] h1, :root[data-mode="ito"] h2, :root[data-mode="ito"] h3, :root[data-mode="ito"] .brand, :root[data-mode="ito"] .page-head h1 {
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 800; letter-spacing: -.01em;
+    color: var(--ink); background: none; -webkit-text-fill-color: currentColor; text-shadow: 0 0 .6px #000, 1px 1px 0 rgb(0 0 0 / .22);
+}
+:root[data-mode="ito"] h2::before, :root[data-mode="ito"] .page-head h1::before {
+    content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .45em; vertical-align: -.08em;
+    background: url("/ito/spiral-mini.svg") center / contain no-repeat;
+}
+:root[data-mode="ito"] a { color: #a30d12; text-decoration: underline; text-underline-offset: .15em; }
+
+/* Cards are manga panels: a thick black frame and a hard shadow, with hatching in the corner */
+:root[data-mode="ito"] .card, :root[data-mode="ito"] .feature, :root[data-mode="ito"] .ping, :root[data-mode="ito"] .sheet {
+    position: relative; background: #f7f4ec; border: 2px solid #111; border-radius: .15rem; box-shadow: 4px 4px 0 #111; color: var(--ink);
+}
+:root[data-mode="ito"] .card::after {
+    content: ""; position: absolute; right: 0; bottom: 0; width: 3.4rem; height: 3.4rem; pointer-events: none; opacity: .55;
+    background: repeating-linear-gradient(135deg, #111 0 1px, transparent 1px 4px);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+:root[data-mode="ito"] .card > * { position: relative; z-index: 1; }
+:root[data-mode="ito"] .row { border-bottom: 1px solid #111; }
+:root[data-mode="ito"] hr { border: 0; height: 6px; margin: 1rem 0; background: repeating-linear-gradient(135deg, #111 0 1px, transparent 1px 4px); }
+
+/* Top and bottom bars: paper with a thick rule, and a hatched edge under the top bar */
+:root[data-mode="ito"] .topbar { background: #f1eee6; border-bottom: 3px solid #111; box-shadow: none; }
+:root[data-mode="ito"] .topbar::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 9px; pointer-events: none;
+    background: repeating-linear-gradient(135deg, #111 0 1px, transparent 1px 4px); opacity: .5;
+}
+:root[data-mode="ito"] .brand__logo { background: #f7f4ec; border: 2px solid #111; border-radius: .15rem; box-shadow: 2px 2px 0 #111; }
+:root[data-mode="ito"] .tabbar { background: #f1eee6; border: 2px solid #111; border-radius: .2rem; box-shadow: 3px 3px 0 #111; }
+:root[data-mode="ito"] .tabbar a, :root[data-mode="ito"] .topnav a { color: var(--ink); }
+:root[data-mode="ito"] .tabbar a.active, :root[data-mode="ito"] .topnav a.active { color: #f1eee6; background: #111; box-shadow: none; border-radius: .1rem; }
+
+/* Buttons: solid ink, red when touched */
+:root[data-mode="ito"] .btn, :root[data-mode="ito"] button:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) {
+    color: #f1eee6; background: #111; border: 2px solid #111; border-radius: .12rem; box-shadow: 3px 3px 0 rgb(0 0 0 / .35);
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 700; letter-spacing: .03em; text-shadow: none; filter: none;
+    transition: background .15s, border-color .15s, transform .1s;
+}
+:root[data-mode="ito"] .btn:hover, :root[data-mode="ito"] button:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button):hover {
+    background: #a30d12; border-color: #111; box-shadow: 3px 3px 0 #111; filter: none;
+}
+:root[data-mode="ito"] .btn:active, :root[data-mode="ito"] button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #111; }
+:root[data-mode="ito"] button.secondary, :root[data-mode="ito"] .btn--secondary, :root[data-mode="ito"] .btn--ghost { color: #111; background: #f7f4ec; border-color: #111; }
+:root[data-mode="ito"] button.danger { color: #fff; background: #a30d12; border-color: #111; }
+:root[data-mode="ito"] button.linkbtn, :root[data-mode="ito"] .linkbtn { background: none; border: 0; box-shadow: none; color: #a30d12; text-decoration: underline; }
+:root[data-mode="ito"] .theme-toggle, :root[data-mode="ito"] .topbar-settings, :root[data-mode="ito"] .bell { background: transparent; border: 0; box-shadow: none; color: var(--ink); }
+
+/* Chips, tabs and fields */
+:root[data-mode="ito"] .quickchip, :root[data-mode="ito"] .chip, :root[data-mode="ito"] .badge, :root[data-mode="ito"] .filterchip, :root[data-mode="ito"] .choice, :root[data-mode="ito"] .palette {
+    background: #f7f4ec; color: #111; border: 1.5px solid #111; border-radius: .1rem; box-shadow: none; text-transform: none; letter-spacing: 0; font-size: inherit;
+}
+:root[data-mode="ito"] .quickchip.on, :root[data-mode="ito"] .filterchip.on { background: #111; color: #f1eee6; border-color: #111; }
+:root[data-mode="ito"] .chip--status, html[data-theme="dark"][data-mode="ito"] .chip--status { color: #111; }
+:root[data-mode="ito"] input[type=text], :root[data-mode="ito"] input[type=email], :root[data-mode="ito"] input[type=password], :root[data-mode="ito"] input[type=date],
+:root[data-mode="ito"] input[type=search], :root[data-mode="ito"] input:not([type]), :root[data-mode="ito"] select, :root[data-mode="ito"] textarea {
+    background: #fbf9f3; color: #111; border: 2px solid #111; border-radius: .1rem; box-shadow: none;
+}
+:root[data-mode="ito"] input:focus, :root[data-mode="ito"] select:focus, :root[data-mode="ito"] textarea:focus { border-color: #a30d12; box-shadow: 0 0 0 2px rgb(163 13 18 / .35); outline: none; }
+:root[data-mode="ito"] .tabs2, :root[data-mode="ito"] .seg { background: #f7f4ec; border: 2px solid #111; border-radius: .15rem; }
+:root[data-mode="ito"] .tabs2 button.on { background: #111; color: #f1eee6; }
+
+/* The map, the avatars and the bars are drawn in ink too */
+:root[data-mode="ito"] .mapview .maplibregl-canvas { filter: grayscale(1) contrast(1.25) sepia(.25); }
+:root[data-mode="ito"] .mapview { border: 3px solid #111; border-radius: .2rem; box-shadow: 5px 5px 0 #111; }
+:root[data-mode="ito"] .searchbar { background: #f7f4ec; border: 2px solid #111; border-radius: .15rem; }
+:root[data-mode="ito"] .avatar { background: #ddd7c8; color: #111; border: 2px solid #111; box-shadow: none; }
+:root[data-mode="ito"] .levelbar { background: #f7f4ec; border: 2px solid #111; border-radius: 0; }
+:root[data-mode="ito"] .levelbar > span { background: repeating-linear-gradient(135deg, #111 0 3px, #f7f4ec 3px 6px); border-radius: 0; }
+:root[data-mode="ito"] .toast { background: #f7f4ec; color: #111; border: 2px solid #111; border-radius: .1rem; box-shadow: 3px 3px 0 #111; }
+:root[data-mode="ito"] .toast--err { border-color: #a30d12; color: #a30d12; }
+:root[data-mode="ito"] .muted, :root[data-mode="ito"] .small.muted { color: var(--ink-soft); }
+
+/* A new notification is a panel with an eye in it */
+html[data-mode="ito"] .push-toast {
+    padding-left: 4.6rem; background: #f7f4ec; color: #111; border: 2px solid #111; border-radius: .12rem; box-shadow: 4px 4px 0 #111;
+}
+html[data-mode="ito"] .push-toast::before {
+    content: ""; position: absolute; left: .8rem; top: 50%; width: 3rem; height: 2.3rem; margin-top: -1.15rem;
+    background: url("/ito/eye.svg") center / contain no-repeat;
+}
+
+/* The landing page for visitors: the glass in ink, a spiral behind it */
+:root[data-mode="ito"] .landing { background: #f7f4ec; border: 3px solid #111; border-radius: .2rem; box-shadow: 6px 6px 0 #111; }
+:root[data-mode="ito"] .landing::before {
+    content: ""; position: absolute; left: 50%; top: 4%; width: min(34rem, 120%); aspect-ratio: 1; margin-left: calc(min(34rem, 120%) / -2); z-index: -1; pointer-events: none;
+    background: url("/ito/spiral.svg") center / contain no-repeat; opacity: .14; animation: ito-spin 180s linear infinite;
+}
+:root[data-mode="ito"] .landing__glass { filter: grayscale(1) contrast(1.45) drop-shadow(3px 3px 0 #111); }
+:root[data-mode="ito"] .landing__title { color: #111; text-shadow: 0 0 .8px #000, 2px 2px 0 rgb(0 0 0 / .18); font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; letter-spacing: -.04em; }
+:root[data-mode="ito"] .landing__title span { background: none; -webkit-text-fill-color: #a30d12; color: #a30d12; }
+:root[data-mode="ito"] .landing__login { color: #111; }
+
+/* No Christmas lights and snow in this mode */
+:root[data-mode="ito"] #snow, :root[data-mode="ito"] .brand__hat { display: none; }
+:root[data-mode="ito"][data-season="christmas"] .topbar { border-image: none; border-bottom: 3px solid #111; }
+
+:root[data-mode="ito"] { scrollbar-color: #111 #ece8dc; }
+:root[data-mode="ito"] ::-webkit-scrollbar { width: 10px; height: 10px; background: #ece8dc; }
+:root[data-mode="ito"] ::-webkit-scrollbar-thumb { background: #111; border: 2px solid #ece8dc; }
+:root[data-mode="ito"] ::selection { background: #a30d12; color: #f1eee6; }
+
+@media (max-width: 700px) {
+    html[data-mode="ito"]::before { opacity: .09; }
+    html[data-mode="ito"]::after { opacity: .12; bottom: 5.2rem; }
+    :root[data-mode="ito"] .card { box-shadow: 3px 3px 0 #111; }
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-mode="ito"]::before, :root[data-mode="ito"] .landing::before { animation: none; }
+}
+
+/* Links that are buttons, tabs or whole cards are not underlined */
+:root[data-mode="ito"] a.btn, :root[data-mode="ito"] .tabbar a, :root[data-mode="ito"] .topnav a, :root[data-mode="ito"] .brand, :root[data-mode="ito"] a.card,
+:root[data-mode="ito"] a.invteaser, :root[data-mode="ito"] .topbar a { text-decoration: none; }
+:root[data-mode="ito"] a.btn { color: #f1eee6; }
+:root[data-mode="ito"] a.btn--ghost { color: #111; }
+:root[data-mode="ito"] .pstats > div { background: #f7f4ec; border: 2px solid #111; border-radius: .12rem; box-shadow: 3px 3px 0 #111; }
+:root[data-mode="ito"] .pstats b { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+
+/* Choices in the settings are paper buttons; the chosen one has a red frame (the same chain of :not() as the button rule above, so these win) */
+:root[data-mode="ito"] button.choice:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button), :root[data-mode="ito"] button.palette:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { background: #f7f4ec; color: #111; border: 2px solid #111; box-shadow: 2px 2px 0 #111; text-shadow: none; }
+:root[data-mode="ito"] button.choice:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button):hover, :root[data-mode="ito"] button.palette:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button):hover { background: #e2ddcf; color: #111; box-shadow: 2px 2px 0 #111; }
+:root[data-mode="ito"] button.choice[data-mode-opt="ito"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { background: #111; color: #f1eee6; border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
+:root[data-mode="ito"][data-palette="lime"] button.palette[data-palette="lime"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
+:root[data-mode="ito"][data-palette="amber"] button.palette[data-palette="amber"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
+:root[data-mode="ito"][data-palette="violet"] button.palette[data-palette="violet"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
+:root[data-mode="ito"][data-palette="sky"] button.palette[data-palette="sky"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
+:root[data-mode="ito"][data-palette="rose"] button.palette[data-palette="rose"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
+:root[data-mode="ito"][data-palette="mint"] button.palette[data-palette="mint"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }

@@ -56,7 +56,8 @@ public sealed record CollectorProfile(
     int Stamps = 0,
     int Bars = 0,
     int Friends = 0,
-    int Invited = 0);
+    int Invited = 0,
+    StreakInfo? Streak = null);
 
 /// <summary>Rank and rating, shown next to a person in lists.</summary>
 public sealed record CollectorSummary(Rank Rank, int Rating);
@@ -420,16 +421,52 @@ public sealed class StampService(
         var picture = StampPhoto.Create(stamp.Id, user, pingId, photo, now);   // checks the photo before anything is saved
 
         var before = await StatsAsync(user, ct);
+        var daysBefore = (await stamps.ListForUserAsync(user, ct)).Select(s => s.Day).ToList();
+        var streakBefore = Streaks.From(daysBefore, day);
         await stamps.AddAsync(stamp, ct);
         await photos.AddAsync(picture, ct);
         await unitOfWork.SaveChangesAsync(ct);
         var after = await StatsAsync(user, ct);
 
         await AnnounceAsync(user, barName, day, before, after, ct);
+        await AnnounceStreakAsync(account, streakBefore, Streaks.From([.. daysBefore, day], day), ct);
         await inventory.FindAtCheckInAsync(user, barId, barName, ct);   // every check-in finds something, closed
         account.SetAnnouncedRank(Ranking.RankFor(after.RatingAt(now)).Number);   // so the rank announcer does not say it twice
         await unitOfWork.SaveChangesAsync(ct);
         return stamp;
+    }
+
+    /// <summary>The first check-in of a week that extends a streak (two weeks or more) says so, and gives coins on the milestones (see <see cref="Streaks.Bonus"/>).</summary>
+    private async Task AnnounceStreakAsync(User account, StreakInfo before, StreakInfo after, CancellationToken ct)
+    {
+        if (before.ThisWeekDone || after.Current < 2) return;
+        var bonus = Streaks.Bonus(after.Current);
+        if (bonus > 0) account.GiveCoins(bonus);
+        await notifications.NotifyAsync(account.Id, NotificationKind.System, $"🔥 {after.Current} veckor i rad!",
+            bonus > 0 ? $"Du har varit ute {after.Current} veckor i rad. +{bonus} mynt till dig 🪙" : $"Du har varit ute {after.Current} veckor i rad. Håll den vid liv!", "/profile", ct);
+    }
+
+    /// <summary>
+    /// A nudge on Friday afternoon, and a last call on Sunday afternoon, to people whose streak (two weeks or more) has no check-in this week yet.
+    /// Called every minute, it only does anything in the first minutes of those hours.
+    /// </summary>
+    public async Task SendStreakRemindersAsync(DateTimeOffset now, CancellationToken ct = default)
+    {
+        var local = BeerHere.Domain.Notifications.SwedenTime.Local(now);
+        var last = local.DayOfWeek == DayOfWeek.Sunday && local.Hour == 15;
+        if (local.Minute >= 10 || !(last || (local.DayOfWeek == DayOfWeek.Friday && local.Hour == 16))) return;
+
+        var today = BeerHere.Domain.Notifications.SwedenTime.Today(now.AddHours(-5));
+        var all = (await users.ListAllAsync(ct)).Select(u => u.Id).ToList();
+        foreach (var group in (await stamps.ListForUsersAsync(all, ct)).GroupBy(s => s.UserId))
+        {
+            var streak = Streaks.From(group.Select(s => s.Day), today);
+            if (!streak.AtRisk || streak.Current < 2) continue;
+            await notifications.NotifyAsync(group.Key, NotificationKind.System,
+                last ? $"Sista chansen för din streak 🔥" : $"Din streak på {streak.Current} veckor 🔥",
+                last ? $"Checka in någonstans i kväll så håller du {streak.Current} veckor i rad." : "Ta en öl med någon före söndag, så lever den vidare.",
+                "/checkin", ct, TimeSpan.FromDays(2));
+        }
     }
 
     private async Task AnnounceAsync(UserId user, string barName, DateOnly day, CollectorStats before, CollectorStats after, CancellationToken ct)
@@ -486,7 +523,8 @@ public sealed class StampService(
         return new CollectorProfile(UserSummary.From(user, now), viewer == target && user.IsSuperAdmin,
             Ranking.RankFor(rating), Ranking.NextRank(rating), rating, stats.Parts(now),
             CollectionName, collection, others,
-            stats.Stamps, stats.DistinctBars, (await friendships.ListFriendIdsAsync(target, ct)).Count, stats.InvitedFriends);
+            stats.Stamps, stats.DistinctBars, (await friendships.ListFriendIdsAsync(target, ct)).Count, stats.InvitedFriends,
+            Streaks.From(mine.Select(s => s.Day), BeerHere.Domain.Notifications.SwedenTime.Today(now.AddHours(-5))));
     }
 
     /// <summary>A short rank summary per friend (rank and rating), for lists. Strangers get none.</summary>

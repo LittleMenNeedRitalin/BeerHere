@@ -22,6 +22,31 @@ else if (data is not null)
         <div><b>@data.Invited</b><span>@L["Inbjudna"]</span></div>
     </div>
 
+    @if (data.Streak is { Current: > 0 } streak)
+    {
+        <section class="card streak @(streak.AtRisk ? "streak--risk" : "")">
+            <span class="streak__flame" aria-hidden="true">🔥</span>
+            <div class="streak__text">
+                <b>@streak.Current @(streak.Current == 1 ? L["vecka i rad"] : L["veckor i rad"])</b>
+                @if (Own)
+                {
+                    <span class="small muted">
+                        @if (streak.AtRisk) { @L["Gå ut före söndag så lever den kvar."] }
+                        else { @(L["Nästa bonus vid"] + " " + streak.NextMilestone + " " + L["veckor"]) }
+                        @if (streak.Longest > streak.Current) { <text> · @L["Längsta"] @streak.Longest</text> }
+                    </span>
+                }
+            </div>
+        </section>
+    }
+    else if (Own)
+    {
+        <section class="card streak">
+            <span class="streak__flame" aria-hidden="true">🔥</span>
+            <div class="streak__text"><b>@L["Starta en streak"]</b><span class="small muted">@L["Var ute en gång i veckan, så växer den. Bonus vid två veckor."]</span></div>
+        </section>
+    }
+
     <RankCard Data="data" Celebrate="Own" />
 
         var collected = data.Collection.Count(c => c.Collected);

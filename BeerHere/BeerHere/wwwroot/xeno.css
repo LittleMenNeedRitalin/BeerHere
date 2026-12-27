@@ -5,7 +5,7 @@
    ========================================================================== */
 
 /* The active button in the settings, in both modes */
-:root[data-mode="xeno"] .choice[data-mode-opt="xeno"], :root:not([data-mode="xeno"]) .choice[data-mode-opt="normal"] { border-color: var(--brand-500); box-shadow: var(--ring); }
+:root[data-mode="xeno"] .choice[data-mode-opt="xeno"], :root:not([data-mode]) .choice[data-mode-opt="normal"] { border-color: var(--brand-500); box-shadow: var(--ring); }
 
 :root[data-mode="xeno"][data-theme] {
     color-scheme: dark;

@@ -18,6 +18,14 @@ public static partial class EnglishTexts
         ["Klart! Om det finns ett konto med den adressen har vi mejlat en länk. Kommer den inte, be ägaren om en. Länken gäller i två timmar."] = "Done! If an account has that address, we have mailed a link. If it does not arrive, ask the owner for one. It works for two hours.",
         ["Till inloggningen"] = "To sign in",
         ["Tillbaka"] = "Back",
+        ["vecka i rad"] = "week in a row",
+        ["veckor i rad"] = "weeks in a row",
+        ["Gå ut före söndag så lever den kvar."] = "Go out before Sunday to keep it alive.",
+        ["Nästa bonus vid"] = "Next bonus at",
+        ["veckor"] = "weeks",
+        ["Längsta"] = "Longest",
+        ["Starta en streak"] = "Start a streak",
+        ["Var ute en gång i veckan, så växer den. Bonus vid två veckor."] = "Go out once a week and it grows. Bonus at two weeks.",
         ["Länken har gått ut eller är redan använd. Be om en ny."] = "The link has expired or was already used. Ask for a new one.",
         ["Lösenordet måste ha minst 8 tecken."] = "The password needs at least 8 characters.",
         ["Lösenordet måste ha minst en siffra."] = "The password needs at least one digit.",
@@ -65,12 +73,8 @@ public static partial class EnglishTexts
 
         // Home
         ["BeerHere – Sugen på en öl?"] = "BeerHere – Fancy a beer?",
-        ["Hitta stället."] = "Find the place.",
         ["Kom igång"] = "Get started",
         ["Jag är redan med"] = "I'm already in",
-        ["Hitta kvällens ställe"] = "Find tonight's spot",
-        ["Pinga polarna och vänta på svar"] = "Ping your mates and wait for replies",
-        ["Träffa fler"] = "Meet more people",
 
         // Error / NotFound
         ["Fel"] = "Error",

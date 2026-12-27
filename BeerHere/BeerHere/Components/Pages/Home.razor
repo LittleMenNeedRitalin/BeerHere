@@ -8,37 +8,39 @@
         <BarMap />
     </Authorized>
     <NotAuthorized>
-        <section class="hero">
-            <div class="bubbles" aria-hidden="true">
-                <span class="bubble" style="--x:8%;--s:.8rem;--d:6s;--delay:0s"></span>
-                <span class="bubble" style="--x:22%;--s:1.4rem;--d:8s;--delay:1.2s"></span>
-                <span class="bubble" style="--x:38%;--s:.7rem;--d:5.5s;--delay:2.4s"></span>
-                <span class="bubble" style="--x:55%;--s:1.1rem;--d:7s;--delay:.6s"></span>
-                <span class="bubble" style="--x:70%;--s:1.7rem;--d:9s;--delay:3s"></span>
-                <span class="bubble" style="--x:84%;--s:.9rem;--d:6.5s;--delay:1.8s"></span>
-                <span class="bubble" style="--x:93%;--s:1.2rem;--d:7.5s;--delay:4s"></span>
+        <section class="landing">
+            <div class="landing__glass" aria-hidden="true">
+                <svg viewBox="0 0 200 270" role="img" focusable="false">
+                    <defs>
+                        <linearGradient id="beer" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0" stop-color="#ffd35a" />
+                            <stop offset="1" stop-color="#d7851b" />
+                        </linearGradient>
+                        <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0" stop-color="#fff" stop-opacity=".5" />
+                            <stop offset="1" stop-color="#fff" stop-opacity="0" />
+                        </linearGradient>
+                        <clipPath id="inside"><path d="M42 56h116l-13 178a12 12 0 0 1-12 11H67a12 12 0 0 1-12-11z" /></clipPath>
+                    </defs>
+                    <g clip-path="url(#inside)">
+                        <rect x="30" y="52" width="140" height="200" fill="url(#beer)" />
+                        <rect x="58" y="70" width="14" height="150" rx="7" fill="url(#shine)" />
+                    </g>
+                    <path d="M42 56h116l-13 178a12 12 0 0 1-12 11H67a12 12 0 0 1-12-11z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="4" stroke-linejoin="round" />
+                    <g fill="#fff8e6">
+                        <circle cx="62" cy="48" r="20" /><circle cx="90" cy="38" r="24" /><circle cx="122" cy="40" r="23" /><circle cx="146" cy="52" r="17" />
+                        <rect x="46" y="48" width="108" height="14" rx="7" />
+                    </g>
+                </svg>
+                <span class="lg-bubble" style="--x:34%;--s:.45rem;--d:4.6s;--delay:0s"></span>
+                <span class="lg-bubble" style="--x:50%;--s:.65rem;--d:5.8s;--delay:1.1s"></span>
+                <span class="lg-bubble" style="--x:62%;--s:.4rem;--d:4.2s;--delay:2.3s"></span>
+                <span class="lg-bubble" style="--x:42%;--s:.55rem;--d:6.4s;--delay:3.2s"></span>
+                <span class="lg-bubble" style="--x:56%;--s:.35rem;--d:5s;--delay:.6s"></span>
             </div>
-            <span class="hero__glass" aria-hidden="true">🍺</span>
-            <h1>@L["Hitta stället."]</h1>
-            <div class="hero__actions">
-                <a class="btn" href="/register">@L["Kom igång"]</a>
-                <a class="btn btn--ghost" href="/login">@L["Jag är redan med"]</a>
-            </div>
-        </section>
-
-        <section class="features">
-            <div class="feature">
-                <span class="feature__icon">🗺️</span>
-                <h3>@L["Hitta kvällens ställe"]</h3>
-            </div>
-            <div class="feature">
-                <span class="feature__icon">⏰</span>
-                <h3>@L["Pinga polarna och vänta på svar"]</h3>
-            </div>
-            <div class="feature">
-                <span class="feature__icon">🤝</span>
-                <h3>@L["Träffa fler"]</h3>
-            </div>
+            <h1 class="landing__title">Beer<span>Here</span></h1>
+            <a class="btn landing__cta" href="/register">@L["Kom igång"]</a>
+            <a class="landing__login" href="/login">@L["Jag är redan med"]</a>
         </section>
     </NotAuthorized>
 </AuthorizeView>

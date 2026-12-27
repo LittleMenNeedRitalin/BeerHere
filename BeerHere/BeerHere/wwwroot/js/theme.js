@@ -6,12 +6,12 @@
 (() => {
     const key = "beerhere-theme";
     const paletteKey = "beerhere-palette";
-    const modeKey = "beerhere-mode";         // normal | xeno
+    const modeKey = "beerhere-mode";         // normal | xeno | ito
     const seasonKey = "beerhere-season";     // auto (1-24 December) | on | off
     const skinKey = "beerhere-mapskin";      // auto | jul | liberty | bright | positron | dark | fiord
     const COLORS = { dark: "#101713", light: "#f3f5ef" };
     const PALETTES = ["lime", "amber", "violet", "sky", "rose", "mint"];
-    const MODES = ["normal", "xeno"];
+    const MODES = ["normal", "xeno", "ito"];
     const SEASONS = ["auto", "on", "off"];
     const SKINS = ["auto", "jul", "liberty", "bright", "positron", "dark", "fiord"];
 
@@ -89,7 +89,7 @@
         if (root.dataset.theme !== theme) root.dataset.theme = theme;
         if (root.classList.contains("theme-light") !== (theme === "light")) root.classList.toggle("theme-light", theme === "light");
         const mode = pick(modeKey, MODES, "normal");
-        if (mode === "xeno") { if (root.dataset.mode !== "xeno") root.dataset.mode = "xeno"; } else if ("mode" in root.dataset) delete root.dataset.mode;
+        if (mode !== "normal") { if (root.dataset.mode !== mode) root.dataset.mode = mode; } else if ("mode" in root.dataset) delete root.dataset.mode;
         const palette = pick(paletteKey, PALETTES, "lime");
         if (root.dataset.palette !== palette) root.dataset.palette = palette;
 
@@ -98,7 +98,7 @@
         if (christmas) { if (root.dataset.season !== "christmas") root.dataset.season = "christmas"; }
         else if ("season" in root.dataset) delete root.dataset.season;
         const skinPref = pick(skinKey, SKINS, "auto");
-        const skin = skinPref === "auto" ? (christmas ? "jul" : theme === "light" ? "liberty" : "dark") : skinPref;
+        const skin = skinPref === "auto" ? (mode === "ito" ? "positron" : christmas ? "jul" : theme === "light" ? "liberty" : "dark") : skinPref;   // Ito is paper: a pale map
         if (root.dataset.mapskin !== skin) root.dataset.mapskin = skin;
         // what is chosen (not what is shown), so the settings page can mark the active button
         const seasonPref = pick(seasonKey, SEASONS, "auto");
