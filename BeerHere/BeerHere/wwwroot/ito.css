@@ -245,3 +245,29 @@ html[data-mode="ito"]::after {
     :root[data-mode="ito"] .landing__cta { min-width: 15rem; }
     :root[data-mode="ito"] .landing__login { margin-left: 0; padding-left: 0; }
 }
+
+/* ==========================================================================
+   Ink all the way through: sharp corners, paper surfaces and no colour except the one red, on every page
+   ========================================================================== */
+:root[data-mode="ito"] :is(.newping, .newping__head, .newping__plus, .whoami, .pill, .sheet, .invteaser, .welcome__card, [class*="card"], [class*="panel"], [class*="tile"], [class*="banner"]):not([class*="avatar"]) {
+    border-radius: .15rem;
+}
+:root[data-mode="ito"] .newping { background: #f7f4ec; border: 2px solid #111; box-shadow: 4px 4px 0 #111; }
+:root[data-mode="ito"] .newping__head, :root[data-mode="ito"] .newping__plus { box-shadow: none; }
+:root[data-mode="ito"] .whoami { background: #f7f4ec; border: 2px solid #111; color: #111; }
+:root[data-mode="ito"] .row, :root[data-mode="ito"] .ping, :root[data-mode="ito"] a.invteaser { background: #f7f4ec; }
+:root[data-mode="ito"] a.invteaser, :root[data-mode="ito"] a.card { border: 2px solid #111; box-shadow: 3px 3px 0 #111; }
+
+/* Headings get a heavy rule underneath, like a title on a manga page */
+:root[data-mode="ito"] .page-head h1 { display: block; padding-bottom: .35rem; border-bottom: 3px solid #111; margin-bottom: 1rem; }
+
+/* Emoji lose their colour: black and white pictures */
+:root[data-mode="ito"] :is(h1, h2, h3, .tabbar a, .brand__logo, .bell, .topbar-settings, .empty__icon, .invteaser__icon, .feature__icon, .quickchip, .chip, .welcome__card) {
+    filter: grayscale(1) contrast(1.15);
+}
+:root[data-mode="ito"] .welcome__card { filter: none; }
+
+/* Game list cards */
+:root[data-mode="ito"] a.game { background:#f7f4ec; border:2px solid #111; border-radius:.15rem; box-shadow:3px 3px 0 #111; color:#111; }
+:root[data-mode="ito"] a.game small { color:#444; text-decoration:none; }
+:root[data-mode="ito"] a.game b { text-decoration:none; }
