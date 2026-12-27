@@ -9,10 +9,6 @@
 <PageTitle>@L["Logga in"]</PageTitle>
 
 <div class="auth">
-    <div class="page-head">
-        <h1>@L["Kom in, vi har öppet 🍺"]</h1>
-    </div>
-
     @if (ErrorMessage() is { } external)
     {
         <div class="toast toast--err" role="alert">@external</div>

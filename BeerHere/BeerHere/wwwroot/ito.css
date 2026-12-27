@@ -176,55 +176,72 @@ html[data-mode="ito"] .push-toast::before {
 :root[data-mode="ito"][data-palette="rose"] button.palette[data-palette="rose"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
 :root[data-mode="ito"][data-palette="mint"] button.palette[data-palette="mint"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { border-color: #a30d12; box-shadow: 0 0 0 3px rgb(163 13 18 / .55); }
 
-/* ==========================================================================
-   Pictures (drawn by hand as SVG in /ito, with the Uzumaki poster as the starting point, not a copy):
-   a girl with a spiral in her fringe, a fish on spindly legs, a wall of eyes, a rope, a shell and people-shaped holes.
-   ========================================================================== */
-.landing__face, .landing__fish { display: none; }
-
-/* The landing page becomes a page of panels: a black diagonal gutter, the girl in one corner and the fish walking along the bottom */
-:root[data-mode="ito"] .landing__face, :root[data-mode="ito"] .landing__fish { display: block; position: absolute; pointer-events: none; z-index: -1; background-repeat: no-repeat; background-position: center; background-size: contain; }
-:root[data-mode="ito"] .landing__face { left: -1.4rem; bottom: -2.4rem; width: min(13rem, 42vw); aspect-ratio: 300 / 340; background-image: url("/ito/face.svg"); transform: rotate(-5deg); }
-:root[data-mode="ito"] .landing__fish { right: .9rem; bottom: .9rem; width: min(14rem, 46vw); aspect-ratio: 312 / 204; background-image: url("/ito/fish.svg"); transform: rotate(3deg); }
-:root[data-mode="ito"] .landing::after {
-    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-    background: linear-gradient(112deg, transparent 0 76%, #111 76% 77.3%, transparent 77.3%);
-    opacity: .85;
-}
-
 /* The top bar rests on a rope */
 :root[data-mode="ito"] .topbar::after { height: 16px; background: url("/ito/rope.svg") left top / auto 16px repeat-x; opacity: 1; }
-
-/* Hair down the left edge of every page */
-html[data-mode="ito"] body::before {
-    content: ""; position: fixed; left: -.6rem; top: 0; bottom: 0; width: 3.4rem; z-index: -1; pointer-events: none;
-    background: url("/ito/hair.svg") center top / 3.4rem 25rem repeat-y; opacity: .16;
-}
-
-/* A wall of eyes at the end of every page */
-:root[data-mode="ito"] .content::after {
-    content: ""; display: block; height: 9rem; margin-top: 1.6rem; pointer-events: none; opacity: .38;
-    background: url("/ito/eyes.svg") center top / 15rem auto repeat-x;
-    -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent); mask-image: linear-gradient(180deg, #000 30%, transparent);
-}
-
-/* Empty places show the wall with the holes */
-:root[data-mode="ito"] .empty { background: #f7f4ec; border: 2px dashed #111; border-radius: .15rem; color: var(--ink-soft); }
-:root[data-mode="ito"] .empty::before {
-    content: ""; display: block; height: 5.4rem; margin: -.4rem auto .8rem; max-width: 20rem; background: url("/ito/holes.svg") center / contain no-repeat;
-}
-
-/* A shell by the page headings */
-:root[data-mode="ito"] .page-head { position: relative; }
-:root[data-mode="ito"] .page-head::after {
-    content: ""; position: absolute; right: .2rem; top: -.2rem; width: 3.6rem; height: 3.6rem; pointer-events: none; opacity: .85;
-    background: url("/ito/shell.svg") center / contain no-repeat;
-}
-
-/* The shell by the heading is left out on the sign-in pages, where the heading runs the whole width */
 :root[data-mode="ito"] .auth > .page-head::after { display: none; }
 
-@media (max-width: 700px) {
-    :root[data-mode="ito"] .content::after { height: 7rem; }
-    html[data-mode="ito"] body::before { opacity: .12; }
+/* ==========================================================================
+   The picture (wwwroot/ito/girl.webp): the landing page is a poster, the sign-in pages get a panel with her face,
+   and she is a faint shadow behind every other page.
+   ========================================================================== */
+
+/* The paper is painted on <html>, so that the spiral and the shadow behind the page show */
+:root[data-mode="ito"] body { background: transparent; }
+html[data-mode="ito"] {
+    background:
+        repeating-linear-gradient(135deg, rgb(0 0 0 / .035) 0 1px, transparent 1px 5px) fixed,
+        radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgb(60 40 10 / .22)) fixed,
+        #ece8dc;
+}
+html[data-mode="ito"]::before { right: auto; bottom: auto; left: -42vmin; top: -34vmin; opacity: .09; }
+html[data-mode="ito"]::after {
+    left: auto; right: -3rem; bottom: 0; width: min(26rem, 78vw); height: auto; aspect-ratio: 2 / 3; opacity: .12;
+    background: url("/ito/girl-small.webp") center / cover no-repeat; mix-blend-mode: multiply;
+    -webkit-mask-image: linear-gradient(to top left, #000 25%, transparent 80%); mask-image: linear-gradient(to top left, #000 25%, transparent 80%);
+}
+
+/* The landing page: the picture fills the card and the words sit on the dark lower part */
+:root[data-mode="ito"] .landing {
+    justify-content: flex-end; padding-bottom: 2rem; border-color: #111; box-shadow: 6px 6px 0 #111;
+    background:
+        linear-gradient(180deg, rgb(8 6 4 / 0) 0, rgb(8 6 4 / 0) 38%, rgb(8 6 4 / .9) 86%),
+        url("/ito/girl.webp") 50% 22% / cover no-repeat,
+        #0b0907;
+}
+:root[data-mode="ito"] .landing::before, :root[data-mode="ito"] .landing::after { display: none; }
+:root[data-mode="ito"] .landing__glass { width: clamp(4.2rem, 14vw, 5.6rem); margin-bottom: .2rem; animation: none; filter: grayscale(1) contrast(1.3) drop-shadow(0 0 14px rgb(0 0 0 / .7)); }
+:root[data-mode="ito"] .landing__title { color: #f1eee6; text-shadow: 0 2px 14px rgb(0 0 0 / .8); }
+:root[data-mode="ito"] .landing__title span { -webkit-text-fill-color: #d6191f; color: #d6191f; }
+:root[data-mode="ito"] .landing__cta { background: #f1eee6; color: #111; border-color: #f1eee6; box-shadow: 4px 4px 0 rgb(0 0 0 / .6); }
+:root[data-mode="ito"] .landing__cta:hover { background: #a30d12; color: #f1eee6; border-color: #a30d12; }
+:root[data-mode="ito"] .landing__login { color: #f1eee6; text-shadow: 0 1px 8px rgb(0 0 0 / .9); }
+@media (min-width: 720px) {
+    :root[data-mode="ito"] .landing { background-position: 50% 24%, 50% 24%, 0 0; }
+}
+
+/* Sign-in and sign-up: her face as a panel above the card */
+:root[data-mode="ito"] .auth::before {
+    content: ""; display: block; height: 9.5rem; margin-bottom: 1rem; border: 3px solid #111; box-shadow: 4px 4px 0 #111;
+    background: url("/ito/girl-small.webp") 50% 26% / cover no-repeat;
+}
+
+/* Fixes: the button's own colour must beat the general rule for link buttons; the poster on a wide screen has the picture on the right and the words on the left; the shadow fades out round */
+:root[data-mode="ito"] a.btn.landing__cta { color: #111; }
+:root[data-mode="ito"] a.btn.landing__cta:hover { color: #f1eee6; }
+html[data-mode="ito"]::after {
+    -webkit-mask-image: radial-gradient(ellipse 60% 55% at 62% 58%, #000 25%, transparent 72%);
+    mask-image: radial-gradient(ellipse 60% 55% at 62% 58%, #000 25%, transparent 72%);
+}
+@media (min-width: 720px) {
+    :root[data-mode="ito"] .landing {
+        align-items: flex-start; justify-content: center; text-align: left; padding: 3rem clamp(2rem, 7vw, 6rem);
+        background:
+            linear-gradient(90deg, #0b0907 0, #0b0907 36%, rgb(11 9 7 / .55) 52%, rgb(11 9 7 / 0) 68%),
+            url("/ito/girl.webp") right 4% top 20% / auto 128% no-repeat,
+            #0b0907;
+    }
+    :root[data-mode="ito"] .landing__glass { width: 5.4rem; margin-bottom: .6rem; }
+    :root[data-mode="ito"] .landing__title { margin-bottom: 1.4rem; }
+    :root[data-mode="ito"] .landing__cta { min-width: 15rem; }
+    :root[data-mode="ito"] .landing__login { margin-left: 0; padding-left: 0; }
 }

@@ -12,11 +12,6 @@
 <PageTitle>@L["Registrera"]</PageTitle>
 
 <div class="auth">
-    <div class="page-head">
-        <h1>@L["Skaffa konto 🍺"]</h1>
-        <p>@L["Minst 18 år."]</p>
-    </div>
-
     <div class="card">
         <GoogleButton ReturnUrl="@ReturnUrl" />
         <EditForm Model="Input" FormName="register" method="post" OnValidSubmit="RegisterAsync">
@@ -32,6 +27,7 @@
 
             <label for="dob">@L["Födelsedatum"]</label>
             <InputDate id="dob" @bind-Value="Input.DateOfBirth" autocomplete="bday" />
+            <span class="field-hint">@L["Minst 18 år."]</span>
             <ValidationMessage For="() => Input.DateOfBirth" />
 
             <label for="password">@L["Lösenord"]</label>
