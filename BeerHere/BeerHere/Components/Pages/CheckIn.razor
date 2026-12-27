@@ -65,6 +65,18 @@
     </section>
 }
 
+else if (locating)
+{
+    <p class="muted small">@L["📍 Letar efter barer nära dig…"]</p>
+}
+else if (locateNote is not null)
+{
+    <section class="card checkin">
+        <p class="muted small">@locateNote</p>
+        <button type="button" class="secondary" @onclick="FindNearbyAsync">@L["📍 Försök igen"]</button>
+    </section>
+}
+
 @if (options is null)
 {
     <p class="muted">@L["Laddar…"]</p>
@@ -182,6 +194,8 @@ else
     private string? hereBarId;
     private bool shootingHere;
     private GeoPosition? here;
+    private bool locating;
+    private string? locateNote;
     private sealed record GeoPoint(double Lat, double Lon);
 
     private NearbyBar? HereBar => nearBars.FirstOrDefault(b => b.BarId == hereBarId) ?? nearBars.FirstOrDefault();
@@ -191,18 +205,33 @@ else
     /// <summary>Reads the phone's position; the check-in at a bar only shows up when the phone is at one.</summary>
     private async Task FindNearbyAsync()
     {
+        locating = true;
+        locateNote = null;
+        StateHasChanged();
         try
         {
             var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/splitg.js");
             var pos = await module.InvokeAsync<GeoPoint?>("position");
-            if (pos is null) return;
+            if (pos is null)
+            {
+                locateNote = L["Vi fick ingen position. Tillåt plats för sidan i webbläsaren och försök igen."];
+                return;
+            }
             here = new GeoPosition(pos.Lat, pos.Lon);
             var at = here;
             nearBars = await Run.UseAsync<StampService, IReadOnlyList<NearbyBar>>(s => s.NearbyBarsAsync(at));
             hereBarId ??= nearBars.FirstOrDefault()?.BarId;
+            if (nearBars.Count == 0) locateNote = L["Vi hittar ingen bar där du är just nu."];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            locateNote = L["Vi kunde inte söka efter barer just nu. Försök igen."];
+        }
+        finally
+        {
+            locating = false;
             StateHasChanged();
         }
-        catch (Exception ex) when (ex is JSException or DomainException or InvalidOperationException) { }
     }
 
     private async Task OpenCameraHereAsync()

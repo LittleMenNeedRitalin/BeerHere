@@ -223,14 +223,14 @@ export async function drawQr(elementId, text) {
 export function origin() { return location.origin; }
 
 /** Where the person is, or null. */
+// The phone's position. Quick and rough first (wifi and masts work inside a bar, where GPS often finds nothing), then GPS. Null if both fail.
 export function position() {
-    return new Promise(resolve => {
-        if (!navigator.geolocation) return resolve(null);
-        navigator.geolocation.getCurrentPosition(
-            p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
-            () => resolve(null),
-            { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
-    });
+    if (!navigator.geolocation) return Promise.resolve(null);
+    const ask = (high, timeout) => new Promise(resolve => navigator.geolocation.getCurrentPosition(
+        p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+        () => resolve(null),
+        { enableHighAccuracy: high, timeout, maximumAge: 60000 }));
+    return ask(false, 8000).then(found => found ?? ask(true, 15000));
 }
 
 export function release() {
