@@ -1,0 +1,51 @@
+@page "/forgot"
+@attribute [ExcludeFromInteractiveRouting]
+@using System.ComponentModel.DataAnnotations
+@using BeerHere.Application.Account
+@inject PasswordResetService Resets
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Glömt lösenord"]</PageTitle>
+
+<div class="auth">
+    <div class="page-head">
+        <h1>@L["Glömt lösenordet? 🔑"]</h1>
+        <p>@L["Ingen fara. Berätta vilken e-post du har, så skickar vi en länk."]</p>
+    </div>
+
+    <div class="card">
+        @if (sent)
+        {
+            <p>@L["Klart! Om det finns ett konto med den adressen har vi mejlat en länk. Kommer den inte, be ägaren om en. Länken gäller i två timmar."]</p>
+            <a href="/login">@L["Till inloggningen"]</a>
+        }
+        else
+        {
+            <EditForm Model="Input" FormName="forgot" method="post" OnValidSubmit="SendAsync">
+                <DataAnnotationsValidator />
+                <label for="email">@L["E-post"]</label>
+                <InputText id="email" type="email" @bind-Value="Input.Email" autocomplete="username" />
+                <ValidationMessage For="() => Input.Email" />
+                <button type="submit">@L["Skicka"]</button>
+            </EditForm>
+        }
+    </div>
+    <p class="auth__alt"><a href="/login">@L["Tillbaka"]</a></p>
+</div>
+
+@code {
+    [SupplyParameterFromForm] private ForgotModel Input { get; set; } = new();
+    private bool sent;
+
+    private async Task SendAsync()
+    {
+        await Resets.RequestAsync(Input.Email, Navigation.BaseUri);
+        sent = true;
+    }
+
+    private sealed class ForgotModel
+    {
+        [LocRequired(ErrorMessage = "Ange e-post."), LocEmailAddress(ErrorMessage = "Ogiltig e-post.")]
+        public string Email { get; set; } = "";
+    }
+}

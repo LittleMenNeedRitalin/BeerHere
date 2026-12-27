@@ -37,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<Trivia.TriviaService>();
         services.AddScoped<Shorts.ShortsService>();
         services.AddScoped<Bars.BarProfileService>();
+        services.AddSingleton<Account.ResetMailThrottle>();
+        services.AddScoped<Account.PasswordResetService>();
         services.AddScoped<Clips.ClipFeedService>();
         services.AddScoped<Items.ShowcaseService>();
         services.AddScoped<Items.TradeUpService>();

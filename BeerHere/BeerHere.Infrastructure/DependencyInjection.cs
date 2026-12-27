@@ -153,6 +153,10 @@ public static class DependencyInjection
         Microsoft.Extensions.DependencyInjection.Extensions.ServiceCollectionDescriptorExtensions.TryAddSingleton<BeerHere.Infrastructure.Operations.RecentLogs>(services);
         services.AddScoped<BeerHere.Infrastructure.Operations.OpsService>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<IPasswordResets, PasswordResets>();
+        services.Configure<BeerHere.Infrastructure.Email.EmailOptions>(configuration.GetSection(BeerHere.Infrastructure.Email.EmailOptions.SectionName));
+        services.AddSingleton<IEmailSender, BeerHere.Infrastructure.Email.SmtpEmailSender>();
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(2));   // a reset link is good for two hours
         return services;
     }
 

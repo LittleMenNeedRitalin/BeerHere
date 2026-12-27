@@ -1,3 +1,4 @@
+using BeerHere.Application.Abstractions;
 using BeerHere.Application;
 using BeerHere.Application.Friends;
 using BeerHere.Application.Notifications;
@@ -30,6 +31,19 @@ internal sealed class TestHostEnvironment : IHostEnvironment
     public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
 }
 
+public sealed class FakeEmailSender : IEmailSender
+{
+    public bool IsConfigured { get; set; }
+    public string? PublicUrl { get; set; }
+    public List<(string To, string Subject, string Body)> Sent { get; } = [];
+
+    public Task<bool> SendAsync(string to, string subject, string body, CancellationToken ct = default)
+    {
+        Sent.Add((to, subject, body));
+        return Task.FromResult(true);
+    }
+}
+
 public sealed class FakePushSender : IPushSender
 {
     public string? PublicKey { get; set; } = "test-public-key";
@@ -58,6 +72,7 @@ public sealed class TestApp : IAsyncDisposable
 
     public ManualTimeProvider Clock { get; } = new(Start);
     public FakePushSender Push { get; } = new();
+    public FakeEmailSender Mail { get; } = new();
 
     public static async Task<TestApp> CreateAsync(Action<IServiceCollection>? configure = null)
     {
@@ -78,6 +93,7 @@ public sealed class TestApp : IAsyncDisposable
         services.AddInfrastructure(config);
         services.AddSingleton<TimeProvider>(app.Clock);   // replaces the system clock
         services.AddSingleton<IPushSender>(app.Push);     // no real push messages
+        services.AddSingleton<IEmailSender>(app.Mail);    // no real e-mail
         configure?.Invoke(services);
         app._root = services.BuildServiceProvider();
 

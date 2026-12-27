@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using BeerHere.Domain.Users;
 using BeerHere.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -81,7 +81,7 @@ public static class AccountEndpoints
             http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
             return Results.File(photo.Data, photo.ContentType, enableRangeProcessing: photo.IsVideo);
         }).RequireAuthorization();
-
+            
         // The small preview of a check-in photo (same visibility rules as the photo itself).
         app.MapGet("/stamp-photos/{id:guid}/thumb", async (Guid id, ClaimsPrincipal user, BeerHere.Application.Stamps.StampService stamps, HttpContext http) =>
         {

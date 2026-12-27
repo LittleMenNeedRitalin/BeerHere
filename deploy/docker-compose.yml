@@ -18,6 +18,13 @@ services:
       Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
       # Street view on the map appears when this is set (a Google Maps key limited to the Maps Embed API and this site).
       Google__MapsKey: ${GOOGLE_MAPS_KEY:-}
+      # Mail for "forgot password" (Gmail: smtp.gmail.com + an app password). Empty = the owner gets a note and sends a link instead.
+      Email__Host: ${EMAIL_HOST:-}
+      Email__User: ${EMAIL_USER:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__PublicUrl: ${EMAIL_PUBLIC_URL:-}
+      # Recovery for a locked-out owner: true = the app logs a one-time reset link at start. Turn off again afterwards.
+      SuperAdmin__LogResetLink: ${SUPERADMIN_LOG_RESET_LINK:-false}
     volumes:
       - beerhere-data:/data          # database + login-cookie keys
     expose:
