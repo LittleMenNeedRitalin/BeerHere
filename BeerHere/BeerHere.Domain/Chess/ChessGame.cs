@@ -1,4 +1,4 @@
-using BeerHere.Domain.SharedKernel;
+﻿using BeerHere.Domain.SharedKernel;
 using BeerHere.Domain.Users;
 
 namespace BeerHere.Domain.Chess;
@@ -291,7 +291,7 @@ public sealed class ChessGame : AggregateRoot<Guid>
         _ => null,
     };
 }
-
+ll 
 public interface IChessRepository
 {
     Task<ChessGame?> GetAsync(Guid id, CancellationToken ct = default);

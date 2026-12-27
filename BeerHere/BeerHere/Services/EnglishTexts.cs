@@ -64,6 +64,7 @@ public static partial class EnglishTexts
         ["Utseende"] = "Look",
         ["Vanligt"] = "Normal",
         ["Junji Ito är svart bläck på papper, med spiraler och ögon som stirrar, inspirerat av skräckmangan."] = "Junji Ito is black ink on paper, with spirals and staring eyes, inspired by the horror manga.",
+        ["Millennium är kall svensk noir: mörkt, snöfall och en glöd av eld, inspirerat av Stieg Larssons böcker."] = "Millennium is cold Swedish noir: dark, falling snow and a glow of fire, inspired by Stieg Larsson's books.",
         ["Xenomorph är ett mörkt, kantigt utseende inspirerat av H.R. Giger. "] = "Xenomorph is a dark, angular look inspired by H.R. Giger. ",
         ["Se den i 3D →"] = "See it in 3D →",
         ["🎄 Jul"] = "🎄 Christmas",

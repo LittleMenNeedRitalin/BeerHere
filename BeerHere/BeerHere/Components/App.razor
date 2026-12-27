@@ -48,6 +48,7 @@
     <link rel="stylesheet" href="@Assets["krog.css"]" />
     <link rel="stylesheet" href="@Assets["xeno.css"]" />
     <link rel="stylesheet" href="@Assets["ito.css"]" />
+    <link rel="stylesheet" href="@Assets["millennium.css"]" />
     <link rel="stylesheet" href="@Assets["css/quiz.css"]" />
     <link rel="stylesheet" href="@Assets["css/quiz-tv.css"]" />
     <link rel="stylesheet" href="@Assets["BeerHere.styles.css"]" />
@@ -103,7 +104,7 @@
 
     // Xenomorph mode (css/xeno.css), chosen in the settings (a cookie, set by js/theme.js). It is for everyone and does not depend on who you are.
     // Ito mode (ito.css) is chosen the same way. Anything else is the normal look.
-    private string? Mode => HttpContext?.Request.Cookies["beerhere-mode"] switch { "xeno" => "xeno", "ito" => "ito", _ => null };
+    private string? Mode => HttpContext?.Request.Cookies["beerhere-mode"] switch { "xeno" => "xeno", "ito" => "ito", "millennium" => "millennium", _ => null };
 
     // The saved colour palette (set on the settings page, see js/theme.js). Green when there is none.
     private static readonly string[] Palettes = ["lime", "amber", "violet", "sky", "rose", "mint"];

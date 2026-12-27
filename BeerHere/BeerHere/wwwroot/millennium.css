@@ -1,0 +1,145 @@
+/* ==========================================================================
+   Millennium mode (html[data-mode="millennium"], chosen in the settings, a cookie): Swedish winter noir, inspired by
+   Stieg Larsson's Millennium books (Män som hatar kvinnor) and the cold, desaturated look of the films.
+   Near-black and steel blue, falling snow, a dossier look on the cards, one ember orange (the fire, the tattoo's glow).
+   Always dark, whatever the theme is set to. No pictures from the books or films: it is all colour, type and CSS.
+   Loaded last so it wins over app.css, krog.css, the palettes and the Christmas look.
+   ========================================================================== */
+
+/* The active button in the settings */
+:root[data-mode="millennium"] .choice[data-mode-opt="millennium"] { border-color: var(--brand-500); box-shadow: var(--ring); }
+:root[data-mode="millennium"] .choice[data-mode-opt="normal"] { border-color: var(--line); box-shadow: none; }
+
+:root[data-mode="millennium"][data-theme] {
+    color-scheme: dark;
+    --bg: #0b0e11; --bg-elev: #12171c; --bg-sunken: #0a0c0f; --ink: #dfe5ea; --ink-soft: #8795a1; --line: #26303a;
+    --brand-50: #1a1410; --brand-100: #2a1c12; --brand-300: #b4531a; --brand-500: #e2701f; --brand-600: #f08a3c; --brand-700: #f6a766;
+    --brand-rgb: 226 112 31; --on-brand: #120a04;
+    --accent: #e2701f; --beer: #e2701f; --mint: #8fb3c9; --sky: #8fb3c9; --danger: #d8463a; --success: #8fb3c9;
+    --grad: #e2701f;
+    --radius-sm: .15rem; --radius: .2rem; --radius-lg: .3rem;
+    --shadow-sm: inset 0 1px 0 rgb(255 255 255 / .03); --shadow: 0 0 0 1px #000, 0 8px 26px rgb(0 0 0 / .6); --shadow-lg: 0 0 0 1px #000, 0 16px 44px rgb(0 0 0 / .75);
+    --ring: 0 0 0 2px rgb(226 112 31 / .5);
+}
+
+/* The body: cold fog, a low glow of fire at the bottom edge and fine film grain */
+html[data-mode="millennium"] { background: #0b0e11; }
+:root[data-mode="millennium"] body {
+    background:
+        radial-gradient(60rem 34rem at 85% -12%, rgb(110 150 175 / .16), transparent 62%),
+        radial-gradient(46rem 22rem at 50% 118%, rgb(226 112 31 / .13), transparent 70%),
+        linear-gradient(180deg, #0e1216, #0a0d10);
+    background-attachment: fixed;
+    color: var(--ink);
+}
+html[data-mode="millennium"]::after {
+    content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .07; mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Snow, falling slowly in two layers (the page stays readable: the flakes are small and faint) */
+html[data-mode="millennium"]::before {
+    content: ""; position: fixed; inset: -200px 0 0 0; z-index: 1; pointer-events: none; opacity: .55;
+    background-image:
+        radial-gradient(1.6px 1.6px at 20px 30px, #dfe9f0 99%, transparent),
+        radial-gradient(1.2px 1.2px at 90px 120px, #dfe9f0 99%, transparent),
+        radial-gradient(1.8px 1.8px at 160px 70px, #dfe9f0 99%, transparent),
+        radial-gradient(1.2px 1.2px at 230px 190px, #dfe9f0 99%, transparent),
+        radial-gradient(1.4px 1.4px at 300px 100px, #dfe9f0 99%, transparent);
+    background-size: 320px 240px;
+    animation: mil-snow 22s linear infinite;
+}
+@keyframes mil-snow { to { background-position: -40px 240px; } }
+
+/* Type: spaced capitals, thin and cold, like a magazine masthead */
+:root[data-mode="millennium"] h1, :root[data-mode="millennium"] h2, :root[data-mode="millennium"] h3, :root[data-mode="millennium"] .brand, :root[data-mode="millennium"] .page-head h1 {
+    font-family: "Futura", "Century Gothic", "Trebuchet MS", "Segoe UI", sans-serif; text-transform: uppercase; letter-spacing: .16em; font-weight: 500; color: var(--ink);
+}
+:root[data-mode="millennium"] h1 { font-size: clamp(1.4rem, 4.4vw, 2rem); }
+:root[data-mode="millennium"] h2 { font-size: 1rem; }
+:root[data-mode="millennium"] h3 { font-size: .9rem; }
+:root[data-mode="millennium"] .page-head h1 { display: block; padding-bottom: .5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); position: relative; }
+:root[data-mode="millennium"] .page-head h1::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 3.2rem; height: 2px; background: var(--brand-500); box-shadow: 0 0 10px rgb(226 112 31 / .7); }
+:root[data-mode="millennium"] small, :root[data-mode="millennium"] .muted, :root[data-mode="millennium"] .small { color: var(--ink-soft); }
+
+/* Cards are dossiers: a thin steel edge and a short ember tab on the top-left */
+:root[data-mode="millennium"] .card, :root[data-mode="millennium"] .feature, :root[data-mode="millennium"] .ping, :root[data-mode="millennium"] .sheet,
+:root[data-mode="millennium"] a.game, :root[data-mode="millennium"] .newping, :root[data-mode="millennium"] a.invteaser {
+    position: relative; background: linear-gradient(180deg, #141a20, #0f1418); border: 1px solid #28333d; border-radius: .2rem;
+    box-shadow: 0 0 0 1px #000, 0 6px 20px rgb(0 0 0 / .45); color: var(--ink);
+}
+:root[data-mode="millennium"] .card::before { content: ""; position: absolute; left: -1px; top: -1px; width: 2.4rem; height: 2px; background: var(--brand-500); box-shadow: 0 0 8px rgb(226 112 31 / .6); pointer-events: none; }
+:root[data-mode="millennium"] .row { border-bottom: 1px solid #1b242c; background: none; }
+:root[data-mode="millennium"] .whoami { background: #12181d; border: 1px solid #28333d; border-radius: .2rem; color: var(--ink); }
+:root[data-mode="millennium"] a.game b { text-decoration: none; }
+:root[data-mode="millennium"] a.game small { color: var(--ink-soft); text-decoration: none; }
+
+/* Top and bottom bars: dark glass with a hairline of ember under the top one */
+:root[data-mode="millennium"] .topbar { background: rgb(9 12 15 / .92); border-bottom: 1px solid #2a3540; box-shadow: 0 1px 0 #000, 0 8px 24px rgb(226 112 31 / .05); }
+:root[data-mode="millennium"] .topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--brand-500) 18%, transparent 60%); opacity: .8; }
+:root[data-mode="millennium"] .brand__logo { background: #12181d; border: 1px solid #33414d; border-radius: .2rem; }
+:root[data-mode="millennium"] .tabbar { background: rgb(9 12 15 / .94); border: 1px solid #2a3540; border-radius: .25rem; box-shadow: 0 0 0 1px #000, 0 -6px 24px rgb(0 0 0 / .65); }
+:root[data-mode="millennium"] .tabbar a, :root[data-mode="millennium"] .topnav a { color: var(--ink-soft); }
+:root[data-mode="millennium"] .tabbar a.active, :root[data-mode="millennium"] .topnav a.active { color: var(--brand-600); background: rgb(226 112 31 / .08); box-shadow: inset 0 -2px 0 var(--brand-500); border-radius: .15rem; }
+
+/* Buttons: ember with dark text; the same chain of :not() as the general button rule, so this wins */
+:root[data-mode="millennium"] .btn, :root[data-mode="millennium"] button:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) {
+    color: var(--on-brand); background: linear-gradient(180deg, #ee7e2d, #cf5f14); border: 1px solid #f08a3c; border-radius: .2rem;
+    text-transform: uppercase; letter-spacing: .1em; font-size: .84em; font-weight: 600; box-shadow: 0 0 0 1px #000, 0 4px 14px rgb(226 112 31 / .2); text-shadow: none;
+}
+:root[data-mode="millennium"] .btn:hover, :root[data-mode="millennium"] button:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button):hover {
+    background: linear-gradient(180deg, #f58b3a, #dc6a1b); box-shadow: 0 0 0 1px #000, 0 0 20px rgb(226 112 31 / .45);
+}
+:root[data-mode="millennium"] button.secondary, :root[data-mode="millennium"] .btn--secondary, :root[data-mode="millennium"] .btn--ghost,
+:root[data-mode="millennium"] button.choice:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button),
+:root[data-mode="millennium"] button.palette:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) {
+    color: var(--ink); background: #12181d; border: 1px solid #33414d; box-shadow: none;
+}
+:root[data-mode="millennium"] button.choice:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button):hover { background: #19212a; border-color: #4a5b69; box-shadow: none; }
+:root[data-mode="millennium"] button.choice[data-mode-opt="millennium"]:not(.linkbtn):not(.theme-toggle):not(.topbar-settings):not(.bell):not(.maplibregl-ctrl button) { color: var(--brand-600); border-color: var(--brand-500); box-shadow: var(--ring); background: rgb(226 112 31 / .1); }
+:root[data-mode="millennium"] button.danger { color: #fff; background: #7d211a; border-color: var(--danger); box-shadow: none; }
+:root[data-mode="millennium"] button.linkbtn, :root[data-mode="millennium"] .linkbtn { background: none; border: 0; box-shadow: none; text-transform: none; letter-spacing: 0; color: var(--brand-600); }
+:root[data-mode="millennium"] .theme-toggle, :root[data-mode="millennium"] .topbar-settings, :root[data-mode="millennium"] .bell { background: transparent; border: 0; box-shadow: none; color: var(--ink-soft); }
+:root[data-mode="millennium"] .quickchip, :root[data-mode="millennium"] .chip, :root[data-mode="millennium"] .badge, :root[data-mode="millennium"] .filterchip {
+    background: #12181d; border: 1px solid #2c3944; color: var(--ink); border-radius: .15rem; text-transform: uppercase; letter-spacing: .06em; font-size: .78em;
+}
+:root[data-mode="millennium"] .quickchip.on, :root[data-mode="millennium"] .filterchip.on { background: rgb(226 112 31 / .14); color: var(--brand-600); border-color: var(--brand-500); }
+:root[data-mode="millennium"] a.btn { color: var(--on-brand); text-decoration: none; }
+:root[data-mode="millennium"] a.btn--ghost { color: var(--ink); }
+
+/* Fields */
+:root[data-mode="millennium"] input[type=text], :root[data-mode="millennium"] input[type=email], :root[data-mode="millennium"] input[type=password], :root[data-mode="millennium"] input[type=date],
+:root[data-mode="millennium"] input[type=search], :root[data-mode="millennium"] input:not([type]), :root[data-mode="millennium"] select, :root[data-mode="millennium"] textarea {
+    background: #0a0e12; color: var(--ink); border: 1px solid #2a3540; border-radius: .15rem; box-shadow: inset 0 1px 6px rgb(0 0 0 / .6);
+}
+:root[data-mode="millennium"] input:focus, :root[data-mode="millennium"] select:focus, :root[data-mode="millennium"] textarea:focus { border-color: var(--brand-500); box-shadow: inset 0 1px 6px rgb(0 0 0 / .6), 0 0 0 2px rgb(226 112 31 / .25); outline: none; }
+:root[data-mode="millennium"] .tabs2, :root[data-mode="millennium"] .seg { background: #0a0e12; border: 1px solid #2a3540; border-radius: .2rem; }
+:root[data-mode="millennium"] .tabs2 button.on { background: rgb(226 112 31 / .16); color: var(--brand-600); }
+
+/* The map: a cold, dim blue-grey */
+:root[data-mode="millennium"] .mapview .maplibregl-canvas { filter: grayscale(.55) brightness(.9) contrast(1.05) hue-rotate(8deg); }
+:root[data-mode="millennium"] .mapview { border: 1px solid #2a3540; border-radius: .3rem; box-shadow: 0 0 0 1px #000, 0 0 40px rgb(0 0 0 / .5); }
+:root[data-mode="millennium"] .searchbar { background: #0c1114; border: 1px solid #2a3540; border-radius: .2rem; }
+
+/* Avatars, hero, levels, links */
+:root[data-mode="millennium"] .avatar { background: hsl(var(--hue) 14% 22%); border: 1px solid #3a4854; color: var(--ink); }
+:root[data-mode="millennium"] .hero { background: linear-gradient(180deg, #151c22, #0d1115); border: 1px solid #2a3540; border-radius: .3rem; }
+:root[data-mode="millennium"] .levelbar { background: #0a0e12; border: 1px solid #26303a; border-radius: 0; }
+:root[data-mode="millennium"] .levelbar > span { background: linear-gradient(90deg, #b4531a, var(--brand-500)); border-radius: 0; }
+:root[data-mode="millennium"] a { color: var(--brand-600); }
+:root[data-mode="millennium"] .tabbar a, :root[data-mode="millennium"] .topnav a, :root[data-mode="millennium"] .brand, :root[data-mode="millennium"] a.card, :root[data-mode="millennium"] a.game,
+:root[data-mode="millennium"] a.invteaser, :root[data-mode="millennium"] .topbar a { text-decoration: none; }
+:root[data-mode="millennium"] .toast { border-radius: .15rem; border: 1px solid #2a3540; }
+:root[data-mode="millennium"] ::selection { background: var(--brand-500); color: var(--on-brand); }
+
+/* Landing: the beer glass stays, on a dark sheet with a glow, and the headline is spaced capitals */
+:root[data-mode="millennium"] .landing { background: radial-gradient(40rem 24rem at 50% 20%, rgb(143 179 201 / .1), transparent 70%); }
+:root[data-mode="millennium"] .landing__title, :root[data-mode="millennium"] .landing h1 { letter-spacing: .22em; }
+
+/* No Christmas lights and the built-in snow in this mode: the snow here is its own */
+:root[data-mode="millennium"] #snow, :root[data-mode="millennium"] .brand__hat { display: none; }
+:root[data-mode="millennium"][data-season="christmas"] .topbar { border-image: none; border-bottom: 1px solid #2a3540; }
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-mode="millennium"]::before { animation: none; }
+}
