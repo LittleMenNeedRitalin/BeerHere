@@ -24,7 +24,7 @@
 @if (nearBars.Count > 0)
 {
     <section class="card checkin">
-        <h2>@L["📍 Du är vid {0}", HereBar!.Name]</h2>
+        <h2>@(pickedHere ? L["📍 Incheckning på {0}", HereBar!.Name] : L["📍 Du är vid {0}", HereBar!.Name])</h2>
         @if (nearBars.Count > 1)
         {
             <div class="cchips">
@@ -74,6 +74,28 @@ else if (locateNote is not null)
     <section class="card checkin">
         <p class="muted small">@locateNote</p>
         <button type="button" class="secondary" @onclick="FindNearbyAsync">@L["📍 Försök igen"]</button>
+    </section>
+}
+
+@if (nearBars.Count == 0 && !locating && locateNote is not null)
+{
+    <section class="card checkin">
+        <h2>@L["Välj bar själv"]</h2>
+        <form @onsubmit="SearchPickAsync" class="pickrow">
+            <input type="search" @bind="pickTerm" @bind:event="oninput" maxlength="100" placeholder="@L["Barens namn eller gatan"]" />
+            <button type="submit" disabled="@pickBusy">@L["Sök"]</button>
+        </form>
+        @if (pickNote is not null) { <p class="muted small">@pickNote</p> }
+        @if (pickResults.Count > 0)
+        {
+            <div class="cchips">
+                @foreach (var b in pickResults)
+                {
+                    var bar = b;
+                    <button type="button" class="quickchip" @onclick="() => PickBar(bar)">@bar.Name</button>
+                }
+            </div>
+        }
     </section>
 }
 
@@ -195,6 +217,12 @@ else
     private bool shootingHere;
     private GeoPosition? here;
     private bool locating;
+    private string pickTerm = "";
+    private string? pickNote;
+    private bool pickBusy;
+    private bool pickedHere;   // the bar was picked from a search (no position from the phone)
+    private IReadOnlyList<NearbyBar> pickResults = [];
+    private GeoPosition? pickCenter;
     private string? locateNote;
     private sealed record GeoPoint(double Lat, double Lon);
 
@@ -207,6 +235,7 @@ else
     {
         locating = true;
         locateNote = null;
+        pickedHere = false;
         StateHasChanged();
         try
         {
@@ -234,6 +263,36 @@ else
         }
     }
 
+    private async Task SearchPickAsync()
+    {
+        pickBusy = true;
+        pickNote = null;
+        pickResults = [];
+        try
+        {
+            var term = pickTerm;
+            var found = await Run.UseAsync<StampService, PickedBars>(s => s.FindBarsByNameAsync(term));
+            pickCenter = found.Center;
+            pickResults = found.Bars;
+            if (found.Bars.Count == 0) pickNote = L["Vi hittade ingen bar där. Testa ett annat namn eller en gata i närheten."];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            pickNote = L["Sökningen gick inte just nu. Försök igen."];
+        }
+        finally { pickBusy = false; }
+    }
+
+    private void PickBar(NearbyBar bar)
+    {
+        here = pickCenter;
+        nearBars = [bar];
+        hereBarId = bar.BarId;
+        pickedHere = true;
+        pickResults = [];
+        locateNote = null;
+    }
+
     private async Task OpenCameraHereAsync()
     {
         message = null;
@@ -254,7 +313,7 @@ else
         canFilm = await camera.InvokeAsync<bool>("canFilm");
     }
 
-    private string HereTarget() => $"here?barId={Uri.EscapeDataString(HereBar!.BarId)}&lat={Inv(here!.Latitude)}&lon={Inv(here.Longitude)}";
+    private string HereTarget() => $"here?barId={Uri.EscapeDataString(HereBar!.BarId)}&lat={Inv(here!.Latitude)}&lon={Inv(here.Longitude)}{(pickedHere ? "&picked=true" : "")}";
     private static string Inv(double d) => d.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
 
     private Task TakePhotoHereAsync() =>

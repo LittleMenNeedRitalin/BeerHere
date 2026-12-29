@@ -32,6 +32,9 @@ public sealed record StampReactions(IReadOnlyList<ReactionView> Items, string? M
 /// <summary>A bar the phone is at, and how far from it (in metres).</summary>
 public sealed record NearbyBar(string BarId, string Name, int Meters);
 
+/// <summary>Bars found around a place someone typed (when the phone gives no position), and the point they were searched around.</summary>
+public sealed record PickedBars(GeoPosition? Center, IReadOnlyList<NearbyBar> Bars);
+
 public sealed record CheckInOption(PingId PingId, string VenueName, string? Address, DateTimeOffset StartsAt, bool CheckedIn,
     IReadOnlyList<Guid>? ParticipantIds = null, IReadOnlyList<CheckInPhoto>? Photos = null,
     IReadOnlyList<ArrivalView>? Arrivals = null, ArrivalKind? MyArrival = null);
@@ -191,6 +194,42 @@ public sealed class StampService(
     {
         var bar = (await NearbyBarsAsync(here, ct)).FirstOrDefault(b => b.BarId == barId)
             ?? throw new DomainException("Du verkar inte vara på baren. Gå dit och försök igen.");
+        var now = clock.GetUtcNow();
+        var visit = Guid.NewGuid();
+        var night = BeerHere.Domain.Notifications.SwedenTime.Today(now.AddHours(-5));
+        if (await StampAsync(user, bar.BarId, bar.Name, night, now, visit, photo, 1, ct) is null)
+            throw new DomainException("Du har redan checkat in här i kväll, snyggt!");
+        return visit;
+    }
+
+    /// <summary>How far from a searched place a bar can be picked (the place may be a street, not the bar itself).</summary>
+    public const double PickMeters = 350;
+
+    /// <summary>
+    /// For when the phone cannot give a position: looks up a place by what was typed (a bar or a street) and lists the bars around it,
+    /// the closest first. The person then picks theirs and checks in with a photo from the camera.
+    /// </summary>
+    public async Task<PickedBars> FindBarsByNameAsync(string term, CancellationToken ct = default)
+    {
+        term = term?.Trim() ?? "";
+        if (term.Length is < 2 or > 100) throw new DomainException("Skriv namnet på baren eller gatan.");
+        var area = await barFinder.FindAreaAsync(term, ct);
+        return area is null ? new PickedBars(null, []) : new PickedBars(area.Center, await BarsAroundAsync(area.Center, ct));
+    }
+
+    private async Task<IReadOnlyList<NearbyBar>> BarsAroundAsync(GeoPosition center, CancellationToken ct) =>
+        (await barFinder.SearchNearbyAsync(center, (int)PickMeters, new BarSearchOptions(false, 50), ct))
+            .Select(b => new NearbyBar(b.ExternalId, b.Name, (int)Math.Round(b.Position.DistanceKmTo(center) * 1000)))
+            .Where(b => b.Meters <= PickMeters).OrderBy(b => b.Meters).DistinctBy(b => b.BarId).Take(10).ToList();
+
+    /// <summary>
+    /// The same check-in as <see cref="CheckInHereAsync"/>, for a bar picked from a search (<see cref="FindBarsByNameAsync"/>) when there is no position:
+    /// the photo or film from the camera is then the proof. One stamp per bar and night, as always.
+    /// </summary>
+    public async Task<Guid> CheckInPickedAsync(UserId user, string barId, GeoPosition searchedAround, byte[] photo, CancellationToken ct = default)
+    {
+        var bar = (await BarsAroundAsync(searchedAround, ct)).FirstOrDefault(b => b.BarId == barId)
+            ?? throw new DomainException("Vi hittar inte baren. Sök efter den igen.");
         var now = clock.GetUtcNow();
         var visit = Guid.NewGuid();
         var night = BeerHere.Domain.Notifications.SwedenTime.Today(now.AddHours(-5));

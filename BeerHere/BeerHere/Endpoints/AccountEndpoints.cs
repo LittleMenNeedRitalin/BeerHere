@@ -168,7 +168,7 @@ public static class AccountEndpoints
         }).RequireAuthorization();
 
         // Check-in at the bar the phone is at (no ping): the photo or film is the body, the position and the bar are in the query.
-        app.MapPost("/checkin/here", async (string barId, double lat, double lon, ClaimsPrincipal user, HttpRequest request,
+        app.MapPost("/checkin/here", async (string barId, double lat, double lon, bool? picked, ClaimsPrincipal user, HttpRequest request,
             BeerHere.Application.Stamps.StampService stamps, CancellationToken ct) =>
         {
             if (!Guid.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var me)) return Results.Unauthorized();
@@ -186,7 +186,10 @@ public static class AccountEndpoints
 
             try
             {
-                var visit = await stamps.CheckInHereAsync(new UserId(me), barId, new BeerHere.Domain.SharedKernel.GeoPosition(lat, lon), buffer.ToArray(), ct);
+                var where = new BeerHere.Domain.SharedKernel.GeoPosition(lat, lon);
+                var visit = picked == true
+                    ? await stamps.CheckInPickedAsync(new UserId(me), barId, where, buffer.ToArray(), ct)   // no position from the phone: the bar was picked from a search
+                    : await stamps.CheckInHereAsync(new UserId(me), barId, where, buffer.ToArray(), ct);
                 return Results.Ok(new { ok = true, id = visit });
             }
             catch (BeerHere.Domain.SharedKernel.DomainException ex)

@@ -291,7 +291,7 @@ public sealed class ChessGame : AggregateRoot<Guid>
         _ => null,
     };
 }
-ll 
+
 public interface IChessRepository
 {
     Task<ChessGame?> GetAsync(Guid id, CancellationToken ct = default);

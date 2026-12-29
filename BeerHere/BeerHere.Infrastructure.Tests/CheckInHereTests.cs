@@ -16,7 +16,7 @@ public sealed class CheckInHereTests : IAsyncLifetime
 
     private sealed class OneBar : IBarFinder
     {
-        public Task<AreaMatch?> FindAreaAsync(string area, CancellationToken ct = default) => Task.FromResult<AreaMatch?>(null);
+        public Task<AreaMatch?> FindAreaAsync(string area, CancellationToken ct = default) => Task.FromResult<AreaMatch?>(new AreaMatch(area, Bar));
         public Task<BarSearchResult> SearchByAreaAsync(string area, BarSearchOptions options, CancellationToken ct = default) => Task.FromResult(new BarSearchResult(null, null, []));
         public Task<IReadOnlyList<BarInfo>> SearchInBoundsAsync(GeoBounds bounds, BarSearchOptions options, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<BarInfo>>([]);
         public Task<IReadOnlyList<BarInfo>> SearchNearbyAsync(GeoPosition center, int radiusMeters, BarSearchOptions options, CancellationToken ct = default)
@@ -39,6 +39,26 @@ public sealed class CheckInHereTests : IAsyncLifetime
     public Task DisposeAsync() => _app.DisposeAsync().AsTask();
 
     private Task<T> Run<T>(Func<StampService, Task<T>> f) => _app.RunAsync(sp => f(sp.GetRequiredService<StampService>()));
+
+    [Fact]
+    public async Task A_bar_can_be_picked_from_a_search_when_there_is_no_position()
+    {
+        var found = await Run(s => s.FindBarsByNameAsync("Baren"));
+        Assert.Equal("Baren", found.Bars.Single().Name);
+
+        var visit = await Run(s => s.CheckInPickedAsync(_anna, "osm:node/1", found.Center!, Jpeg));
+        Assert.NotEqual(Guid.Empty, visit);
+        var ex = await Assert.ThrowsAsync<DomainException>(() => Run(s => s.CheckInPickedAsync(_anna, "osm:node/1", found.Center!, Jpeg)));   // once a night
+        Assert.Contains("redan", ex.Message);
+    }
+
+    [Fact]
+    public async Task A_picked_bar_must_be_one_of_the_bars_around_the_searched_place()
+    {
+        await Assert.ThrowsAsync<DomainException>(() => Run(s => s.CheckInPickedAsync(_anna, "osm:node/1", Far, Jpeg)));
+        await Assert.ThrowsAsync<DomainException>(() => Run(s => s.CheckInPickedAsync(_anna, "osm:node/999", Bar, Jpeg)));
+        await Assert.ThrowsAsync<DomainException>(() => Run(s => s.FindBarsByNameAsync("a")));
+    }
 
     [Fact]
     public async Task Only_the_bars_the_phone_is_at_are_offered()

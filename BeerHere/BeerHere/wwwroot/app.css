@@ -2954,3 +2954,7 @@ button.stakechip:disabled { cursor: default; opacity: .6; }
     .landing__glass, .lg-bubble { animation: none; }
     .lg-bubble { opacity: .6; }
 }
+
+/* Check-in: picking the bar yourself when the phone gives no position */
+.pickrow { display: flex; gap: .5rem; margin: .5rem 0; }
+.pickrow input { flex: 1; min-width: 0; }
