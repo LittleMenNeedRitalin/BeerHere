@@ -35,8 +35,8 @@ html[data-mode="ito"] { background: #ece8dc; }
 /* A huge spiral turning slowly in the corner, and a staring eye watching from the other one */
 html[data-mode="ito"]::before {
     content: ""; position: fixed; right: -38vmin; bottom: -38vmin; width: 120vmin; aspect-ratio: 1; z-index: -1; pointer-events: none;
-    background: url("/ito/spiral.svg") center / contain no-repeat; opacity: .12;
-    animation: ito-spin 240s linear infinite;
+    background: url("/ito/whorl.svg") center / contain no-repeat; opacity: .24;
+    animation: ito-spin 300s linear infinite;
 }
 html[data-mode="ito"]::after {
     content: ""; position: fixed; left: -3vmin; bottom: 4.6rem; width: min(26vmin, 12rem); aspect-ratio: 248 / 190; z-index: -1; pointer-events: none;
@@ -124,8 +124,8 @@ html[data-mode="ito"] .push-toast {
     padding-left: 4.6rem; background: #f7f4ec; color: #111; border: 2px solid #111; border-radius: .12rem; box-shadow: 4px 4px 0 #111;
 }
 html[data-mode="ito"] .push-toast::before {
-    content: ""; position: absolute; left: .8rem; top: 50%; width: 3rem; height: 2.3rem; margin-top: -1.15rem;
-    background: url("/ito/eye.svg") center / contain no-repeat;
+    content: ""; position: absolute; left: .8rem; top: 50%; width: 2.8rem; height: 2.8rem; margin-top: -1.4rem;
+    background: url("/ito/eyeball.svg") center / contain no-repeat;
 }
 
 /* The landing page for visitors: the glass in ink, a spiral behind it */
@@ -271,3 +271,10 @@ html[data-mode="ito"]::after {
 :root[data-mode="ito"] a.game { background:#f7f4ec; border:2px solid #111; border-radius:.15rem; box-shadow:3px 3px 0 #111; color:#111; }
 :root[data-mode="ito"] a.game small { color:#444; text-decoration:none; }
 :root[data-mode="ito"] a.game b { text-decoration:none; }
+
+/* A heading is a panel with an eye peeking in from the edge (a computed ink drawing, /ito/eyeball.svg), and the page is wound by a whorl (/ito/whorl.svg) */
+:root[data-mode="ito"] .page-head { position: relative; overflow: hidden; padding-right: 3.6rem; }
+:root[data-mode="ito"] .page-head::after {
+    content: ""; position: absolute; right: -.9rem; top: -.5rem; width: 4.2rem; height: 4.2rem; pointer-events: none;
+    background: url("/ito/eyeball.svg") center / contain no-repeat; transform: rotate(-12deg);
+}
