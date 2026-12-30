@@ -20,6 +20,7 @@ public sealed class LingoLeagueTests : IAsyncLifetime
         _me = await _app.AddUserAsync("Lisa");
         _friend = await _app.AddUserAsync("Kalle");
         _stranger = await _app.AddUserAsync("Olle");
+        await _app.GrantLingoAsync(_me, _friend, _stranger);
         await _app.BefriendAsync(_me, _friend);
     }
 

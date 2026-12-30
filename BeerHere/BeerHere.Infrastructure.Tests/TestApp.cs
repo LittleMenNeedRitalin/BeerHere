@@ -123,6 +123,14 @@ public sealed class TestApp : IAsyncDisposable
         return id;
     }
 
+    /// <summary>Lets these people play the daily language puzzles (the owner gives that access by id).</summary>
+    public Task GrantLingoAsync(params UserId[] people) => RunAsync(async sp =>
+    {
+        var users = sp.GetRequiredService<IUserRepository>();
+        foreach (var id in people) (await users.GetAsync(id))!.SetLingoAccess(true);
+        await sp.GetRequiredService<BeerHere.Domain.SharedKernel.IUnitOfWork>().SaveChangesAsync();
+    });
+
     public Task BefriendAsync(UserId a, UserId b) => RunAsync(async sp =>
     {
         var svc = sp.GetRequiredService<FriendshipService>();

@@ -19,6 +19,7 @@ public sealed class LingoProgressTests : IAsyncLifetime
         _app = await TestApp.CreateAsync();
         _me = await _app.AddUserAsync("Lisa");
         _other = await _app.AddUserAsync("Kalle");
+        await _app.GrantLingoAsync(_me, _other);
     }
 
     public Task DisposeAsync() => _app.DisposeAsync().AsTask();

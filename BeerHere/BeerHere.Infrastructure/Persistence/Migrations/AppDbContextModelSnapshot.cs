@@ -1650,6 +1650,11 @@ namespace BeerHere.Infrastructure.Persistence.Migrations
                     b.Property<long?>("LastThirstyAt")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("LingoAccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("OpenToRandom")
                         .HasColumnType("INTEGER");
 

@@ -54,6 +54,9 @@ internal sealed class UserRepository(AppDbContext db) : IUserRepository
     public async Task<IReadOnlyList<User>> ListDachshundAsync(CancellationToken ct = default) =>
         await db.DomainUsers.Where(u => u.DachshundTheme).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<User>> ListLingoAccessAsync(CancellationToken ct = default) =>
+        await db.DomainUsers.Where(u => u.LingoAccess).ToListAsync(ct);
+
     public async Task<IReadOnlyList<User>> ListInnerCircleAsync(CancellationToken ct = default) =>
         await db.DomainUsers.Where(u => u.InnerCircle).ToListAsync(ct);
 

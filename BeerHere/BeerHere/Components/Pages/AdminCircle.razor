@@ -1,6 +1,7 @@
 @page "/admin/circle"
 @attribute [Authorize]
 @using BeerHere.Application.Fun
+@using BeerHere.Application.Lingo
 @using BeerHere.Domain.SharedKernel
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
@@ -63,7 +64,33 @@
     </div>
 </section>
 
+<section class="card">
+    <div class="card__title"><h2>Dagens språk (Lingo)</h2></div>
+    <p class="muted small">Bara de som står här ser spelet och ligan. Det sparas på personen, inte på namnet.</p>
+    @foreach (var m in lingoMembers)
+    {
+        var person = m;
+        <div class="actions" style="justify-content:space-between;align-items:center">
+            <b>@person.DisplayName</b>
+            <button type="button" class="secondary sm" @onclick="() => SetLingoAsync(person, false)">Ta bort</button>
+        </div>
+    }
+    @if (lingoMembers.Count == 0) { <p class="muted">Ingen har det än.</p> }
+    <label class="field-label" for="lingo-search">Ge någon Lingo</label>
+    <input id="lingo-search" type="search" placeholder="Sök på namn…" @bind="lingoTerm" @bind:event="oninput" @bind:after="SearchLingoAsync" autocomplete="off" />
+    <div class="cchips">
+        @foreach (var u in lingoResults.Where(r => lingoMembers.All(m => m.Id != r.Id)))
+        {
+            var person = u;
+            <button type="button" class="quickchip" @onclick="() => SetLingoAsync(person, true)">+ @person.DisplayName</button>
+        }
+    </div>
+</section>
+
 @code {
+    private string lingoTerm = "";
+    private IReadOnlyList<LingoMember> lingoMembers = [];
+    private IReadOnlyList<LingoMember> lingoResults = [];
     private string term = "";
     private string taxTerm = "";
     private IReadOnlyList<LookMember> taxMembers = [];
@@ -81,6 +108,7 @@
             var me = await CurrentUser.RequireIdAsync();
             members = await Run.UseAsync<InnerCircleService, IReadOnlyList<CircleMember>>(s => s.ListAsync(me));
             taxMembers = await Run.UseAsync<LookService, IReadOnlyList<LookMember>>(s => s.ListDachshundAsync(me));
+            lingoMembers = await Run.UseAsync<LingoAccessService, IReadOnlyList<LingoMember>>(s => s.ListAsync(me));
         }
         catch (DomainException ex) { error = ex.Message; }
     }
@@ -114,6 +142,29 @@
         {
             var me = await CurrentUser.RequireIdAsync();
             await Run.UseAsync<LookService>(s => s.SetDachshundAsync(me, person.Id, on));
+            await LoadAsync();
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task SearchLingoAsync()
+    {
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            var t = lingoTerm;
+            lingoResults = await Run.UseAsync<LingoAccessService, IReadOnlyList<LingoMember>>(s => s.SearchAsync(me, t));
+        }
+        catch (DomainException ex) { error = ex.Message; }
+    }
+
+    private async Task SetLingoAsync(LingoMember person, bool on)
+    {
+        error = null;
+        try
+        {
+            var me = await CurrentUser.RequireIdAsync();
+            await Run.UseAsync<LingoAccessService>(s => s.SetAsync(me, person.Id, on));
             await LoadAsync();
         }
         catch (DomainException ex) { error = ex.Message; }

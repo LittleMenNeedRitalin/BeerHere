@@ -30,7 +30,7 @@ internal static class LingoNumbers
     };
 
     public static LingoPuzzle? TryBuild(DateOnly date, int lv, int salt) =>
-        lv == 8 && IsMathDay(date) ? TryBuildMath(date, lv, salt) : lv >= 6 ? TryBuildVigesimal(date, lv, salt) : TryBuildDecimal(date, lv, salt);
+        lv >= 8 && IsMathDay(date) ? TryBuildMath(date, lv, salt) : lv >= 6 ? TryBuildVigesimal(date, lv, salt) : TryBuildDecimal(date, lv, salt);
 
     /// <summary>
     /// Levels 6 to 8: a system that counts in twenties and fives, like some real languages do. There are words for 1 to 4, 5, 10 and 20.

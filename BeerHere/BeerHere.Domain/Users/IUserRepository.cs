@@ -19,6 +19,7 @@ public interface IUserRepository
 
     /// <summary>Everyone who has the dachshund look (tracked).</summary>
     Task<IReadOnlyList<User>> ListDachshundAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<User>> ListLingoAccessAsync(CancellationToken ct = default);
 
     /// <summary>The owner's inner circle (tracked).</summary>
     Task<IReadOnlyList<User>> ListInnerCircleAsync(CancellationToken ct = default);

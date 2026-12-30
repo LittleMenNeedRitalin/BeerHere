@@ -21,19 +21,25 @@
 
     <h3 class="games__group">@L["Idag"]</h3>
     <div class="games__grid">
+        @if (lingoAccess)
+        {
         <a class="game @(lingoLeft == 0 ? "is-done" : "")" href="/lingo">
             <span class="game__ico" aria-hidden="true">🗣️</span>
             <span class="game__text"><b>@L["Dagens språk"]</b><small>@L["Tre uppgifter om dagen"]</small></span>
             @if (lingoLeft is not null) { <span class="game__status @(lingoLeft == 0 ? "is-ok" : "")">@(lingoLeft == 0 ? L["Klart ✓"] : L["{0} av 3", 3 - lingoLeft])</span> }
         </a>
+        }
         <a class="game" href="/korsord">
             <span class="game__ico" aria-hidden="true">🧩</span>
             <span class="game__text"><b>@L["Dagens korsord"]</b><small>@L["Nytt korsord varje dag"]</small></span>
         </a>
+        @if (lingoAccess)
+        {
         <a class="game" href="/lingo/liga">
             <span class="game__ico" aria-hidden="true">🏅</span>
             <span class="game__text"><b>@L["Lingo-liga"]</b><small>@L["Topplista, Elo och ordbok"]</small></span>
         </a>
+        }
     </div>
 
     <h3 class="games__group">@L["Mot vänner"]</h3>
@@ -86,6 +92,7 @@
 
 @code {
     private int? lingoLeft;
+    private bool lingoAccess;
     private (int Invites, int MyTurn)? chess, pool, trivia;
 
     private static string? Status((int Invites, int MyTurn)? s) => s switch
@@ -101,10 +108,13 @@
         var today = BeerHere.Domain.Lingo.LingoGenerator.Today(Time.GetUtcNow());
 
         // A game that cannot say how it is doing just shows no status; the page still works.
+        try { lingoAccess = await Run.UseAsync<LingoAccessService, bool>(s => s.HasAccessAsync(me)); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+        if (lingoAccess)
         try
         {
             var o = await Run.UseAsync<LingoService, LingoOverview>(s => s.GetAsync(me));
-            var kinds = o.Chapters.Where(c => c.Date == today && c.Completed).Select(c => c.Kind).Distinct().Count();
+            var kinds = o.Chapters.Where(c => c.Date == today && c.Level == BeerHere.Domain.Lingo.LingoGenerator.LevelFor(today.DayOfWeek) && c.Completed).Select(c => c.Kind).Distinct().Count();
             lingoLeft = 3 - kinds;
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { }

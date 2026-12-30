@@ -15,12 +15,14 @@ namespace BeerHere.Domain.Lingo;
 /// <item>Level 6: + negation.</item>
 /// <item>Level 7: + two sorts of nouns with different plural endings (which sort a word is can only be seen in the examples).</item>
 /// <item>Level 8: + one irregular plural and one irregular past tense.</item>
+/// <item>Level 9: + all four extra features at once (the article, "my" and "your", the future and yes/no questions).</item>
+/// <item>Level 10: + the verb also agrees with a plural object, with an ending of its own.</item>
 /// </list>
 /// Each language gets its own four "grammar" consonants that never occur inside ordinary words, so where an ending starts is always possible to see.
 /// </summary>
 public static class LingoGenerator
 {
-    public const int Levels = 8;
+    public const int Levels = 10;
 
     /// <summary>The first day whose puzzles have the new kinds of tasks (gaps, matching, the word list). Earlier days keep their five plain tasks.</summary>
     public static readonly DateOnly NewTasksFrom = new(2026, 12, 23);
@@ -40,13 +42,12 @@ public static class LingoGenerator
 
     public static int LevelFor(DayOfWeek day) => day switch
     {
-        DayOfWeek.Monday => 2,
-        DayOfWeek.Tuesday => 3,
-        DayOfWeek.Wednesday => 4,
-        DayOfWeek.Thursday => 5,
-        DayOfWeek.Friday => 6,
-        DayOfWeek.Saturday => 7,
-        _ => 8,
+        DayOfWeek.Monday => 6,
+        DayOfWeek.Tuesday => 7,
+        DayOfWeek.Wednesday => 8,
+        DayOfWeek.Thursday => 8,
+        DayOfWeek.Friday => 9,
+        _ => 10,   // the weekend: the hardest puzzles
     };
 
     /// <summary>The puzzle for a date. Pass <paramref name="level"/> to practise at another difficulty than the weekday's.</summary>
@@ -144,14 +145,14 @@ public static class LingoGenerator
         public Order Order;
         public Place PluralPlace;      // Suffix, Prefix or Reduplication
         public Place PastPlace;        // Suffix, Prefix or Particle
-        public bool Past, ObjectMark, Adjectives, AdjectiveBefore, AdjectiveAgrees, VerbAgrees, Negation, Classes;
+        public bool Past, ObjectMark, Adjectives, AdjectiveBefore, AdjectiveAgrees, VerbAgrees, ObjectAgrees, Negation, Classes;
         public bool Definite, Possessive, Future, Question, QuestionAtStart;
         public Place DefPlace, FuturePlace;
         public bool DefAssimilate;        // the article "ul-" turns into "um-", "us-" ... before some sounds, like il-/is- in Maltese
         public char DefLetter, DefVowel;
         public HashSet<char> Sun = [];
         public string DefAffix = "", PossMineAffix = "", PossYourAffix = "", FutureAffix = "", QuestionWord = "";
-        public string PluralAffix = "", PastAffix = "", ObjectAffix = "", AgreeAffix = "", NegAffix = "", PluralAffixB = "";
+        public string PluralAffix = "", PastAffix = "", ObjectAffix = "", AgreeAffix = "", NegAffix = "", PluralAffixB = "", ObjAgreeAffix = "";
         public NegMode NegMode;
 
         /// <summary><paramref name="cls"/> 1 is the second sort of noun, which has its own plural ending.</summary>
@@ -184,10 +185,11 @@ public static class LingoGenerator
             return AdjectiveBefore ? adj + " " + noun : noun + " " + adj;
         }
 
-        public string Verb(string root, bool subjectPlural, bool past, bool negated = false, string? irregularPast = null, bool future = false)
+        public string Verb(string root, bool subjectPlural, bool past, bool negated = false, string? irregularPast = null, bool future = false, bool objectPlural = false)
         {
             var form = past && irregularPast is not null ? irregularPast : root;
             if (VerbAgrees && subjectPlural) form += AgreeAffix;
+            if (ObjectAgrees && objectPlural) form += ObjAgreeAffix;
             if (past && irregularPast is null)
                 form = PastPlace switch
                 {
@@ -271,7 +273,7 @@ public static class LingoGenerator
         }
 
         // Extra features, a few more per level, chosen by the date. Each has its own ending that no other uses.
-        var extraCount = lv switch { 1 => 0, 2 or 3 => 1, 4 or 5 => 2, _ => 3 };
+        var extraCount = lv switch { 1 => 0, 2 or 3 => 1, 4 or 5 => 2, 6 or 7 or 8 => 3, _ => 4 };
         var extras = rng.Shuffled(new[] { Extra.Definite, Extra.Possessive, Extra.Future, Extra.Question }).Take(extraCount).ToList();
         var taken = new HashSet<string> { g.PluralAffix, g.PastAffix, g.ObjectAffix, g.AgreeAffix, g.NegAffix, g.PluralAffixB };
         string ExtraAffix()
@@ -299,6 +301,8 @@ public static class LingoGenerator
                 default: g.Question = true; g.QuestionAtStart = rng.Chance(50); g.QuestionWord = ExtraAffix(); break;
             }
         }
+
+        if (lv >= 10) { g.ObjectAgrees = true; g.ObjAgreeAffix = ExtraAffix(); }
 
         // Words: seven nouns, three verbs and (from level 4) three adjectives, each with its own two-syllable root.
         var usedRoots = new HashSet<string>();
@@ -341,7 +345,7 @@ public static class LingoGenerator
             string? oa = s.ObjectAdj >= 0 ? adjectiveRoots[s.ObjectAdj] : null;
             var foreign = g.Sentence(
                 g.Np(NounForm(s.Subject, s.SubjectPlural), s.SubjectPlural, sa, isObject: false, s.SubjectDet),
-                g.Verb(verbRoots[s.Verb], s.SubjectPlural, s.Past, s.Neg, s.Verb == irrVerb ? irrPastRoot : null, s.Future),
+                g.Verb(verbRoots[s.Verb], s.SubjectPlural, s.Past, s.Neg, s.Verb == irrVerb ? irrPastRoot : null, s.Future, s.ObjectPlural),
                 g.Np(NounForm(s.Object, s.ObjectPlural), s.ObjectPlural, oa, isObject: true, s.ObjectDet),
                 s.Question);
 
@@ -494,7 +498,7 @@ public static class LingoGenerator
             (false, true,  g.Past, false, false, false),
         };
         // each extra feature gets a task of its own, folded into one of the five (first the ones that go into the foreign language)
-        var extraTask = new[] { 0, 3, 1 };
+        var extraTask = new[] { 0, 3, 1, 2 };
         var tasks = new List<LingoTask>();
         for (var wi = 0; wi < 4; wi++)
         {
@@ -618,6 +622,7 @@ public static class LingoGenerator
         if (g.Adjectives) rules.Add(g.AdjectiveBefore ? "Adjektivet står före substantivet." : "Adjektivet står efter substantivet.");
         if (g.AdjectiveAgrees) rules.Add("Adjektivet böjs i plural precis som substantivet.");
         if (g.VerbAgrees) rules.Add($"Verbet får «{g.AgreeAffix}» sist när subjektet är i plural.");
+        if (g.ObjectAgrees) rules.Add($"Verbet får också «{g.ObjAgreeAffix}» sist (före dåtidens och framtidens ändelser) när objektet är i plural.");
         if (g.Negation) rules.Add(g.NegMode switch
         {
             NegMode.BeforeVerb => $"Nekande: det lilla ordet «{g.NegAffix}» står före verbet (som «inte»).",

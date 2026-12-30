@@ -93,6 +93,10 @@ public sealed class User : AggregateRoot<UserId>
     public bool DachshundTheme { get; private set; }
     public void SetDachshundTheme(bool value) => DachshundTheme = value;
 
+    /// <summary>May play the daily language puzzles ("Dagens språk", Lingo). Only the owner can give it, by id, never by display name.</summary>
+    public bool LingoAccess { get; private set; }
+    public void SetLingoAccess(bool value) => LingoAccess = value;
+
     public GeoPosition? LastKnownPosition { get; private set; }
     public DateTimeOffset? PositionUpdatedAt { get; private set; }
 

@@ -12,12 +12,13 @@ public sealed record LingoChapterView(DateOnly Date, LingoKind Kind, int Level, 
 public sealed record LingoOverview(IReadOnlyList<LingoChapterView> Chapters, int Streak, int BestStreak, int ChaptersDone, int ExpertDone);
 
 /// <summary>Keeps a person's progress in the daily language puzzle. The server marks the answers itself, so progress cannot be made up.</summary>
-public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork unitOfWork, TimeProvider clock)
+public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork unitOfWork, TimeProvider clock, LingoAccessService access)
 {
     public const int DaysBack = 14;
 
     public async Task<LingoOverview> GetAsync(UserId me, CancellationToken ct = default)
     {
+        await RequireAccessAsync(me, ct);
         var rows = await progress.ListForAsync(me, ct);
         var today = LingoGenerator.Today(clock.GetUtcNow());
 
@@ -36,6 +37,7 @@ public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork 
     public async Task<LingoChapterView> SaveAsync(UserId me, DateOnly date, LingoKind kind, int level, IReadOnlyList<string?> answers, int hints, bool gaveUp,
         IReadOnlyDictionary<string, string> notes, CancellationToken ct = default)
     {
+        await RequireAccessAsync(me, ct);
         var today = LingoGenerator.Today(clock.GetUtcNow());
         if (date > today || date < today.AddDays(-DaysBack)) throw new DomainException("Det pusslet går inte att spara längre.");
         if (level < 1 || level > LingoGenerator.Levels) throw new DomainException("Nivån finns inte.");
@@ -55,6 +57,11 @@ public sealed class LingoService(ILingoProgressRepository progress, IUnitOfWork 
         row.Record(solved, puzzle.Tasks.Count, hints, gaveUp, notes, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(ct);
         return View(row);
+    }
+
+    private async Task RequireAccessAsync(UserId me, CancellationToken ct)
+    {
+        if (!await access.HasAccessAsync(me, ct)) throw new DomainException("Det här spelet är inte öppet för dig.");
     }
 
     private static LingoChapterView View(LingoProgress r) => new(r.Date, r.Kind, r.Level, r.SolvedMask, r.Hints, r.GaveUp, r.Notes(), r.Completed);

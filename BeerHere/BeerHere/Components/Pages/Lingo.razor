@@ -7,6 +7,7 @@
 @inject TimeProvider Time
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
+@inject NavigationManager Nav
 
 @* A new made-up people every day, told in three chapters: their sentences, their numbers and their writing.
    Inspired by the Swedish Linguistics Olympiad (lingolympiad.org). *@
@@ -394,6 +395,7 @@
         today = LingoGenerator.Today(Time.GetUtcNow());
         date = today;
         me = await CurrentUser.RequireIdAsync();
+        if (!await Run.UseAsync<LingoAccessService, bool>(s => s.HasAccessAsync(me))) { Nav.NavigateTo("/spel", replace: true); return; }
         await RefreshAsync();
         canLeague = await Run.UseAsync<LingoLeagueService, bool>(s => s.CanSeeLeagueAsync(me));
         Load();

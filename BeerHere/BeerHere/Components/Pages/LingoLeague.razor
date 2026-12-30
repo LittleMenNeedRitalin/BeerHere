@@ -5,6 +5,7 @@
 @using BeerHere.Services
 @inject ServiceRunner Run
 @inject CurrentUser CurrentUser
+@inject NavigationManager Nav
 
 <PageTitle>@L["Lingo: liga"]</PageTitle>
 
@@ -223,6 +224,7 @@
     protected override async Task OnInitializedAsync()
     {
         me = await CurrentUser.RequireIdAsync();
+        if (!await Run.UseAsync<LingoAccessService, bool>(s => s.HasAccessAsync(me))) { Nav.NavigateTo("/spel", replace: true); return; }
         canLeague = await Run.UseAsync<LingoLeagueService, bool>(s => s.CanSeeLeagueAsync(me));
         if (canLeague)
         {
