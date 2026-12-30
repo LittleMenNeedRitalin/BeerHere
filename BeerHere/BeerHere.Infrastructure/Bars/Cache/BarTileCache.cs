@@ -108,8 +108,11 @@ public sealed class BarTileCache(
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var row = await db.CachedBarTiles.AsNoTracking().FirstOrDefaultAsync(t => t.TileKey == tile.Key, ct);
-        return row is null ? null : clock.GetUtcNow() - row.FetchedAt >= _o.TileMaxAge;
+        return row is null ? null : IsOld(row.FetchedAt);
     }
+
+    /// <summary>Old enough to renew: past its age limit, or downloaded before the search started finding more places.</summary>
+    private bool IsOld(DateTimeOffset fetchedAt) => clock.GetUtcNow() - fetchedAt >= _o.TileMaxAge || fetchedAt < OsmBarFinder.QueryChangedAt;
 
     private static string CheckedKey(Tile tile) => "bartile-checked:" + tile.Key;
 
@@ -122,7 +125,7 @@ public sealed class BarTileCache(
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var existing = await db.CachedBarTiles.AsNoTracking().FirstOrDefaultAsync(t => t.TileKey == tile.Key);
             var now = clock.GetUtcNow();
-            if (existing is not null && now - existing.FetchedAt < _o.TileMaxAge) return;
+            if (existing is not null && !IsOld(existing.FetchedAt)) return;
 
             try
             {

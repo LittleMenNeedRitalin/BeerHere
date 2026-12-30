@@ -12,8 +12,9 @@ public sealed record LingoMember(UserId Id, string DisplayName, bool HasAccess);
 /// </summary>
 public sealed class LingoAccessService(IUserRepository users, IUnitOfWork unitOfWork)
 {
+    /// <summary>The owner always may play (to try the puzzles out); everybody else only when the owner has given them access.</summary>
     public async Task<bool> HasAccessAsync(UserId me, CancellationToken ct = default) =>
-        await users.GetAsync(me, ct) is { } self && self.LingoAccess;
+        await users.GetAsync(me, ct) is { } self && (self.LingoAccess || self.IsSuperAdmin);
 
     public async Task<IReadOnlyList<LingoMember>> ListAsync(UserId admin, CancellationToken ct = default)
     {

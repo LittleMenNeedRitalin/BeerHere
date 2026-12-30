@@ -99,6 +99,30 @@ public class OsmBarFinderTests
         Assert.Null(bars.Single(b => b.Name == "Plain").ImageUrl);
     }
     [Fact]
+    public void Nightclubs_and_restaurants_that_are_really_bars_are_found_too()
+    {
+        var q = OsmBarFinder.BuildQuery("(around:1000,59.31,18.07)", null, 50);
+        Assert.Contains("nightclub", q);
+        Assert.Contains("[\"bar\"=\"yes\"]", q);
+
+        const string json = """
+            {"elements":[
+              {"type":"node","id":1,"lat":59.31,"lon":18.07,"tags":{"amenity":"nightclub","name":"Fasching"}},
+              {"type":"node","id":2,"lat":59.31,"lon":18.07,"tags":{"amenity":"restaurant","name":"Riggan Bar"}},
+              {"type":"node","id":3,"lat":59.31,"lon":18.07,"tags":{"amenity":"restaurant","name":"Hotellets krog","bar":"yes"}},
+              {"type":"node","id":4,"lat":59.31,"lon":18.07,"tags":{"amenity":"cafe","name":"Vinbar Ett"}},
+              {"type":"node","id":5,"lat":59.31,"lon":18.07,"tags":{"amenity":"restaurant","name":"Barbaros Pizza"}}
+            ]}
+            """;
+        var bars = OsmBarFinder.ParseBars(json);
+        Assert.Equal(BarKind.Bar, bars.Single(b => b.Name == "Fasching").Kind);
+        Assert.Equal(BarKind.Bar, bars.Single(b => b.Name == "Riggan Bar").Kind);
+        Assert.Equal(BarKind.Bar, bars.Single(b => b.Name == "Hotellets krog").Kind);
+        Assert.Equal(BarKind.Bar, bars.Single(b => b.Name == "Vinbar Ett").Kind);
+        Assert.Equal(BarKind.Restaurant, bars.Single(b => b.Name == "Barbaros Pizza").Kind);   // "bar" inside another word does not count
+    }
+
+    [Fact]
     public void ParseBars_classifies_and_filters()
     {
         var bars = OsmBarFinder.ParseBars(OverpassJson);

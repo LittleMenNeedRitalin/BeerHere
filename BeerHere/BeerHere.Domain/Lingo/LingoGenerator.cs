@@ -5,7 +5,7 @@ namespace BeerHere.Domain.Lingo;
 
 /// <summary>
 /// Makes the day's puzzle. The same date always gives the same puzzle (so every friend gets the same one), and every date gives a different language:
-/// its sounds, words and grammar are drawn from the date. The difficulty follows the weekday: Monday is gentle, Sunday has the most rules.
+/// its sounds, words and grammar are drawn from the date. The day's level is the highest every day (see <see cref="LevelFor"/>); lower levels can be practised.
 /// <list type="bullet">
 /// <item>Level 1: word order, plural.</item>
 /// <item>Level 2: + past tense.</item>
@@ -40,15 +40,8 @@ public static class LingoGenerator
     /// <summary>Bump to give every date a new language (names, words and grammar). Last bumped 2026-12-18.</summary>
     internal const ulong Edition = 2;
 
-    public static int LevelFor(DayOfWeek day) => day switch
-    {
-        DayOfWeek.Monday => 6,
-        DayOfWeek.Tuesday => 7,
-        DayOfWeek.Wednesday => 8,
-        DayOfWeek.Thursday => 8,
-        DayOfWeek.Friday => 9,
-        _ => 10,   // the weekend: the hardest puzzles
-    };
+    /// <summary>The puzzles are for people who want a challenge: the hardest level every day, weekend or not. Lower levels can still be practised.</summary>
+    public static int LevelFor(DayOfWeek day) => Levels;
 
     /// <summary>The puzzle for a date. Pass <paramref name="level"/> to practise at another difficulty than the weekday's.</summary>
     public static LingoPuzzle For(DateOnly date, int? level = null, LingoKind kind = LingoKind.Sentences)

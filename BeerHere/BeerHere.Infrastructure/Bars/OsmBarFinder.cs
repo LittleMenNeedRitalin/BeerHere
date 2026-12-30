@@ -25,6 +25,15 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
     [GeneratedRegex(BeerNamePattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex BeerName();
 
+    // Restaurants and cafés that are really bars are often tagged as restaurants in OpenStreetMap (like Riggan), so their names give them away.
+    private const string BarNamePattern = "(^| |-)(bar|pub|krog|ölhall|taverna|lounge|cocktail|vinbar|sportsbar)($| |-)";
+
+    [GeneratedRegex(BarNamePattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex BarName();
+
+    /// <summary>Bump this date when <see cref="BuildQuery"/> finds more places: tiles downloaded before it count as old and are renewed in the background.</summary>
+    public static readonly DateTimeOffset QueryChangedAt = new(2026, 12, 30, 0, 0, 0, TimeSpan.Zero);
+
     private readonly OsmOptions _o = options.Value;
 
     public async Task<AreaMatch?> FindAreaAsync(string area, CancellationToken ct = default)
@@ -74,6 +83,9 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
         if (areaId is { } id) sb.Append(CultureInfo.InvariantCulture, $"area(id:{id})->.a;");
         sb.Append('(');
         sb.Append($"nwr[\"amenity\"~\"^(pub|bar|biergarten)$\"]{scope};");
+        sb.Append($"nwr[\"amenity\"=\"nightclub\"]{scope};");
+        sb.Append($"nwr[\"amenity\"~\"^(restaurant|cafe)$\"][\"bar\"=\"yes\"]{scope};");
+        sb.Append($"nwr[\"amenity\"~\"^(restaurant|cafe)$\"][\"name\"~\"{BarNamePattern}\",i]{scope};");
         sb.Append($"nwr[\"craft\"=\"brewery\"]{scope};");
         sb.Append($"nwr[\"microbrewery\"=\"yes\"]{scope};");
         sb.Append($"nwr[\"amenity\"=\"restaurant\"][\"brewery\"]{scope};");
@@ -183,7 +195,9 @@ internal sealed partial class OsmBarFinder(HttpClient http, IMemoryCache cache, 
                 "pub" => BarKind.Pub,
                 "biergarten" => BarKind.Biergarten,
                 "bar" => BarKind.Bar,
-                "restaurant" => isBrewery ? BarKind.Brewery : BarKind.Restaurant,
+                "restaurant" or "cafe" when isBrewery => BarKind.Brewery,
+                "restaurant" or "cafe" when Tag("bar") == "yes" || BarName().IsMatch(name) => BarKind.Bar,
+                "restaurant" => BarKind.Restaurant,
                 _ => isBrewery ? BarKind.Brewery : BarKind.Bar,
             };
             var servesStout = Tag("drink:guinness") is "yes" or "draught" || Tag("drink:stout") is "yes" || (Tag("brewery")?.Contains("Guinness", StringComparison.OrdinalIgnoreCase) ?? false);

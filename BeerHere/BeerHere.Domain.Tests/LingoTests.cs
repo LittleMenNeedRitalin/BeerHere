@@ -29,16 +29,15 @@ public class LingoTests
     }
 
     [Theory]
-    [InlineData(DayOfWeek.Monday, 6)]
-    [InlineData(DayOfWeek.Tuesday, 7)]
-    [InlineData(DayOfWeek.Wednesday, 8)]
-    [InlineData(DayOfWeek.Friday, 9)]
-    [InlineData(DayOfWeek.Saturday, 10)]
-    [InlineData(DayOfWeek.Sunday, 10)]
-    public void Difficulty_follows_the_weekday(DayOfWeek day, int level)
+    [InlineData(DayOfWeek.Monday)]
+    [InlineData(DayOfWeek.Wednesday)]
+    [InlineData(DayOfWeek.Friday)]
+    [InlineData(DayOfWeek.Saturday)]
+    [InlineData(DayOfWeek.Sunday)]
+    public void The_day_is_always_at_the_highest_level(DayOfWeek day)
     {
         var date = Monday; while (date.DayOfWeek != day) date = date.AddDays(1);
-        Assert.Equal(level, LingoGenerator.For(date).Level);
+        Assert.Equal(LingoGenerator.Levels, LingoGenerator.For(date).Level);
     }
 
     [Fact]

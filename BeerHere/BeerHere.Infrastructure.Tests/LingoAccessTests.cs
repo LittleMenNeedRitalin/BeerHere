@@ -37,6 +37,7 @@ public sealed class LingoAccessTests : IAsyncLifetime
         await Set(_abbe, _lizbeth, true);
         Assert.True(await Access(s => s.HasAccessAsync(_lizbeth)));
         Assert.False(await Access(s => s.HasAccessAsync(_other)));
+        Assert.True(await Access(s => s.HasAccessAsync(_abbe)));   // the owner always may, to try the puzzles
         Assert.Single(await Access(s => s.ListAsync(_abbe)));
 
         await Set(_abbe, _lizbeth, false);
