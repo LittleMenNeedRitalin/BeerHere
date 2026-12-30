@@ -21,8 +21,8 @@ internal static class LingoScript
         var rng = new LingoGenerator.Rng((ulong)(date.DayNumber + 1) * 0xD1B54A32D192ED03UL + LingoGenerator.Edition * 0x632BE59BD9B4E019UL + (ulong)salt * 4909UL + (ulong)lv * 70001UL);
         var featural = lv >= 5;
         var longOn = lv >= 6; var codaOn = lv >= 7; var rtl = lv >= 8;
-        var consonantCount = lv == 1 ? 3 : 4;
-        var vowelCount = lv <= 2 ? 3 : 4;
+        var consonantCount = lv == 1 ? 3 : lv >= 11 ? 5 : 4;   // the last levels have a bigger alphabet
+        var vowelCount = lv <= 2 ? 3 : lv >= 11 ? 5 : 4;
         var cons = rng.Shuffled("ptkmnslbdgvhrj").Take(consonantCount).ToList();
         var vows = rng.Shuffled("aeiou").Take(vowelCount).ToList();
 
@@ -56,7 +56,7 @@ internal static class LingoScript
             var tries = 0;
             while (tries++ < 200)
             {
-                var pick = rng.Shuffled(syllables).Take(4).ToList();
+                var pick = rng.Shuffled(syllables).Take(lv >= 11 ? 6 : 4).ToList();
                 var rest = syllables.Except(pick).ToList();
                 if (Enumerable.Range(0, consonantCount).All(c => rest.Count(s => s.C == c) >= 2) && Enumerable.Range(0, vowelCount).All(v => rest.Count(s => s.V == v) >= 2))
                 { hidden = pick; break; }
@@ -66,7 +66,13 @@ internal static class LingoScript
         var shown = syllables.Except(hidden).ToList();
 
         string Latin(IEnumerable<Syl> w) => string.Concat(w.Select(s => s.Latin));
-        string Glyphs(IEnumerable<Syl> w) { var g = string.Concat(w.Select(s => s.Glyph)); return rtl ? new string(g.Reverse().ToArray()) : g; }
+        string Glyphs(IEnumerable<Syl> w)
+        {
+            var list = w.ToList();
+            var g = string.Concat(list.Select(s => s.Glyph));
+            var reverse = lv >= 12 ? list.Count >= 3 : rtl;   // level 12: only the long words are written backwards
+            return reverse ? new string(g.Reverse().ToArray()) : g;
+        }
 
         // Examples: cover every shown syllable at least once, in words of two or three syllables.
         var words = new List<List<Syl>>();
@@ -87,6 +93,7 @@ internal static class LingoScript
             if (seenWords.Add(Glyphs(w))) words.Add(w);
         }
         if (words.Count is < 6 or > 12) return null;
+        if (lv >= 12 && (!words.Any(w => w.Count >= 3) || !words.Any(w => w.Count == 2))) return null;   // both directions must be seen
         if (longOn || codaOn)
         {
             for (var wi = 0; wi < words.Count; wi++)
@@ -164,12 +171,13 @@ internal static class LingoScript
         if (featural)
         {
             rules.Add("Tecknen är byggda av delar: punkterna till vänster visar konsonanten och punkterna till höger vokalen.");
-            rules.Add("Fyra stavelser fanns inte med bland exemplen, men går att räkna ut när man vet delarna.");
+            rules.Add($"{(hidden.Count == 6 ? "Sex" : "Fyra")} stavelser fanns inte med bland exemplen, men går att räkna ut när man vet delarna.");
         }
         else if (lv >= 4) rules.Add("Vokalerna har också egna tecken när de står ensamma.");
         if (longOn) rules.Add("Pricken nere till vänster betyder lång vokal: vokalen sägs två gånger.");
         if (codaOn) rules.Add("Pricken nere till höger betyder att stavelsen slutar på n.");
-        if (rtl) rules.Add("Orden skrivs från höger till vänster.");
+        if (lv >= 12) rules.Add("Ord med tre tecken skrivs från höger till vänster, ord med två tecken från vänster till höger.");
+        else if (rtl) rules.Add("Orden skrivs från höger till vänster.");
 
         var sylList = syllables.OrderBy(s => s.C).ThenBy(s => s.V).Select(s => new LingoWord(s.Glyph.ToString(), s.Latin)).ToList();
         var clue = rng.Pick(shown);

@@ -120,7 +120,7 @@ public static partial class EnglishTexts
         ["2 Räkneord"] = "2 Numbers",
         ["3 Skrift"] = "3 Writing",
         ["Svårighet"] = "Difficulty",
-        ["Nivå (6–8 är svåra):"] = "Level (6–8 are hard):",
+        ["Nivå (9–12 är sjukt svåra):"] = "Level (9–12 are brutal):",
         ["Du har knäckt hela {0}!"] = "You've cracked all of {0}!",
         ["Alla tre kapitel klara. Ta en öl."] = "All three chapters done. Have a beer.",
         ["Tryck på ett tecken för att markera det"] = "Tap a character to highlight it",

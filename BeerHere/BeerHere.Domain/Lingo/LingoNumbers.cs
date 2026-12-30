@@ -42,7 +42,7 @@ internal static class LingoNumbers
         var minusRule = lv >= 7;
         var unitsFirst = lv >= 8 && rng.Chance(50);
         var multAfter = lv >= 8 && rng.Chance(50);
-        var max = lv switch { 6 => 59, 7 => 99, _ => 119 };
+        var max = lv switch { 6 => 59, 7 => 99, <= 10 => 119, 11 => 199, _ => 399 };   // levels 11 and 12 count far beyond the first hundred
 
         var consonants = rng.Shuffled("ptkbdgmnslrvhjf");
         var vowels = rng.Shuffled("aeiou").Take(4).ToList();
@@ -83,12 +83,15 @@ internal static class LingoNumbers
             if (r == 15) return [ten, five];
             return [ten, five, digit[r - 15]];
         }
+        // 6 to 19 by adding five, ten and the digits (no "minus"): 7 is five two, 17 is ten five two
+        List<string> Plain(int n) => n < 10 ? [five, digit[n - 5]] : n == 10 ? [ten] : n < 15 ? [ten, digit[n - 10]] : n == 15 ? [ten, five] : [ten, five, digit[n - 15]];
         List<string>? Twenties(int q) => q switch
         {
             0 => [],
             1 => [twenty],
             >= 2 and <= 4 => multAfter ? [twenty, digit[q]] : [digit[q], twenty],
             5 => multAfter ? [twenty, five] : [five, twenty],
+            >= 6 when lv >= 11 => multAfter ? [twenty, .. Plain(q)] : [.. Plain(q), twenty],   // the number of twenties is said like any small number, by adding
             _ => null,
         };
 
@@ -115,6 +118,8 @@ internal static class LingoNumbers
         Add(40);
         Add(20 + rng.Pick(new[] { 2, 5, 7, 11 }));
         if (minusRule) { Add(rng.Pick(new[] { 4, 9 })); Add(rng.Pick(new[] { 14, 19 })); }
+        if (lv >= 11) { Add(100); Add(rng.Pick(new[] { 120, 140, 160 })); }
+        if (lv >= 12) Add(rng.Pick(new[] { 200, 260, 300 }));
         foreach (var n in rng.Shuffled(pool)) { if (chosen.Count >= 11) break; Add(n); }
         if (chosen.Count < 11) return null;
 
@@ -150,6 +155,7 @@ internal static class LingoNumbers
             unitsFirst ? "Det som ligger utanför tjugotalen kommer först, sedan tjugotalen." : "Tjugotalen kommer först, sedan resten.",
             $"Mellan delarna står det lilla ordet «{conj}» (som «och»).",
         };
+        if (lv >= 11) rules.Add("Fler än fem tjugotal: antalet tjugotal sägs som ett vanligt litet tal (7 är femtal + 2), tillsammans med tjugotalsordet.");
         if (minusRule) rules.Add($"4, 9, 14 och 19 sägs som \"minus ett\" från nästa femtal: «{minus}» betyder minus. 19 finns bara för sig, utan tjugotal framför.");
 
         var words = new List<LingoWord>();

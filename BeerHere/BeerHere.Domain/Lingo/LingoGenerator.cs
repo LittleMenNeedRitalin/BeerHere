@@ -17,12 +17,14 @@ namespace BeerHere.Domain.Lingo;
 /// <item>Level 8: + one irregular plural and one irregular past tense.</item>
 /// <item>Level 9: + all four extra features at once (the article, "my" and "your", the future and yes/no questions).</item>
 /// <item>Level 10: + the verb also agrees with a plural object, with an ending of its own.</item>
+/// <item>Level 11: + two irregular plurals, two irregular past tenses and an irregular adjective plural.</item>
+/// <item>Level 12: + the object ending depends on the noun's sort, just as the plural does.</item>
 /// </list>
 /// Each language gets its own four "grammar" consonants that never occur inside ordinary words, so where an ending starts is always possible to see.
 /// </summary>
 public static class LingoGenerator
 {
-    public const int Levels = 10;
+    public const int Levels = 12;
 
     /// <summary>The first day whose puzzles have the new kinds of tasks (gaps, matching, the word list). Earlier days keep their five plain tasks.</summary>
     public static readonly DateOnly NewTasksFrom = new(2026, 12, 23);
@@ -138,6 +140,7 @@ public static class LingoGenerator
         public Order Order;
         public Place PluralPlace;      // Suffix, Prefix or Reduplication
         public Place PastPlace;        // Suffix, Prefix or Particle
+        public bool ClassObject;
         public bool Past, ObjectMark, Adjectives, AdjectiveBefore, AdjectiveAgrees, VerbAgrees, ObjectAgrees, Negation, Classes;
         public bool Definite, Possessive, Future, Question, QuestionAtStart;
         public Place DefPlace, FuturePlace;
@@ -145,7 +148,7 @@ public static class LingoGenerator
         public char DefLetter, DefVowel;
         public HashSet<char> Sun = [];
         public string DefAffix = "", PossMineAffix = "", PossYourAffix = "", FutureAffix = "", QuestionWord = "";
-        public string PluralAffix = "", PastAffix = "", ObjectAffix = "", AgreeAffix = "", NegAffix = "", PluralAffixB = "", ObjAgreeAffix = "";
+        public string PluralAffix = "", PastAffix = "", ObjectAffix = "", AgreeAffix = "", NegAffix = "", PluralAffixB = "", ObjAgreeAffix = "", ObjectAffixB = "";
         public NegMode NegMode;
 
         /// <summary><paramref name="cls"/> 1 is the second sort of noun, which has its own plural ending.</summary>
@@ -162,7 +165,7 @@ public static class LingoGenerator
         }
 
         /// <summary>A noun phrase from an already inflected noun (the day's grammar decides the plural, so the caller does it).</summary>
-        public string Np(string noun, bool plural, string? adjRoot, bool isObject, int det = 0)
+        public string Np(string noun, bool plural, string? adjRoot, bool isObject, int det = 0, string? adjPlural = null, int cls = 0)
         {
             // det: 0 none, 1 definite, 2 "my", 3 "your". These come before the object ending.
             noun = det switch
@@ -172,9 +175,9 @@ public static class LingoGenerator
                 3 => noun + PossYourAffix,
                 _ => noun,
             };
-            if (isObject && ObjectMark) noun += ObjectAffix;
+            if (isObject && ObjectMark) noun += ClassObject && cls == 1 ? ObjectAffixB : ObjectAffix;
             if (adjRoot is null) return noun;
-            var adj = AdjectiveAgrees ? Plural(adjRoot, plural) : adjRoot;
+            var adj = AdjectiveAgrees ? (plural && adjPlural is not null ? adjPlural : Plural(adjRoot, plural)) : adjRoot;
             return AdjectiveBefore ? adj + " " + noun : noun + " " + adj;
         }
 
@@ -296,6 +299,7 @@ public static class LingoGenerator
         }
 
         if (lv >= 10) { g.ObjectAgrees = true; g.ObjAgreeAffix = ExtraAffix(); }
+        if (lv >= 12) { g.ClassObject = true; g.ObjectAffixB = ExtraAffix(); }
 
         // Words: seven nouns, three verbs and (from level 4) three adjectives, each with its own two-syllable root.
         var usedRoots = new HashSet<string>();
@@ -326,20 +330,23 @@ public static class LingoGenerator
             g.Sun = [f0, f2];
         }
         var nounClass = nouns.Select(_ => g.Classes ? rng.Int(2) : 0).ToArray();
-        var irrNoun = -1; string irrPluralRoot = "";
-        var irrVerb = -1; string irrPastRoot = "";
+        var irrNouns = new Dictionary<int, string>();   // noun index -> its irregular plural
+        var irrVerbs = new Dictionary<int, string>();   // verb index -> its irregular past tense
+        var irrAdjs = new Dictionary<int, string>();    // adjective index -> its irregular plural
+        string? IrrPast(int vi) => irrVerbs.TryGetValue(vi, out var p) ? p : null;
+        string? IrrAdjPlural(int ai) => ai >= 0 && irrAdjs.TryGetValue(ai, out var p) ? p : null;
 
         string NounForm(int idx, bool plural) =>
-            !plural ? nounRoots[idx] : idx == irrNoun ? irrPluralRoot : g.Plural(nounRoots[idx], true, nounClass[idx]);
+            !plural ? nounRoots[idx] : irrNouns.TryGetValue(idx, out var irr) ? irr : g.Plural(nounRoots[idx], true, nounClass[idx]);
 
         (string Foreign, string Swedish) Render(Spec s)
         {
             string? sa = s.SubjectAdj >= 0 ? adjectiveRoots[s.SubjectAdj] : null;
             string? oa = s.ObjectAdj >= 0 ? adjectiveRoots[s.ObjectAdj] : null;
             var foreign = g.Sentence(
-                g.Np(NounForm(s.Subject, s.SubjectPlural), s.SubjectPlural, sa, isObject: false, s.SubjectDet),
-                g.Verb(verbRoots[s.Verb], s.SubjectPlural, s.Past, s.Neg, s.Verb == irrVerb ? irrPastRoot : null, s.Future, s.ObjectPlural),
-                g.Np(NounForm(s.Object, s.ObjectPlural), s.ObjectPlural, oa, isObject: true, s.ObjectDet),
+                g.Np(NounForm(s.Subject, s.SubjectPlural), s.SubjectPlural, sa, isObject: false, s.SubjectDet, IrrAdjPlural(s.SubjectAdj), nounClass[s.Subject]),
+                g.Verb(verbRoots[s.Verb], s.SubjectPlural, s.Past, s.Neg, IrrPast(s.Verb), s.Future, s.ObjectPlural),
+                g.Np(NounForm(s.Object, s.ObjectPlural), s.ObjectPlural, oa, isObject: true, s.ObjectDet, IrrAdjPlural(s.ObjectAdj), nounClass[s.Object]),
                 s.Question);
 
             // Swedish noun phrase: "en stor katt", "katten", "den stora katten", "de små katterna", "min lilla katt", "mina hundar".
@@ -432,10 +439,17 @@ public static class LingoGenerator
         }
         if (lv >= 8)
         {
-            irrNoun = rng.Pick(pluralSeen.ToList());
-            irrPluralRoot = NewRoot();
-            irrVerb = rng.Int(3);
-            irrPastRoot = NewRoot();
+            var n0 = rng.Pick(pluralSeen.ToList());
+            irrNouns[n0] = NewRoot();
+            var v0 = rng.Int(3);
+            irrVerbs[v0] = NewRoot();
+            if (lv >= 11)
+            {
+                // two of each, and an adjective that does not take the plural ending either
+                irrNouns[rng.Pick(pluralSeen.Where(i => i != n0).ToList())] = NewRoot();
+                irrVerbs[rng.Pick(Enumerable.Range(0, 3).Where(i => i != v0).ToList())] = NewRoot();
+                if (g.Adjectives) irrAdjs[rng.Pick(new[] { 0, 2 })] = NewRoot();   // one the examples show in both the singular and the plural
+            }
         }
         var examples = specs.Select(s => { var (f, sv) = Render(s); return new LingoExample(f, sv); }).ToList();
         // first letters of the nouns seen with the article: a task may only use a noun whose first letter is among them
@@ -555,19 +569,27 @@ public static class LingoGenerator
         tasks.Add(MatchTask(rng, pairs));
 
         // A word list with holes, like a page from a dictionary: the missing forms follow from the rules and the words that are there.
-        var dictNouns = rng.Shuffled(Enumerable.Range(0, nouns.Count)).Take(5).ToList();
-        var dictVerbs = rng.Shuffled(Enumerable.Range(0, verbs.Count)).Take(2).ToList();
+        var dictNounPool = rng.Shuffled(Enumerable.Range(0, nouns.Count));
+        var dictVerbPool = rng.Shuffled(Enumerable.Range(0, verbs.Count));
+        if (lv >= 11)
+        {
+            // with so many irregular words, the list has to leave them out, or there is nothing left to work out
+            dictNounPool = dictNounPool.OrderBy(i => irrNouns.ContainsKey(i) ? 1 : 0).ToList();
+            dictVerbPool = dictVerbPool.OrderBy(i => irrVerbs.ContainsKey(i) ? 1 : 0).ToList();
+        }
+        var dictNouns = dictNounPool.Take(5).ToList();
+        var dictVerbs = dictVerbPool.Take(2).ToList();
         var rows = new List<(string Foreign, string Swedish, bool Derived)>();
         foreach (var ni in dictNouns)
         {
             rows.Add((NounForm(ni, false), nouns[ni].Sg, false));
-            var plainPlural = ni != irrNoun && (!g.Classes || pluralSeen.Contains(ni));
+            var plainPlural = !irrNouns.ContainsKey(ni) && (!g.Classes || pluralSeen.Contains(ni));
             rows.Add((NounForm(ni, true), nouns[ni].Pl, plainPlural));
         }
         foreach (var vi in dictVerbs)
         {
             rows.Add((g.Verb(verbRoots[vi], false, false, false, null, false), verbs[vi].Pres, false));
-            if (g.Past) rows.Add((g.Verb(verbRoots[vi], false, true, false, vi == irrVerb ? irrPastRoot : null, false), verbs[vi].Past, vi != irrVerb));
+            if (g.Past) rows.Add((g.Verb(verbRoots[vi], false, true, false, IrrPast(vi), false), verbs[vi].Past, !irrVerbs.ContainsKey(vi)));
         }
         var derived = rng.Shuffled(Enumerable.Range(0, rows.Count).Where(r => rows[r].Derived).ToList());
         if (derived.Count >= 3)
@@ -611,7 +633,8 @@ public static class LingoGenerator
             Place.Particle => $"Dåtid: det lilla ordet «{g.PastAffix}» står före verbet.",
             _ => $"Dåtid: «{g.PastAffix}» sätts sist i verbet.",
         });
-        if (g.ObjectMark) rules.Add($"Objektet får «{g.ObjectAffix}» sist i ordet. Subjektet står utan ändelse.");
+        if (g.ClassObject) rules.Add($"Objektet får «{g.ObjectAffix}» eller «{g.ObjectAffixB}» sist i ordet, beroende på substantivets sort (samma sorter som vid plural). Subjektet står utan ändelse.");
+        else if (g.ObjectMark) rules.Add($"Objektet får «{g.ObjectAffix}» sist i ordet. Subjektet står utan ändelse.");
         if (g.Adjectives) rules.Add(g.AdjectiveBefore ? "Adjektivet står före substantivet." : "Adjektivet står efter substantivet.");
         if (g.AdjectiveAgrees) rules.Add("Adjektivet böjs i plural precis som substantivet.");
         if (g.VerbAgrees) rules.Add($"Verbet får «{g.AgreeAffix}» sist när subjektet är i plural.");
@@ -640,17 +663,26 @@ public static class LingoGenerator
         if (g.Classes) rules.Add(g.PluralPlace == Place.Prefix
             ? $"Substantiven är av två sorter. Vissa får «{g.PluralAffix}» framför i plural, andra «{g.PluralAffixB}». Vilken sort ett ord är syns bara i exemplen."
             : $"Substantiven är av två sorter. Vissa får «{g.PluralAffix}» sist i plural, andra «{g.PluralAffixB}». Vilken sort ett ord är syns bara i exemplen.");
-        if (irrNoun >= 0) rules.Add($"Två ord är oregelbundna: pluralen av «{nounRoots[irrNoun]}» är «{irrPluralRoot}», och dåtiden av «{verbRoots[irrVerb]}» är «{irrPastRoot}».");
+        if (irrNouns.Count == 1)
+        {
+            var (ni, nr) = irrNouns.Single(); var (vi, vr) = irrVerbs.Single();
+            rules.Add($"Två ord är oregelbundna: pluralen av «{nounRoots[ni]}» är «{nr}», och dåtiden av «{verbRoots[vi]}» är «{vr}».");
+        }
+        else if (irrNouns.Count > 1)
+        {
+            var parts = irrNouns.Select(kv => $"pluralen av «{nounRoots[kv.Key]}» är «{kv.Value}»")
+                .Concat(irrVerbs.Select(kv => $"dåtiden av «{verbRoots[kv.Key]}» är «{kv.Value}»"))
+                .Concat(irrAdjs.Select(kv => $"pluralen av adjektivet «{adjectiveRoots[kv.Key]}» är «{kv.Value}»"));
+            rules.Add($"Flera ord är oregelbundna: {string.Join(", ", parts)}.");
+        }
 
         var words = new List<LingoWord>();
         words.AddRange(nouns.Select((n, i) => new LingoWord(nounRoots[i], n.Sg)));
         words.AddRange(verbs.Select((v, i) => new LingoWord(verbRoots[i], v.Pres)));
         words.AddRange(adjectives.Select((a, i) => new LingoWord(adjectiveRoots[i], a.Sg)));
-        if (irrNoun >= 0)
-        {
-            words.Add(new LingoWord(irrPluralRoot, nouns[irrNoun].Pl));
-            words.Add(new LingoWord(irrPastRoot, verbs[irrVerb].Past));
-        }
+        foreach (var kv in irrNouns) words.Add(new LingoWord(kv.Value, nouns[kv.Key].Pl));
+        foreach (var kv in irrVerbs) words.Add(new LingoWord(kv.Value, verbs[kv.Key].Past));
+        foreach (var kv in irrAdjs) words.Add(new LingoWord(kv.Value, adjectives[kv.Key].Pl));
 
         var hints = new List<string>
         {
